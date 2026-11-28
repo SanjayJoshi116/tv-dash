@@ -128,6 +128,13 @@ describe.each(CONTRACT_CASES)('theme contract: %s', (label, theme) => {
     expect(contrast(rendered.colorTextLightSolid, rendered.colorPrimary)).toBeGreaterThanOrEqual(4.5)
   })
 
+  // Links (show names in the table, Reset filters…) sit on the page and on cards / tables
+  it('link text ≥ 4.5:1 on contentBg and on the rendered container surface (AA text)', () => {
+    const rendered = antTheme.getDesignToken(antdThemeConfig(theme, false))
+    expect(contrast(rendered.colorLink, theme.contentBg)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(rendered.colorLink, rendered.colorBgContainer)).toBeGreaterThanOrEqual(4.5)
+  })
+
   it('has exactly 10 distinct chart colors', () => {
     expect(theme.chartColors).toHaveLength(10)
     for (const c of theme.chartColors) expect(c).toMatch(HEX)

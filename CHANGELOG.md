@@ -1,5 +1,179 @@
 # Changelog
 
+## [0.4.47] — 2026-11-28
+
+Code review of 0.4.38–0.4.46 (no new features).
+
+### Fixed
+
+- **Scoped genre drill-down** — on Statistics scoped to genres (All), clicking a genre replaced the scope's genres, so Shows listed more than the chart counted. The clicked genre now joins them; in an Any-mode scope a listed genre narrows to itself (a genre outside it still falls back to that genre alone — no single filter expresses it)
+- **Actors / Creators bars** are no longer drillable: their `?q=` search also matched other fields and listed more shows than the bar
+- **Duplicate list values** — a genre / network / actor / creator / keyword listed twice in one CSV row counted the show twice (genre pie, completion by genre). `parseSeriesCsv` dedupes every list field
+- **What should I watch?** — switching mode kept a selected genre the new mode's shows don't have; its button vanished while it still narrowed the pick. Such genres are dropped on mode change (`withPickerMode`)
+- **Blank show names** — Show Detail's title, poster alt and More like this now use `showName` ("Untitled show"); Name sort compares the displayed name, so it sorts among the U's, not first
+- FilterBar chip keys can't collide with a CSV value (`genre:Drama`); scroll positions kept by a Statistics tab switch respect the 50-entry cap; the link-color search bisects (a few token derivations per new Custom accent instead of up to ~67)
+
+### Added (tests)
+
+- Regression cases in `showsLink.test.ts` (scope genre merge, Any-mode narrowing / fallback), `parseSeriesCsv.test.ts` (list dedupe), `picker.test.ts` (`withPickerMode`), `showFilters.test.ts` (blank-name sort). Totals: 723 unit; e2e 180 + 4 PWA + 8 sub-path, all passing
+
+## [0.4.46] — 2026-11-28
+
+Auto insights (OpenSpec `add-auto-insights`).
+
+### Added
+
+- **Insights card** (`#insights`, `InsightsCard`, memo) on the Dashboard (right column, above Top Genres) and on Statistics (between the tiles and the chart tabs): up to four sentences — "Drama shows make up 38% of your watch time.", "You've watched 82% of Crime episodes but only 40% of Comedy.", "Shows you finished average 8.1; your unstarted ones 7.2.", "Shows from the 1990s hold the most watch time (120h)." Genres / decades are `FilterLink`s to the matching Shows list ("Shows in genre X", "Shows first aired 1990–1999"). Hidden when no insight meets its minimum
+- On Statistics the insights are computed from the scoped subset and their links keep the scope (like chart drill-down)
+- `src/utils/insights.ts` (pure, numbers only): `INSIGHT_MIN` (`genreShows` 5, `ratedPerGroup` 5, `totalWatchMinutes` 60, `completionGapPoints` 15), `genreShareOfWatchTime`, `completionGap`, `ratingByProgress`, `topDecadeByWatchTime`, `buildInsights` → typed `Insight` union in fixed order
+
+### Fixed
+
+- **Link color** — every link (`<a>`, `type="link"` buttons; Shows table names, Reset filters) used antd's fixed blue, ≈ 3.5:1 on dark card surfaces. `antdThemeConfig` now sets `colorLink` = the theme's rendered primary, lightness-shifted (`withContrast`, `utils/color.ts`) until what antd renders is ≥ 4.5:1 on `contentBg` and on the container surface
+- **FilterBar at 1280px** (sidebar open) — the one-row layout truncated the sort select and the genre-match switch; the main row and the More filters panel go one row only from `xxl` (12 / 12 + 8 / 8 / 8 below)
+
+### Added (tests)
+
+- `insights.test.ts` (12, each threshold below / at its limit); e2e `dashboard` insights (3, incl. scoped Statistics and a tiny CSV)
+- Theme contract: link text ≥ 4.5:1 on `contentBg` and the rendered container surface (every theme + Custom samples); `color.test.ts` `withContrast` (4)
+
+## [0.4.45] — 2026-11-28
+
+"What should I watch?" picker (OpenSpec `add-watch-picker`).
+
+### Added
+
+- **Dashboard "What should I watch?"** (`#open-watch-picker`) → `WatchPicker` dialog (`src/pages/dashboard/`, antd `Modal`, body destroyed on close so each open starts fresh): one suggestion (`#picker-suggestion` — poster, name, tier-colored rating or "Not rated", episodes or "Not started", time left, genres), `#picker-open` Open show (closes + navigates), `#picker-again` Pick again (disabled with < 2 candidates), mode `Segmented` `#picker-mode` (Either / Continue / Start new), mood genre toggle buttons (`aria-pressed`; genres among the mode's candidates; any-of). Every restriction change re-picks. Every show finished → "Nothing left to start or continue"; nothing matching → Clear
+- `src/utils/picker.ts` (pure): `pickerPool` / `pickerCandidates` (completed never), `pickerGenres`, `pickerWeight` (`1 + max(0, rating − 5)²`, unknown = `pickerMean` = library average, fallback 7), `pickWeighted(candidates, mean, random, exclude)` (one draw over cumulative weights; `exclude` skipped while there's an alternative; empty → `null`)
+- **Shortcut suspension counter** `useShortcutsSuspended` / `useSuspendShortcuts(active)` / `suspendShortcuts()` (`src/hooks/useShortcutsSuspended.ts`): every shortcut hook (global keys, Show Detail `[` / `]`) is enabled only while no dialog holds a suspension; the cheat sheet (via `GlobalShortcuts`) and the picker take one while open
+
+### Added (tests)
+
+- `picker.test.ts` (10), `useShortcutsSuspended.test.ts` (2); e2e `dashboard` picker (5, incl. an all-completed CSV)
+
+## [0.4.44] — 2026-11-28
+
+Shows table view + sort direction (OpenSpec `add-shows-table-view`).
+
+### Added
+
+- **Grid / Table toggle** on Shows (`#shows-view`, saved as `showsView` — not in the URL; invalid saved value → grid). **`ShowTable`** (memo, antd `Table`, `div#shows-table`): poster (`PosterThumb`), name `Link` → Show Detail (Show Detail prefetch on hover / focus), year, tier-colored rating badge, progress "watched / total · %", watch time, status `Tag`, genres (3 + "+n"); unknowns `–`. Same `paged` rows as the grid; `pagination={false}` (the page's `Pagination` stays shared); `scroll={{ x: 'max-content' }}` — wide content scrolls inside the table, never the page
+- **Sort direction** for every sort: `#shows-sort-dir` button next to the menu (`aria-label` "Sort direction: ascending / descending"), `Filters.sortDir` (`null` = the key's default — desc; asc for Name), `?dir=` only when not the default, saved with the filters (older saved filters → default). Table headers are controlled by the same sort (first click = the key's default direction, again = reversed, never "unsorted"); a header click pushes and goes to page 1
+- **New sort keys**: Progress (% watched; total 0 → unknown) and Episodes watched. `SORT_VALUE` (`showFilters.ts`) is the accessor table — a key without one fails to compile; `defaultSortDir` / `effectiveSortDir` / `normalizeSortDir`
+- Unknown values are listed last in both directions; ties keep CSV order; Recently watched ascending = first watched first
+
+### Changed
+
+- Sort labels are direction-free ("Rating", "Year", "Name" …); `clearFilters(sortBy, sortDir?)` keeps the direction
+
+### Added (tests)
+
+- `showFilters.test.ts` sort direction (10); e2e `shows` table view (7), new ids; `semantic-colors` table rating badges (Default Light / Dark)
+
+## [0.4.43] — 2026-11-28
+
+Scoped statistics (OpenSpec `add-scoped-statistics`).
+
+### Added
+
+- **Statistics scope** — `StatsScopeBar` above the tiles: genres (+ All genres / Any genre), status, progress, first-air-year range (options from the whole library; ids `stats-scope-genre`, `-genre-mode`, `-status`, `-progress`, `-years`; below `md` one `#stats-scope-toggle` "Scope" button with an active-count badge opens them in a `Popover`). Tiles and all 14 charts describe only the shows in scope; "Statistics for N of M shows" + Clear scope; no show in scope → `Empty` "No shows in this scope" + Clear scope instead of charts
+- The scope is in the `/stats` URL only (same params as Shows: `genre`, `genreMode`, `status`, `progress`, `years`), never saved — Statistics from the nav is the whole library. A change pushes (without scrolling); invalid values, values not in the library and other Shows params (`q`, `sort`, `page`, …) are removed with one `replace`
+- Drill-down keeps the scope: `showsLink(link, scope)` — the clicked value is added; a field both set takes the clicked value (one genre also resets the match mode), year ranges intersect
+- `filterShows(data, filters, index?)` (`showFilters.ts`) — the filter steps alone, input order kept (`filterAndSortShows` = it + sort); `Scope`, `DEFAULT_SCOPE`, `pickScope`, `scopeFilters`, `scopeFromParams`, `scopeToParams`, `isScopeActive`
+- `RangeFilter` moved out of `FilterBar` into `src/components/RangeFilter.tsx` (Shows + Statistics)
+
+### Added (tests)
+
+- `showFilters.test.ts` `filterShows` / scope codec (4), `showsLink.test.ts` scope merge (4); e2e `statistics` scope (8, incl. 375px popover)
+
+## [0.4.42] — 2026-11-28
+
+Statistics chart group in the URL + chart drill-down (OpenSpec `add-stats-url-and-drill-down`).
+
+### Added
+
+- **`/stats?tab=`** — the chart group (`watchtime` / `ratings` / `people`; Overview omitted) is in the URL: reload, Back and shared links keep it. `ChartsSection` takes `activeTab` / `onTabChange` (controlled `Tabs`); `CHART_TABS` / `isChartTab` live in `utils/statsNav.ts`. A switch pushes a history entry without scrolling the page (`KEEP_SCROLL_STATE` navigation state, honored by `useScrollRestoration`); an unknown value shows Overview and is removed with `replace`
+- **Chart drill-down** — clicking an element opens the shows behind it: Top Genres / Completion by Genre → genre, Status → status, Language → language, Shows by First Air Year / Watch Time by Release Year → that year, Watch Time by Decade → its years, Rating Distribution → that band, Top Networks → network, Top Actors / Creators → search; Top 10 by Watch Time and Rating vs Popularity → Show Detail. `ChartsSection` reports a `DrillTarget` through `onDrill`; `StatisticsPage` navigates (`drillTo` → `showsLink()` / `/shows/<id>`). Bar / area charts click on the whole category band (chart-level `onClick` → `activeTooltipIndex`); pointer cursor and a "Click to view shows" / "Click to open the show" tooltip line on drillable charts only (Age Rating, Seasons Watched Depth stay inert)
+- `showsLink` options `years`, `rating`, `language`
+
+### Changed
+
+- Chart rows keep full names; labels are truncated in the axis `tickFormatter` instead (links use the full name)
+- `ratingBuckets` groups by the displayed one-decimal rating (8.96 → the 9–10 band) and rows carry `min` / `max`; `languageDistribution` groups by ISO code and rows carry `code`; `watchTimeByDecade` rows carry `from` / `to` (sorted numerically); `networkDistribution` counts a show once per network — every drillable count equals its list
+
+### Added (tests)
+
+- `derive.test.ts` rating rounding + band count = filtered list, decade years, network dedupe, language code; `showsLink.test.ts` years / rating / language; `App.test.tsx` `/stats?tab=ratings`; e2e `statistics` (8)
+
+## [0.4.41] — 2026-11-28
+
+More Shows filters (OpenSpec `add-more-shows-filters`).
+
+### Added
+
+- **"More filters" panel** on Shows (`#shows-more-filters`, `aria-expanded` / `aria-controls`, badge = active extra filters; opens on mount when one is active): **rating range** 0–10 (step 0.1, compares the displayed one-decimal rating — 8.96 counts as 9.0), **first-air-year range** (library min–max), **language** (display names) and **network** (most shows first, searchable) multi-selects, **genre match** All (default, AND) / Any (OR). Sliders show their value live and commit on release (one history entry per drag); handles are labeled
+- A narrowed range excludes shows whose value is unknown; the full span is inactive (`null`, never stored). Every active extra filter gets a chip; Reset clears them; saved with the other filters (older saved filters load them inactive)
+- **URL**: `rating=8-10`, `years=1990-1999`, repeated `lang` / `network`, `genreMode=any` (defaults omitted). Reversed / out-of-range / malformed ranges and unknown modes fall back; unknown languages / networks are dropped and a year range is clamped to the library span (`null` at the full span) — URL corrected with `replace`
+- `languageName(code)`, `yearBounds(data)`, `uniqueNetworks(data)` exported from `derive.ts`; `extraFilterCount(f)` in `showFilters.ts`
+
+### Changed
+
+- Show Detail network tags link to the **network filter** (`showsLink({ network })`, aria-label "Shows on network X") instead of a text search — exact match, no keyword / name hits
+- The Shows result-count row is always shown (it carries the "More filters" toggle)
+
+### Fixed
+
+- `derive.test.ts`: a stray `'` in a 0.4.40 test name broke the file's parse
+
+### Added (tests)
+
+- `showFilters.test.ts` more filters (13), `derive.test.ts` `languageName` / `yearBounds` / `uniqueNetworks` (3), `showsLink.test.ts` network cases; e2e `shows` more filters (10) + new ids in the form-field test
+
+## [0.4.40] — 2026-11-28
+
+Library context on Show Detail (OpenSpec `add-library-context`).
+
+### Added
+
+- **Library ranks**: `libraryRank(data, series, pick)` (`derive.ts`) → `{ rank, of, topPercent }` (competition ranking — ties share, unknown values not counted, own unknown → `null`). Show Details card: "Rating rank" and "Watch-time rank" as "#N of M" (hidden when unknown); Popularity shows its rank, the raw value as hover text
+- **Top-10% highlight** under the title — "Top 10% rated in your library" (or "most watched"; rating wins) when `isTopTenth` (≥ 10 known values, rank ≤ ceil(10%))
+- **Open on TMDB** button next to Back: `https://www.themoviedb.org/tv/${tvId}` in a new tab (`rel="noopener noreferrer"`); built only from the fixed origin + the integer id — the second documented exception to the CSV-text-in-URLs rule
+
+### Added (tests)
+
+- `derive.test.ts` `libraryRank` (5) + `isTopTenth` (1); e2e `show-detail` Library context (3, incl. a 10-row CSV for the highlight)
+
+## [0.4.39] — 2026-11-28
+
+Watch-order navigation on Show Detail (OpenSpec `add-watch-order-nav`).
+
+### Added
+
+- **Watched before / after** on Show Detail (`WatchOrderNav`, `src/pages/showDetail/`): links naming the neighbouring shows in CSV (= watch) order, Show Detail prefetch on hover / focus, and a "#n of N in watch order" badge; no "before" on the first show, no "after" on the last. `watchOrderNeighbors(data, tvId)` (`derive.ts`) → `{ position, total, before, after }` or `null`. Links are `/shows/${tvId}` — a parsed positive integer, no CSV text in a URL
+- **`[` / `]`** on Show Detail step to the show watched before / after (nothing at either end; same suppression as every shortcut). `PAGE_SHORTCUTS` (`constants/shortcuts.ts`) is the page-scoped list — the page maps it as `Record<ShowDetailShortcutKey, …>`; the `?` cheat sheet lists it in a "Show Detail page" group after the global keys and notes that AltGr-typed keys don't work
+- `useShortcutsHelpOpen` (`src/hooks/`): module store for "cheat sheet open", set only by `GlobalShortcuts`, so page keys are off while it's open without a context re-rendering the shell
+
+### Added (tests)
+
+- `derive.test.ts` `watchOrderNeighbors` (5), `useShortcutsHelpOpen.test.ts` (2); e2e `show-detail` Watch order (2), `shortcuts` `[` / `]` (5)
+
+## [0.4.38] — 2026-11-27
+
+"More like this" on Show Detail (OpenSpec `add-similar-shows`).
+
+### Added
+
+- **More like this** at the bottom of Show Detail: up to 6 other shows ranked by `similarShows(target, data, n)` (`derive.ts`) — Jaccard overlap of genres and of keywords, +0.5 for a shared creator, +0.25 for a shared network (`SIMILARITY_WEIGHTS`); no overlap → never suggested, section hidden when empty; ties by rating (unknown last), then most recently watched. Poster thumbnail (standard placeholder), name, rating; opens that show like other show cards (click / Enter / Space, Show Detail prefetch on hover / focus)
+
+### Added (tests)
+
+- `derive.test.ts` `similarShows` (7); `show-detail.spec.ts` More like this (3, own CSV) — `row()` takes `creators` / `networks`; the poster-fallback checks now look at the hero image only — 630 unit, 127 e2e
+- Browser check (Playwright, real CSV, 1440 / 820 / 390px): 6 / 3 / 2 across, no clipped names, Enter on a suggestion → its page at the top with its own suggestions, all posters load, no console errors; 160 / 161 shows get suggestions
+
+### Docs
+
+- OpenSpec: `add-similar-shows` archived; new main spec `openspec/specs/similar-shows/spec.md`
+
 ## [0.4.37] — 2026-11-27
 
 Page structure refactor (OpenSpec `refactor-page-structure`). No behavior change.

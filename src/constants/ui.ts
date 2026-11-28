@@ -1,5 +1,5 @@
 import type { Grid } from 'antd'
-import type { Progress, SortKey } from '../types/filters'
+import type { GenreMode, Progress, SortKey } from '../types/filters'
 import { KNOWN_STATUSES, type KnownStatus } from '../types/series'
 import { lookup } from '../utils/lookup'
 import type { Theme, Tier } from '../themes'
@@ -41,12 +41,15 @@ export function genreTagColor(genre: string): string {
 // Record<SortKey, …> so a new SortKey without a label fails to compile. Single source for
 // FilterBar's options and ShowsPage's saved-value validation (insertion order = menu order).
 const SORT_LABELS: Record<SortKey, string> = {
-  recentFirst: 'Recently Watched',
-  voteAverage: 'Rating ↓',
-  popularity: 'Popularity ↓',
-  firstAirYear: 'Year ↓',
-  totalRuntimeWatched: 'Watch time ↓',
-  name: 'Name A–Z',
+  // Direction-free: the direction toggle next to the menu (and table headers) set it
+  recentFirst: 'Recently watched',
+  voteAverage: 'Rating',
+  popularity: 'Popularity',
+  firstAirYear: 'Year',
+  totalRuntimeWatched: 'Watch time',
+  progress: 'Progress',
+  episodesWatched: 'Episodes watched',
+  name: 'Name',
 }
 export const SORT_OPTIONS = (Object.keys(SORT_LABELS) as SortKey[]).map(value => ({ label: SORT_LABELS[value], value }))
 
@@ -58,6 +61,12 @@ export const PROGRESS_LABELS: Record<Exclude<Progress, 'all'>, string> = {
   completed: 'Completed',
 }
 export const PROGRESS_OPTIONS = (Object.keys(PROGRESS_LABELS) as Exclude<Progress, 'all'>[]).map(value => ({ label: PROGRESS_LABELS[value], value }))
+
+// Genre match mode Segmented (Shows "More filters" + Statistics scope)
+export const GENRE_MODE_OPTIONS: { label: string; value: GenreMode }[] = [
+  { label: 'All genres', value: 'all' },
+  { label: 'Any genre', value: 'any' },
+]
 
 export const SPACING = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 } as const
 export const SECTION_GAP = 24

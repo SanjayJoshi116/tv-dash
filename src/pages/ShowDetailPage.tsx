@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useParams, useNavigate } from 'react-router-dom'
 import { Button, Card, Col, Descriptions, Empty, Grid, Progress, Row, Space, Tag, Typography } from 'antd'
 import {
@@ -6,19 +6,23 @@ import {
   CalendarOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
+  ExportOutlined,
   PlayCircleOutlined,
   StarFilled,
   TrophyOutlined,
   VideoCameraOutlined,
 } from '@ant-design/icons'
 import { useTvDataContext } from '../context/useTvDataContext'
-import { completionRate, episodesLeft, findShow, formatRating, formatRuntime, minutesLeft, nextSeason } from '../utils/derive'
+import { completionRate, episodesLeft, findShow, formatRating, formatRuntime, isTopTenth, libraryRank, minutesLeft, nextSeason, showName, similarShows, watchOrderNeighbors, type LibraryRank } from '../utils/derive'
 import { useTheme } from '../ThemeContext'
 import { SECTION_GAP, SPACING, cardStyle as baseCardStyle, completionColor, genreTagColor, ratingTierColors, statusTagColor } from '../constants/ui'
 import { StatCard } from '../components/StatCard'
 import { DataGate } from '../components/DataGate'
 import { FilterLink } from '../components/FilterLink'
 import { showsLink } from '../utils/showsLink'
+import { showLinkProps } from '../utils/showLink'
+import { PosterThumb } from '../components/PosterThumb'
+import { WatchOrderNav } from './showDetail/WatchOrderNav'
 
 const { Title, Text } = Typography
 
@@ -33,6 +37,8 @@ function SearchTagLink({ value, fontSize }: { value: string; fontSize?: number }
 }
 
 // 'YYYY-MM-DD' parses as UTC midnight — format in UTC too, or it shows a day early west of UTC
+const formatRank = (r: LibraryRank) => `#${r.rank} of ${r.of}`
+
 const formatDate = (iso: string) => {
   const d = iso ? new Date(iso) : null
   return d && !isNaN(d.getTime())
@@ -55,6 +61,15 @@ export function ShowDetailPage() {
   const overviewRef = useRef<HTMLParagraphElement>(null)
 
   const series = findShow(data, id)
+  const similar = useMemo(() => (series ? similarShows(series, data) : []), [series, data])
+  const tvId = series?.tvId
+  const neighbors = useMemo(() => (tvId != null ? watchOrderNeighbors(data, tvId) : null), [data, tvId])
+  // Whole-library ranks (never a filtered subset) — unknown own value → null → row hidden
+  const ranks = useMemo(() => series && {
+    rating: libraryRank(data, series, s => s.voteAverage),
+    watchTime: libraryRank(data, series, s => s.totalRuntimeWatched),
+    popularity: libraryRank(data, series, s => s.popularity),
+  }, [data, series])
 
   // Reset per-show UI state when navigating to a different show (the page
   // isn't remounted on /shows/1 → /shows/2). See AppLayout.tsx's identical
@@ -107,16 +122,33 @@ export function ShowDetailPage() {
     const allSeasons = Array.from({ length: series.seasons ?? 0 }, (_, i) => i + 1)
     const cardStyle = baseCardStyle(theme.isDark)
     const showPoster = series.posterUrl && failedPosterUrl !== series.posterUrl
+    const highlight = isTopTenth(ranks?.rating ?? null)
+      ? 'Top 10% rated in your library'
+      : isTopTenth(ranks?.watchTime ?? null) ? 'Top 10% most watched in your library' : null
 
     return (
       <div>
-        <Button
-          icon={<ArrowLeftOutlined />}
-          onClick={() => location.key === 'default' ? navigate('/shows') : navigate(-1)}
-          style={{ marginBottom: SECTION_GAP / 2 }}
-        >
-          Back
-        </Button>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: SPACING.sm, flexWrap: 'wrap', marginBottom: SECTION_GAP / 2 }}>
+          <Button
+            icon={<ArrowLeftOutlined />}
+            onClick={() => location.key === 'default' ? navigate('/shows') : navigate(-1)}
+          >
+            Back
+          </Button>
+          {/* The one external link built from data: fixed TMDB origin + `tvId`, a parsed positive
+              integer (parseSeriesCsv rejects anything else) — never a CSV string field */}
+          <Button
+            id="open-on-tmdb"
+            href={`https://www.themoviedb.org/tv/${series.tvId}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            icon={<ExportOutlined />}
+          >
+            Open on TMDB
+          </Button>
+        </div>
+
+        {neighbors && <WatchOrderNav neighbors={neighbors} />}
 
         {/* Hero: poster left, all info + stat cards right */}
         <div style={{
@@ -129,7 +161,7 @@ export function ShowDetailPage() {
           {showPoster ? (
             <img
               src={series.posterUrl}
-              alt={series.name}
+              alt={showName(series)}
               onError={() => setFailedPosterUrl(series.posterUrl)}
               style={{
                 width: screens.xl ? 260 : screens.md ? 200 : '100%',
@@ -165,7 +197,7 @@ export function ShowDetailPage() {
           <div style={{ flex: 1, minWidth: 0 }}>
             {/* Title + Status */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
-              <Title level={3} style={{ margin: 0, lineHeight: 1.2 }}>{series.name}</Title>
+              <Title level={3} style={{ margin: 0, lineHeight: 1.2 }}>{showName(series)}</Title>
               {series.status && (
                 <FilterLink to={showsLink({ status: series.status })} ariaLabel={`Shows with status ${series.status}`}>
                   <Tag color={statusTagColor(series.status)} style={{ fontSize: 12 }}>
@@ -174,6 +206,13 @@ export function ShowDetailPage() {
                 </FilterLink>
               )}
             </div>
+
+            {/* Top-10% highlight — one line, rating preferred over watch time */}
+            {highlight && (
+              <Text id="library-highlight" style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8, fontSize: 13 }}>
+                <TrophyOutlined style={{ color: theme.star }} />{highlight}
+              </Text>
+            )}
 
             {/* Meta row */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
@@ -271,7 +310,13 @@ export function ShowDetailPage() {
                 <Descriptions.Item label="Ep. Runtime">
                   {series.episodeRuntime != null ? `${series.episodeRuntime} min` : '–'}
                 </Descriptions.Item>
-                <Descriptions.Item label="Popularity">{series.popularity.toFixed(1)}</Descriptions.Item>
+                {ranks?.rating && <Descriptions.Item label="Rating rank">{formatRank(ranks.rating)}</Descriptions.Item>}
+                {ranks?.watchTime && <Descriptions.Item label="Watch-time rank">{formatRank(ranks.watchTime)}</Descriptions.Item>}
+                <Descriptions.Item label="Popularity">
+                  {ranks?.popularity
+                    ? <span title={series.popularity.toFixed(1)}>{formatRank(ranks.popularity)}</span>
+                    : series.popularity.toFixed(1)}
+                </Descriptions.Item>
                 {series.voteCount > 0 && (
                   <Descriptions.Item label="Vote Count">
                     {series.voteCount.toLocaleString()}
@@ -281,11 +326,17 @@ export function ShowDetailPage() {
                 <Descriptions.Item label="Last Air Date">{formatDate(series.lastEpisodeAirDate)}</Descriptions.Item>
                 {series.networks.length > 0 && (
                   <Descriptions.Item label="Networks">
-                    <Space wrap size={4}>{series.networks.map(n => <SearchTagLink key={n} value={n} />)}</Space>
+                    <Space wrap size={4}>
+                      {series.networks.map(n => (
+                        <FilterLink key={n} to={showsLink({ network: n })} ariaLabel={`Shows on network ${n}`}>
+                          <Tag>{n}</Tag>
+                        </FilterLink>
+                      ))}
+                    </Space>
                   </Descriptions.Item>
                 )}
                 {series.creators.length > 0 && (
-                  <Descriptions.Item label="Creators" span={2}>
+                  <Descriptions.Item label="Creators" span="filled">
                     {/* One link per creator, same comma-separated look as before */}
                     {series.creators.map((c, i) => (
                       <Fragment key={c}>
@@ -372,6 +423,31 @@ export function ShowDetailPage() {
             </Col>
           )}
         </Row>
+
+        {/* More like this — hidden when no other show overlaps */}
+        {similar.length > 0 && (
+          <Card title="More like this" size="small" style={{ ...cardStyle, marginTop: SECTION_GAP }} id="more-like-this">
+            <Row gutter={[10, 10]}>
+              {similar.map(s => (
+                <Col key={s.tvId} xs={12} md={8} xl={4}>
+                  <div
+                    style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', minWidth: 0 }}
+                    {...showLinkProps(s.tvId, navigate)}
+                    aria-label={showName(s)}
+                  >
+                    <PosterThumb series={s} width={48} height={72} iconSize={16} bg={theme.posterFallbackBg} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <Text strong ellipsis={{ tooltip: showName(s) }} style={{ display: 'block', fontSize: 13 }}>{showName(s)}</Text>
+                      <Text type="secondary" style={{ fontSize: 12 }}>
+                        <StarFilled style={{ color: theme.star, fontSize: 11 }} /> {formatRating(s.voteAverage)}
+                      </Text>
+                    </div>
+                  </div>
+                </Col>
+              ))}
+            </Row>
+          </Card>
+        )}
       </div>
     )
   }

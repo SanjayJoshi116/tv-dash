@@ -12,3 +12,17 @@ export const SHORTCUTS = [
 ] as const
 
 export type ShortcutKey = (typeof SHORTCUTS)[number]['keys']
+
+// Keys that work on one page only — listed in the cheat sheet under that page's title. The page
+// maps its group's items as Record<…Key, handler> (same compile-time pairing as SHORTCUTS).
+export const PAGE_SHORTCUTS = {
+  showDetail: {
+    title: 'Show Detail',
+    items: [
+      { keys: '[', label: 'Show watched before' },
+      { keys: ']', label: 'Show watched after' },
+    ],
+  },
+} as const
+
+export type ShowDetailShortcutKey = (typeof PAGE_SHORTCUTS)['showDetail']['items'][number]['keys']

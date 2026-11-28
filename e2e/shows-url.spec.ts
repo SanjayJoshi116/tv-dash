@@ -21,7 +21,7 @@ test('filters and sort appear in the URL, defaults omitted', async ({ page }) =>
   await expect(page).toHaveURL(/\/shows\?genre=Drama$/)
   await expect(content(page)).toContainText('20 of 60 shows')
 
-  await pickOption(page, 'shows-sort', 'Name A–Z')
+  await pickOption(page, 'shows-sort', 'Name')
   await expect(page).toHaveURL(/\/shows\?genre=Drama&sort=name$/)
 })
 

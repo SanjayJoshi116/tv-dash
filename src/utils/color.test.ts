@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { contrastRatio, hexToHsl, hslToHex, parseHex, readableTextOn, rgbToHex, rgbToHsl, relativeLuminance } from './color'
+import { contrastRatio, hexToHsl, hslToHex, parseHex, readableTextOn, rgbToHex, rgbToHsl, relativeLuminance, withContrast } from './color'
 import { contrast } from './contrast.fixture'
 
 describe('parseHex / rgbToHex', () => {
@@ -60,6 +60,27 @@ describe('WCAG contrast', () => {
   it('the test fixture agrees for hex and rgb() strings', () => {
     expect(contrast('#777777', '#ffffff')).toBeCloseTo(contrastRatio('#777777', '#ffffff'), 10)
     expect(contrast('rgb(119, 119, 119)', 'rgba(255, 255, 255, 1)')).toBeCloseTo(4.48, 2)
+  })
+})
+
+describe('withContrast', () => {
+  it('returns the color unchanged when it already passes', () => {
+    expect(withContrast('#000000', ['#ffffff'], 4.5)).toBe('#000000')
+  })
+  it('lightens on dark backgrounds until every one passes', () => {
+    const out = withContrast('#1668dc', ['#000000', '#141414'], 4.5)
+    expect(contrastRatio(out, '#000000')).toBeGreaterThanOrEqual(4.5)
+    expect(contrastRatio(out, '#141414')).toBeGreaterThanOrEqual(4.5)
+    expect(hexToHsl(out)![2]).toBeGreaterThan(hexToHsl('#1668dc')![2])
+  })
+  it('darkens on light backgrounds', () => {
+    const out = withContrast('#ffff00', ['#ffffff'], 4.5)
+    expect(contrastRatio(out, '#ffffff')).toBeGreaterThanOrEqual(4.5)
+    expect(hexToHsl(out)![0]).toBeCloseTo(60, 0)
+  })
+  it('passes invalid input through', () => {
+    expect(withContrast('red', ['#000000'], 4.5)).toBe('red')
+    expect(withContrast('#ff0000', ['nope'], 4.5)).toBe('#ff0000')
   })
 })
 

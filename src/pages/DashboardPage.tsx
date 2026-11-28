@@ -29,6 +29,9 @@ import { RecentlyWatched } from './dashboard/RecentlyWatched'
 import { SidebarTabs } from './dashboard/SidebarTabs'
 import { NotStartedList } from './dashboard/NotStartedList'
 import { ExploreCards } from './dashboard/ExploreCards'
+import { WatchPickerLauncher } from './dashboard/WatchPicker'
+import { InsightsCard } from '../components/InsightsCard'
+import { buildInsights } from '../utils/insights'
 
 const { Text } = Typography
 
@@ -77,6 +80,7 @@ function DashboardContent({ data, refetch }: { data: TvSeries[]; refetch: () => 
     [data]
   )
 
+  const insights = useMemo(() => buildInsights(data), [data])
   const topGenres = useMemo(() => genreDistribution(data).slice(0, 6), [data])
   const statuses = useMemo(() => statusDistribution(data), [data])
 
@@ -118,6 +122,10 @@ function DashboardContent({ data, refetch }: { data: TvSeries[]; refetch: () => 
         ))}
       </Row>
 
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -8, marginBottom: SECTION_GAP }}>
+        <WatchPickerLauncher data={data} theme={theme} navigate={navigate} />
+      </div>
+
       {/* Main 2-column layout */}
       <Row gutter={[16, 16]}>
         {/* LEFT: Highlights + Continue Watching + Recently Watched */}
@@ -131,6 +139,7 @@ function DashboardContent({ data, refetch }: { data: TvSeries[]; refetch: () => 
 
         {/* RIGHT: Sidebar */}
         <Col xs={24} lg={8}>
+          <InsightsCard insights={insights} theme={theme} />
           <SidebarTabs topGenres={topGenres} statuses={statuses} ratingDist={ratingDist} theme={theme} />
           <NotStartedList shows={notStarted} theme={theme} navigate={navigate} />
         </Col>

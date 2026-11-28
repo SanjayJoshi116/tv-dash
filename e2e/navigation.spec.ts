@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { test, expect, allowProvokedErrors, content, crashModule, header, holdRoute, scrollContent, sidebarItem, spaNavigate } from './fixtures'
+import { test, expect, allowProvokedErrors, content, crashModule, header, holdRoute, isMarkedNode, markNode, scrollContent, sidebarItem, spaNavigate } from './fixtures'
 
 // Data router navigation feedback: the current page stays while the next page's code loads
 // (NavProgress bar), page errors stay in the layout and clear on navigation, Show Detail isn't
@@ -100,12 +100,12 @@ test('/shows/1 → /shows/3: same page instance, no loading state, scrolled to t
   await page.goto('/shows/1')
   const title = page.locator('.ant-layout-content h3').first()
   await expect(title).toHaveText('Alpha')
-  await title.evaluate(el => { (el as HTMLElement & { __mark?: boolean }).__mark = true })
+  await markNode(title)
   await scrollContent(page, 300)
 
   await spaNavigate(page, '/shows/3')
   await expect(title).toHaveText('Fraction')
-  expect(await title.evaluate(el => (el as HTMLElement & { __mark?: boolean }).__mark)).toBe(true)
+  expect(await isMarkedNode(title)).toBe(true)
   await expect(page.locator('.ant-layout-content .ant-spin')).toHaveCount(0)
   await expect.poll(() => content(page).evaluate(el => el.scrollTop)).toBe(0)
 })

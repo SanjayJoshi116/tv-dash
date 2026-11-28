@@ -1,9 +1,23 @@
 TV Dashboard — Feature List
-Version 0.4.37
+Version 0.4.47
 
 ═══════════════════════════════════════
 DASHBOARD PAGE
 ═══════════════════════════════════════
+- Insights card (also on Statistics, following its scope): up to four
+  sentences — top genre's share of watch time, the biggest completion gap
+  between two genres (5+ shows each, 15+ points apart), average rating of
+  finished vs unstarted shows (5+ rated each), the decade with the most
+  watch time. Genres / decades link to the matching Shows list; an insight
+  without enough data is left out, and the card hides when none qualify
+- "What should I watch?" button → a dialog suggesting one show you haven't
+  finished: poster, name, rating, progress (or "Not started"), time left,
+  genres, Open show. Random but favours higher-rated shows (unrated =
+  library average); never a completed show. Either / Continue / Start new
+  and mood chips (genres among the candidates) narrow it; Pick again never
+  repeats the current show while there's another. Nothing left → a friendly
+  message; nothing matching → Clear. Shortcuts are off while it's open;
+  Escape closes it and returns focus to the button
 - Stat row (5 cards): shows watched, hours watched, avg rating, episodes
   watched, completion rate — icon badge + colored top border + shadow;
   colors from theme.chartColors[] for count stats, ratingColor()/
@@ -33,7 +47,16 @@ SHOWS PAGE
 ═══════════════════════════════════════
 - Responsive poster grid: 2–8 columns based on viewport width
 - Default sort: Recently Watched (CSV row order, newest first)
-- Sort options: Recently Watched, Rating, Popularity, Year, Watch Time, Name A–Z
+- Sort options: Recently watched, Rating, Popularity, Year, Watch time,
+  Progress (% watched), Episodes watched, Name — each ascending or
+  descending (direction button next to the menu, ?dir=asc in the URL, saved
+  with the filters); unknown values are always listed last
+- Grid / Table view toggle (saved, not in the URL). Table: small poster,
+  name (opens the show), year, rating badge, progress (watched / total · %),
+  watch time, status, genres (up to 3 + "+n"); unknowns show "–". Clicking
+  a sortable header sorts by it, again flips the direction — the sort menu
+  follows. Same filters, pages and URL as the grid; on a phone the table
+  scrolls sideways inside its area, never the page
 - Search: matches title, actor/actress, keyword, genre, creator, network
   (search text lowercased once per data load, not per keystroke)
 - Filter by genre (multi-select) and status — both option lists built from
@@ -41,6 +64,10 @@ SHOWS PAGE
   fixed order (Returning Series, Ended, Canceled, …), unknown ones last
 - Filter by watch progress: Not started / In progress / Completed (same
   rules as the Dashboard sections); older saved filters load as All
+- "More filters" panel (toggle shows how many are active; opens by itself
+  when one is): rating range 0–10 and first-air-year range sliders (a
+  narrowed range hides shows with an unknown value), language (by name) and
+  network multi-selects, genre match All genres / Any genre
 - Empty result → "Clear filters" button (keeps the sort order)
 - Filter bar in a themed Card (shadow + radius); result-count row
   ("X of Y shows") with closable filter chips and a Reset filters link
@@ -49,7 +76,7 @@ SHOWS PAGE
 - Pagination with configurable page size (12/24/48/96); bar stays visible
   whenever results exceed 12, so the size picker is always reachable
 - Filters, sort, page and page size live in the URL (?q=, ?genre=, ?status=,
-  ?progress=, ?sort=, ?page=, ?size= — defaults left out): a filtered view can be shared
+  ?progress=, ?rating=, ?years=, ?lang=, ?network=, ?genreMode=, ?sort=, ?dir=, ?page=, ?size= — defaults left out): a filtered view can be shared
   or bookmarked; a link's filters win over saved ones, an empty /shows is
   filled from the saved filters when you arrive (once — clicking Shows in the
   nav later gives the unfiltered list)
@@ -83,10 +110,22 @@ SHOW DETAIL PAGE
   unknown or nothing is left
 - Cast: top 15 actors with overflow count
 - Keywords: up to 20 tags
-- Everything is a link: genre and status tags open Shows filtered to them;
-  network, creator (one link each), actor and keyword open Shows searched
+- Everything is a link: genre, status and network tags open Shows filtered
+  to them; creator (one link each), actor and keyword open Shows searched
   for that name. Real links — keyboard, Ctrl / middle-click for a new tab;
   hovering one preloads the Shows page
+- Library context: rating, watch-time and popularity rank in the whole
+  library ("#5 of 152", ties share a rank, unknown → no rank; raw
+  popularity on hover) and a "Top 10% rated / most watched in your
+  library" line under the title (libraries with ≥ 10 known values)
+- Open on TMDB: button opening the show's themoviedb.org page in a new tab
+- Watch order: "Watched before" / "Watched after" links naming the
+  neighbouring shows in watch history (CSV order) and a "#42 of 159 in
+  watch order" badge; none before the first show / after the last
+- More like this: up to 6 other shows from the library ranked by shared
+  genres and keywords (bonus for a shared creator / network), ties by
+  rating then most recently watched; poster, name and rating, opening
+  that show (click / Enter / Space); hidden when nothing overlaps
 - Poster fallback: styled VideoCameraOutlined placeholder; also triggers
   on a broken/404 poster URL via <img onError>, not just an empty one
 - "Show not found" now an Empty-based state (was a bare button)
@@ -106,6 +145,24 @@ Stats Bar (10 cards):
   matches the Dashboard figure
 
 14 Charts, grouped into 4 tabs (was one flat always-visible list):
+- Scope row: genres (All / Any), status, progress and first-air-year range
+  narrow every tile and chart to a subset ("Statistics for 26 of 159
+  shows" + Clear scope). In the URL only (/stats?genre=Crime — shareable,
+  Back undoes a change), never saved: Statistics from the nav is the whole
+  library. Drilling down keeps the scope (Crime + 1990s → Crime shows from
+  the 1990s). No show in scope → a message + Clear scope instead of charts.
+  Below tablet width the controls sit behind a "Scope" button
+- The selected tab is in the URL (/stats?tab=ratings): reload, Back and
+  shared links keep it; switching tabs doesn't scroll the page
+- Click a chart element to open the shows behind it: genre / status /
+  language / network / year / decade / rating-band → filtered Shows list,
+  Top 10 by Watch Time bar and Rating vs Popularity dot → that show.
+  Pointer cursor + "Click to view shows" in the tooltip; Age Rating,
+  Seasons Watched Depth and Top Actors & Creators aren't clickable (a
+  search would also match other fields, so the list wouldn't match the
+  bar). Long labels are shortened on the axis, links use the full name.
+  Every clickable count equals its list: rating bands count by the
+  displayed rating, and a genre clicked while scoped to genres joins them
 
 Overview tab:
 1. Top Genres — pie chart
@@ -249,7 +306,10 @@ KEYBOARD SHORTCUTS
   Default Light → Dracula → High Contrast → OLED Black → Nord →
   Solarized Light → Custom), saved like a selector change
 - ?: cheat-sheet dialog listing every shortcut; Escape closes it and
-  returns focus; other shortcuts are off while it's open
+  returns focus; other shortcuts are off while it's open; page-only keys
+  are listed in their own group (Show Detail page)
+- [ / ] on Show Detail: show watched before / after (nothing at either
+  end; AltGr layouts use the on-page links)
 - Never fire while typing in a field / select, or with Ctrl, ⌘ or Alt
   held (browser shortcuts keep working)
 

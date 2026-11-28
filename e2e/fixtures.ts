@@ -32,6 +32,8 @@ export interface Row {
   // Comma-separated, written as one quoted CSV field
   genres?: string
   keywords?: string
+  creators?: string
+  networks?: string
 }
 
 // One CSV data row (TEST_CSV, or a spec's own `csv` option) — only the fields a test is about
@@ -39,11 +41,11 @@ export function row(r: Row): string {
   const d = {
     lang: 'en', seasons: '3', runtime: '45', year: '2015', rating: '7.5', poster: GOOD_POSTER, age: 'TV-14',
     seasonsWatched: '1', episodesWatched: '10', totalEpisodes: '30', runtimeWatched: '450', firstAirDate: '2015-03-01',
-    genres: 'Drama', keywords: 'kw', status: 'Ended',
+    genres: 'Drama', keywords: 'kw', status: 'Ended', creators: 'Someone', networks: 'Net',
     ...r,
   }
   return [
-    d.id, d.name, d.lang, d.seasons, d.runtime, d.year, `"${d.genres}"`, 'Someone', 'Net', d.status, d.totalEpisodes,
+    d.id, d.name, d.lang, d.seasons, d.runtime, d.year, `"${d.genres}"`, `"${d.creators}"`, `"${d.networks}"`, d.status, d.totalEpisodes,
     '2016-01-01', '12.5', '100', d.rating, '"A, B"', `"${d.keywords}"`, d.firstAirDate, 'An overview', '', `"${d.poster}"`, d.age,
     `"${d.seasonsWatched}"`, d.episodesWatched, d.runtimeWatched,
   ].join(',')
@@ -243,6 +245,14 @@ export async function markNoReload(page: Page): Promise<void> {
 }
 export const stillNoReload = (page: Page): Promise<boolean | undefined> =>
   page.evaluate(() => (window as NoReloadWindow).__noReload)
+
+// Same DOM node across a navigation (same page instance, no remount): mark it, navigate, check
+type MarkedNode = HTMLElement & { __mark?: boolean }
+export async function markNode(locator: Locator): Promise<void> {
+  await locator.evaluate(el => { (el as MarkedNode).__mark = true })
+}
+export const isMarkedNode = (locator: Locator): Promise<boolean | undefined> =>
+  locator.evaluate(el => (el as MarkedNode).__mark)
 
 // Holds matching requests until the returned `release()` is called. Register it after the
 // fixture's routes: it runs first, then `fallback()` hands the request on (fixture or network).

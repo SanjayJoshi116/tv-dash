@@ -29,6 +29,18 @@ for (const themeName of ['Default Light', 'Default Dark']) {
       }
     })
 
+    test('table rating badges: text ≥ 4.5:1 vs fill', async ({ page }) => {
+      await page.goto('/shows')
+      await page.locator('#shows-view').getByText('Table').click()
+      const table = page.locator('#shows-table')
+      for (const [name, rating] of [['Alpha', '8.5'], ['Fraction', '7.0'], ['Newbie', '6.0'], ['Huge', '9.1']]) {
+        const row = table.locator('tbody tr', { has: page.getByRole('link', { name, exact: true }) })
+        const badge = ratingBadge(row, rating)
+        await expect(badge).toBeVisible()
+        expect(await badgeContrast(badge), `${name} ${rating}`).toBeGreaterThanOrEqual(4.5)
+      }
+    })
+
     test('Show Detail rating badge: text ≥ 4.5:1 vs fill', async ({ page }) => {
       await page.goto('/shows/3')
       const badge = ratingBadge(content(page), '7.0')

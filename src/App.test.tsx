@@ -93,6 +93,14 @@ describe('routes mount their page', () => {
     expect(await screen.findByRole('tab', { name: 'Overview' })).toBeTruthy()
   })
 
+  it('/stats?tab=ratings → Statistics on the Ratings group', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    renderAt('/stats?tab=ratings')
+    await header('Statistics')
+    const tab = await screen.findByRole('tab', { name: 'Ratings' })
+    expect(tab.getAttribute('aria-selected')).toBe('true')
+  })
+
   it('unknown URL → Page not found', async () => {
     renderAt('/does-not-exist')
     await header('Page not found')

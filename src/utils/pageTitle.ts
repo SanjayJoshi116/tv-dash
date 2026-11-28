@@ -1,5 +1,5 @@
 import type { TvSeries } from '../types/series'
-import { findShow } from './derive'
+import { findShow, showName } from './derive'
 
 export const APP_NAME = 'TV Dashboard'
 
@@ -27,7 +27,7 @@ export function pageTitleFor({ path, showId, data, loading, navItems }: PageTitl
     if (loading) return 'Show Detail'
     const show = findShow(data, showId)
     if (!show) return 'Show not found'
-    return show.name || 'Untitled show' // blank Name in the CSV
+    return showName(show)
   }
   return navItems.find(i => i.key === path)?.label ?? 'Page not found'
 }

@@ -16,6 +16,26 @@ Found during the 0.4.14 ideas pass and the Entry / root OpenSpec proposals (not 
 - [ ] CI — `node-version: 20` is past end-of-life (April 2026); the CLAUDE.md lock-file rule assumes it (IDEAS → Outside `src/` P1)
 - [ ] Build copies everything in `public/` into `dist/` — including the personal `tv_series.csv.bak` (and `tv_series.csv` itself), so deploying `dist/` as-is publishes them. Not in the service-worker precache, but downloadable. Exclude backups from the copy (or move them out of `public/`), and decide how the real CSV gets deployed. Found 2026-11-25 while checking the PWA build output
 - [ ] e2e `fixtures.ts` console-error guard — a host network blip (`Failed to load resource: net::ERR_NETWORK_CHANGED`, Windows adapter change) fails whichever test is running (seen 2026-11-25 in `theme` / `custom-theme`, 1–3 per full run, all passing on rerun). Ignore that one network error in the guard (it's never app-caused), or retry once in CI
+- [ ] High Contrast — unselected sidebar Menu items ("Dashboard", "Statistics") are nearly invisible (dark text on the black `Sider`); the selected item is fine. Found 2026-11-28 in the `add-shows-table-view` browser check. Add a sidebar Menu text check to the theme contract / `semantic-colors`
+- [ ] e2e theme colors — one `toHaveCSS('background-color', …)` check failed once in a full run on 2026-11-27 (126 / 127; the failing test wasn't captured); a second full run and `theme` / `custom-theme` / `theme-override` × 3 (81 / 81) all passed. Likely the same timing as above or a color read before the theme applied — capture the trace on the next occurrence
+
+## Fixed in 0.4.47 (2026-11-28)
+
+Code review of 0.4.38–0.4.46:
+
+- [x] Statistics scoped to genres (All) — a clicked genre replaced the scope's genres, so the Shows list was longer than the chart's count; it now joins them (Any mode: a listed genre narrows to itself)
+- [x] Actors / Creators bars drilled to a `?q=` search that also matched other fields (list > bar count); no longer drillable
+- [x] A list value repeated in one CSV row (genre, network, actor, creator, keyword) counted the show twice; `parseSeriesCsv` dedupes every list field
+- [x] What should I watch? — a selected genre the new mode doesn't have stayed active after a mode switch with no visible button; dropped on mode change
+- [x] Blank show names — Show Detail title / poster alt / More like this showed an empty string; Name sort put them first instead of under "Untitled show"
+- [x] FilterBar chip keys could collide with a CSV value; Statistics tab-switch scroll entries bypassed the 50-entry cap
+
+## Fixed in 0.4.46 (2026-11-28)
+
+Browser checks of `add-more-shows-filters` / `add-shows-table-view` (task 4.1):
+
+- [x] Links (Shows table names, Reset filters, every `<a>`) used antd's fixed blue — ≈ 3.5:1 on dark card surfaces (High Contrast, OLED Black, Default Dark…); now `colorLink` from the theme's primary, ≥ 4.5:1 on page and card (contract-tested)
+- [x] FilterBar at 1280px with the sidebar open — the one-row layout (`xl`) truncated the sort select ("Recently …") and the genre-match switch; one row only from `xxl`
 
 ## Fixed in 0.4.37 (2026-11-27)
 

@@ -46,6 +46,13 @@ Pressing `?` SHALL open a dialog listing every global shortcut and its action. T
 - **WHEN** the user presses `?` and then Escape
 - **THEN** the shortcut list is shown, then closed with focus restored
 
+### Requirement: Cheat sheet lists page-specific shortcuts
+The shortcut cheat sheet SHALL list shortcuts that work only on one page in a separate group named after that page, in addition to the shortcuts that work everywhere.
+
+#### Scenario: Show Detail group
+- **WHEN** the user opens the cheat sheet with `?`
+- **THEN** it lists `[` and `]` under a Show Detail group, separate from the global shortcuts
+
 ### Requirement: Shortcuts never interfere with typing or system keys
 Global shortcuts SHALL be ignored while focus is in a text input, text area, select / combobox or editable element, and whenever Ctrl, Meta or Alt is held. Existing browser and page keyboard behavior SHALL be unchanged in those cases.
 

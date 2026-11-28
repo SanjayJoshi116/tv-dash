@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState } from 'react'
+import { memo, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Card, Col, Grid, Row, Tabs, Typography } from 'antd'
 import {
   Area,
@@ -39,13 +39,26 @@ import {
 import { cardStyle as baseCardStyle, completionColor, statusHex } from '../constants/ui'
 import { useTheme } from '../ThemeContext'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
+import { isChartTab, type ChartTab, type DrillTarget } from '../utils/statsNav'
 
 const { Text } = Typography
+
+// Tooltip line on drillable charts only (non-drillable ones never get it)
+const DRILL_HINT = 'Click to view shows'
+const SHOW_HINT = 'Click to open the show'
+const hintStyle: React.CSSProperties = { display: 'block', fontSize: 11, opacity: 0.75, fontWeight: 400 }
+// labelFormatter for drillable cartesian charts: label, then the hint (a span — the label is a <p>)
+const drillLabel = (hint: string) => function DrillLabel(label: React.ReactNode) {
+  return <>{label}<span style={hintStyle}>{hint}</span></>
+}
+const listLabel = drillLabel(DRILL_HINT)
+const showLabel = drillLabel(SHOW_HINT)
+const pointer: React.CSSProperties = { cursor: 'pointer' }
 
 // Defined outside the component so recharts always gets the same component type —
 // prevents remounting (and tooltip flicker) on every ChartsSection render.
 interface ScatterPayload {
-  payload: { x: number; y: number; name: string }
+  payload: { x: number; y: number; name: string; tvId: number }
 }
 interface ScatterTooltipProps {
   payload?: ScatterPayload[]
@@ -59,6 +72,7 @@ const ScatterTooltipContent = memo(function ScatterTooltipContent({ payload, sty
       <div style={{ fontWeight: 600, marginBottom: 4 }}>{d.name}</div>
       <div>Rating: {d.x}</div>
       <div>Popularity: {Math.round(d.y)}</div>
+      <span style={hintStyle}>{SHOW_HINT}</span>
     </div>
   )
 })
@@ -75,9 +89,11 @@ interface AnimatedPieProps {
   innerRadius?: number
   outerRadius: number
   label: PieLabel
+  // Slice index → drill-down (the tooltip then carries the hint)
+  onSliceClick: (index: number) => void
 }
 type PieLabel = false | ((p: { name: string; percent: number }) => string)
-function AnimatedPie({ data, colors, height, ariaLabel, innerRadius, outerRadius, label }: AnimatedPieProps) {
+function AnimatedPie({ data, colors, height, ariaLabel, innerRadius, outerRadius, label, onSliceClick }: AnimatedPieProps) {
   const reducedMotion = usePrefersReducedMotion()
   const [animDone, setAnimDone] = useState(false)
   // Latch: a legend shown under reduced motion stays shown if the preference is switched off
@@ -102,12 +118,14 @@ function AnimatedPie({ data, colors, height, ariaLabel, innerRadius, outerRadius
           labelLine={false}
           isAnimationActive={!reducedMotion}
           onAnimationEnd={() => setAnimDone(true)}
+          onClick={(_, i) => onSliceClick(i)}
+          cursor="pointer"
         >
           {data.map((_, i) => (
             <Cell key={i} fill={colors[i]} />
           ))}
         </Pie>
-        <Tooltip formatter={(v: number, name: string) => [`${v} shows`, name]} />
+        <Tooltip formatter={(v: number, name: string) => [`${v} shows · ${DRILL_HINT}`, name]} />
         <Legend wrapperStyle={reducedMotion ? undefined : { opacity: animDone ? 1 : 0, transition: 'opacity 0.3s' }} />
       </PieChart>
     </ResponsiveContainer>
@@ -116,9 +134,22 @@ function AnimatedPie({ data, colors, height, ariaLabel, innerRadius, outerRadius
 
 interface Props {
   data: TvSeries[]
+  // Controlled chart group (StatisticsPage keeps it in the URL)
+  activeTab: ChartTab
+  onTabChange: (tab: ChartTab) => void
+  // A drillable chart element was clicked — the page navigates (stable callback, so memo holds)
+  onDrill: (target: DrillTarget) => void
 }
 
-export const ChartsSection = memo(function ChartsSection({ data }: Props) {
+// Recharts chart-level onClick → the clicked category's index (bar / area charts: the whole
+// category band is the target, not only the — possibly tiny — bar)
+type ChartClickState = { activeTooltipIndex?: number } | null
+
+// Axis labels are truncated at the tick only (rows keep full names for drill-down)
+const TICK_NAME = (v: string) => truncate(String(v))
+const TICK_NAME_18 = (v: string) => truncate(String(v), 18)
+
+export const ChartsSection = memo(function ChartsSection({ data, activeTab, onTabChange, onDrill }: Props) {
   const theme = useTheme()
   // Every Recharts series gets isAnimationActive={!reducedMotion} (helpers included)
   const reducedMotion = usePrefersReducedMotion()
@@ -136,10 +167,11 @@ export const ChartsSection = memo(function ChartsSection({ data }: Props) {
   const genres = useMemo(() => genreDistribution(data).slice(0, 10), [data])
   const ratings = useMemo(() => ratingBuckets(data), [data])
   const byYear = useMemo(() => showsByYear(data), [data])
-  // Label truncation happens inside the memos so each chart gets a stable `data`
-  // reference — recharts re-lays-out (and replays the bar animation) on a new array.
+  // Rows keep full names (drill-down needs them); labels are truncated at the tick only.
+  // Mapped rows stay inside the memos so each chart gets a stable `data` reference — recharts
+  // re-lays-out (and replays the bar animation) on a new array.
   const topShows = useMemo(
-    () => topByWatchTime(data, 10).map(s => ({ name: truncate(s.name, 18), mins: s.totalRuntimeWatched })),
+    () => topByWatchTime(data, 10).map(s => ({ name: s.name, mins: s.totalRuntimeWatched, tvId: s.tvId })),
     [data]
   )
   const statuses = useMemo(() => statusDistribution(data), [data])
@@ -148,17 +180,17 @@ export const ChartsSection = memo(function ChartsSection({ data }: Props) {
     () => statuses.map((s, i) => statusHex(s.name, chartColors[i % chartColors.length])),
     [statuses, chartColors]
   )
-  const networks = useMemo(() => networkDistribution(data, 10).map(n => ({ ...n, name: truncate(n.name) })), [data])
+  const networks = useMemo(() => networkDistribution(data, 10), [data])
   const decadeData = useMemo(() => watchTimeByDecade(data), [data])
   const yearWatchData = useMemo(() => watchTimeByYear(data), [data])
-  const genreCompletion = useMemo(() => completionByGenre(data).map(g => ({ name: truncate(g.genre, 18), pct: g.pct })), [data])
-  const actorsData = useMemo(() => topActors(data, 10).map(a => ({ ...a, name: truncate(a.name) })), [data])
-  const creatorsData = useMemo(() => topCreators(data, 10).map(c => ({ ...c, name: truncate(c.name) })), [data])
+  const genreCompletion = useMemo(() => completionByGenre(data).map(g => ({ name: g.genre, pct: g.pct })), [data])
+  const actorsData = useMemo(() => topActors(data, 10), [data])
+  const creatorsData = useMemo(() => topCreators(data, 10), [data])
   const languages = useMemo(() => languageDistribution(data), [data])
   const ageRatings = useMemo(() => ageRatingDistribution(data), [data])
   const depthData = useMemo(() => seasonsWatchedDepth(data), [data])
   const scatterData = useMemo(
-    () => data.flatMap(s => (s.voteAverage != null && s.popularity > 0 ? [{ x: s.voteAverage, y: s.popularity, name: s.name }] : [])),
+    () => data.flatMap(s => (s.voteAverage != null && s.popularity > 0 ? [{ x: s.voteAverage, y: s.popularity, name: s.name, tvId: s.tvId }] : [])),
     [data]
   )
 
@@ -180,14 +212,32 @@ export const ChartsSection = memo(function ChartsSection({ data }: Props) {
 
   const axisTick = { fill: textColor, fontSize: 11 }
 
-  // Horizontal "N shows per name" bar chart — Languages, Networks, Actors, Creators
-  const countBarChart = (items: { name: string }[], dataKey: string, color: string, ariaLabel?: string) => (
+  // Chart-level onClick for a list of rows: row → target (null = not drillable, e.g. an empty band)
+  const drillRow = <T,>(rows: readonly T[], toTarget: (row: T) => DrillTarget | null) => (state: ChartClickState) => {
+    const i = state?.activeTooltipIndex
+    const row = i != null && i >= 0 ? rows[i] : undefined
+    const target = row !== undefined ? toTarget(row) : null
+    if (target) onDrill(target)
+  }
+
+  // Horizontal "N shows per name" bar chart — Languages, Networks, Actors, Creators. `toTarget`
+  // null = not drillable: Actors / Creators have no exact filter (a search for the name would also
+  // match other fields and list more shows than the bar counts)
+  const countBarChart = <T extends { name: string }>(
+    items: T[], dataKey: string, color: string, toTarget: ((row: T) => DrillTarget) | null, ariaLabel?: string
+  ) => (
     <ResponsiveContainer width="100%" height={barHeight} debounce={200} aria-label={ariaLabel}>
-      <BarChart data={items} layout="vertical" margin={{ top: 5, right: 10, bottom: 5, left: 0 }}>
+      <BarChart
+        data={items}
+        layout="vertical"
+        margin={{ top: 5, right: 10, bottom: 5, left: 0 }}
+        onClick={toTarget ? drillRow(items, toTarget) : undefined}
+        style={toTarget ? pointer : undefined}
+      >
         <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
         <XAxis type="number" tick={axisTick} allowDecimals={false} />
-        <YAxis type="category" dataKey="name" width={yAxisWidth} tick={axisTick} />
-        <Tooltip formatter={(v: number) => [`${v} shows`, 'Count']} />
+        <YAxis type="category" dataKey="name" width={yAxisWidth} tick={axisTick} tickFormatter={TICK_NAME} />
+        <Tooltip formatter={(v: number) => [`${v} shows`, 'Count']} labelFormatter={toTarget ? listLabel : undefined} />
         <Bar isAnimationActive={!reducedMotion} dataKey={dataKey} name="Shows" fill={color} radius={[0, 3, 3, 0]} />
       </BarChart>
     </ResponsiveContainer>
@@ -205,6 +255,7 @@ export const ChartsSection = memo(function ChartsSection({ data }: Props) {
             ariaLabel="Top genres pie chart"
             outerRadius={screens.md ? 95 : 75}
             label={screens.md ? genrePieLabel : false}
+            onSliceClick={i => genres[i] && onDrill({ kind: 'shows', link: { genre: genres[i].name } })}
           />
         </Card>
       </Col>
@@ -220,6 +271,7 @@ export const ChartsSection = memo(function ChartsSection({ data }: Props) {
             innerRadius={screens.md ? 55 : 40}
             outerRadius={screens.md ? 95 : 75}
             label={statusPieLabel}
+            onSliceClick={i => statuses[i] && onDrill({ kind: 'shows', link: { status: statuses[i].name } })}
           />
         </Card>
       </Col>
@@ -227,7 +279,7 @@ export const ChartsSection = memo(function ChartsSection({ data }: Props) {
       {/* Language Breakdown */}
       <Col xs={24} md={12}>
         <Card title="Language Breakdown" size="small" style={cardStyle}>
-          {countBarChart(languages, 'value', chartColors[7], 'Language breakdown bar chart')}
+          {countBarChart(languages, 'value', chartColors[7], l => ({ kind: 'shows', link: { language: l.code } }), 'Language breakdown bar chart')}
         </Card>
       </Col>
 
@@ -250,11 +302,16 @@ export const ChartsSection = memo(function ChartsSection({ data }: Props) {
       <Col xs={24}>
         <Card title="Shows by First Air Year" size="small" style={cardStyle}>
           <ResponsiveContainer width="100%" height={barHeight} debounce={200}>
-            <BarChart data={byYear} margin={{ top: 5, right: 10, bottom: 5, left: 0 }}>
+            <BarChart
+              data={byYear}
+              margin={{ top: 5, right: 10, bottom: 5, left: 0 }}
+              onClick={drillRow(byYear, r => ({ kind: 'shows', link: { years: [r.year, r.year] } }))}
+              style={pointer}
+            >
               <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
               <XAxis dataKey="year" tick={axisTick} interval="preserveStartEnd" />
               <YAxis tick={axisTick} allowDecimals={false} />
-              <Tooltip formatter={(v: number) => [`${v} shows`, 'Count']} />
+              <Tooltip formatter={(v: number) => [`${v} shows`, 'Count']} labelFormatter={listLabel} />
               <Bar isAnimationActive={!reducedMotion} dataKey="count" name="Shows" fill={chartColors[1]} radius={[3, 3, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
@@ -273,11 +330,13 @@ export const ChartsSection = memo(function ChartsSection({ data }: Props) {
               data={topShows}
               layout="vertical"
               margin={{ top: 5, right: 10, bottom: 5, left: 0 }}
+              onClick={drillRow(topShows, s => ({ kind: 'show', tvId: s.tvId }))}
+              style={pointer}
             >
               <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
               <XAxis type="number" tick={axisTick} tickFormatter={v => `${Math.round(v / 60)}h`} />
-              <YAxis type="category" dataKey="name" width={yAxisWidth} tick={axisTick} />
-              <Tooltip formatter={(v: number) => [formatRuntime(v), 'Watch time']} />
+              <YAxis type="category" dataKey="name" width={yAxisWidth} tick={axisTick} tickFormatter={TICK_NAME_18} />
+              <Tooltip formatter={(v: number) => [formatRuntime(v), 'Watch time']} labelFormatter={showLabel} />
               <Bar isAnimationActive={!reducedMotion} dataKey="mins" name="Watch time" fill={chartColors[4]} radius={[0, 3, 3, 0]} />
             </BarChart>
           </ResponsiveContainer>
@@ -304,7 +363,12 @@ export const ChartsSection = memo(function ChartsSection({ data }: Props) {
       <Col xs={24}>
         <Card title="Watch Time by Decade" size="small" style={cardStyle} extra={<Text type="secondary" style={{ fontSize: 11 }}>Hours watched, grouped by show era</Text>}>
           <ResponsiveContainer width="100%" height={chartHeight} debounce={200}>
-            <AreaChart data={decadeData} margin={{ top: 10, right: 20, bottom: 5, left: 0 }}>
+            <AreaChart
+              data={decadeData}
+              margin={{ top: 10, right: 20, bottom: 5, left: 0 }}
+              onClick={drillRow(decadeData, d => ({ kind: 'shows', link: { years: [d.from, d.to] } }))}
+              style={pointer}
+            >
               <defs>
                 <linearGradient id="decadeGradient" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor={areaFill} stopOpacity={0.7} />
@@ -314,7 +378,7 @@ export const ChartsSection = memo(function ChartsSection({ data }: Props) {
               <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
               <XAxis dataKey="decade" tick={axisTick} />
               <YAxis tick={axisTick} tickFormatter={v => `${v}h`} />
-              <Tooltip formatter={(v: number) => [`${v}h`, 'Hours watched']} />
+              <Tooltip formatter={(v: number) => [`${v}h`, 'Hours watched']} labelFormatter={listLabel} />
               <Area
                 isAnimationActive={!reducedMotion}
                 type="monotone"
@@ -334,11 +398,16 @@ export const ChartsSection = memo(function ChartsSection({ data }: Props) {
       <Col xs={24}>
         <Card title="Watch Time by Release Year" size="small" style={cardStyle} extra={<Text type="secondary" style={{ fontSize: 11 }}>Hours watched per year</Text>}>
           <ResponsiveContainer width="100%" height={barHeight} debounce={200}>
-            <BarChart data={yearWatchData} margin={{ top: 5, right: 10, bottom: 5, left: 0 }}>
+            <BarChart
+              data={yearWatchData}
+              margin={{ top: 5, right: 10, bottom: 5, left: 0 }}
+              onClick={drillRow(yearWatchData, r => ({ kind: 'shows', link: { years: [r.year, r.year] } }))}
+              style={pointer}
+            >
               <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
               <XAxis dataKey="year" tick={axisTick} interval="preserveStartEnd" />
               <YAxis tick={axisTick} tickFormatter={v => `${v}h`} />
-              <Tooltip formatter={(v: number) => [`${v}h`, 'Hours watched']} />
+              <Tooltip formatter={(v: number) => [`${v}h`, 'Hours watched']} labelFormatter={listLabel} />
               <Bar isAnimationActive={!reducedMotion} dataKey="hours" name="Hours" fill={chartColors[3]} radius={[3, 3, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
@@ -353,11 +422,16 @@ export const ChartsSection = memo(function ChartsSection({ data }: Props) {
       <Col xs={24} md={12}>
         <Card title="Rating Distribution" size="small" style={cardStyle}>
           <ResponsiveContainer width="100%" height={barHeight} debounce={200}>
-            <BarChart data={ratings} margin={{ top: 5, right: 10, bottom: 5, left: 0 }}>
+            <BarChart
+              data={ratings}
+              margin={{ top: 5, right: 10, bottom: 5, left: 0 }}
+              onClick={drillRow(ratings, b => (b.count ? { kind: 'shows', link: { rating: [b.min, b.max] } } : null))}
+              style={pointer}
+            >
               <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
               <XAxis dataKey="range" tick={axisTick} />
               <YAxis tick={axisTick} allowDecimals={false} />
-              <Tooltip formatter={(v: number) => [`${v} shows`, 'Count']} />
+              <Tooltip formatter={(v: number) => [`${v} shows`, 'Count']} labelFormatter={listLabel} />
               <Bar isAnimationActive={!reducedMotion} dataKey="count" name="Shows" fill={chartColors[0]} radius={[3, 3, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
@@ -386,7 +460,14 @@ export const ChartsSection = memo(function ChartsSection({ data }: Props) {
                 tickFormatter={v => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(v)}
               />
               <Tooltip content={scatterTooltipEl} />
-              <Scatter isAnimationActive={!reducedMotion} data={scatterData} fill={chartColors[0]} opacity={0.65} />
+              <Scatter
+                isAnimationActive={!reducedMotion}
+                data={scatterData}
+                fill={chartColors[0]}
+                opacity={0.65}
+                cursor="pointer"
+                onClick={(_, i) => scatterData[i] && onDrill({ kind: 'show', tvId: scatterData[i].tvId })}
+              />
             </ScatterChart>
           </ResponsiveContainer>
         </Card>
@@ -400,11 +481,13 @@ export const ChartsSection = memo(function ChartsSection({ data }: Props) {
               data={genreCompletion}
               layout="vertical"
               margin={{ top: 5, right: 20, bottom: 5, left: 0 }}
+              onClick={drillRow(genreCompletion, g => ({ kind: 'shows', link: { genre: g.name } }))}
+              style={pointer}
             >
               <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
               <XAxis type="number" domain={[0, 100]} tick={axisTick} tickFormatter={v => `${v}%`} />
-              <YAxis type="category" dataKey="name" width={yAxisWidth} tick={axisTick} />
-              <Tooltip formatter={(v: number) => [`${v}%`, 'Completion']} />
+              <YAxis type="category" dataKey="name" width={yAxisWidth} tick={axisTick} tickFormatter={TICK_NAME_18} />
+              <Tooltip formatter={(v: number) => [`${v}%`, 'Completion']} labelFormatter={listLabel} />
               <Bar isAnimationActive={!reducedMotion} dataKey="pct" name="Completion" radius={[0, 3, 3, 0]}>
                 {genreCompletion.map((entry, i) => (
                   <Cell key={i} fill={completionColor(entry.pct, theme)} />
@@ -422,7 +505,7 @@ export const ChartsSection = memo(function ChartsSection({ data }: Props) {
       {/* Top Networks */}
       <Col xs={24} md={12}>
         <Card title="Top Networks" size="small" style={cardStyle}>
-          {countBarChart(networks, 'value', chartColors[2], 'Top networks bar chart')}
+          {countBarChart(networks, 'value', chartColors[2], n => ({ kind: 'shows', link: { network: n.name } }), 'Top networks bar chart')}
         </Card>
       </Col>
 
@@ -436,12 +519,12 @@ export const ChartsSection = memo(function ChartsSection({ data }: Props) {
               {
                 key: 'actors',
                 label: 'Actors',
-                children: actorsData.length ? countBarChart(actorsData, 'count', chartColors[5]) : <Text type="secondary">No actor data</Text>,
+                children: actorsData.length ? countBarChart(actorsData, 'count', chartColors[5], null) : <Text type="secondary">No actor data</Text>,
               },
               {
                 key: 'creators',
                 label: 'Creators',
-                children: creatorsData.length ? countBarChart(creatorsData, 'count', chartColors[6]) : <Text type="secondary">No creator data</Text>,
+                children: creatorsData.length ? countBarChart(creatorsData, 'count', chartColors[6], null) : <Text type="secondary">No creator data</Text>,
               },
             ]}
           />
@@ -455,12 +538,14 @@ export const ChartsSection = memo(function ChartsSection({ data }: Props) {
     // every chart ever opened re-renders on each theme/breakpoint change.
     <Tabs
       destroyOnHidden
-      items={[
+      activeKey={activeTab}
+      onChange={key => { if (isChartTab(key)) onTabChange(key) }}
+      items={([
         { key: 'overview', label: 'Overview', children: overviewCharts },
         { key: 'watchtime', label: screens.sm ? 'Watch Time' : 'Time', children: watchTimeCharts },
         { key: 'ratings', label: 'Ratings', children: ratingsCharts },
         { key: 'people', label: screens.sm ? 'People & Networks' : 'People', children: peopleCharts },
-      ]}
+      ] satisfies { key: ChartTab; label: string; children: ReactNode }[])}
     />
   )
 })

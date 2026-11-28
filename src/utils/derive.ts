@@ -27,10 +27,18 @@ export function totalYearsWatched(data: TvSeries[]): number {
   return mins / 525600
 }
 
+// The rating as displayed (one decimal, half up). The one rounding rule: formatRating, the rating
+// chart's bands and the Shows rating filter all use it, so a band's count equals its drill-down
+// list (toFixed alone rounds 8.45 → "8.4" while Math.round gives 8.5)
+export const displayedRating = (v: number): number => Math.round(v * 10) / 10
+
 // One decimal, or '–' for an unknown rating (null)
 export function formatRating(v: number | null): string {
-  return v?.toFixed(1) ?? '–'
+  return v == null ? '–' : displayedRating(v).toFixed(1)
 }
+
+// A show's display name; a blank Name in the CSV → 'Untitled show'
+export const showName = (s: Pick<TvSeries, 'name'>): string => s.name || 'Untitled show'
 
 // null when no show is rated — callers format with formatRating and color with ratingColor
 export function avgRating(data: TvSeries[]): number | null {
@@ -94,14 +102,19 @@ export function genreDistribution(data: TvSeries[]): NameValue[] {
     .sort((a, b) => b.value - a.value)
 }
 
-export function ratingBuckets(data: TvSeries[]): { range: string; count: number }[] {
+// 10 one-point bands by the *displayed* (one-decimal) rating, like formatRating and the Shows
+// rating filter — so a band's count equals its drill-down list. `min` / `max` = the band as a
+// rating filter range (band i → i–i.9, the last one 9–10).
+export function ratingBuckets(data: TvSeries[]): { range: string; count: number; min: number; max: number }[] {
   const buckets = Array.from({ length: 10 }, (_, i) => ({
     range: `${i}-${i + 1}`,
     count: 0,
+    min: i,
+    max: i === 9 ? 10 : (i * 10 + 9) / 10, // same division as the displayed rating — no float drift
   }))
   data.forEach(s => {
     if (s.voteAverage != null) {
-      const idx = Math.min(Math.floor(s.voteAverage), 9)
+      const idx = Math.min(Math.floor(displayedRating(s.voteAverage)), 9)
       buckets[idx].count++
     }
   })
@@ -152,6 +165,7 @@ export function statusDistribution(data: TvSeries[]): NameValue[] {
 
 export function networkDistribution(data: TvSeries[], n = 10): NameValue[] {
   const counts: Record<string, number> = Object.create(null)
+  // A show counts once per network: parseSeriesCsv dedupes each list
   data.forEach(s => s.networks.forEach(net => { counts[net] = (counts[net] || 0) + 1 }))
   return Object.entries(counts)
     .map(([name, value]) => ({ name, value }))
@@ -159,7 +173,8 @@ export function networkDistribution(data: TvSeries[], n = 10): NameValue[] {
     .slice(0, n)
 }
 
-export function watchTimeByDecade(data: TvSeries[]): { decade: string; hours: number }[] {
+// `from` / `to` = the decade's first / last year (a Shows years range)
+export function watchTimeByDecade(data: TvSeries[]): { decade: string; hours: number; from: number; to: number }[] {
   const totals: Record<number, number> = {}
   data.forEach(s => {
     if (s.firstAirYear != null && s.totalRuntimeWatched > 0) {
@@ -168,8 +183,8 @@ export function watchTimeByDecade(data: TvSeries[]): { decade: string; hours: nu
     }
   })
   return Object.entries(totals)
-    .map(([decade, mins]) => ({ decade: `${decade}s`, hours: Math.round(mins / 60) }))
-    .sort((a, b) => a.decade.localeCompare(b.decade))
+    .map(([decade, mins]) => ({ decade: `${decade}s`, hours: Math.round(mins / 60), from: Number(decade), to: Number(decade) + 9 }))
+    .sort((a, b) => a.from - b.from)
 }
 
 export function totalEpisodesWatched(data: TvSeries[]): number {
@@ -247,15 +262,44 @@ const LANGUAGE_NAMES: Record<string, string> = {
   pt: 'Portuguese', hi: 'Hindi',
 }
 
-export function languageDistribution(data: TvSeries[], n = 10): NameValue[] {
+// Display name for an ISO language code (uppercase code when unknown) — the one seam an
+// Intl.DisplayNames version would replace
+export function languageName(code: string): string {
+  return lookup(LANGUAGE_NAMES, code) ?? code.toUpperCase()
+}
+
+// [earliest, latest] known first-air year, or null when none is known
+export function yearBounds(data: TvSeries[]): [number, number] | null {
+  let min = Infinity
+  let max = -Infinity
+  for (const s of data) {
+    if (s.firstAirYear == null) continue
+    if (s.firstAirYear < min) min = s.firstAirYear
+    if (s.firstAirYear > max) max = s.firstAirYear
+  }
+  return min === Infinity ? null : [min, max]
+}
+
+// Every value of a list field, by number of shows having it (most first, then by name); a value
+// repeated within one show counts once
+export function rankedValues(data: readonly TvSeries[], pick: (s: TvSeries) => readonly string[]): string[] {
+  const counts = new Map<string, number>()
+  data.forEach(s => new Set(pick(s)).forEach(v => counts.set(v, (counts.get(v) ?? 0) + 1)))
+  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([v]) => v)
+}
+
+// Every network in the data, most shows first, then by name
+export const uniqueNetworks = (data: TvSeries[]): string[] => rankedValues(data, s => s.networks)
+
+// By ISO code (the Shows language filter needs it); `name` = display name for the chart
+export function languageDistribution(data: TvSeries[], n = 10): (NameValue & { code: string })[] {
   const counts: Record<string, number> = Object.create(null)
   data.forEach(s => {
     if (s.language == null) return
-    const name = lookup(LANGUAGE_NAMES, s.language) ?? s.language.toUpperCase()
-    counts[name] = (counts[name] || 0) + 1
+    counts[s.language] = (counts[s.language] || 0) + 1
   })
   return Object.entries(counts)
-    .map(([name, value]) => ({ name, value }))
+    .map(([code, value]) => ({ name: languageName(code), value, code }))
     .sort((a, b) => b.value - a.value)
     .slice(0, n)
 }
@@ -286,3 +330,82 @@ export function seasonsWatchedDepth(data: TvSeries[]): { depth: string; count: n
   })
   return buckets
 }
+
+// "More like this" weights: genre / keyword overlap are Jaccard (0–1, separate so a show without
+// keywords still matches on genres); a shared creator is a stronger signal than a shared network
+export const SIMILARITY_WEIGHTS = { genres: 1, keywords: 1, creator: 0.5, network: 0.25 } as const
+
+// Share of distinct values two lists have in common (0 when both are empty)
+function jaccard(a: ReadonlySet<string>, b: readonly string[]): number {
+  const bs = new Set(b)
+  let shared = 0
+  for (const v of bs) if (a.has(v)) shared++
+  const union = a.size + bs.size - shared
+  return union === 0 ? 0 : shared / union
+}
+
+const sharesAny = (a: ReadonlySet<string>, b: readonly string[]) => b.some(v => a.has(v))
+
+// Up to n other shows most like `target` (exact-string Set matches — never object keys). Score 0 →
+// never suggested. Ties: rating (unknown last), then later CSV row (= more recently watched) first.
+export function similarShows(target: TvSeries, data: TvSeries[], n = 6): TvSeries[] {
+  const genres = new Set(target.genres)
+  const keywords = new Set(target.keywords)
+  const creators = new Set(target.creators)
+  const networks = new Set(target.networks)
+  const W = SIMILARITY_WEIGHTS
+  const scored: { s: TvSeries; score: number; index: number }[] = []
+  data.forEach((s, index) => {
+    if (s.tvId === target.tvId) return
+    const score =
+      W.genres * jaccard(genres, s.genres) +
+      W.keywords * jaccard(keywords, s.keywords) +
+      (sharesAny(creators, s.creators) ? W.creator : 0) +
+      (sharesAny(networks, s.networks) ? W.network : 0)
+    if (score > 0) scored.push({ s, score, index })
+  })
+  scored.sort((a, b) => b.score - a.score || compareDescNullsLast(a.s.voteAverage, b.s.voteAverage) || b.index - a.index)
+  return scored.slice(0, n).map(x => x.s)
+}
+
+export interface WatchOrderNeighbors {
+  position: number // 1 = first watched
+  total: number
+  before: TvSeries | null
+  after: TvSeries | null
+}
+
+// Where a show sits in watch order (CSV row order — later = watched more recently) and the shows
+// watched just before / after it. `null` when the id isn't in the data.
+export function watchOrderNeighbors(data: TvSeries[], tvId: number): WatchOrderNeighbors | null {
+  const index = data.findIndex(s => s.tvId === tvId)
+  if (index < 0) return null
+  return { position: index + 1, total: data.length, before: data[index - 1] ?? null, after: data[index + 1] ?? null }
+}
+
+export interface LibraryRank {
+  rank: number // 1 = highest; equal values share a rank (1, 1, 3)
+  of: number // shows with a known value
+}
+
+// Where `series` sits in the whole library by `pick` (higher = better). `null` when its own value
+// is unknown; other shows' unknown values aren't counted. 0 is a known value (a 0-minute show is
+// genuinely last).
+export function libraryRank(data: TvSeries[], series: TvSeries, pick: (s: TvSeries) => number | null): LibraryRank | null {
+  const own = pick(series)
+  if (own == null) return null
+  let of = 0
+  let higher = 0
+  for (const s of data) {
+    const v = pick(s)
+    if (v == null) continue
+    of++
+    if (v > own) higher++
+  }
+  // `series` normally comes from `data`; count it if not, so rank never exceeds `of`
+  if (!data.includes(series)) of++
+  return { rank: higher + 1, of }
+}
+
+// The library's top 10% by this rank — only for libraries with ≥ 10 known values
+export const isTopTenth = (r: LibraryRank | null): boolean => r != null && r.of >= 10 && r.rank <= Math.ceil(r.of * 0.1)

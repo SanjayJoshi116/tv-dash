@@ -72,6 +72,24 @@ export function contrastRatio(a: string, b: string): number {
 
 export const AA_TEXT_CONTRAST = 4.5
 
+// `color` with its lightness moved away from the backgrounds (lighter on dark, darker on light) in
+// 1% steps until it reaches `min` contrast on every one of them — checked on the rounded hex. The
+// backgrounds must share one polarity (page + card surface); the first decides the direction. L 0 /
+// 1 always ends the loop. Non-hex input is returned unchanged.
+export function withContrast(color: string, backgrounds: readonly string[], min: number): string {
+  const rgb = parseHex(color)
+  const bgs = backgrounds.map(parseHex)
+  if (!rgb || bgs.length === 0 || bgs.some(b => !b)) return color
+  const bgRgbs = bgs as Rgb[]
+  const lighten = readableTextOn(backgrounds[0]) === '#ffffff'
+  const [h, s, l] = rgbToHsl(rgb)
+  for (let light = l; ; light = lighten ? Math.min(1, light + 0.01) : Math.max(0, light - 0.01)) {
+    const hex = light === l ? rgbToHex(rgb) : hslToHex([h, s, light])
+    const c = parseHex(hex)!
+    if (bgRgbs.every(b => contrastRgb(c, b) >= min) || light <= 0 || light >= 1) return hex
+  }
+}
+
 // Text color for a solid background: white when it reaches AA (4.5:1), else black — one of the
 // two always does (they cross at ≈ 4.58:1). Non-hex input → white (antd's own default).
 export function readableTextOn(bg: string): '#ffffff' | '#000000' {

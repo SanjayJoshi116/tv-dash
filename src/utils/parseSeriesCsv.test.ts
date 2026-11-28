@@ -13,6 +13,11 @@ describe('parseSeriesCsv', () => {
     })
   })
 
+  it('dedupes list fields (a name listed twice counts once in charts)', () => {
+    const { rows } = parseSeriesCsv(csv(VALID_ROW.replace('"Drama,Crime"', '"Drama, Crime,Drama ,"')))
+    expect(rows[0].genres).toEqual(['Drama', 'Crime'])
+  })
+
   it('throws when required columns are missing', () => {
     expect(() => parseSeriesCsv('ID,Title\n1,Show A')).toThrow('CSV missing required columns')
   })

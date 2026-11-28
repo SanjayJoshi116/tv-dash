@@ -6,12 +6,21 @@ import type { TvSeries } from './series'
 type NumericField = { [K in keyof TvSeries]: TvSeries[K] extends number | null ? K : never }[keyof TvSeries]
 type AssertNumeric<K extends NumericField> = K
 
-// Sorted descending, nulls last — a rename or a non-numeric field fails to compile
-export type NumericSortKey = AssertNumeric<'voteAverage' | 'popularity' | 'firstAirYear' | 'totalRuntimeWatched'>
-export type SortKey = 'recentFirst' | 'name' | NumericSortKey
+// Sorted by the field's value, nulls last — a rename or a non-numeric field fails to compile
+export type NumericSortKey = AssertNumeric<'voteAverage' | 'popularity' | 'firstAirYear' | 'totalRuntimeWatched' | 'episodesWatched'>
+// progress = share of episodes watched (derived, so not a NumericSortKey)
+export type SortKey = 'recentFirst' | 'name' | 'progress' | NumericSortKey
+// null in Filters = the key's default direction (desc; asc for name) — keeps URLs / saves clean
+export type SortDir = 'asc' | 'desc'
 
 // Watch progress from episodesWatched vs totalEpisodes (showFilters.ts progressOf); 'all' = no filter
 export type Progress = 'all' | 'notStarted' | 'inProgress' | 'completed'
+
+// Genre match: 'all' = every selected genre (AND, default), 'any' = at least one (OR)
+export type GenreMode = 'all' | 'any'
+
+// Inclusive [min, max]; null = inactive (full span — never stored, so it can't go stale)
+export type Range = readonly [number, number]
 
 export interface Filters {
   search: string
@@ -19,5 +28,14 @@ export interface Filters {
   // '' = no status filter (not a real status), so not typed as TvSeries['status']
   status: string
   sortBy: SortKey
+  sortDir: SortDir | null
   progress: Progress
+  // 0–10, compared against the displayed one-decimal rating
+  rating: Range | null
+  // First-air years, integers; clamped to the library span by sanitizeFilters
+  years: Range | null
+  // ISO codes (TvSeries.language)
+  languages: string[]
+  networks: string[]
+  genreMode: GenreMode
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useHotkeys, type HotkeyMap } from '../hooks/useHotkeys'
+import { useSuspendShortcuts } from '../hooks/useShortcutsSuspended'
 import { useThemeSetting } from '../ThemeContext'
 import { THEME_OPTIONS } from '../themes'
 import type { ShortcutKey } from '../constants/shortcuts'
@@ -9,12 +10,15 @@ import { SHOWS_SEARCH_ID, cancelSearchFocusRequest, requestSearchFocus } from '.
 import { ShortcutsHelp } from './ShortcutsHelp'
 
 // App-wide keys (SHORTCUTS) + the `?` cheat sheet. Rendered once by AppLayout; its own component
-// so opening the sheet re-renders only this, not the shell. Shortcuts are off while it's open.
+// so opening the sheet re-renders only this, not the shell. The open sheet holds a shortcut
+// suspension (useSuspendShortcuts), which turns off every useHotkeys — these keys and page-scoped
+// ones such as Show Detail's `[` / `]`.
 export function GlobalShortcuts() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const { preference, setPreference } = useThemeSetting()
   const [helpOpen, setHelpOpen] = useState(false)
+  useSuspendShortcuts(helpOpen)
   const onShows = normalizePath(pathname) === '/shows'
 
   // A `/` request belongs to the Shows visit it was made for: landing anywhere else drops it.
@@ -40,7 +44,7 @@ export function GlobalShortcuts() {
     t: () => setPreference(THEME_OPTIONS[(THEME_OPTIONS.indexOf(preference) + 1) % THEME_OPTIONS.length]),
     '?': () => setHelpOpen(true),
   }
-  useHotkeys(handlers as HotkeyMap, { enabled: !helpOpen })
+  useHotkeys(handlers as HotkeyMap)
 
   return <ShortcutsHelp open={helpOpen} onClose={() => setHelpOpen(false)} />
 }

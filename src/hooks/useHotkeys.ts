@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { lookup } from '../utils/lookup'
+import { useShortcutsSuspended } from './useShortcutsSuspended'
 
 export type HotkeyMap = Record<string, (e: KeyboardEvent) => void>
 
@@ -19,16 +20,19 @@ export function isTypingTarget(target: EventTarget | null): boolean {
 // Global keyboard shortcuts — the one keydown listener for app-wide keys. Keys are `e.key`
 // values (layout-aware: `?` / `/` are whatever the keyboard produces; Shift isn't a modifier
 // here) or two-key sequences `'g d'`. A binding that fires gets preventDefault.
-// Ignored: typing targets, Ctrl / Meta / Alt, IME composition, auto-repeat.
+// Ignored: typing targets, Ctrl / Meta / Alt, IME composition, auto-repeat — and everything while a
+// dialog holds a shortcut suspension (useSuspendShortcuts), so no caller can forget it.
 // The map is read from a ref, so callers can pass an inline object without re-subscribing.
 export function useHotkeys(map: HotkeyMap, { enabled = true }: { enabled?: boolean } = {}): void {
   const mapRef = useRef(map)
   useEffect(() => {
     mapRef.current = map
   })
+  const suspended = useShortcutsSuspended()
+  const active = enabled && !suspended
 
   useEffect(() => {
-    if (!enabled) return
+    if (!active) return
     let prefix: { key: string; at: number } | null = null
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -60,5 +64,5 @@ export function useHotkeys(map: HotkeyMap, { enabled = true }: { enabled?: boole
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [enabled])
+  }, [active])
 }

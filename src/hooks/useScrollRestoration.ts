@@ -3,12 +3,24 @@ import { useLocation, useNavigationType } from 'react-router-dom'
 
 const MAX_ENTRIES = 50
 
+// Navigation state for a same-page push that must not scroll to the top
+export const KEEP_SCROLL_STATE = { keepScroll: true } as const
+const keepsScroll = (state: unknown): boolean =>
+  !!state && typeof state === 'object' && (state as { keepScroll?: unknown }).keepScroll === true
+
+// Re-insert (Map order = recency), dropping the oldest past MAX_ENTRIES
+function remember(map: Map<string, number>, key: string, top: number): void {
+  map.delete(key)
+  map.set(key, top)
+  if (map.size > MAX_ENTRIES) map.delete(map.keys().next().value as string)
+}
+
 // Scroll handling for AppLayout's Content (the scroll container — not window, so React Router's
 // ScrollRestoration doesn't apply). Positions are kept per history entry (location.key, not
 // pathname: the same /shows twice in history keeps two positions), in memory only (not across
 // reloads). Back / Forward (POP) to a known entry restores its position; a replace that only
-// changed the query (Shows search typing, URL correction) leaves the scroll alone; any other
-// navigation starts at the top.
+// changed the query (Shows search typing, URL correction) leaves the scroll alone, and so does a
+// same-path push carrying KEEP_SCROLL_STATE; any other navigation starts at the top.
 export function useScrollRestoration(scrollRef: RefObject<HTMLElement | null>): void {
   const location = useLocation()
   const navigationType = useNavigationType()
@@ -37,10 +49,7 @@ export function useScrollRestoration(scrollRef: RefObject<HTMLElement | null>): 
       raf = requestAnimationFrame(() => {
         raf = 0
         if (key !== keyRef.current) return
-        const map = positions.current
-        map.delete(key) // re-insert: Map order = recency, oldest dropped first
-        map.set(key, el.scrollTop)
-        if (map.size > MAX_ENTRIES) map.delete(map.keys().next().value as string)
+        remember(positions.current, key, el.scrollTop)
       })
     }
     el.addEventListener('scroll', onScroll, { passive: true })
@@ -56,6 +65,12 @@ export function useScrollRestoration(scrollRef: RefObject<HTMLElement | null>): 
     pathRef.current = location.pathname
     if (!el) return
     if (navigationType === 'REPLACE' && samePath) return
+    // A same-page push that opted out (Statistics tab switch: `state: KEEP_SCROLL_STATE`) stays
+    // where it is; recorded now, so Back to this entry returns here even without a later scroll
+    if (navigationType === 'PUSH' && samePath && keepsScroll(location.state)) {
+      remember(positions.current, location.key, el.scrollTop)
+      return
+    }
     cancelAnimationFrame(restoreRaf.current)
     const saved = navigationType === 'POP' ? positions.current.get(location.key) : undefined
     if (saved == null) {

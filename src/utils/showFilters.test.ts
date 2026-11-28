@@ -4,11 +4,19 @@ import {
   buildSearchIndex,
   clearFilters,
   continueWatching,
+  defaultSortDir,
+  effectiveSortDir,
+  normalizeSortDir,
   DEFAULT_FILTERS,
   DEFAULT_PAGE_SIZE,
   filterAndSortShows,
+  filterShows,
+  isScopeActive,
+  scopeFromParams,
+  scopeToParams,
   filtersFromParams,
   filtersToParams,
+  extraFilterCount,
   hasActiveFilters,
   parseFilters,
   progressOf,
@@ -19,7 +27,7 @@ import {
 } from './showFilters'
 import type { TvSeries } from '../types/series'
 import { makeSeries as baseSeries } from './series.fixture'
-import type { Filters, NumericSortKey } from '../types/filters'
+import type { Filters, NumericSortKey, SortKey } from '../types/filters'
 
 // Empty name lists by default, so search / genre tests only match what they set
 const makeSeries = (overrides: Partial<TvSeries> = {}): TvSeries =>
@@ -41,7 +49,7 @@ describe('parseFilters', () => {
 
   it('keeps a valid saved value', () => {
     const saved = { search: 'bad', genres: ['Drama'], status: 'Ended', sortBy: 'popularity', progress: 'completed' }
-    expect(parseFilters(saved)).toEqual(saved)
+    expect(parseFilters(saved)).toEqual({ ...DEFAULT_FILTERS, ...saved })
   })
 
   it('falls back field by field', () => {
@@ -147,6 +155,11 @@ describe('sorting', () => {
     expect(names(run(data, { sortBy: 'name' }))).toEqual(['alpha', 'Bravo', 'Charlie'])
   })
 
+  it('name sorts a blank name as displayed ("Untitled show"), not first', () => {
+    const withBlank = [...data, makeSeries({ tvId: 99, name: '' }), makeSeries({ tvId: 98, name: 'Victor' })]
+    expect(names(run(withBlank, { sortBy: 'name' }))).toEqual(['alpha', 'Bravo', 'Charlie', '', 'Victor'])
+  })
+
   it.each<[NumericSortKey, string[]]>([
     ['voteAverage', ['Charlie', 'Bravo', 'alpha']],
     ['popularity', ['alpha', 'Charlie', 'Bravo']],
@@ -165,6 +178,55 @@ describe('sorting', () => {
   })
 })
 
+describe('sort direction', () => {
+  const data = [
+    makeSeries({ tvId: 1, name: 'Bravo', voteAverage: 8, firstAirYear: 2000, episodesWatched: 5, totalEpisodes: 10 }),
+    makeSeries({ tvId: 2, name: 'alpha', voteAverage: null, firstAirYear: null, episodesWatched: 0, totalEpisodes: 0 }),
+    makeSeries({ tvId: 3, name: 'Charlie', voteAverage: 6, firstAirYear: 2010, episodesWatched: 10, totalEpisodes: 10 }),
+    makeSeries({ tvId: 4, name: 'Delta', voteAverage: 6, firstAirYear: 1990, episodesWatched: 0, totalEpisodes: 8 }),
+  ]
+
+  it.each<[SortKey, string[], string[]]>([
+    ['voteAverage', ['Bravo', 'Charlie', 'Delta', 'alpha'], ['Charlie', 'Delta', 'Bravo', 'alpha']], // ties keep CSV order
+    ['firstAirYear', ['Charlie', 'Bravo', 'Delta', 'alpha'], ['Delta', 'Bravo', 'Charlie', 'alpha']],
+    ['progress', ['Charlie', 'Bravo', 'Delta', 'alpha'], ['Delta', 'Bravo', 'Charlie', 'alpha']], // total 0 → unknown, last
+    ['episodesWatched', ['Charlie', 'Bravo', 'alpha', 'Delta'], ['alpha', 'Delta', 'Bravo', 'Charlie']],
+    ['name', ['Delta', 'Charlie', 'Bravo', 'alpha'], ['alpha', 'Bravo', 'Charlie', 'Delta']],
+    ['recentFirst', ['Delta', 'Charlie', 'alpha', 'Bravo'], ['Bravo', 'alpha', 'Charlie', 'Delta']],
+  ])('%s: desc / asc, unknown last both ways', (sortBy, desc, asc) => {
+    expect(names(run(data, { sortBy, sortDir: 'desc' }))).toEqual(desc)
+    expect(names(run(data, { sortBy, sortDir: 'asc' }))).toEqual(asc)
+  })
+
+  it('null = the key default (name asc, everything else desc)', () => {
+    expect(names(run(data, { sortBy: 'name', sortDir: null }))).toEqual(['alpha', 'Bravo', 'Charlie', 'Delta'])
+    expect(names(run(data, { sortBy: 'recentFirst', sortDir: null }))).toEqual(['Delta', 'Charlie', 'alpha', 'Bravo'])
+    expect(defaultSortDir('name')).toBe('asc')
+    expect(effectiveSortDir('voteAverage', null)).toBe('desc')
+    expect(normalizeSortDir('name', 'asc')).toBeNull()
+    expect(normalizeSortDir('name', 'desc')).toBe('desc')
+  })
+
+  it('parseFilters: missing / unknown / default direction → null', () => {
+    expect(parseFilters({ sortBy: 'name' }).sortDir).toBeNull() // older saved filters
+    expect(parseFilters({ sortBy: 'name', sortDir: 'up' }).sortDir).toBeNull()
+    expect(parseFilters({ sortBy: 'name', sortDir: 'asc' }).sortDir).toBeNull()
+    expect(parseFilters({ sortBy: 'firstAirYear', sortDir: 'asc' }).sortDir).toBe('asc')
+  })
+
+  it('URL: dir only when not the default; unknown dropped', () => {
+    const sp = (q: string) => new URLSearchParams(q)
+    expect(filtersToParams({ ...DEFAULT_FILTERS, sortBy: 'firstAirYear', sortDir: 'asc' }, 1, DEFAULT_PAGE_SIZE).toString()).toBe('sort=firstAirYear&dir=asc')
+    expect(filtersFromParams(sp('sort=firstAirYear&dir=asc'))).toMatchObject({ sortBy: 'firstAirYear', sortDir: 'asc' })
+    expect(filtersFromParams(sp('sort=name&dir=asc'))?.sortDir).toBeNull()
+    expect(filtersFromParams(sp('dir=sideways'))).toEqual(DEFAULT_FILTERS)
+  })
+
+  it('clearFilters keeps the sort and its direction', () => {
+    expect(clearFilters('firstAirYear', 'asc')).toEqual({ ...DEFAULT_FILTERS, sortBy: 'firstAirYear', sortDir: 'asc' })
+  })
+})
+
 describe('URL codec', () => {
   const sp = (s: string) => new URLSearchParams(s)
 
@@ -180,7 +242,7 @@ describe('URL codec', () => {
   })
 
   it('round-trips every field, genres repeated in selection order and encoded', () => {
-    const f: Filters = { search: 'breaking bad', genres: ['Sci-Fi & Fantasy', 'Crime'], status: 'Returning Series', sortBy: 'name', progress: 'inProgress' }
+    const f: Filters = { ...DEFAULT_FILTERS, search: 'breaking bad', genres: ['Sci-Fi & Fantasy', 'Crime'], status: 'Returning Series', sortBy: 'name', progress: 'inProgress' }
     const params = filtersToParams(f, 3, 48)
     expect(params.toString()).toBe('q=breaking+bad&genre=Sci-Fi+%26+Fantasy&genre=Crime&status=Returning+Series&progress=inProgress&sort=name&page=3&size=48')
     const back = sp(params.toString())
@@ -241,7 +303,7 @@ describe('progress', () => {
 
   it('parseFilters: missing (older saved filters) or unknown progress → all, other fields kept', () => {
     const old = { search: 'x', genres: ['Drama'], status: 'Ended', sortBy: 'name' }
-    expect(parseFilters(old)).toEqual({ ...old, progress: 'all' })
+    expect(parseFilters(old)).toEqual({ ...DEFAULT_FILTERS, ...old, progress: 'all' })
     expect(parseFilters({ ...old, progress: 'halfway' }).progress).toBe('all')
     expect(parseFilters({ ...old, progress: 'constructor' }).progress).toBe('all')
   })
@@ -268,6 +330,138 @@ describe('hasActiveFilters / clearFilters', () => {
   it('clears every filter and keeps the sort', () => {
     expect(clearFilters('name')).toEqual({ ...DEFAULT_FILTERS, sortBy: 'name' })
     expect(hasActiveFilters(clearFilters('popularity'))).toBe(false)
+  })
+})
+
+describe('more filters', () => {
+  const data = [
+    makeSeries({ tvId: 1, name: 'A', voteAverage: 8.96, firstAirYear: 1994, language: 'ja', networks: ['HBO'], genres: ['Crime'] }),
+    makeSeries({ tvId: 2, name: 'B', voteAverage: 6, firstAirYear: 2005, language: 'ko', networks: ['AMC', 'Netflix'], genres: ['Mystery'] }),
+    makeSeries({ tvId: 3, name: 'C', voteAverage: null, firstAirYear: null, language: null, networks: [], genres: ['Crime', 'Mystery'] }),
+    makeSeries({ tvId: 4, name: 'D', voteAverage: 8.94, firstAirYear: 1999, language: 'en', networks: ['Netflix'], genres: ['Drama'] }),
+  ]
+
+  it('rating: compares the displayed one-decimal value, unknown excluded', () => {
+    expect(names(run(data, { rating: [9, 10] }))).toEqual(['A']) // 8.96 shows as 9.0, 8.94 as 8.9
+    expect(names(run(data, { rating: [8, 10] }))).toEqual(['A', 'D'])
+    expect(names(run(data, { rating: [8, 8.9] }))).toEqual(['D'])
+  })
+
+  it('years: inclusive, unknown excluded only while active', () => {
+    expect(names(run(data, { years: [1990, 1999] }))).toEqual(['A', 'D'])
+    expect(names(run(data, { years: null }))).toEqual(['A', 'B', 'C', 'D'])
+  })
+
+  it('languages: any selected, unknown never matches', () => {
+    expect(names(run(data, { languages: ['ja', 'ko'] }))).toEqual(['A', 'B'])
+  })
+
+  it('networks: any of the show networks', () => {
+    expect(names(run(data, { networks: ['Netflix'] }))).toEqual(['B', 'D'])
+    expect(names(run(data, { networks: ['HBO', 'AMC'] }))).toEqual(['A', 'B'])
+  })
+
+  it('genre mode: all vs any', () => {
+    expect(names(run(data, { genres: ['Crime', 'Mystery'] }))).toEqual(['C'])
+    expect(names(run(data, { genres: ['Crime', 'Mystery'], genreMode: 'any' }))).toEqual(['A', 'B', 'C'])
+    expect(names(run(data, { genreMode: 'any' }))).toEqual(['A', 'B', 'C', 'D']) // no genre → no effect
+  })
+
+  it('combines with each other and the main filters', () => {
+    expect(names(run(data, { rating: [8, 10], networks: ['Netflix'] }))).toEqual(['D'])
+    expect(names(run(data, { years: [1990, 2010], languages: ['ko', 'en'], genres: ['Mystery', 'Drama'], genreMode: 'any' }))).toEqual(['B', 'D'])
+  })
+
+  it('parseFilters: validates ranges, lists and mode; full rating span → null', () => {
+    expect(parseFilters({ rating: [8, 10] }).rating).toEqual([8, 10])
+    expect(parseFilters({ rating: [7.5, 9] }).rating).toEqual([7.5, 9])
+    for (const bad of [[9, 3], [-1, 11], [0, 10], [8.25, 9], [8], 'x', [8, '10'], [NaN, 9]]) {
+      expect(parseFilters({ rating: bad }).rating).toBeNull()
+    }
+    expect(parseFilters({ years: [1990, 1999] }).years).toEqual([1990, 1999])
+    expect(parseFilters({ years: [1990.5, 1999] }).years).toBeNull()
+    expect(parseFilters({ years: [2000, 1990] }).years).toBeNull()
+    expect(parseFilters({ languages: ['ja', 'ja', 'ko'], networks: ['HBO'] })).toMatchObject({ languages: ['ja', 'ko'], networks: ['HBO'] })
+    expect(parseFilters({ languages: ['ja', 1] }).languages).toEqual([])
+    expect(parseFilters({ genreMode: 'any' }).genreMode).toBe('any')
+    expect(parseFilters({ genreMode: 'nope' }).genreMode).toBe('all')
+    expect(parseFilters({ genreMode: 'constructor' }).genreMode).toBe('all')
+  })
+
+  it('old saved filters load with every extra filter inactive', () => {
+    const old = { search: 'x', genres: ['Drama'], status: 'Ended', sortBy: 'name', progress: 'completed' }
+    expect(parseFilters(old)).toMatchObject({ rating: null, years: null, languages: [], networks: [], genreMode: 'all' })
+    expect(extraFilterCount(parseFilters(old))).toBe(0)
+  })
+
+  it('sanitizeFilters: drops unknown languages / networks, clamps years, full span → null', () => {
+    const sets = buildFilterSets(data) // years 1994–2005
+    expect(sanitizeFilters(filters({ languages: ['ja', 'xx'], networks: ['HBO', 'Gone'] }), sets))
+      .toMatchObject({ languages: ['ja'], networks: ['HBO'] })
+    expect(sanitizeFilters(filters({ years: [1980, 1999] }), sets).years).toEqual([1994, 1999])
+    expect(sanitizeFilters(filters({ years: [1990, 2010] }), sets).years).toBeNull()
+    expect(sanitizeFilters(filters({ years: [2020, 2030] }), sets).years).toBeNull()
+    const kept = filters({ years: [1995, 2000], languages: ['ko'], networks: ['AMC'] })
+    expect(sanitizeFilters(kept, sets)).toBe(kept)
+  })
+
+  it('URL: round trip, defaults omitted', () => {
+    const f: Filters = { ...DEFAULT_FILTERS, genres: ['Crime'], genreMode: 'any', rating: [7.5, 10], years: [1990, 1999], languages: ['ja', 'ko'], networks: ['HBO & Co'] }
+    const params = filtersToParams(f, 1, DEFAULT_PAGE_SIZE)
+    expect(params.toString()).toBe('genre=Crime&genreMode=any&rating=7.5-10&years=1990-1999&lang=ja&lang=ko&network=HBO+%26+Co')
+    expect(filtersFromParams(new URLSearchParams(params.toString()))).toEqual(f)
+    expect(filtersToParams({ ...DEFAULT_FILTERS, genreMode: 'all' }, 1, DEFAULT_PAGE_SIZE).toString()).toBe('')
+  })
+
+  it('URL: malformed ranges and unknown mode → inactive / default, still a filter param', () => {
+    for (const raw of ['9-3', 'a-b', '-1-11', '5', '1e1-2', ' 8-10', '8-10-1', '0-10']) {
+      expect(filtersFromParams(new URLSearchParams({ rating: raw }))?.rating).toBeNull()
+    }
+    expect(filtersFromParams(new URLSearchParams('years=1999-1990'))?.years).toBeNull()
+    expect(filtersFromParams(new URLSearchParams('genreMode=xor'))).toEqual(DEFAULT_FILTERS)
+    expect(filtersFromParams(new URLSearchParams('network=HBO'))?.networks).toEqual(['HBO'])
+  })
+
+  it('extraFilterCount / hasActiveFilters count the new filters; mode only with a genre', () => {
+    expect(extraFilterCount({ ...DEFAULT_FILTERS, rating: [8, 10], networks: ['HBO'] })).toBe(2)
+    expect(extraFilterCount({ ...DEFAULT_FILTERS, genreMode: 'any' })).toBe(0)
+    expect(extraFilterCount({ ...DEFAULT_FILTERS, genreMode: 'any', genres: ['Crime'] })).toBe(1)
+    expect(hasActiveFilters({ ...DEFAULT_FILTERS, languages: ['ja'] })).toBe(true)
+    expect(hasActiveFilters({ ...DEFAULT_FILTERS, genreMode: 'any' })).toBe(false)
+  })
+})
+
+describe('filterShows / Statistics scope', () => {
+  const data = [
+    makeSeries({ tvId: 1, name: 'Zed', genres: ['Crime'], firstAirYear: 1995 }),
+    makeSeries({ tvId: 2, name: 'Amy', genres: ['Comedy'], firstAirYear: 2005 }),
+    makeSeries({ tvId: 3, name: 'Max', genres: ['Crime'], firstAirYear: 2010 }),
+  ]
+  const sp = (q: string) => new URLSearchParams(q)
+
+  it('filterShows keeps the input order and ignores the sort', () => {
+    expect(names(filterShows(data, filters({ genres: ['Crime'], sortBy: 'name' })))).toEqual(['Zed', 'Max'])
+    expect(filterShows(data, filters())).toEqual(data)
+  })
+
+  it('filterShows searches without a prebuilt index', () => {
+    expect(names(filterShows(data, filters({ search: 'am' })))).toEqual(['Amy'])
+  })
+
+  it('scope codec: round trip, defaults omitted', () => {
+    const scope = { genres: ['Crime', 'Drama'], genreMode: 'any' as const, status: 'Ended', progress: 'inProgress' as const, years: [1990, 1999] as const }
+    const params = scopeToParams(scope)
+    expect(params.toString()).toBe('genre=Crime&genre=Drama&genreMode=any&status=Ended&progress=inProgress&years=1990-1999')
+    expect(scopeFromParams(sp(params.toString()))).toEqual(scope)
+    expect(isScopeActive(scope)).toBe(true)
+  })
+
+  it('scope ignores non-scope params; an inactive scope has no params', () => {
+    const scope = scopeFromParams(sp('q=bad&network=HBO&rating=8-10&sort=name&tab=ratings&genre=Crime'))
+    expect(scope).toEqual({ genres: ['Crime'], genreMode: 'all', status: '', progress: 'all', years: null })
+    expect(scopeFromParams(sp('tab=ratings&q=x'))).toEqual({ genres: [], genreMode: 'all', status: '', progress: 'all', years: null })
+    expect(isScopeActive(scopeFromParams(sp('q=x')))).toBe(false)
+    expect(scopeToParams(scopeFromParams(sp(''))).toString()).toBe('')
   })
 })
 

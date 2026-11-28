@@ -15,10 +15,17 @@ import {
   truncate,
   genreDistribution,
   languageDistribution,
+  languageName,
+  uniqueNetworks,
+  yearBounds,
   networkDistribution,
   ratingBuckets,
   seasonsWatchedDepth,
   showsByYear,
+  isTopTenth,
+  libraryRank,
+  similarShows,
+  watchOrderNeighbors,
   statusDistribution,
   topActors,
   topByWatchTime,
@@ -29,6 +36,7 @@ import {
   watchTimeByDecade,
   watchTimeByYear,
 } from './derive'
+import { buildSearchIndex, DEFAULT_FILTERS, filterAndSortShows } from './showFilters'
 import { makeSeries } from './series.fixture'
 
 describe('findShow', () => {
@@ -121,6 +129,22 @@ describe('ratingBuckets', () => {
 
   it('returns 10 buckets', () => {
     expect(ratingBuckets([])).toHaveLength(10)
+  })
+
+  it('buckets by the displayed one-decimal rating (8.96 shows as 9.0)', () => {
+    const buckets = ratingBuckets([makeSeries({ voteAverage: 8.96 }), makeSeries({ voteAverage: 8.94 }), makeSeries({ voteAverage: 10 })])
+    expect(buckets[8].count).toBe(1)
+    expect(buckets[9].count).toBe(2)
+    expect(buckets.map(b => [b.min, b.max])).toEqual([...Array.from({ length: 9 }, (_, i) => [i, (i * 10 + 9) / 10]), [9, 10]])
+  })
+
+  it("each band's count equals the Shows list for its rating range", () => {
+    const ratings = [0.1, 0.94, 0.96, 4.95, 5, 7.45, 7.96, 8.9, 8.94, 8.95, 9, 9.99, 10, null]
+    const data = ratings.map((voteAverage, i) => makeSeries({ tvId: i + 1, voteAverage }))
+    const index = buildSearchIndex(data)
+    for (const b of ratingBuckets(data)) {
+      expect(filterAndSortShows(data, { ...DEFAULT_FILTERS, rating: [b.min, b.max] }, index), b.range).toHaveLength(b.count)
+    }
   })
 })
 
@@ -220,6 +244,11 @@ describe('watchTimeByDecade', () => {
     expect(result.find(r => r.decade === '1990s')?.hours).toBe(20)
     expect(result.find(r => r.decade === '2000s')?.hours).toBe(2)
   })
+
+  it('rows carry the decade years, sorted by decade', () => {
+    const data = [makeSeries({ firstAirYear: 2005, totalRuntimeWatched: 60 }), makeSeries({ firstAirYear: 1995, totalRuntimeWatched: 60 })]
+    expect(watchTimeByDecade(data).map(r => [r.decade, r.from, r.to])).toEqual([['1990s', 1990, 1999], ['2000s', 2000, 2009]])
+  })
 })
 
 describe('watchTimeByYear', () => {
@@ -272,11 +301,12 @@ describe('languageDistribution', () => {
     const result = languageDistribution(data)
     expect(result.find(r => r.name === 'English')?.value).toBe(1)
     expect(result.find(r => r.name === 'Japanese')?.value).toBe(1)
+    expect(result.find(r => r.name === 'Japanese')?.code).toBe('ja')
   })
 
   it('uppercases unknown codes', () => {
     const data = [makeSeries({ language: 'xx' })]
-    expect(languageDistribution(data)).toEqual([{ name: 'XX', value: 1 }])
+    expect(languageDistribution(data)).toEqual([{ name: 'XX', value: 1, code: 'xx' }])
   })
 
   it('excludes unknown (null) language', () => {
@@ -397,7 +427,7 @@ describe('compareDescNullsLast', () => {
 
 describe('languageDistribution own-key lookup', () => {
   it('does not resolve inherited keys as language names', () => {
-    expect(languageDistribution([makeSeries({ language: 'constructor' })])).toEqual([{ name: 'CONSTRUCTOR', value: 1 }])
+    expect(languageDistribution([makeSeries({ language: 'constructor' })])).toEqual([{ name: 'CONSTRUCTOR', value: 1, code: 'constructor' }])
   })
 })
 
@@ -444,3 +474,151 @@ describe('compareAscNullsLast', () => {
     expect([3, null, 1, 2, null].sort(compareAscNullsLast)).toEqual([1, 2, 3, null, null])
   })
 })
+
+describe('similarShows', () => {
+  // No accidental overlap: every fixture field that counts is set explicitly
+  const show = (tvId: number, o: Partial<Parameters<typeof makeSeries>[0]> = {}) =>
+    makeSeries({ tvId, name: `S${tvId}`, genres: [], keywords: [], creators: [], networks: [], voteAverage: 7, ...o })
+  const target = show(1, { genres: ['Drama', 'Crime'], keywords: ['heist', 'family'], creators: ['Ann'], networks: ['HBO'] })
+  const names = (r: ReturnType<typeof similarShows>) => r.map(s => s.name)
+
+  it('excludes the target and shows with no overlap', () => {
+    const data = [target, show(2, { genres: ['Comedy'], keywords: ['space'] }), show(3, { genres: ['Drama'] })]
+    expect(names(similarShows(target, data))).toEqual(['S3'])
+    expect(similarShows(target, [target, show(2, { genres: ['Comedy'] })])).toEqual([])
+  })
+
+  it('ranks a related show (genres, keywords, creator) before a one-genre match', () => {
+    const related = show(2, { genres: ['Drama', 'Crime'], keywords: ['heist'], creators: ['Ann'] })
+    const loose = show(3, { genres: ['Drama', 'Comedy'], voteAverage: 9.9 })
+    expect(names(similarShows(target, [target, loose, related]))).toEqual(['S2', 'S3'])
+  })
+
+  it('creator bonus beats network bonus and genre-only', () => {
+    const byCreator = show(2, { genres: ['Drama', 'Comedy'], creators: ['Ann'] })
+    const byNetwork = show(3, { genres: ['Drama', 'Comedy'], networks: ['HBO'] })
+    const genreOnly = show(4, { genres: ['Drama', 'Comedy'], voteAverage: 9.9 })
+    expect(names(similarShows(target, [target, genreOnly, byNetwork, byCreator]))).toEqual(['S2', 'S3', 'S4'])
+  })
+
+  it('matches on genres when a show has no keywords', () => {
+    const noKeywords = show(2, { genres: ['Crime'] })
+    expect(names(similarShows(target, [target, noKeywords]))).toEqual(['S2'])
+  })
+
+  it('breaks ties by rating (unknown last), then most recent row first', () => {
+    const data = [
+      target,
+      show(2, { genres: ['Drama'], voteAverage: null }),
+      show(3, { genres: ['Drama'], voteAverage: 8.1 }),
+      show(4, { genres: ['Drama'], voteAverage: 7 }),
+      show(5, { genres: ['Drama'], voteAverage: 7 }),
+    ]
+    expect(names(similarShows(target, data))).toEqual(['S3', 'S5', 'S4', 'S2'])
+  })
+
+  it('limits to n and is stable across calls', () => {
+    const data = [target, ...Array.from({ length: 10 }, (_, i) => show(i + 2, { genres: ['Drama'] }))]
+    expect(similarShows(target, data)).toHaveLength(6)
+    expect(similarShows(target, data, 2)).toHaveLength(2)
+    expect(names(similarShows(target, data))).toEqual(names(similarShows(target, data)))
+  })
+
+  it('treats inherited-key strings as plain values', () => {
+    const odd = show(1, { genres: ['constructor'], keywords: ['toString', '__proto__'] })
+    const other = show(2, { genres: ['Drama'], keywords: ['hasOwnProperty'] })
+    expect(similarShows(odd, [odd, other])).toEqual([])
+    const same = show(3, { keywords: ['toString'] })
+    expect(names(similarShows(odd, [odd, other, same]))).toEqual(['S3'])
+  })
+})
+
+describe('watchOrderNeighbors', () => {
+  const data = [1, 2, 3].map(tvId => makeSeries({ tvId, name: `S${tvId}` }))
+
+  it('first show: no before', () => {
+    expect(watchOrderNeighbors(data, 1)).toEqual({ position: 1, total: 3, before: null, after: data[1] })
+  })
+
+  it('middle show: both neighbours', () => {
+    expect(watchOrderNeighbors(data, 2)).toEqual({ position: 2, total: 3, before: data[0], after: data[2] })
+  })
+
+  it('last (most recent) show: no after', () => {
+    expect(watchOrderNeighbors(data, 3)).toEqual({ position: 3, total: 3, before: data[1], after: null })
+  })
+
+  it('single row: neither', () => {
+    expect(watchOrderNeighbors([data[0]], 1)).toEqual({ position: 1, total: 1, before: null, after: null })
+  })
+
+  it('unknown id → null', () => {
+    expect(watchOrderNeighbors(data, 99)).toBeNull()
+    expect(watchOrderNeighbors([], 1)).toBeNull()
+  })
+})
+
+describe('libraryRank', () => {
+  const rated = (tvId: number, voteAverage: number | null) => makeSeries({ tvId, voteAverage })
+  const rating = (s: { voteAverage: number | null }) => s.voteAverage
+
+  it('rank 1, middle, last', () => {
+    const data = [rated(1, 9), rated(2, 7), rated(3, 5)]
+    expect(libraryRank(data, data[0], rating)).toEqual({ rank: 1, of: 3 })
+    expect(libraryRank(data, data[1], rating)?.rank).toBe(2)
+    expect(libraryRank(data, data[2], rating)).toEqual({ rank: 3, of: 3 })
+  })
+
+  it('ties share a rank (1, 1, 3)', () => {
+    const data = [rated(1, 8), rated(2, 8), rated(3, 6)]
+    expect(data.map(s => libraryRank(data, s, rating)?.rank)).toEqual([1, 1, 3])
+  })
+
+  it("own value unknown → null; others' unknowns not counted", () => {
+    const data = [rated(1, null), rated(2, 7), rated(3, null), rated(4, 5)]
+    expect(libraryRank(data, data[0], rating)).toBeNull()
+    expect(libraryRank(data, data[3], rating)).toEqual({ rank: 2, of: 2 })
+  })
+
+  it('0 is a known value', () => {
+    const data = [makeSeries({ tvId: 1, totalRuntimeWatched: 0 }), makeSeries({ tvId: 2, totalRuntimeWatched: 60 })]
+    expect(libraryRank(data, data[0], s => s.totalRuntimeWatched)).toEqual({ rank: 2, of: 2 })
+  })
+
+  it('isTopTenth: within ceil(10%), only with ≥ 10 known values', () => {
+    expect(isTopTenth({ rank: 3, of: 150 })).toBe(true)
+    expect(isTopTenth({ rank: 15, of: 150 })).toBe(true)
+    expect(isTopTenth({ rank: 16, of: 150 })).toBe(false)
+    expect(isTopTenth({ rank: 1, of: 6 })).toBe(false)
+    expect(isTopTenth({ rank: 1, of: 10 })).toBe(true)
+    expect(isTopTenth(null)).toBe(false)
+  })
+})
+
+describe('languageName', () => {
+  it('maps known codes, uppercases unknown and inherited keys', () => {
+    expect(languageName('ko')).toBe('Korean')
+    expect(languageName('xx')).toBe('XX')
+    expect(languageName('constructor')).toBe('CONSTRUCTOR')
+  })
+})
+
+describe('yearBounds', () => {
+  it('min / max of known years, null when none known', () => {
+    expect(yearBounds([makeSeries({ firstAirYear: 2005 }), makeSeries({ firstAirYear: null }), makeSeries({ firstAirYear: 1994 })])).toEqual([1994, 2005])
+    expect(yearBounds([makeSeries({ firstAirYear: null })])).toBeNull()
+    expect(yearBounds([])).toBeNull()
+  })
+})
+
+describe('uniqueNetworks', () => {
+  it('most shows first, ties by name, a show counted once per network', () => {
+    const data = [
+      makeSeries({ networks: ['HBO', 'HBO'] }),
+      makeSeries({ networks: ['AMC', 'Netflix'] }),
+      makeSeries({ networks: ['Netflix'] }),
+      makeSeries({ networks: [] }),
+    ]
+    expect(uniqueNetworks(data)).toEqual(['Netflix', 'AMC', 'HBO'])
+  })
+})

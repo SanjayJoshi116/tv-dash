@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { test, expect, CSV_GLOB, header, holdRoute, seedSettings, selectedTheme, sidebarItem } from './fixtures'
+import { test, expect, CSV_GLOB, content, header, holdRoute, isMarkedNode, markNode, scrollContent, seedSettings, selectedTheme, sidebarItem } from './fixtures'
 import { SHOWS_SEARCH_ID } from '../src/utils/searchFocus'
 
 // Global keyboard shortcuts (useHotkeys via GlobalShortcuts). Timing / modifier / IME rules are
@@ -130,4 +130,64 @@ test("a / request for a Shows visit that never happened doesn't focus a later on
   await sidebarItem(page, 'Shows').click()
   await expect(search(page)).toBeVisible()
   await expect(search(page)).not.toBeFocused()
+})
+
+test.describe('[ / ] on Show Detail (watch order)', () => {
+  const title = (page: Page) => page.locator('.ant-layout-content h3').first()
+  const detailReady = (name: string) => (p: Page) => expect(title(p)).toHaveText(name)
+
+  test('] opens the next show: same page instance, scrolled to top; [ steps back', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 400 })
+    await open(page, '/shows/1', detailReady('Alpha'))
+    await markNode(title(page))
+    await scrollContent(page, 2000)
+    await page.keyboard.press(']')
+    await expect(title(page)).toHaveText('Unknowny')
+    await expect(page).toHaveURL(/\/shows\/2$/)
+    expect(await isMarkedNode(title(page))).toBe(true)
+    await expect.poll(() => content(page).evaluate(el => el.scrollTop)).toBe(0)
+    await page.keyboard.press('[')
+    await expect(title(page)).toHaveText('Alpha')
+  })
+
+  test('[ on the first show does nothing', async ({ page }) => {
+    await open(page, '/shows/1', detailReady('Alpha'))
+    await page.keyboard.press('[')
+    await page.waitForTimeout(300)
+    await expect(page).toHaveURL(/\/shows\/1$/)
+  })
+
+  test('] on Shows does nothing', async ({ page }) => {
+    await open(page, '/shows', p => expect(search(p)).toBeVisible())
+    await page.keyboard.press(']')
+    await page.waitForTimeout(300)
+    await expect(page).toHaveURL(/\/shows$/)
+  })
+
+  test('] typed in a focused field does nothing', async ({ page }) => {
+    await open(page, '/shows/1', detailReady('Alpha'))
+    await page.locator('#theme-select').focus()
+    await page.keyboard.press(']')
+    await page.waitForTimeout(300)
+    await expect(page).toHaveURL(/\/shows\/1$/)
+  })
+
+  test('cheat sheet lists the Show Detail group; ] is off while it is open', async ({ page }) => {
+    await open(page, '/shows/1', detailReady('Alpha'))
+    await page.keyboard.press('?')
+    const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
+    await expect(dialog).toBeVisible()
+    const group = dialog.getByRole('region', { name: 'Show Detail page' })
+    await expect(group).toContainText('Show watched before')
+    await expect(group).toContainText('Show watched after')
+    await expect(dialog.getByRole('region', { name: 'Everywhere' })).not.toContainText('Show watched after')
+    await expect.poll(() => dialog.evaluate(d => d.contains(document.activeElement))).toBe(true)
+    await page.keyboard.press(']')
+    await page.waitForTimeout(300)
+    await expect(page).toHaveURL(/\/shows\/1$/)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await page.keyboard.press(']')
+    await expect(title(page)).toHaveText('Unknowny')
+  })
 })

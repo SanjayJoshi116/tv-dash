@@ -1,19 +1,121 @@
+import { useCallback, useEffect, useMemo } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Button, Empty, Typography } from 'antd'
+import { CloseCircleOutlined } from '@ant-design/icons'
+import type { TvSeries } from '../types/series'
 import { useTvDataContext } from '../context/useTvDataContext'
 import { StatsBar } from '../components/StatsBar'
 import { ChartsSection } from '../components/ChartsSection'
 import { DataGate } from '../components/DataGate'
+import { StatsScopeBar } from '../components/StatsScopeBar'
+import { InsightsCard } from '../components/InsightsCard'
+import { buildInsights } from '../utils/insights'
+import { useTheme } from '../ThemeContext'
+import { KEEP_SCROLL_STATE } from '../hooks/useScrollRestoration'
+import { SECTION_GAP } from '../constants/ui'
+import { DEFAULT_CHART_TAB, drillTo, isChartTab, type ChartTab, type DrillTarget } from '../utils/statsNav'
+import {
+  DEFAULT_SCOPE,
+  buildFilterSets,
+  filterShows,
+  isScopeActive,
+  pickScope,
+  sanitizeFilters,
+  scopeFilters,
+  scopeFromParams,
+  scopeToParams,
+  withShowParams,
+  type Scope,
+} from '../utils/showFilters'
+
+const { Text } = Typography
+
+const TAB_PARAM = 'tab'
 
 export function StatisticsPage() {
   const tvData = useTvDataContext()
+  return <DataGate state={tvData}>{data => <StatisticsContent data={data} />}</DataGate>
+}
+
+// Inside the gate: the scope needs the loaded library (sanitizing, subset)
+function StatisticsContent({ data }: { data: TvSeries[] }) {
+  const navigate = useNavigate()
+  const theme = useTheme()
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  // The chart group lives in the URL (?tab=, omitted for Overview); unknown → Overview
+  const rawTab = searchParams.get(TAB_PARAM)
+  const activeTab: ChartTab = isChartTab(rawTab) ? rawTab : DEFAULT_CHART_TAB
+
+  // The scope lives in the URL only (Shows param names; never saved — plain /stats is the whole
+  // library). Keyed on its canonical param string, so the subset and every chart memo only
+  // recompute when the scope itself changes. Values not in the library are dropped.
+  const sets = useMemo(() => buildFilterSets(data), [data])
+  const scopeKey = scopeToParams(scopeFromParams(searchParams)).toString()
+  const scope = useMemo(
+    () => pickScope(sanitizeFilters(scopeFilters(scopeFromParams(new URLSearchParams(scopeKey))), sets)),
+    [scopeKey, sets]
+  )
+  const active = isScopeActive(scope)
+  const subset = useMemo(() => (active ? filterShows(data, scopeFilters(scope)) : data), [active, data, scope])
+  // Insights follow the scope (and their links keep it, like drill-down)
+  const insights = useMemo(() => buildInsights(subset), [subset])
+
+  // Canonical URL in one replace (no history entry): default / unknown tab dropped, scope written
+  // back sanitized, other Shows params (q, sort, page, …) removed; other params (?theme=) kept
+  const canonical = useMemo(() => {
+    const next = withShowParams(searchParams, scopeToParams(scope))
+    if (!isChartTab(rawTab) || rawTab === DEFAULT_CHART_TAB) next.delete(TAB_PARAM)
+    return next.toString()
+  }, [searchParams, scope, rawTab])
+  useEffect(() => {
+    if (canonical !== searchParams.toString()) setSearchParams(new URLSearchParams(canonical), { replace: true })
+  }, [canonical, searchParams, setSearchParams])
+
+  // Stable callbacks so ChartsSection's memo holds. Tab / scope changes push (Back undoes them)
+  // without scrolling the page.
+  const onTabChange = useCallback((tab: ChartTab) => {
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev)
+      if (tab === DEFAULT_CHART_TAB) next.delete(TAB_PARAM)
+      else next.set(TAB_PARAM, tab)
+      return next
+    }, { state: KEEP_SCROLL_STATE })
+  }, [setSearchParams])
+
+  const onScopeChange = useCallback((next: Scope) => {
+    setSearchParams(prev => withShowParams(prev, scopeToParams(next)), { state: KEEP_SCROLL_STATE })
+  }, [setSearchParams])
+  const clearScope = useCallback(() => onScopeChange(DEFAULT_SCOPE), [onScopeChange])
+
+  // Drill-down keeps the scope (scope + the clicked element)
+  const onDrill = useCallback(
+    (target: DrillTarget) => navigate(drillTo(target, active ? scope : undefined)),
+    [navigate, active, scope]
+  )
 
   return (
-    <DataGate state={tvData}>
-      {data => (
-        <>
-          <StatsBar data={data} />
-          <ChartsSection data={data} />
-        </>
+    <>
+      <StatsScopeBar data={data} scope={scope} onChange={onScopeChange} />
+      {active && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: -12, marginBottom: SECTION_GAP }}>
+          <Text type="secondary" id="stats-scope-summary">Statistics for {subset.length} of {data.length} shows</Text>
+          <Button type="link" size="small" icon={<CloseCircleOutlined />} onClick={clearScope} style={{ padding: 0 }}>
+            Clear scope
+          </Button>
+        </div>
       )}
-    </DataGate>
+      {subset.length || !active ? (
+        <>
+          <StatsBar data={subset} />
+          <InsightsCard insights={insights} theme={theme} scope={active ? scope : undefined} />
+          <ChartsSection data={subset} activeTab={activeTab} onTabChange={onTabChange} onDrill={onDrill} />
+        </>
+      ) : (
+        <Empty description="No shows in this scope">
+          <Button type="primary" onClick={clearScope}>Clear scope</Button>
+        </Empty>
+      )}
+    </>
   )
 }

@@ -1,13 +1,12 @@
 import { memo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Badge, Card, Tag, Typography } from 'antd'
-import { StarFilled } from '@ant-design/icons'
 import type { TvSeries } from '../types/series'
-import { genreTagColor, ratingTierColors, STATUSES } from '../constants/ui'
+import { genreTagColor, STATUSES } from '../constants/ui'
 import { useTheme } from '../ThemeContext'
 import { showLinkProps } from '../utils/showLink'
-import { formatRating } from '../utils/derive'
 import { PosterThumb } from './PosterThumb'
+import { RatingBadge } from './RatingBadge'
 
 const { Text, Title } = Typography
 
@@ -18,7 +17,6 @@ interface Props {
 export const ShowCard = memo(function ShowCard({ series }: Props) {
   const navigate = useNavigate()
   const theme = useTheme()
-  const badge = ratingTierColors(series.voteAverage, theme)
 
   return (
     <Card
@@ -40,11 +38,7 @@ export const ShowCard = memo(function ShowCard({ series }: Props) {
           />
           {series.voteAverage != null && (
             <Badge
-              count={
-                <span style={{ background: badge?.fill, color: badge?.onFill, borderRadius: 4, padding: '2px 6px', fontSize: 12, fontWeight: 700 }}>
-                  <StarFilled style={{ marginRight: 3 }} />{formatRating(series.voteAverage)}
-                </span>
-              }
+              count={<RatingBadge value={series.voteAverage} theme={theme} />}
               style={{ position: 'absolute', top: 8, right: 8 }}
             />
           )}

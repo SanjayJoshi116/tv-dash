@@ -1,9 +1,11 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Button, Pagination } from 'antd'
+import { Button, Pagination, Segmented } from 'antd'
+import { AppstoreOutlined, TableOutlined } from '@ant-design/icons'
 import { useTvDataContext } from '../context/useTvDataContext'
 import { FilterBar, type FilterChangeOptions } from '../components/FilterBar'
 import { ShowGrid } from '../components/ShowGrid'
+import { ShowTable } from '../components/ShowTable'
 import { DataGate } from '../components/DataGate'
 import { getSettings, saveSetting } from '../utils/settings'
 import { SHOWS_SEARCH_ID, takeSearchFocusRequest } from '../utils/searchFocus'
@@ -16,6 +18,9 @@ import {
   filtersFromParams,
   filtersToParams,
   hasActiveFilters,
+  normalizeSortDir,
+  parseShowsView,
+  type ShowsView,
   PAGE_SIZE_OPTIONS,
   parseFilters,
   parsePage,
@@ -24,7 +29,12 @@ import {
   withShowParams,
 } from '../utils/showFilters'
 import { SECTION_GAP } from '../constants/ui'
-import type { Filters } from '../types/filters'
+import type { Filters, SortDir, SortKey } from '../types/filters'
+
+const VIEW_OPTIONS = [
+  { label: 'Grid', value: 'grid' as const, icon: <AppstoreOutlined /> },
+  { label: 'Table', value: 'table' as const, icon: <TableOutlined /> },
+]
 
 // The URL is the source of truth for the view (filters, page, size — see showFilters.ts' codec).
 // Saved filters only seed a URL without filter params, once per mount; they're read on mount and
@@ -66,6 +76,13 @@ export function ShowsPage() {
   useEffect(() => {
     if (!loading && takeSearchFocusRequest()) document.getElementById(SHOWS_SEARCH_ID)?.focus()
   }, [loading])
+
+  // Grid / Table: a saved preference (read once, saved at once — a single click, no debounce)
+  const [view, setView] = useState<ShowsView>(() => parseShowsView(getSettings().showsView))
+  const changeView = (v: ShowsView) => {
+    setView(v)
+    saveSetting('showsView', v)
+  }
 
   const saveTimeoutRef = useRef<ReturnType<typeof setTimeout>>()
   // Latest unsaved filters, so unmount can flush a pending debounced save
@@ -125,15 +142,26 @@ export function ShowsPage() {
   // Empty result with filters active → "Clear filters" (keeps the sort, pushes like Reset). Not for
   // an empty catalogue (nothing to clear). Memoized: ShowGrid is memo'd.
   const filtersActive = hasActiveFilters(validFilters)
-  const sortBy = validFilters.sortBy
+  const { sortBy, sortDir } = validFilters
   const clearFiltersAction = useMemo(
     () =>
       filtersActive ? (
-        <Button type="primary" onClick={() => handleFiltersChange(clearFilters(sortBy))}>
+        <Button type="primary" onClick={() => handleFiltersChange(clearFilters(sortBy, sortDir))}>
           Clear filters
         </Button>
       ) : null,
-    [filtersActive, sortBy, handleFiltersChange]
+    [filtersActive, sortBy, sortDir, handleFiltersChange]
+  )
+
+  // Table header sort → the same Filters sort (pushes, page 1, saved) — so menu and headers agree.
+  // Reads the latest filters from a ref: a stable identity keeps ShowTable's memo through search
+  // typing (validFilters changes per keystroke, the deferred table rows don't yet).
+  const latestFiltersRef = useRef(validFilters)
+  useEffect(() => { latestFiltersRef.current = validFilters })
+  const handleSortChange = useCallback(
+    (key: SortKey, dir: SortDir) =>
+      handleFiltersChange({ ...latestFiltersRef.current, sortBy: key, sortDir: normalizeSortDir(key, dir) }),
+    [handleFiltersChange]
   )
 
   // Page / page size changes push, so Back returns to the previous page
@@ -152,7 +180,14 @@ export function ShowsPage() {
       {loaded => (
         <>
           <FilterBar data={loaded} filters={validFilters} onChange={handleFiltersChange} resultCount={filtered.length} />
-          <ShowGrid data={paged} emptyAction={clearFiltersAction} />
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -12, marginBottom: 12 }}>
+            <Segmented id="shows-view" aria-label="View" value={view} onChange={changeView} options={VIEW_OPTIONS} />
+          </div>
+          {view === 'table' ? (
+            <ShowTable data={paged} sortBy={sortBy} sortDir={sortDir} onSortChange={handleSortChange} emptyAction={clearFiltersAction} />
+          ) : (
+            <ShowGrid data={paged} emptyAction={clearFiltersAction} />
+          )}
           {filtered.length > PAGE_SIZE_OPTIONS[0] && (
             <div style={{ display: 'flex', justifyContent: 'center', marginTop: SECTION_GAP }}>
               <Pagination

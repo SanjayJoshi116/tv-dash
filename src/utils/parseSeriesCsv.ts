@@ -9,8 +9,10 @@ const REQUIRED_COLUMNS = ['TV ID', 'Name', 'Vote Average', 'Genres', 'Status']
 // Papa header mode without dynamicTyping yields strings; a short row leaves fields undefined
 type RawRow = Record<string, string | undefined>
 
+// Trimmed, non-empty, deduped (first occurrence kept): a name listed twice in one row must not
+// count the show twice in a chart whose drill-down lists it once
 function splitList(val: string | undefined): string[] {
-  return (val ?? '').split(',').map(s => s.trim()).filter(Boolean)
+  return [...new Set((val ?? '').split(',').map(s => s.trim()).filter(Boolean))]
 }
 
 // Season numbers: unique positive integers only (a duplicate would inflate seasonsWatched.length)
