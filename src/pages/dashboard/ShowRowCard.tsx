@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { Card } from 'antd'
 import type { TvSeries } from '../../types/series'
 import { showLinkProps } from '../../utils/showLink'
+import { showName } from '../../utils/derive'
 import { PosterThumb } from '../../components/PosterThumb'
 
 interface ShowRowCardProps {
@@ -26,7 +27,7 @@ export function ShowRowCard({ series, bg, navigate, children, thumb = DEFAULT_TH
       hoverable
       size="small"
       {...showLinkProps(series.tvId, navigate)}
-      aria-label={ariaLabel ?? series.name}
+      aria-label={ariaLabel ?? showName(series)}
       style={style}
       styles={{ body: { padding } }}
     >

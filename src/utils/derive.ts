@@ -13,18 +13,21 @@ export function recentFirst(data: TvSeries[]): TvSeries[] {
   return [...data].reverse()
 }
 
+// Unrounded total watch time; the totals below (and milestones' floored hours) round it their way
+export function sumMinutesWatched(data: TvSeries[]): number {
+  return data.reduce((sum, s) => sum + s.totalRuntimeWatched, 0)
+}
+
 export function totalHoursWatched(data: TvSeries[]): number {
-  const mins = data.reduce((sum, s) => sum + s.totalRuntimeWatched, 0)
-  return Math.round(mins / 60)
+  return Math.round(sumMinutesWatched(data) / 60)
 }
 
 export function totalMinutesWatched(data: TvSeries[]): number {
-  return Math.round(data.reduce((sum, s) => sum + s.totalRuntimeWatched, 0))
+  return Math.round(sumMinutesWatched(data))
 }
 
 export function totalYearsWatched(data: TvSeries[]): number {
-  const mins = data.reduce((sum, s) => sum + s.totalRuntimeWatched, 0)
-  return mins / 525600
+  return sumMinutesWatched(data) / 525600
 }
 
 // The rating as displayed (one decimal, half up). The one rounding rule: formatRating, the rating

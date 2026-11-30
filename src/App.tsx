@@ -3,16 +3,16 @@ import { createBrowserRouter, RouterProvider, type RouteObject } from 'react-rou
 import { AppThemeProvider } from './ThemeContext'
 import { TvDataProvider } from './context/TvDataContext'
 import { AppLayout } from './components/AppLayout'
-import { LoadingState } from './components/LoadingState'
 import { PageError, PagesOutlet, RootRouteError } from './components/RouteErrors'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { lazyPage, prefetchAllWhenIdle } from './routes/pageLoaders'
-import { PAGES, type PageKey } from './routes/pages'
+import { PAGES } from './routes/pages'
 import { BASE_PATH } from './constants/paths'
 
 // HydrateFallback = first load only (the matched page's code isn't there yet); later
 // navigations keep the current page on screen while the next one loads (NavProgress)
-const page = (key: PageKey) => ({ lazy: lazyPage(key), HydrateFallback: LoadingState })
+// HydrateFallback is the page's skeleton (shaped like it), not a spinner
+const page = (p: (typeof PAGES)[number]) => ({ lazy: lazyPage(p.page), HydrateFallback: p.skeleton })
 
 const ROUTES: RouteObject[] = [
   {
@@ -25,7 +25,7 @@ const ROUTES: RouteObject[] = [
         element: <PagesOutlet />,
         errorElement: <PageError />,
         children: [
-          ...PAGES.map(p => ({ path: p.path, ...page(p.page) })),
+          ...PAGES.map(p => ({ path: p.path, ...page(p) })),
           { path: '*', Component: NotFoundPage },
         ],
       },

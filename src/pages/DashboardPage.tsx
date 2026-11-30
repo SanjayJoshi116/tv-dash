@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button, Col, Empty, Row, Typography } from 'antd'
-import { CheckCircleOutlined, ClockCircleOutlined, PlayCircleOutlined, StarOutlined, VideoCameraOutlined } from '@ant-design/icons'
+import { CheckCircleOutlined, ClockCircleOutlined, PlayCircleOutlined, SettingOutlined, StarOutlined, VideoCameraOutlined } from '@ant-design/icons'
 import type { TvSeries } from '../types/series'
 import { useTvDataContext } from '../context/useTvDataContext'
 import { useTheme } from '../ThemeContext'
@@ -19,10 +19,15 @@ import {
   totalEpisodesWatched,
   totalHoursWatched,
 } from '../utils/derive'
-import { SECTION_GAP, cardShadow, completionColor, ratingColor } from '../constants/ui'
+import { SECTION_GAP, SECTION_STACK as STACK, SPACING, cardShadow, completionColor, ratingColor } from '../constants/ui'
+import { getSettings, saveSetting } from '../utils/settings'
+import { columnEntries, moveSection, parseDashboardLayout, setVisible } from '../utils/dashboardLayout'
+import { DEFAULT_LAYOUT, type DashboardColumn, type DashboardLayout, type LayoutEntry, type SectionId } from './dashboard/sections'
+import { CustomizeDrawer } from './dashboard/CustomizeDrawer'
 import { continueWatching, progressOf, type ContinueOrder } from '../utils/showFilters'
 import { StatCard } from '../components/StatCard'
 import { DataGate } from '../components/DataGate'
+import { DashboardSkeleton } from '../components/skeletons/DashboardSkeleton'
 import { Highlights } from './dashboard/Highlights'
 import { ContinueWatching } from './dashboard/ContinueWatching'
 import { RecentlyWatched } from './dashboard/RecentlyWatched'
@@ -32,13 +37,15 @@ import { ExploreCards } from './dashboard/ExploreCards'
 import { WatchPickerLauncher } from './dashboard/WatchPicker'
 import { InsightsCard } from '../components/InsightsCard'
 import { buildInsights } from '../utils/insights'
+import { milestoneProgress } from '../utils/milestones'
+import { Milestones } from './dashboard/Milestones'
 
 const { Text } = Typography
 
 export function DashboardPage() {
   const tvData = useTvDataContext()
   return (
-    <DataGate state={tvData}>
+    <DataGate state={tvData} fallback={<DashboardSkeleton />}>
       {data => <DashboardContent data={data} refetch={tvData.refetch} />}
     </DataGate>
   )
@@ -81,6 +88,16 @@ function DashboardContent({ data, refetch }: { data: TvSeries[]; refetch: () => 
   )
 
   const insights = useMemo(() => buildInsights(data), [data])
+  const milestones = useMemo(() => milestoneProgress(data), [data])
+
+  // Read once per mount (another tab's change applies on the next visit, like Shows filters);
+  // every change saves at once — discrete clicks, no debounce
+  const [layout, setLayout] = useState<DashboardLayout>(() => parseDashboardLayout(getSettings().dashboardLayout))
+  const [customizeOpen, setCustomizeOpen] = useState(false)
+  const updateLayout = (next: DashboardLayout) => {
+    setLayout(next)
+    saveSetting('dashboardLayout', next)
+  }
   const topGenres = useMemo(() => genreDistribution(data).slice(0, 6), [data])
   const statuses = useMemo(() => statusDistribution(data), [data])
 
@@ -111,41 +128,105 @@ function DashboardContent({ data, refetch }: { data: TvSeries[]; refetch: () => 
     { title: 'Completion Rate', value: completion, suffix: '%', prefix: <CheckCircleOutlined />, color: completionColor(completion, theme) },
   ]
 
-  return (
-    <>
-      {/* Stat Cards */}
-      <Row gutter={[16, 16]} style={{ marginBottom: SECTION_GAP }}>
+  // Every section's element; null = nothing to show right now (skipped, so it leaves no gap).
+  // Record<SectionId, …>: a section added to the table without a renderer fails to compile.
+  const sections: Record<SectionId, ReactNode> = {
+    stats: (
+      <Row gutter={[16, 16]}>
         {statCards.map(({ title, value, suffix, prefix, color }) => (
           <Col key={title} flex="1 1 180px">
             <StatCard title={title} value={value} suffix={suffix} prefix={prefix} color={color} shadow={shadow} />
           </Col>
         ))}
       </Row>
-
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -8, marginBottom: SECTION_GAP }}>
+    ),
+    picker: (
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
         <WatchPickerLauncher data={data} theme={theme} navigate={navigate} />
       </div>
+    ),
+    milestones: <Milestones milestones={milestones} theme={theme} />,
+    highlights: <Highlights topShow={topShow} topRated={topRated} newestShow={newestShow} theme={theme} navigate={navigate} />,
+    continue: inProgress.length > 0
+      ? <ContinueWatching shows={inProgress} order={continueOrder} onOrderChange={setContinueOrder} theme={theme} navigate={navigate} />
+      : null,
+    recent: <RecentlyWatched shows={recentlyWatched} theme={theme} navigate={navigate} />,
+    insights: insights.length > 0 ? <InsightsCard insights={insights} theme={theme} /> : null,
+    tabs: <SidebarTabs topGenres={topGenres} statuses={statuses} ratingDist={ratingDist} theme={theme} />,
+    notStarted: <NotStartedList shows={notStarted} theme={theme} navigate={navigate} />,
+    explore: <ExploreCards theme={theme} navigate={navigate} />,
+  }
 
-      {/* Main 2-column layout */}
-      <Row gutter={[16, 16]}>
-        {/* LEFT: Highlights + Continue Watching + Recently Watched */}
-        <Col xs={24} lg={16}>
-          <Highlights topShow={topShow} topRated={topRated} newestShow={newestShow} theme={theme} navigate={navigate} />
-          {inProgress.length > 0 && (
-            <ContinueWatching shows={inProgress} order={continueOrder} onOrderChange={setContinueOrder} theme={theme} navigate={navigate} />
+  const shown = (column: DashboardColumn) => columnEntries(layout, column).filter(e => e.visible && sections[e.id] != null)
+  const render = (entries: LayoutEntry[]) =>
+    entries.map((e, i) => (
+      // The picker button sits tucked under the stat row, as before the layout was customizable
+      <div
+        key={e.id}
+        id={`dashboard-section-${e.id}`}
+        style={e.id === 'picker' && entries[i - 1]?.id === 'stats' ? { marginTop: -8 } : undefined}
+      >
+        {sections[e.id]}
+      </div>
+    ))
+  const top = shown('top')
+  const main = shown('main')
+  const side = shown('side')
+  const bottom = shown('bottom')
+  // Empty state whenever nothing renders — every section hidden, or the visible ones all have
+  // nothing to show (e.g. only Continue Watching + Insights left, with neither applicable)
+  const allHidden = layout.every(e => !e.visible)
+  const nothingShown = top.length + main.length + side.length + bottom.length === 0
+
+  return (
+    <>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: SPACING.md }}>
+        <Button id="customize-dashboard" size="small" icon={<SettingOutlined />} onClick={() => setCustomizeOpen(true)}>
+          Customize
+        </Button>
+      </div>
+
+      {nothingShown ? (
+        <div id="dashboard-all-hidden" style={{ marginTop: SECTION_GAP }}>
+        <Empty
+          description={
+            <>
+              <Text strong>{allHidden ? 'Every Dashboard section is hidden' : 'Nothing to show in the visible sections'}</Text>
+              <br />
+              <Text type="secondary">Choose what to show in Customize</Text>
+            </>
+          }
+        >
+          <Button type="primary" icon={<SettingOutlined />} onClick={() => setCustomizeOpen(true)}>Customize</Button>
+        </Empty>
+        </div>
+      ) : (
+        <div style={STACK}>
+          {render(top)}
+          {(main.length > 0 || side.length > 0) && (
+            // Two columns from lg; one alone takes the full width
+            <Row gutter={[16, 16]}>
+              {main.length > 0 && (
+                <Col xs={24} lg={side.length ? 16 : 24}><div style={STACK}>{render(main)}</div></Col>
+              )}
+              {side.length > 0 && (
+                <Col xs={24} lg={main.length ? 8 : 24}><div style={STACK}>{render(side)}</div></Col>
+              )}
+            </Row>
           )}
-          <RecentlyWatched shows={recentlyWatched} theme={theme} navigate={navigate} />
-        </Col>
+          {render(bottom)}
+        </div>
+      )}
 
-        {/* RIGHT: Sidebar */}
-        <Col xs={24} lg={8}>
-          <InsightsCard insights={insights} theme={theme} />
-          <SidebarTabs topGenres={topGenres} statuses={statuses} ratingDist={ratingDist} theme={theme} />
-          <NotStartedList shows={notStarted} theme={theme} navigate={navigate} />
-        </Col>
-      </Row>
-
-      <ExploreCards theme={theme} navigate={navigate} />
+      <CustomizeDrawer
+        open={customizeOpen}
+        onClose={() => setCustomizeOpen(false)}
+        layout={layout}
+        onToggle={(id, visible) => updateLayout(setVisible(layout, id, visible))}
+        onMove={(id, dir) => updateLayout(moveSection(layout, id, dir))}
+        onReset={() => updateLayout(DEFAULT_LAYOUT)}
+        theme={theme}
+      />
     </>
   )
 }

@@ -10,13 +10,15 @@ interface Props {
   // The page's useTvDataContext() value — passed in, so this component never reads context itself
   state: DataGateState
   tip?: string
+  // Shown while loading — the page's skeleton; default the generic spinner (with `tip`)
+  fallback?: ReactNode
   children: (data: TvSeries[]) => ReactNode
 }
 
 // The one loading → error → data prelude for data pages (CLAUDE.md order): loading wins over a
 // stale error, and children only ever see loaded data. Empty / not-found states stay in the page.
-export function DataGate({ state, tip, children }: Props) {
-  if (state.loading) return <LoadingState tip={tip} />
+export function DataGate({ state, tip, fallback, children }: Props) {
+  if (state.loading) return <>{fallback ?? <LoadingState tip={tip} />}</>
   if (state.error) return <ErrorState message="Failed to load data" description={state.error} onRetry={state.refetch} />
   return <>{children(state.data)}</>
 }

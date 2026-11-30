@@ -5,6 +5,7 @@ import type { TvSeries } from '../types/series'
 import { genreTagColor, STATUSES } from '../constants/ui'
 import { useTheme } from '../ThemeContext'
 import { showLinkProps } from '../utils/showLink'
+import { showName } from '../utils/derive'
 import { PosterThumb } from './PosterThumb'
 import { RatingBadge } from './RatingBadge'
 
@@ -12,17 +13,29 @@ const { Text, Title } = Typography
 
 interface Props {
   series: TvSeries
+  // Shows grid (roving focus): this card's position, whether it's the grid's one Tab stop, and a
+  // stable callback reporting focus (click or Tab) so the grid remembers it. Omitted = a plain card.
+  gridIndex?: number
+  tabStop?: boolean
+  onGridFocus?: (index: number) => void
 }
 
-export const ShowCard = memo(function ShowCard({ series }: Props) {
+export const ShowCard = memo(function ShowCard({ series, gridIndex, tabStop = true, onGridFocus }: Props) {
   const navigate = useNavigate()
   const theme = useTheme()
+  const link = showLinkProps(series.tvId, navigate)
 
   return (
     <Card
       hoverable
-      {...showLinkProps(series.tvId, navigate)}
-      aria-label={series.name}
+      {...link}
+      tabIndex={tabStop ? 0 : -1}
+      data-grid-index={gridIndex}
+      onFocus={() => {
+        link.onFocus()
+        if (gridIndex != null) onGridFocus?.(gridIndex)
+      }}
+      aria-label={showName(series)}
       style={{ height: '100%', display: 'flex', flexDirection: 'column', borderRadius: 10, overflow: 'hidden' }}
       styles={{ body: { padding: 12, display: 'flex', flexDirection: 'column', flex: 1 } }}
       cover={
@@ -51,7 +64,7 @@ export const ShowCard = memo(function ShowCard({ series }: Props) {
       }
     >
       <Title level={5} ellipsis={{ rows: 2 }} style={{ marginBottom: 4, marginTop: 0 }}>
-        {series.name}
+        {showName(series)}
       </Title>
       <Text type="secondary" style={{ fontSize: 12 }}>
         {series.firstAirYear ?? '–'} · {series.episodesWatched} eps watched

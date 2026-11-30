@@ -1,4 +1,5 @@
-import { test, expect, content, fallbackIcon, row, type Page } from './fixtures'
+import { test, expect, content, fallbackIcon, row, seedSettings, storedSettings, type Page } from './fixtures'
+import { DASHBOARD_SECTIONS } from '../src/pages/dashboard/sections'
 import { csv } from '../src/utils/parseSeriesCsv.fixture'
 
 test.describe('CSV warning banner', () => {
@@ -157,3 +158,158 @@ test.describe('insights', () => {
   })
 })
 
+test.describe('milestones', () => {
+  const tile = (page: Page, id: string) => page.locator(`#milestone-${id}`)
+
+  // TEST_CSV: 6 shows, 4,350 min (72.5 h → 72), 1 completed (Finished), 65 episodes, no explored genre
+  test('earned badges and next steps for TEST_CSV', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.locator('#milestones')).toBeVisible()
+
+    // Completed: badge + next step
+    await expect(tile(page, 'completed').locator('.milestone-badge')).toHaveText('1 completed')
+    await expect(tile(page, 'completed').locator('.milestone-next')).toContainText('1 / 5 completed')
+    await expect(tile(page, 'completed').getByRole('progressbar')).toHaveAttribute('aria-valuenow', '20')
+
+    // Nothing earned yet: next step only
+    for (const [id, next, pct] of [
+      ['shows', '6 / 10 shows', '60'],
+      ['hours', '72 / 100 hours', '72'],
+      ['episodes', '65 / 100 episodes', '65'],
+      ['genres', '0 / 1 genre explored', '0'],
+    ] as const) {
+      await expect(tile(page, id).locator('.milestone-badge')).toHaveCount(0)
+      await expect(tile(page, id).locator('.milestone-next')).toContainText(next)
+      await expect(tile(page, id).getByRole('progressbar')).toHaveAttribute('aria-valuenow', pct)
+    }
+    await expect(tile(page, 'hours').getByRole('progressbar')).toHaveAttribute(
+      'aria-label', 'Hours watched: 72 of 100 toward the next milestone'
+    )
+  })
+
+  test('tiles wrap at 375px without sideways scroll', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await page.goto('/')
+    const card = page.locator('#milestones')
+    await expect(card).toBeVisible()
+    const overflow = await card.evaluate(el => ({ card: el.scrollWidth - el.clientWidth, content: el.closest('main')?.scrollWidth ?? 0, view: window.innerWidth }))
+    expect(overflow.card).toBeLessThanOrEqual(0)
+    expect(overflow.content).toBeLessThanOrEqual(overflow.view)
+    // Every tile stays inside the card
+    const cardBox = await card.boundingBox()
+    for (const id of ['shows', 'hours', 'completed', 'episodes', 'genres']) {
+      const box = await tile(page, id).boundingBox()
+      expect(box!.x).toBeGreaterThanOrEqual(cardBox!.x)
+      expect(box!.x + box!.width).toBeLessThanOrEqual(cardBox!.x + cardBox!.width + 0.5)
+    }
+  })
+})
+
+
+test.describe('customizable dashboard', () => {
+  const section = (page: Page, id: string) => page.locator(`#dashboard-section-${id}`)
+  const drawer = (page: Page) => page.getByRole('dialog', { name: 'Customize dashboard' })
+  // Section ids in DOM order
+  const order = (page: Page) =>
+    page.locator('[id^="dashboard-section-"]').evaluateAll(els => els.map(e => e.id.replace('dashboard-section-', '')))
+  const openCustomize = async (page: Page) => {
+    await page.locator('#customize-dashboard').click()
+    await expect(drawer(page)).toBeVisible()
+  }
+  // With TEST_CSV every section has content (3 in-progress shows, insights qualify) → table order
+  const defaultIds = DASHBOARD_SECTIONS.map(s => s.id) as string[]
+
+  test('hiding a section removes it and survives a reload', async ({ page }) => {
+    await page.goto('/')
+    await expect(section(page, 'recent')).toBeVisible()
+    await openCustomize(page)
+    await page.locator('#dash-section-recent').click()
+    await expect(page.locator('#dash-section-recent')).toHaveAttribute('aria-checked', 'false')
+    await expect(section(page, 'recent')).toHaveCount(0)
+
+    const saved = await storedSettings(page)
+    expect(saved?.dashboardLayout).toContainEqual({ id: 'recent', visible: false })
+
+    await page.reload()
+    await expect(page.locator('#milestones')).toBeVisible()
+    await expect(section(page, 'recent')).toHaveCount(0)
+  })
+
+  test('moving Not Started up puts it above the tabs', async ({ page }) => {
+    await page.goto('/')
+    await expect(section(page, 'notStarted')).toBeVisible()
+    let ids = await order(page)
+    expect(ids.indexOf('tabs')).toBeLessThan(ids.indexOf('notStarted'))
+
+    await openCustomize(page)
+    await page.getByRole('button', { name: 'Move Not Started up' }).click()
+    await expect.poll(async () => { ids = await order(page); return ids.indexOf('notStarted') < ids.indexOf('tabs') }).toBe(true)
+    // Still in the side column, under Insights
+    expect(ids.indexOf('insights')).toBeLessThan(ids.indexOf('notStarted'))
+  })
+
+  test('keyboard only: open, toggle, move (focus stays on the button), close', async ({ page }) => {
+    await page.goto('/')
+    await page.locator('#customize-dashboard').focus()
+    await page.keyboard.press('Enter')
+    await expect(drawer(page)).toBeVisible()
+
+    await page.locator('#dash-section-milestones').focus()
+    await page.keyboard.press('Space')
+    await expect(page.locator('#dash-section-milestones')).toHaveAttribute('aria-checked', 'false')
+    await expect(page.locator('#milestones')).toHaveCount(0)
+
+    const up = page.getByRole('button', { name: 'Move Recently Watched up' })
+    await up.focus()
+    await page.keyboard.press('Enter')
+    await expect(up).toBeFocused()
+    await page.keyboard.press('Enter')
+    // Now first in its column: the up button is disabled, focus moved to its twin
+    await expect(up).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Move Recently Watched down' })).toBeFocused()
+    const ids = await order(page)
+    expect(ids.indexOf('recent')).toBeLessThan(ids.indexOf('highlights'))
+
+    await page.keyboard.press('Escape')
+    await expect(drawer(page)).toBeHidden()
+  })
+
+  test('Reset to default restores every section in its default order', async ({ page }) => {
+    await seedSettings(page, {
+      dashboardLayout: [...DASHBOARD_SECTIONS].reverse().map(s => ({ id: s.id, visible: s.id !== 'explore' })),
+    })
+    await page.reload()
+    await expect(section(page, 'explore')).toHaveCount(0)
+    await openCustomize(page)
+    await page.locator('#dash-layout-reset').click()
+    await expect(section(page, 'explore')).toBeVisible()
+    // Every section with something to show, in table order
+    expect(await order(page)).toEqual(defaultIds)
+  })
+
+  test('every section hidden → message + Customize opens the panel', async ({ page }) => {
+    await seedSettings(page, { dashboardLayout: DASHBOARD_SECTIONS.map(s => ({ id: s.id, visible: false })) })
+    await page.reload()
+    const empty = page.locator('#dashboard-all-hidden')
+    await expect(empty).toContainText('Every Dashboard section is hidden')
+    await expect(page.locator('[id^="dashboard-section-"]')).toHaveCount(0)
+    await empty.getByRole('button', { name: 'Customize' }).click()
+    await expect(drawer(page)).toBeVisible()
+  })
+
+  for (const [name, value] of [['not a list', { stats: false }], ['a string', 'stats'], ['unknown ids only', [{ id: 'constructor', visible: false }]]] as const) {
+    test(`corrupt saved layout (${name}) → default`, async ({ page }) => {
+      await seedSettings(page, { dashboardLayout: value })
+      await page.reload()
+      await expect(section(page, 'explore')).toBeVisible()
+      expect(await order(page)).toEqual(defaultIds)
+    })
+  }
+
+  test('?reset restores the default layout', async ({ page }) => {
+    await seedSettings(page, { dashboardLayout: DASHBOARD_SECTIONS.map(s => ({ id: s.id, visible: s.id === 'stats' })) })
+    await page.goto('/?reset')
+    await expect(section(page, 'explore')).toBeVisible()
+    expect(await order(page)).toEqual(defaultIds)
+  })
+})

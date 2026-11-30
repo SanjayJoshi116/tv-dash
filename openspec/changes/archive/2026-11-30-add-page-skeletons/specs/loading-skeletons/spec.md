@@ -1,0 +1,30 @@
+## Purpose
+
+Shows a placeholder shaped like each page while it loads, so the first paint matches the final layout and nothing jumps.
+
+## ADDED Requirements
+
+### Requirement: Page-shaped loading placeholders
+While a page's data or code is loading, the Dashboard, Shows, Show Detail and Statistics pages SHALL each show a placeholder with the same overall layout as the loaded page (tiles, cards, grid columns, chart areas) instead of a centered spinner. On the Shows page the placeholder grid SHALL use the same number of columns as the loaded grid at the current width.
+
+#### Scenario: Shows loading
+- **WHEN** the Shows page is opened at desktop width while the data is still loading
+- **THEN** a filter-card placeholder and a grid of poster placeholders with the loaded grid's column count are shown
+
+#### Scenario: Little layout shift
+- **WHEN** the Dashboard finishes loading
+- **THEN** the stat tiles appear where their placeholders were, without the content below them jumping
+
+### Requirement: Placeholders are accessible
+A loading placeholder SHALL be exposed to assistive technology as busy with a "Loading" label, and its decorative shapes SHALL be hidden from assistive technology.
+
+#### Scenario: Screen reader
+- **WHEN** a screen reader reaches the content area during loading
+- **THEN** it announces that the content is loading, not a series of empty shapes
+
+### Requirement: Placeholders respect reduced motion
+Under a reduced-motion preference, placeholders SHALL be static (no shimmer).
+
+#### Scenario: Reduced motion
+- **WHEN** the user prefers reduced motion and a page is loading
+- **THEN** the placeholders do not animate

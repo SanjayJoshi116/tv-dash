@@ -23,7 +23,7 @@ import {
   totalYearsWatched,
   uniqueGenres,
 } from '../utils/derive'
-import { SECTION_GAP, SPACING, cardShadow, ratingColor, completionColor, responsiveColumns } from '../constants/ui'
+import { SECTION_GAP, SPACING, STATS_BAR_COLUMNS, cardShadow, ratingColor, completionColor, responsiveColumns } from '../constants/ui'
 import { StatCard } from './StatCard'
 import { useTheme } from '../ThemeContext'
 
@@ -51,7 +51,7 @@ export const StatsBar = memo(function StatsBar({ data }: Props) {
     }
   }, [data])
 
-  const cols = responsiveColumns(screens, { xl: 5, md: 4, base: 2 })
+  const cols = responsiveColumns(screens, STATS_BAR_COLUMNS)
   const shadow = cardShadow(theme.isDark)
   const { chartColors } = theme
 

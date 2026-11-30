@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useMemo } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Button, Empty, Typography } from 'antd'
-import { CloseCircleOutlined } from '@ant-design/icons'
+import { CloseCircleOutlined, DownloadOutlined } from '@ant-design/icons'
 import type { TvSeries } from '../types/series'
 import { useTvDataContext } from '../context/useTvDataContext'
 import { StatsBar } from '../components/StatsBar'
 import { ChartsSection } from '../components/ChartsSection'
 import { DataGate } from '../components/DataGate'
+import { StatisticsSkeleton } from '../components/skeletons/StatisticsSkeleton'
 import { StatsScopeBar } from '../components/StatsScopeBar'
 import { InsightsCard } from '../components/InsightsCard'
 import { buildInsights } from '../utils/insights'
+import { exportFileName, statsExport } from '../utils/exportData'
+import { downloadBlob } from '../utils/download'
 import { useTheme } from '../ThemeContext'
 import { KEEP_SCROLL_STATE } from '../hooks/useScrollRestoration'
 import { SECTION_GAP } from '../constants/ui'
@@ -34,7 +37,7 @@ const TAB_PARAM = 'tab'
 
 export function StatisticsPage() {
   const tvData = useTvDataContext()
-  return <DataGate state={tvData}>{data => <StatisticsContent data={data} />}</DataGate>
+  return <DataGate state={tvData} fallback={<StatisticsSkeleton />}>{data => <StatisticsContent data={data} />}</DataGate>
 }
 
 // Inside the gate: the scope needs the loaded library (sanitizing, subset)
@@ -88,6 +91,12 @@ function StatisticsContent({ data }: { data: TvSeries[] }) {
   }, [setSearchParams])
   const clearScope = useCallback(() => onScopeChange(DEFAULT_SCOPE), [onScopeChange])
 
+  // Export: summary + every chart's data for the shows in scope (scope null = whole library)
+  const handleExport = () => {
+    const json = JSON.stringify(statsExport(subset, active ? scope : null), null, 2)
+    downloadBlob(exportFileName('stats', new Date()), 'application/json', json)
+  }
+
   // Drill-down keeps the scope (scope + the clicked element)
   const onDrill = useCallback(
     (target: DrillTarget) => navigate(drillTo(target, active ? scope : undefined)),
@@ -97,18 +106,35 @@ function StatisticsContent({ data }: { data: TvSeries[] }) {
   return (
     <>
       <StatsScopeBar data={data} scope={scope} onChange={onScopeChange} />
-      {active && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: -12, marginBottom: SECTION_GAP }}>
-          <Text type="secondary" id="stats-scope-summary">Statistics for {subset.length} of {data.length} shows</Text>
-          <Button type="link" size="small" icon={<CloseCircleOutlined />} onClick={clearScope} style={{ padding: 0 }}>
-            Clear scope
-          </Button>
-        </div>
-      )}
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: -12, marginBottom: SECTION_GAP }}>
+        {active && (
+          <>
+            <Text type="secondary" id="stats-scope-summary">Statistics for {subset.length} of {data.length} shows</Text>
+            <Button type="link" size="small" icon={<CloseCircleOutlined />} onClick={clearScope} style={{ padding: 0 }}>
+              Clear scope
+            </Button>
+          </>
+        )}
+        <Button
+          id="stats-export"
+          size="small"
+          icon={<DownloadOutlined />}
+          onClick={handleExport}
+          aria-label={active ? `Export statistics for ${subset.length} shows as JSON` : 'Export statistics as JSON'}
+          style={{ marginLeft: 'auto' }}
+        >
+          Export JSON
+        </Button>
+      </div>
       {subset.length || !active ? (
         <>
           <StatsBar data={subset} />
-          <InsightsCard insights={insights} theme={theme} scope={active ? scope : undefined} />
+          {/* No outer margin of its own (Dashboard stacks it); spaced here, only when shown */}
+          {insights.length > 0 && (
+            <div style={{ marginBottom: SECTION_GAP }}>
+              <InsightsCard insights={insights} theme={theme} scope={active ? scope : undefined} />
+            </div>
+          )}
           <ChartsSection data={subset} activeTab={activeTab} onTabChange={onTabChange} onDrill={onDrill} />
         </>
       ) : (

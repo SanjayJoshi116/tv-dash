@@ -3,8 +3,68 @@ import type { TvSeries } from '../types/series'
 
 // Pure CSV → TvSeries[] logic, kept out of the fetch hook so it's testable without fetch mocks.
 
+// How a column's text becomes its TvSeries field (and, in exportData.ts, back)
+export type ColumnKind =
+  | 'id' // positive integer, validated separately (rows without one are skipped)
+  | 'string' // as is ('' when missing)
+  | 'optString' // blank / 'N/A' → null
+  | 'number' // non-numeric → 0
+  | 'optNumber' // blank / non-numeric / ≤ 0 → null
+  | 'seasons' // optNumber, and an integer ≤ MAX_SEASONS
+  | 'list' // comma-separated, trimmed, deduped
+  | 'numberList' // comma-separated unique positive integers
+
+// The one column table: header ↔ field ↔ kind, in the file's column order. It must match
+// series-search.py's FIELDNAMES (the generator writes the file) — parseSeriesCsv.test.ts pins it.
+// Parsing reads headers from here and toSeriesCsv (exportData.ts) writes them, so a rename
+// happens in one place.
+export const CSV_COLUMNS = [
+  { header: 'TV ID', field: 'tvId', kind: 'id' },
+  { header: 'Name', field: 'name', kind: 'string' },
+  { header: 'Language', field: 'language', kind: 'optString' },
+  { header: 'Seasons', field: 'seasons', kind: 'seasons' },
+  { header: 'Episode Runtime', field: 'episodeRuntime', kind: 'optNumber' },
+  { header: 'First Air Year', field: 'firstAirYear', kind: 'optNumber' },
+  { header: 'Genres', field: 'genres', kind: 'list' },
+  { header: 'Creators', field: 'creators', kind: 'list' },
+  { header: 'Networks', field: 'networks', kind: 'list' },
+  { header: 'Status', field: 'status', kind: 'string' },
+  { header: 'Total Episodes', field: 'totalEpisodes', kind: 'number' },
+  { header: 'Last Episode Air Date', field: 'lastEpisodeAirDate', kind: 'string' },
+  { header: 'Popularity', field: 'popularity', kind: 'number' },
+  { header: 'Vote Count', field: 'voteCount', kind: 'number' },
+  { header: 'Vote Average', field: 'voteAverage', kind: 'optNumber' },
+  { header: 'Actors/Actresses', field: 'actors', kind: 'list' },
+  { header: 'Keywords/Tags', field: 'keywords', kind: 'list' },
+  { header: 'First Air Date', field: 'firstAirDate', kind: 'string' },
+  { header: 'Overview', field: 'overview', kind: 'string' },
+  { header: 'Tagline', field: 'tagline', kind: 'string' },
+  { header: 'Poster URL', field: 'posterUrl', kind: 'string' },
+  { header: 'Age Rating', field: 'ageRating', kind: 'optString' },
+  { header: 'Seasons Watched', field: 'seasonsWatched', kind: 'numberList' },
+  { header: 'Episodes Watched', field: 'episodesWatched', kind: 'number' },
+  { header: 'Total Runtime Watched (min)', field: 'totalRuntimeWatched', kind: 'number' },
+] as const satisfies readonly { header: string; field: keyof TvSeries; kind: ColumnKind }[]
+
+// Compile-time: every TvSeries field has a column (a new field without one fails here)
+type UncoveredField = Exclude<keyof TvSeries, (typeof CSV_COLUMNS)[number]['field']>
+const EVERY_FIELD_HAS_A_COLUMN: [UncoveredField] extends [never] ? true : UncoveredField = true
+void EVERY_FIELD_HAS_A_COLUMN
+
+// Field → header, built once (complete: every field has a column, checked above)
+const HEADER = Object.fromEntries(CSV_COLUMNS.map(c => [c.field, c.header])) as Record<keyof TvSeries, string>
+
 // TV ID is required: it's the React key and the /shows/:id route param
-const REQUIRED_COLUMNS = ['TV ID', 'Name', 'Vote Average', 'Genres', 'Status']
+const REQUIRED_COLUMNS = (['tvId', 'name', 'voteAverage', 'genres', 'status'] as const).map(f => HEADER[f])
+
+// What exportData's safeCell puts an apostrophe in front of: a cell a spreadsheet would read as a formula
+export const FORMULA_START = /^[=+\-@\t\r]/
+
+// Reverses safeCell: a leading apostrophe before a formula character is dropped (a genuine title
+// starting with `'=` would lose its apostrophe — accepted, vanishingly rare)
+export function unguardCell(val: string | undefined): string | undefined {
+  return val != null && val.startsWith("'") && FORMULA_START.test(val.slice(1)) ? val.slice(1) : val
+}
 
 // Papa header mode without dynamicTyping yields strings; a short row leaves fields undefined
 type RawRow = Record<string, string | undefined>
@@ -46,39 +106,28 @@ function optStr(val: string | undefined): string | null {
   return s === '' || s.toUpperCase() === 'N/A' ? null : s
 }
 
+// Text cells (string / optString / list) are unguarded first, so an exported file reads back as written
+const PARSE: Record<ColumnKind, (val: string | undefined) => unknown> = {
+  id: val => num(val, 0),
+  string: val => unguardCell(val) ?? '',
+  optString: val => optStr(unguardCell(val)),
+  number: val => num(val, 0),
+  optNumber: posNum,
+  seasons: seasonCount,
+  list: val => splitList(unguardCell(val)),
+  numberList: parseNumList,
+}
+
 // null when the row has no usable TV ID (blank → would be 0, garbage → NaN:
 // duplicate React keys / unreachable /shows/:id)
 function toSeries(row: RawRow): TvSeries | null {
-  const tvId = num(row['TV ID'], 0)
+  const tvId = num(row[HEADER.tvId], 0)
   if (!Number.isInteger(tvId) || tvId <= 0) return null
-  const str = (k: string) => row[k] ?? ''
-  return {
-    tvId,
-    name: str('Name'),
-    language: optStr(row['Language']),
-    seasons: seasonCount(row['Seasons']),
-    episodeRuntime: posNum(row['Episode Runtime']),
-    firstAirYear: posNum(row['First Air Year']),
-    genres: splitList(row['Genres']),
-    creators: splitList(row['Creators']),
-    networks: splitList(row['Networks']),
-    status: str('Status'),
-    totalEpisodes: num(row['Total Episodes'], 0),
-    lastEpisodeAirDate: str('Last Episode Air Date'),
-    popularity: num(row['Popularity'], 0),
-    voteCount: num(row['Vote Count'], 0),
-    voteAverage: posNum(row['Vote Average']),
-    actors: splitList(row['Actors/Actresses']),
-    keywords: splitList(row['Keywords/Tags']),
-    firstAirDate: str('First Air Date'),
-    overview: str('Overview'),
-    tagline: str('Tagline'),
-    posterUrl: str('Poster URL'),
-    ageRating: optStr(row['Age Rating']),
-    seasonsWatched: parseNumList(row['Seasons Watched']),
-    episodesWatched: num(row['Episodes Watched'], 0),
-    totalRuntimeWatched: num(row['Total Runtime Watched (min)'], 0),
-  }
+  const out: Record<string, unknown> = {}
+  for (const c of CSV_COLUMNS) out[c.field] = PARSE[c.kind](row[c.header])
+  // Each field's type follows its column kind; parseSeriesCsv.test.ts / exportData.test.ts round
+  // trips pin the mapping (the table can't express "kind K yields TvSeries[field]'s type")
+  return out as unknown as TvSeries
 }
 
 /**
@@ -91,7 +140,8 @@ function toSeries(row: RawRow): TvSeries | null {
 export function parseSeriesCsv(text: string): { rows: TvSeries[]; warnings: string[] } {
   // Fixed delimiter: auto-detect fails on an empty file ("UndetectableDelimiter"), which
   // would show a parse error instead of the Dashboard's empty state
-  const result = Papa.parse<RawRow>(text, { header: true, skipEmptyLines: true, delimiter: ',' })
+  // A UTF-8 BOM (Excel, our own export) would otherwise stick to the first header ('TV ID')
+  const result = Papa.parse<RawRow>(text.replace(/^\uFEFF/, ''), { header: true, skipEmptyLines: true, delimiter: ',' })
 
   const warnings: string[] = []
   const badRows = new Set<number>()
@@ -115,7 +165,7 @@ export function parseSeriesCsv(text: string): { rows: TvSeries[]; warnings: stri
   const seenIds = new Set<number>()
   result.data.forEach((raw, i) => {
     if (badRows.has(i)) return
-    const skip = (why: string) => warnings.push(`tv_series.csv: skipped record ${i + 1} (${raw['Name'] || 'unnamed'}) — ${why}`)
+    const skip = (why: string) => warnings.push(`tv_series.csv: skipped record ${i + 1} (${raw[HEADER.name] || 'unnamed'}) — ${why}`)
     const series = toSeries(raw)
     if (!series) return skip('invalid TV ID')
     if (seenIds.has(series.tvId)) return skip(`duplicate TV ID ${series.tvId}`)

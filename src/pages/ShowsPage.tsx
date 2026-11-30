@@ -7,6 +7,7 @@ import { FilterBar, type FilterChangeOptions } from '../components/FilterBar'
 import { ShowGrid } from '../components/ShowGrid'
 import { ShowTable } from '../components/ShowTable'
 import { DataGate } from '../components/DataGate'
+import { ShowsSkeleton } from '../components/skeletons/ShowsSkeleton'
 import { getSettings, saveSetting } from '../utils/settings'
 import { SHOWS_SEARCH_ID, takeSearchFocusRequest } from '../utils/searchFocus'
 import {
@@ -29,6 +30,8 @@ import {
   withShowParams,
 } from '../utils/showFilters'
 import { SECTION_GAP } from '../constants/ui'
+import { exportFileName, toSeriesCsv } from '../utils/exportData'
+import { downloadBlob } from '../utils/download'
 import type { Filters, SortDir, SortKey } from '../types/filters'
 
 const VIEW_OPTIONS = [
@@ -164,6 +167,15 @@ export function ShowsPage() {
     [handleFiltersChange]
   )
 
+  // Export: the whole filtered + sorted list (every page). Computed from the current filters at
+  // click time — `filtered` follows the deferred filters and can still be the previous result
+  const handleExport = () =>
+    downloadBlob(
+      exportFileName('shows', new Date()),
+      'text/csv;charset=utf-8',
+      toSeriesCsv(filterAndSortShows(data, validFilters, searchIndex))
+    )
+
   // Page / page size changes push, so Back returns to the previous page
   const handlePageChange = (p: number, ps: number) =>
     setSearchParams(prev => withShowParams(prev, filtersToParams(validFilters, p, ps)))
@@ -176,10 +188,10 @@ export function ShowsPage() {
   // The URL hooks above stay outside the gate on purpose: they seed / canonicalize the URL while
   // the CSV is still loading, exactly as before DataGate (an inner component would wait for data)
   return (
-    <DataGate state={tvData} tip="Loading series...">
+    <DataGate state={tvData} fallback={<ShowsSkeleton />}>
       {loaded => (
         <>
-          <FilterBar data={loaded} filters={validFilters} onChange={handleFiltersChange} resultCount={filtered.length} />
+          <FilterBar data={loaded} filters={validFilters} onChange={handleFiltersChange} resultCount={filtered.length} onExport={handleExport} />
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -12, marginBottom: 12 }}>
             <Segmented id="shows-view" aria-label="View" value={view} onChange={changeView} options={VIEW_OPTIONS} />
           </div>

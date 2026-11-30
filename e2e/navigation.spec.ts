@@ -34,7 +34,7 @@ test('unloaded page: current page stays with a progress bar until the next one r
   await expect(bar(page)).toBeVisible()
   await expect(page.getByText('Highlights')).toBeVisible()
   await expect(header(page, 'Dashboard')).toBeVisible()
-  await expect(page.locator('.ant-layout-content .ant-spin')).toHaveCount(0)
+  await expect(page.locator('.ant-layout-content :is(.ant-spin, .page-skeleton)')).toHaveCount(0)
 
   release()
   await expect(page.getByRole('tab', { name: 'Overview' })).toBeVisible()
@@ -106,18 +106,18 @@ test('/shows/1 → /shows/3: same page instance, no loading state, scrolled to t
   await spaNavigate(page, '/shows/3')
   await expect(title).toHaveText('Fraction')
   expect(await isMarkedNode(title)).toBe(true)
-  await expect(page.locator('.ant-layout-content .ant-spin')).toHaveCount(0)
+  await expect(page.locator('.ant-layout-content :is(.ant-spin, .page-skeleton)')).toHaveCount(0)
   await expect.poll(() => content(page).evaluate(el => el.scrollTop)).toBe(0)
 })
 
-test('first load: the loading state shows inside the layout until the page code arrives', async ({ page }) => {
+test('first load: the page skeleton shows inside the layout until the page code arrives', async ({ page }) => {
   const release = await holdRoute(page, '**/src/pages/DashboardPage.tsx*')
   await page.goto('/')
-  await expect(page.locator('.ant-layout-content .ant-spin')).toBeVisible()
+  await expect(page.locator('.ant-layout-content .page-skeleton')).toBeVisible()
   await expect(page.locator('.ant-layout-header')).toBeVisible()
   release()
   await expect(page.getByText('Highlights')).toBeVisible()
-  await expect(page.locator('.ant-layout-content .ant-spin')).toHaveCount(0)
+  await expect(page.locator('.ant-layout-content :is(.ant-spin, .page-skeleton)')).toHaveCount(0)
 })
 
 test('reduced motion: the bar still shows, without a width transition', async ({ page }) => {

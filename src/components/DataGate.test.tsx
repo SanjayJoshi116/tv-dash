@@ -17,6 +17,24 @@ it('loading → spinner with the tip, children not called', () => {
   expect(children).not.toHaveBeenCalled()
 })
 
+it('loading with a fallback → the fallback instead of the spinner', () => {
+  const children = vi.fn(names)
+  render(<DataGate state={state({ loading: true })} tip="Loading series..." fallback={<p>page skeleton</p>}>{children}</DataGate>)
+  expect(screen.getByText('page skeleton')).toBeTruthy()
+  expect(screen.queryByText('Loading series...')).toBeNull()
+  expect(children).not.toHaveBeenCalled()
+})
+
+it('a fallback is only for loading: error and data ignore it', () => {
+  const { unmount } = render(<DataGate state={state({ error: 'HTTP 500' })} fallback={<p>page skeleton</p>}>{names}</DataGate>)
+  expect(screen.queryByText('page skeleton')).toBeNull()
+  expect(screen.getByText('Failed to load data')).toBeTruthy()
+  unmount()
+  render(<DataGate state={state({ data: [show] })} fallback={<p>page skeleton</p>}>{names}</DataGate>)
+  expect(screen.queryByText('page skeleton')).toBeNull()
+  expect(screen.getByText('Alpha')).toBeTruthy()
+})
+
 it('error → message + description, Retry calls refetch', () => {
   const refetch = vi.fn()
   const children = vi.fn(names)

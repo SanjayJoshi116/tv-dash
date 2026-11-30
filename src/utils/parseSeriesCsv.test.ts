@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseSeriesCsv } from './parseSeriesCsv'
+import { CSV_COLUMNS, parseSeriesCsv, unguardCell } from './parseSeriesCsv'
 import { VALID_CSV, VALID_ROW, csv, withId } from './parseSeriesCsv.fixture'
 
 describe('parseSeriesCsv', () => {
@@ -104,5 +104,55 @@ describe('parseSeriesCsv', () => {
     expect(rows[0].totalRuntimeWatched).toBe(125.5)
     expect(rows[1].episodeRuntime).toBeNull()
     expect(rows[1].totalRuntimeWatched).toBe(0)
+  })
+})
+
+describe('CSV_COLUMNS', () => {
+  // series-search.py's FIELDNAMES, in order — the generator writes the file, the app reads it,
+  // the export writes it back: all three must agree
+  const FIELDNAMES = [
+    'TV ID', 'Name', 'Language', 'Seasons', 'Episode Runtime', 'First Air Year',
+    'Genres', 'Creators', 'Networks', 'Status', 'Total Episodes', 'Last Episode Air Date',
+    'Popularity', 'Vote Count', 'Vote Average', 'Actors/Actresses', 'Keywords/Tags',
+    'First Air Date', 'Overview', 'Tagline', 'Poster URL', 'Age Rating',
+    'Seasons Watched', 'Episodes Watched', 'Total Runtime Watched (min)',
+  ]
+
+  it('headers match the generator FIELDNAMES and the fixture header, in order', () => {
+    expect(CSV_COLUMNS.map(c => c.header)).toEqual(FIELDNAMES)
+    expect(csv().split('\n')[0]).toBe(FIELDNAMES.join(','))
+  })
+
+  it('each field appears once', () => {
+    const fields = CSV_COLUMNS.map(c => c.field)
+    expect(new Set(fields).size).toBe(fields.length)
+  })
+})
+
+describe('BOM and guarded cells', () => {
+  it('a UTF-8 BOM before the header parses like no BOM', () => {
+    const { rows, warnings } = parseSeriesCsv('\uFEFF' + VALID_CSV)
+    expect(warnings).toEqual([])
+    expect(rows[0]).toMatchObject({ tvId: 1, name: 'Breaking Bad' })
+  })
+
+  it("unguardCell drops the apostrophe only before a formula character", () => {
+    expect(unguardCell("'=x")).toBe('=x')
+    expect(unguardCell("'+1")).toBe('+1')
+    expect(unguardCell("'-1")).toBe('-1')
+    expect(unguardCell("'@a")).toBe('@a')
+    expect(unguardCell("'\tx")).toBe('\tx')
+    expect(unguardCell("'hello")).toBe("'hello")
+    expect(unguardCell("'")).toBe("'")
+    expect(unguardCell('=x')).toBe('=x')
+    expect(unguardCell(undefined)).toBeUndefined()
+  })
+
+  it("text cells read back unguarded: '=x name → =x, 'hello unchanged, lists too", () => {
+    const row = VALID_ROW.replace('Breaking Bad', "'=x").replace('"Drama,Crime"', `"'@Drama,Crime"`)
+    const { rows } = parseSeriesCsv(csv(row, withId('2', VALID_ROW.replace('Breaking Bad', "'hello"))))
+    expect(rows[0].name).toBe('=x')
+    expect(rows[0].genres).toEqual(['@Drama', 'Crime'])
+    expect(rows[1].name).toBe("'hello")
   })
 })

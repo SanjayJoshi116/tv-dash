@@ -1,3 +1,4 @@
+import zlib from 'node:zlib'
 import { test as base, expect, type Locator, type Page } from '@playwright/test'
 // Synthetic CSV for the e2e suite — `csv()` adds the header shared with the unit tests
 // (series-search.py FIELDNAMES order), so the column contract lives in one TS place
@@ -153,8 +154,10 @@ export const exactText = (text: string): RegExp => new RegExp(`^${text.replace(/
 
 // Clickable show cards / rows in the page content, and their aria-labels sorted
 export const showCards = (page: Page): Locator => content(page).locator('[role=button][aria-label]')
-export const showCardNames = (page: Page): Promise<(string | null)[]> =>
-  showCards(page).evaluateAll(els => els.map(e => e.getAttribute('aria-label')).sort())
+// Card names in display order; showCardNames sorted
+export const showCardOrder = (page: Page): Promise<(string | null)[]> =>
+  showCards(page).evaluateAll(els => els.map(e => e.getAttribute('aria-label')))
+export const showCardNames = async (page: Page): Promise<(string | null)[]> => (await showCardOrder(page)).sort()
 // Dashboard's Continue Watching section (heading + order toggle + rows)
 export const continueSection = (page: Page): Locator =>
   page.getByRole('heading', { name: 'Continue Watching', level: 5 }).locator('xpath=../..')
@@ -266,6 +269,41 @@ export async function holdRoute(page: Page, url: string): Promise<() => void> {
   return release
 }
 export const fallbackIcon = (scope: Locator): Locator => scope.locator('.anticon-video-camera')
+
+// A solid-color PNG (w × h) — real image bytes for route-served posters (e.g. the poster tint)
+export function solidPng(r: number, g: number, b: number, w = 24, h = 36): Buffer {
+  const crcTable = Array.from({ length: 256 }, (_, n) => {
+    let c = n
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
+    return c >>> 0
+  })
+  const crc = (buf: Buffer) => {
+    let c = 0xffffffff
+    for (const byte of buf) c = crcTable[(c ^ byte) & 255] ^ (c >>> 8)
+    return (c ^ 0xffffffff) >>> 0
+  }
+  const chunk = (type: string, data: Buffer) => {
+    const len = Buffer.alloc(4)
+    len.writeUInt32BE(data.length)
+    const body = Buffer.concat([Buffer.from(type, 'ascii'), data])
+    const sum = Buffer.alloc(4)
+    sum.writeUInt32BE(crc(body))
+    return Buffer.concat([len, body, sum])
+  }
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(w, 0)
+  ihdr.writeUInt32BE(h, 4)
+  ihdr[8] = 8 // bit depth
+  ihdr[9] = 2 // RGB
+  const rowBytes = Buffer.concat([Buffer.from([0]), Buffer.from(Array.from({ length: w }, () => [r, g, b]).flat())])
+  const raw = Buffer.concat(Array.from({ length: h }, () => rowBytes))
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', zlib.deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ])
+}
 
 // Client-side navigation (react-router listens to popstate) — the page component is NOT remounted
 export async function spaNavigate(page: Page, to: string): Promise<void> {

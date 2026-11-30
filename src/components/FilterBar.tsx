@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Badge, Button, Card, Col, Input, Row, Segmented, Select, Tag, Typography } from 'antd'
-import { CloseCircleOutlined, FilterOutlined, SortAscendingOutlined, SortDescendingOutlined } from '@ant-design/icons'
+import { CloseCircleOutlined, DownloadOutlined, FilterOutlined, SortAscendingOutlined, SortDescendingOutlined } from '@ant-design/icons'
 import type { TvSeries } from '../types/series'
 import type { Filters } from '../types/filters'
 import { RangeFilter, YearRangeFilter, formatRange, isYearSpan } from './RangeFilter'
@@ -24,9 +24,11 @@ interface Props {
   filters: Filters
   onChange: (f: Filters, options?: FilterChangeOptions) => void
   resultCount: number
+  // Downloads every matching show (all pages) as CSV; disabled at 0 results
+  onExport: () => void
 }
 
-export function FilterBar({ data, filters, onChange, resultCount }: Props) {
+export function FilterBar({ data, filters, onChange, resultCount, onExport }: Props) {
   const genreOptions = useMemo(() => uniqueGenres(data).map(g => ({ label: g, value: g })), [data])
   // From the loaded data (like genres): no options that always give 0 results, and unknown
   // statuses stay selectable
@@ -225,6 +227,16 @@ export function FilterBar({ data, filters, onChange, resultCount }: Props) {
           </Button>
         </Badge>
         <Text type="secondary" style={{ fontSize: 12 }}>{resultCount} of {data.length} shows</Text>
+        <Button
+          id="shows-export"
+          size="small"
+          icon={<DownloadOutlined />}
+          disabled={resultCount === 0}
+          aria-label={`Export ${resultCount} ${resultCount === 1 ? 'show' : 'shows'} as CSV`}
+          onClick={onExport}
+        >
+          Export CSV
+        </Button>
 
         {chips.map(c => (
           <Tag key={c.key} closable onClose={() => onChange({ ...filters, ...c.patch })} style={{ margin: 0 }}>

@@ -1,5 +1,6 @@
 import { csv } from '../src/utils/parseSeriesCsv.fixture'
-import { test, expect, content, descriptionValue, fallbackIcon, isMarkedNode, markNode, row, scrollContent, spaNavigate, statistic, type Page } from './fixtures'
+import { contrastRgb, type Rgb } from '../src/utils/color'
+import { test, expect, content, descriptionValue, fallbackIcon, isMarkedNode, markNode, row, scrollContent, solidPng, spaNavigate, statistic, type Page } from './fixtures'
 
 // The hero poster only — "More like this" thumbnails have their own posters
 const heroImg = (page: Page) => content(page).locator('img:not(#more-like-this img)')
@@ -172,4 +173,126 @@ test.describe('Library context', () => {
       await expect(page.locator('#library-highlight')).toHaveCount(0)
     })
   })
+})
+
+// Poster tint: real solid-color PNGs on TMDB-shaped URLs (route-served). The tint image is the
+// `w92` rendition, loaded with crossOrigin; the visible poster is `w500`, loaded without.
+const TMDB = 'https://image.tmdb.org/t/p'
+const POSTERS: Record<string, { color: [number, number, number]; cors: boolean }> = {
+  'blue.png': { color: [30, 60, 200], cors: true },
+  'red.png': { color: [220, 20, 40], cors: true },
+  'nocors.png': { color: [30, 160, 60], cors: false },
+}
+
+async function servePosters(page: Page) {
+  await page.route(`${TMDB}/**`, route => {
+    const file = route.request().url().split('/').pop() ?? ''
+    const p = Object.prototype.hasOwnProperty.call(POSTERS, file) ? POSTERS[file] : null
+    if (!p) return route.fulfill({ status: 404, body: '' })
+    return route.fulfill({
+      status: 200,
+      contentType: 'image/png',
+      // No-CORS = another origin's header: with none at all, Playwright's fulfill adds a permissive one
+      headers: { 'Access-Control-Allow-Origin': p.cors ? '*' : 'https://elsewhere.example' },
+      body: solidPng(...p.color),
+    })
+  })
+}
+
+const hero = (page: Page) => page.locator('#show-hero')
+
+// Parses a computed rgb() / rgba() color; alpha composited over `under` when given
+function parseCss(c: string, under?: Rgb): Rgb {
+  const [r, g, b, a = 1] = (c.match(/[\d.]+/g) ?? []).map(Number)
+  if (!under || a >= 1) return [r, g, b]
+  return [under[0] + (r - under[0]) * a, under[1] + (g - under[1]) * a, under[2] + (b - under[2]) * a]
+}
+
+test.describe('Poster tint', () => {
+  test.use({
+    csv: csv(
+      row({ id: 1, name: 'Blue', poster: `${TMDB}/w500/blue.png` }),
+      row({ id: 2, name: 'Red', poster: `${TMDB}/w500/red.png` }),
+      row({ id: 3, name: 'NoCors', poster: `${TMDB}/w500/nocors.png` }),
+    ),
+  })
+
+  test('tinted from the poster, text ≥ 4.5:1, changes with the show', async ({ page }) => {
+    await servePosters(page)
+    await page.goto('/shows/1')
+    await expect(hero(page)).toHaveAttribute('data-tinted', 'true')
+    const docBg = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)
+    // The tint fades in (background-color transition): read it once it's opaque
+    await expect.poll(() => hero(page).evaluate(el => getComputedStyle(el).backgroundColor)).toMatch(/^rgb\(/)
+    const bg = await hero(page).evaluate(el => getComputedStyle(el).backgroundColor)
+    expect(bg).not.toBe(docBg)
+    const bgRgb = parseCss(bg)
+    expect(bgRgb[2]).toBeGreaterThan(bgRgb[0]) // blue-ish
+    // Title and a secondary text against the tint
+    for (const sel of ['h3', '.ant-typography-secondary']) {
+      if (!(await hero(page).locator(sel).count())) continue
+      const color = await hero(page).locator(sel).first().evaluate(el => getComputedStyle(el).color)
+      expect(contrastRgb(parseCss(color, bgRgb), bgRgb), sel).toBeGreaterThanOrEqual(4.5)
+    }
+    // The visible poster is the w500 one, without crossOrigin
+    const img = hero(page).locator('img')
+    await expect(img).toHaveAttribute('src', `${TMDB}/w500/blue.png`)
+    expect(await img.getAttribute('crossorigin')).toBeNull()
+
+    await spaNavigate(page, '/shows/2')
+    await expect(hero(page).locator('h3')).toHaveText('Red')
+    await expect.poll(async () => {
+      const c = parseCss(await hero(page).evaluate(el => getComputedStyle(el).backgroundColor))
+      return c[0] > c[2]
+    }).toBe(true)
+  })
+
+  test.describe('poster without CORS', () => {
+    test.use({ allowConsoleErrors: /CORS policy|ERR_FAILED/ })
+
+    test('no tint, the poster still shows', async ({ page }) => {
+      await servePosters(page)
+      // The tint request is blocked by CORS: it ends as a failed request, not a response
+      const isTint = (r: { url(): string }) => r.url().endsWith('/w92/nocors.png')
+      const tintSettled = Promise.race([page.waitForResponse(isTint), page.waitForEvent('requestfailed', isTint)])
+      await page.goto('/shows/3')
+      const img = hero(page).locator('img')
+      await expect(img).toBeVisible()
+      await expect.poll(() => img.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+      // Give the tint request time to fail, then check nothing was applied
+      await tintSettled
+      await expect(hero(page)).not.toHaveAttribute('data-tinted', 'true')
+      expect(await hero(page).evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
+    })
+  })
+
+  test.describe('High Contrast', () => {
+    test.use({ theme: 'High Contrast' })
+
+    test('never tinted', async ({ page }) => {
+      await servePosters(page)
+      await page.goto('/shows/1')
+      await page.waitForResponse(r => r.url().endsWith('/w92/blue.png'))
+      await expect(hero(page).locator('h3')).toHaveText('Blue')
+      await expect(hero(page)).not.toHaveAttribute('data-tinted', 'true')
+    })
+  })
+
+  test.describe('reduced motion', () => {
+    test.use({ reducedMotion: 'reduce' })
+
+    test('the tint appears without a transition', async ({ page }) => {
+      await servePosters(page)
+      await page.goto('/shows/1')
+      await expect(hero(page)).toHaveAttribute('data-tinted', 'true')
+      expect(await hero(page).evaluate(el => getComputedStyle(el).transitionDuration)).toBe('0s')
+    })
+  })
+})
+
+test('a broken poster → no tint', async ({ page }) => {
+  await page.goto('/shows/1') // Alpha: BROKEN_POSTER
+  await expect(page.locator('#show-hero')).toBeVisible()
+  await expect(fallbackIcon(page.locator('#show-hero')).first()).toBeVisible()
+  await expect(page.locator('#show-hero')).not.toHaveAttribute('data-tinted', 'true')
 })

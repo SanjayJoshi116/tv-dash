@@ -3,7 +3,7 @@ import { Button, Card, Divider, Typography } from 'antd'
 import { CheckCircleOutlined, StarFilled } from '@ant-design/icons'
 import type { TvSeries } from '../../types/series'
 import type { Theme } from '../../themes'
-import { formatRating } from '../../utils/derive'
+import { formatRating, showName } from '../../utils/derive'
 import { STATUSES, cardStyle } from '../../constants/ui'
 import { showLinkProps } from '../../utils/showLink'
 import { showsLink } from '../../utils/showsLink'
@@ -45,11 +45,11 @@ export function NotStartedList({ shows, theme, navigate }: Props) {
           <div
             style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}
             {...showLinkProps(series.tvId, navigate)}
-            aria-label={series.name}
+            aria-label={showName(series)}
           >
             <PosterThumb series={series} width={36} height={54} iconSize={14} bg={theme.posterFallbackBg} />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <Text strong ellipsis style={{ display: 'block', fontSize: 13 }}>{series.name}</Text>
+              <Text strong ellipsis style={{ display: 'block', fontSize: 13 }}>{showName(series)}</Text>
               <Text type="secondary" style={{ fontSize: 11 }}>
                 {series.firstAirYear ?? '–'}
                 {series.voteAverage != null && <> · <StarFilled style={{ color: theme.star, fontSize: 10 }} /> {formatRating(series.voteAverage)}</>}

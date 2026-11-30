@@ -1,14 +1,28 @@
-import { useNavigate } from 'react-router-dom'
+import { useMemo } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Button, Empty, Typography } from 'antd'
 import { ArrowLeftOutlined } from '@ant-design/icons'
+import { NAV_PAGES } from '../routes/pages'
+import { closestPath } from '../utils/fuzzy'
+import { SearchShowsForm } from '../components/SearchShowsForm'
+import { SPACING } from '../constants/ui'
 
 const { Text } = Typography
 
 export function NotFoundPage() {
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+  // A page whose path is a typo away ("/stat" → Statistics). The link target comes from the page
+  // table, never from the URL; the URL itself is not echoed.
+  const suggestion = useMemo(() => {
+    const path = closestPath(pathname, NAV_PAGES.map(p => p.path))
+    return NAV_PAGES.find(p => p.path === path) ?? null
+  }, [pathname])
+
   return (
-    <div style={{ minHeight: '60vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+    <div style={{ minHeight: '60vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: SPACING.lg }}>
       <Empty
+        style={{ margin: 0 }}
         description={
           <>
             <Text strong>Page not found</Text>
@@ -17,7 +31,13 @@ export function NotFoundPage() {
           </>
         }
       />
-      <Button icon={<ArrowLeftOutlined />} style={{ marginTop: 16 }} onClick={() => navigate('/')}>
+      {suggestion && (
+        <Text id="notfound-suggestion">
+          Did you mean <Link to={suggestion.path}>{suggestion.nav.label}</Link>?
+        </Text>
+      )}
+      <SearchShowsForm />
+      <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/')}>
         Back to Dashboard
       </Button>
     </div>

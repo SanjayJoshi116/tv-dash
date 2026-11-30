@@ -40,7 +40,7 @@ export const SidebarTabs = memo(function SidebarTabs({ topGenres, statuses, rati
   )
 
   return (
-    <Card size="small" style={{ marginBottom: 12, ...cardStyle(theme.isDark) }} styles={{ body: { paddingTop: 0 } }}>
+    <Card size="small" style={cardStyle(theme.isDark)} styles={{ body: { paddingTop: 0 } }}>
       <Tabs
         size="small"
         items={[

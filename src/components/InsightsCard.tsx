@@ -6,7 +6,7 @@ import type { Insight } from '../utils/insights'
 import type { Scope } from '../utils/showFilters'
 import { formatRating } from '../utils/derive'
 import { showsLink, type ShowsLinkInput } from '../utils/showsLink'
-import { SECTION_GAP, cardStyle } from '../constants/ui'
+import { cardStyle } from '../constants/ui'
 import { FilterLink } from './FilterLink'
 
 const { Text } = Typography
@@ -60,7 +60,7 @@ export const InsightsCard = memo(function InsightsCard({ insights, theme, scope 
       id="insights"
       size="small"
       title={<><BulbOutlined style={{ marginRight: 8 }} />Insights</>}
-      style={{ marginBottom: SECTION_GAP, ...cardStyle(theme.isDark) }}
+      style={cardStyle(theme.isDark)}
     >
       <ul style={{ margin: 0, paddingInlineStart: 18, display: 'flex', flexDirection: 'column', gap: 6 }}>
         {insights.map(i => (

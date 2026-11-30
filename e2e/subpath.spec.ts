@@ -57,6 +57,15 @@ test('an unknown path under the base shows the not-found page inside the shell',
   await expect(page.locator('.ant-layout-sider')).toBeVisible()
 })
 
+test('the 404 page suggestion links under the base', async ({ page }) => {
+  await page.goto(`${BASE}stat`)
+  const link = page.locator('#notfound-suggestion').getByRole('link', { name: 'Statistics' })
+  await expect(link).toHaveAttribute('href', `${BASE}stats`)
+  await link.click()
+  await expect(page).toHaveURL(new RegExp(`${BASE}stats$`))
+  await expect(header(page, 'Statistics')).toBeVisible()
+})
+
 // `/sub` without the trailing slash is the server's job (GitHub Pages redirects it to `/sub/`;
 // `vite preview` answers 404 before the app loads), so it isn't asserted here.
 

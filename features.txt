@@ -1,9 +1,22 @@
 TV Dashboard — Feature List
-Version 0.4.47
+Version 0.4.55
 
 ═══════════════════════════════════════
 DASHBOARD PAGE
 ═══════════════════════════════════════
+- Customize button → a panel listing every section (Summary, What should I
+  watch?, Milestones, Highlights, Continue Watching, Recently Watched,
+  Insights, Top Genres / Status / Ratings, Not Started, Explore): show /
+  hide switch and Move up / Move down within its group (top, main column,
+  side column, bottom), plus Reset to default. Applies at once, remembered
+  across visits; a broken or older saved layout is repaired (new sections
+  show up in their usual place). Keyboard-operable. Everything hidden → a
+  message with a Customize button
+- Milestones card under the stat row: shows in library, hours watched,
+  completed shows, episodes watched and genres explored (a genre with 5+
+  shows, all finished). Each track shows its highest earned badge
+  ("1,000 hours") and the next one with progress ("742 / 1,000 hours").
+  Always computed from the CSV — a smaller file shows fewer badges
 - Insights card (also on Statistics, following its scope): up to four
   sentences — top genre's share of watch time, the biggest completion gap
   between two genres (5+ shows each, 15+ points apart), average rating of
@@ -46,6 +59,9 @@ DASHBOARD PAGE
 SHOWS PAGE
 ═══════════════════════════════════════
 - Responsive poster grid: 2–8 columns based on viewport width
+- Keyboard: the grid is one Tab stop; arrow keys move between cards (↑ / ↓
+  by row), Home / End the row's ends, Ctrl+Home / End the page's first /
+  last card, Enter opens; Tab back in returns to the last card
 - Default sort: Recently Watched (CSV row order, newest first)
 - Sort options: Recently watched, Rating, Popularity, Year, Watch time,
   Progress (% watched), Episodes watched, Name — each ascending or
@@ -57,6 +73,12 @@ SHOWS PAGE
   a sortable header sorts by it, again flips the direction — the sort menu
   follows. Same filters, pages and URL as the grid; on a phone the table
   scrolls sideways inside its area, never the page
+- Export CSV (next to the result count): downloads every show matching the
+  current filters, in the current sort, across all pages
+  (tv-shows-YYYY-MM-DD.csv). Same columns as tv_series.csv, so it opens in a
+  spreadsheet and works as the dashboard's data file; cells that start like
+  a formula (=, +, -, @) get a leading apostrophe, which the dashboard
+  drops again on import. Disabled when nothing matches
 - Search: matches title, actor/actress, keyword, genre, creator, network
   (search text lowercased once per data load, not per keystroke)
 - Filter by genre (multi-select) and status — both option lists built from
@@ -126,9 +148,16 @@ SHOW DETAIL PAGE
   genres and keywords (bonus for a shared creator / network), ties by
   rating then most recently watched; poster, name and rating, opening
   that show (click / Enter / Space); hidden when nothing overlaps
+- Hero tinted with the poster's main color (a subtle wash + border that
+  follows the show); text stays readable (the tint weakens or is left
+  out), none for a missing / broken poster or in High Contrast, no fade
+  under reduced motion
 - Poster fallback: styled VideoCameraOutlined placeholder; also triggers
   on a broken/404 poster URL via <img onError>, not just an empty one
-- "Show not found" now an Empty-based state (was a bare button)
+- "Show not found": for a readable URL (/shows/breaking-bad) up to 3
+  shows with the closest names (dashes, case, accents ignored), each
+  opening that show, plus a search pre-filled with the words; an unknown
+  number says so and offers Browse all shows
 - Back button falls back to /shows instead of browser history when
   there's no prior entry (direct link / page refresh)
 - All 8 cards on the page: shadow + rounded corners (matches other pages)
@@ -136,6 +165,10 @@ SHOW DETAIL PAGE
 ═══════════════════════════════════════
 STATISTICS PAGE
 ═══════════════════════════════════════
+Export JSON (above the stat cards): the scope (or none), summary numbers
+and every chart's data for the shows in scope, with the export time
+(tv-stats-YYYY-MM-DD.json)
+
 Stats Bar (10 cards):
 - Shows Watched, Avg Rating, Unique Genres, Completion Rate,
   Episodes Watched, Top Genre, Top Network,
@@ -341,6 +374,10 @@ Mobile (viewport < lg breakpoint):
 ═══════════════════════════════════════
 TECHNICAL
 ═══════════════════════════════════════
+- Loading placeholders shaped like each page (stat tiles, cards, the poster
+  grid with its real column count, chart areas) instead of a spinner —
+  while the CSV loads and while a page's code loads on first visit.
+  Announced as "Loading…" to screen readers; static under reduced motion
 - Tests: Vitest unit tests (npm test), Playwright browser e2e with a
   synthetic CSV (npm run e2e, also in CI), Tk-driven check of
   series-search.py with TMDB faked (npm run test:gen, local)
@@ -387,7 +424,9 @@ TECHNICAL
 - cardShadow(isDark) shared helper in constants/ui.ts — one shadow
   formula used by Dashboard, FilterBar, ChartsSection, StatsBar, and
   Show Detail cards instead of 5x duplicated inline style objects
-- Catch-all 404 route (NotFoundPage); trailing-slash and mixed-case URLs
+- Catch-all 404 route (NotFoundPage): "Did you mean Statistics?" for a
+  typo'd page path (/stat, /show), a Shows search field; URL text is only
+  ever shown as plain text. Trailing-slash and mixed-case URLs
   (/shows/, /Stats) get the right nav highlight + header title
 - Show URLs accept canonical IDs only (/shows/0x1, /shows/01 → Show not found);
   a show with a blank name is titled "Untitled show"

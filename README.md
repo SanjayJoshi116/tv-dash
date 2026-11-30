@@ -33,15 +33,16 @@ A personal TV watch-history dashboard built with React, TypeScript, and Ant Desi
 
 ## Features
 
-- **Dashboard** — 5-card stat row (icon badge + value-driven colors), 3-card Highlights row (Most Watched/Top Rated/Newest Release), Continue Watching (with "New eps" flag on returning shows, time left per show, Most watched / Least time left order), Recently Watched, Top Genres/Watch Status/Ratings sidebar tabs (genre / status bars link to the filtered Shows list), Explore More CTA row, empty state for a fresh CSV, an Insights card (top genre's share of watch time, completion gap between genres, finished vs unstarted ratings, top decade — also on Statistics, scoped), and a "What should I watch?" picker (one not-started / in-progress show, weighted toward higher ratings; Continue / Start new and mood-genre chips, Pick again never repeats)
+- **Dashboard** — 5-card stat row (icon badge + value-driven colors), a Milestones row (highest badge + progress to the next on five tracks: shows, hours, completed, episodes, genres explored), 3-card Highlights row (Most Watched/Top Rated/Newest Release), Continue Watching (with "New eps" flag on returning shows, time left per show, Most watched / Least time left order), Recently Watched, Top Genres/Watch Status/Ratings sidebar tabs (genre / status bars link to the filtered Shows list), Explore More CTA row, empty state for a fresh CSV, an Insights card (top genre's share of watch time, completion gap between genres, finished vs unstarted ratings, top decade — also on Statistics, scoped), and a "What should I watch?" picker (one not-started / in-progress show, weighted toward higher ratings; Continue / Start new and mood-genre chips, Pick again never repeats). **Customize** hides / reorders any section (saved; Reset to default)
 - **Analytics** — 14 charts across 4 tabs: genre distribution, status breakdown, language breakdown, age rating distribution, rating histogram, shows by year, top networks, top 10 by watch time, watch time by decade/year, rating vs popularity scatter, completion by genre, seasons watched depth, top actors/creators. The chart group is in the URL (`/stats?tab=ratings` — reload / Back / shareable); click a bar, slice or point to open the matching Shows list (or the show itself). A scope row (genres with All / Any, status, progress, first-air years) narrows every tile and chart to a subset — "Statistics for 26 of 159 shows" — kept in the URL only (`/stats?genre=Crime`), and drill-down keeps it
 - **Filter & search** — search by title, actor, keyword, genre, creator, or network; filter by genre (match all or any), status and watch progress (Not started / In progress / Completed — Dashboard's "View all" links open these); a "More filters" panel adds rating and first-air-year ranges, language and network; "Clear filters" on an empty result; sort by recently watched, rating, popularity, year, watch time, progress, episodes watched or name — ascending or descending (unknown values always last); a Grid / Table toggle (saved) switches to a dense sortable table — poster, name, year, rating, progress, watch time, status, genres — whose column headers set the same sort; filters persist across sessions (debounced) and live in the URL (`/shows?genre=Drama&sort=voteAverage` — shareable, bookmarkable, Back undoes a filter, Back from a show returns to the same page and scroll position); result-count row with removable filter chips and a one-click reset
 - **Poster grid** — responsive card grid (2–8 columns) with TMDB poster images, rating badges, genre tags, and pagination
+- **Export** — Shows: **Export CSV** downloads every show matching the current filters and sort (all pages) with the same columns as `tv_series.csv`, so it opens in a spreadsheet and works as the data file again (formula-like cells are guarded with a leading `'`). Statistics: **Export JSON** downloads the scope, summary numbers and every chart's data. Files are named `tv-shows-YYYY-MM-DD.csv` / `tv-stats-YYYY-MM-DD.json`
 - **Responsive layout** — icon-rail collapsible sidebar on desktop (collapse trigger at the bottom of the sidebar itself); on phone, the sidebar is replaced entirely by a fixed bottom nav bar that auto-hides on scroll; capped/centered content column; prefetched route chunks
-- **Show detail** — full page per show: previous / next show in watch order with a "#n of N" badge, rating / watch-time / popularity rank in your library (+ a "Top 10%" highlight), "Open on TMDB", expandable overview, vote count, formatted air dates, cast, networks, creators, keywords, watch history with icon-annotated season tracker, time left (remaining episodes × runtime) and next unwatched season, "More like this" suggestions from your own library (shared genres / keywords / creators / networks), graceful fallback for missing/broken poster images, and a proper empty state for an invalid show ID; "Show more" appears only when the overview is actually truncated
+- **Show detail** — full page per show, its hero tinted with the poster's main color (contrast-safe): previous / next show in watch order with a "#n of N" badge, rating / watch-time / popularity rank in your library (+ a "Top 10%" highlight), "Open on TMDB", expandable overview, vote count, formatted air dates, cast, networks, creators, keywords, watch history with icon-annotated season tracker, time left (remaining episodes × runtime) and next unwatched season, "More like this" suggestions from your own library (shared genres / keywords / creators / networks), graceful fallback for missing/broken poster images, and a proper empty state for an invalid show ID; "Show more" appears only when the overview is actually truncated
 - **7 themes + System + Custom** — Default Dark, Default Light, Dracula, High Contrast (extra-strong contrast for low vision / bright rooms), OLED Black (true black for OLED phones), Nord, Solarized Light, System (follows the OS light/dark setting live; the default on first visit), or Custom: pick any accent color on a dark or light base and the chart palette is derived from it, every chart color kept readable (≥ 3:1) on the background; persists across sessions. Scrollbars and native controls match the theme, and the page paints in the right theme colors before the app loads (no flash)
-- **Accessibility** — labeled form fields (`aria-label`/`id` on all filters), keyboard-operable cards and list items across the Dashboard (`role="button"`, Enter/Space handlers), hover tooltips on the collapsed sidebar; keyboard shortcuts (`g d` / `g s` / `g t` switch pages, `/` jumps to Shows search, `t` next theme, `[` / `]` previous / next show in watch order on Show Detail, `?` lists them — off while typing in a field); respects the OS reduce-motion setting (no chart / UI animations, bottom nav hides without sliding)
-- **Resilient routing** — per-route browser tab titles (show name on Show Detail, also in the header); 404 page for unknown URLs; a page crash or failed page-code load shows an error inside the layout (navigation keeps working) and clears on the next navigation; moving to a page that isn't loaded yet keeps the current one on screen with a thin progress bar instead of a blank spinner; every navigation starts at the top of the page; trailing-slash URLs resolve to the right nav item
+- **Accessibility** — labeled form fields (`aria-label`/`id` on all filters), keyboard-operable cards and list items across the Dashboard (`role="button"`, Enter/Space handlers), the Shows grid as one Tab stop with arrow-key / Home / End navigation, hover tooltips on the collapsed sidebar; keyboard shortcuts (`g d` / `g s` / `g t` switch pages, `/` jumps to Shows search, `t` next theme, `[` / `]` previous / next show in watch order on Show Detail, `?` lists them — off while typing in a field); respects the OS reduce-motion setting (no chart / UI animations, bottom nav hides without sliding)
+- **Resilient routing** — per-route browser tab titles (show name on Show Detail, also in the header); 404 page for unknown URLs ("Did you mean Statistics?" for a typo'd path, plus a Shows search; a readable show URL like `/shows/breaking-bad` suggests the closest show names); a page crash or failed page-code load shows an error inside the layout (navigation keeps working) and clears on the next navigation; moving to a page that isn't loaded yet keeps the current one on screen with a thin progress bar instead of a blank spinner; every navigation starts at the top of the page; trailing-slash URLs resolve to the right nav item
 
 ## Architecture & Data Flow
 
@@ -188,7 +189,7 @@ python series-search.py
 
 ## Testing
 
-[Vitest](https://vitest.dev) + [Testing Library](https://testing-library.com). Tests run in a node environment by default; DOM tests opt into jsdom with a `// @vitest-environment jsdom` first line (see `useTvData.test.ts`). 26 suites, 623 tests:
+[Vitest](https://vitest.dev) + [Testing Library](https://testing-library.com). Tests run in a node environment by default; DOM tests opt into jsdom with a `// @vitest-environment jsdom` first line (see `useTvData.test.ts`). 37 suites, 843 tests:
 
 - `src/hooks/useTvData.test.ts` — fetch lifecycle (loading/success/error/retry, superseded response, timeout)
 - `src/utils/parseSeriesCsv.test.ts` — CSV parsing rules (row mapping, skipped rows, fatal errors, numeric fallbacks); shared CSV fixtures in `parseSeriesCsv.fixture.ts`
@@ -210,6 +211,13 @@ python series-search.py
 - `src/utils/settings.test.ts` / `src/components/RootErrorBoundary.test.tsx` — settings reset, `?reset`, cross-tab settings subscription, crash recovery screen
 - `src/components/DataGate.test.tsx` — the shared loading → error → data gate every data page renders through
 - `src/utils/serviceWorker.test.ts` — activating a waiting service worker before the crash screen's Reload
+- `src/hooks/usePrefersReducedMotion.test.ts` / `src/hooks/useShortcutsSuspended.test.ts` — live reduce-motion preference; shortcut suspension while a dialog is open
+- `src/utils/insights.test.ts` / `src/utils/picker.test.ts` / `src/utils/milestones.test.ts` — Dashboard insights, "What should I watch?" pool + weighting, milestone thresholds
+- `src/utils/dashboardLayout.test.ts` — saved Dashboard layout repair, move / hide sections
+- `src/utils/fuzzy.test.ts` — not-found suggestions: name matching, path typos, malformed URL encoding
+- `src/utils/gridNav.test.ts` — Shows grid arrow / Home / End navigation
+- `src/utils/posterColor.test.ts` / `src/hooks/usePosterColor.test.ts` — poster dominant color and a tint that keeps hero text and links ≥ 4.5:1 in every theme
+- `src/utils/exportData.test.ts` / `src/utils/download.test.ts` — CSV / JSON export (round trip through the parser, formula guard) and the Blob download
 
 ```bash
 npm run test        # run once
@@ -268,6 +276,8 @@ src/
 │   └── useTvDataContext.ts   # Context object + useTvDataContext() hook
 ├── hooks/
 │   ├── useDocumentTitle.ts   # Sets the browser tab title
+│   ├── usePosterColor.ts     # Dominant color of a poster (CORS-safe, cached) for the Show Detail tint
+│   ├── useShortcutsSuspended.ts # Shortcuts off while a dialog owns the keyboard
 │   ├── useHotkeys.ts         # Global keys + `g x` sequences, off while typing / with Ctrl·⌘·Alt
 │   ├── useMediaQuery.ts      # Live matchMedia (prefers-color-scheme)
 │   ├── useOnlineStatus.ts    # Live navigator.onLine (offline notice)
@@ -283,27 +293,39 @@ src/
 ├── utils/
 │   ├── a11y.ts                # activateOnKey (Enter/Space for role="button")
 │   ├── color.ts               # Hex / RGB / HSL conversion + WCAG contrast (Custom palette, theme contract)
+│   ├── dashboardLayout.ts     # Dashboard section order / visibility (parse, move, hide)
 │   ├── derive.ts              # Stats and chart data helpers
+│   ├── download.ts            # downloadBlob: save text as a file via a temporary Blob URL
+│   ├── errorMessage.ts        # Error → readable message (never throws)
+│   ├── exportData.ts          # Shows CSV / Statistics JSON export (pure)
+│   ├── fuzzy.ts               # Not-found suggestions: show-name and page-path matching
+│   ├── gridNav.ts             # Shows grid arrow-key target index
+│   ├── insights.ts            # Dashboard / Statistics insights (numbers only)
 │   ├── lookup.ts              # Own-key lookup for CSV-derived keys
+│   ├── milestones.ts          # Dashboard milestone tracks + progress
 │   ├── pageTitle.ts           # Page title per route (header + tab)
+│   ├── picker.ts              # "What should I watch?" pool + weighted pick (RNG injected)
+│   ├── posterColor.ts         # Poster dominant color + contrast-safe hero tint
 │   ├── searchFocus.ts         # Shows search id + the `/` shortcut's one-shot focus request
 │   ├── serviceWorker.ts       # Activate a waiting service worker (crash screen Reload)
 │   ├── parseSeriesCsv.ts      # Pure CSV → TvSeries[] parsing + row validation
 │   ├── settings.ts            # localStorage persistence, subscribeSettings (cross-tab), resetSettings / ?reset
 │   ├── showFilters.ts         # Shows list: saved-filter validation, search index, filter + sort (pure)
 │   ├── showLink.ts            # showLinkProps: click / Enter / Space / prefetch props of clickable shows
-│   └── showsLink.ts           # showsLink: safe link to Shows filtered by one data value (genre / status / search)
+│   ├── showsLink.ts           # showsLink: safe link to Shows filtered by one data value (genre / status / search)
+│   └── statsNav.ts            # Statistics tabs + chart drill-down targets
 ├── components/
 │   ├── AppLayout.tsx          # Sider + Header + Content shell
 │   ├── BottomNav.tsx          # Mobile bottom nav (hides on scroll-down)
 │   ├── ChartsSection.tsx      # 14 Recharts charts in 4 tabs
 │   ├── CsvWarningBanner.tsx   # Dismissible banner for skipped CSV rows
-│   ├── DataGate.tsx           # Loading → error → data prelude for every data page
+│   ├── DataGate.tsx           # Loading (page skeleton) → error → data prelude for every data page
 │   ├── ErrorState.tsx         # Shared error alert with retry
 │   ├── FilterBar.tsx          # Search, genre, status, sort controls
 │   ├── FilterLink.tsx         # Real <a> to a filtered Shows list (Show Detail tags, Dashboard bars)
 │   ├── GlobalShortcuts.tsx    # Registers the keyboard shortcuts (useHotkeys) + opens the cheat sheet
-│   ├── LoadingState.tsx       # Shared loading spinner
+│   ├── LoadingState.tsx       # Generic loading spinner (DataGate's default fallback)
+│   ├── skeletons/             # Page-shaped loading placeholders (one per data page + SkeletonFrame)
 │   ├── NavProgress.tsx        # Top progress bar while the next page's code loads
 │   ├── OfflineNotice.tsx      # "Offline — showing saved data" notice
 │   ├── PosterThumb.tsx        # Poster image + placeholder fallback (empty or 404 URL)
@@ -318,9 +340,10 @@ src/
 │   └── UpdatePrompt.tsx       # Service worker registration + "New version available — Reload"
 └── pages/
     ├── dashboard/             # Dashboard sections: Highlights, ContinueWatching, RecentlyWatched,
-    │                          #   SidebarTabs, NotStartedList, ExploreCards, ShowRowCard (data as props)
+    │                          #   SidebarTabs, NotStartedList, ExploreCards, ShowRowCard, WatchPicker,
+    │                          #   Milestones, CustomizeDrawer, sections.ts (the section table)
     ├── DashboardPage.tsx      # Overview: gate + memos + section layout
-    ├── NotFoundPage.tsx       # Catch-all 404 route
+    ├── NotFoundPage.tsx       # Catch-all 404 route (page suggestion + SearchShowsForm)
     ├── ShowDetailPage.tsx     # Full show detail
     ├── ShowsPage.tsx          # Filtered, paginated show grid
     └── StatisticsPage.tsx     # StatsBar + ChartsSection
@@ -354,7 +377,7 @@ Ideas, not commitments — the full ranked list (P1 / P2 / P3 per module) is in 
 - Watch-history timestamps (a `Last Watched` column — row order is currently the only signal for "recently watched")
 - Personal layer on top of the CSV: favorites, your own rating, notes
 - Generator: "Refresh all" for stale TMDB metadata, and re-watched shows moved to the end of the CSV
-- Load your own CSV in the browser (local only) and CSV export
+- Load your own CSV in the browser (local only)
 
 ## License
 

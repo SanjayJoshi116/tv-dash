@@ -1,5 +1,151 @@
 # Changelog
 
+## [0.4.55] — 2026-11-30
+
+Code review of 0.4.48–0.4.54.
+
+### Fixed
+
+- Export CSV / JSON could fail or save an empty file in Safari / older Firefox: the Blob URL was revoked one tick after `click()`, before the browser read it. Now revoked after 40s (`REVOKE_DELAY_MS`)
+- Show Detail poster tint could push the hero's "Show more" link below 4.5:1: `tintBackground` now also checks opaque `extraText` colors, and Show Detail passes the rendered `colorLink`
+- Dashboard rendered blank (only the Customize button) when the visible sections all had nothing to show (e.g. only Continue Watching + Insights left, neither applicable) — the empty state now appears whenever nothing renders, with a matching message
+- Shows grid: returning to a list seen before (page 1 → 2 → 1, filter A → B → A) restored its old Tab-stop card instead of card 0; the list key is now every `tvId` in order (a re-sort with the same ends counts as new)
+- Show not found decoded the id twice (`/shows/a%2541` → "aA"): `useParams` already decodes, so the text, pre-filled search and `bestShowMatches` use the id as is (new `normalizeText`, no decoding)
+- Shows Export CSV right after a filter change could save the previous result (deferred filters); the file is now built from the current filters at click time
+- Blank show names: cards / Dashboard rows used `series.name` (empty label + empty `aria-label` on a focusable card) — now `showName(series)` (`Untitled show`)
+
+### Changed
+
+- BOM written as the `'﻿'` escape (was an invisible literal) in `exportData.ts` and its test
+- Stray comments: dangling one at the end of `DashboardPage.tsx` removed, `SHOW_GRID_COLUMNS` comment back above its constant; CLAUDE.md's `FORMULA_START` description had a literal TAB / CR
+
+## [0.4.54] — 2026-11-30
+
+Export (OpenSpec `add-shows-export`).
+
+### Added
+
+- **Shows → Export CSV** (`#shows-export`, in the result-count row; disabled at 0 results): every show matching the current filters, in the current sort, across all pages, as `tv-shows-YYYY-MM-DD.csv` (local date). Same columns / list formatting as `tv_series.csv` (unknowns empty, lists `", "`, UTF-8 BOM, CRLF), so it opens in spreadsheets and re-imports as the data file unchanged. Text cells starting with `=` `+` `-` `@` tab / CR get a leading `'` (formula injection); the parser drops it again
+- **Statistics → Export JSON** (`#stats-export`, next to the scope summary): `exportedAt`, `scope` (`null` = whole library), summary numbers and every chart's data for the shows in scope, as `tv-stats-YYYY-MM-DD.json`
+- `src/utils/exportData.ts` (pure: `safeCell`, `toSeriesCsv`, `statsExport`, `exportFileName`), `src/utils/download.ts` (`downloadBlob` — our own Blob URL on a temporary `<a download>`, revoked after the click)
+
+### Changed
+
+- `parseSeriesCsv.ts`: one exported `CSV_COLUMNS` table (header ↔ field ↔ kind, `FIELDNAMES` order — the parser maps rows from it, the export writes it; compile error if a `TvSeries` field has no column); a leading UTF-8 BOM is stripped; text cells drop a `'` guard before a formula character (`unguardCell`)
+- The Statistics skeleton has the export row, so the first tile doesn't move after load
+- Show Detail hero: secondary text (year, language, …) uses `colorTextSecondary` (0.65) instead of antd's 0.45 description color — 0.45 was below 4.5:1 even untinted on light themes, and 0.65 is what the poster tint keeps readable
+
+### Changed (simplify pass over 0.4.48–0.4.54, no behavior change)
+
+- `SECTION_STACK` and `chartHeight(screens)` in `constants/ui.ts` (page + skeleton share them); `sumMinutesWatched` in `derive.ts` behind every watch-time total and milestones' floored hours; `InsightsCard` lost its margin / `style` prop (Statistics spaces it); `sectionDef` is a `Map` lookup; parser builds the field → header map once; `bestShowMatches` normalizes each name once; `toSeriesCsv` uses Papa's array form (no empty-file special case); the grid Tab stop doesn't re-render on refocus; e2e `showCardOrder` / `solidPng` moved to `fixtures.ts`
+
+### Fixed (from the 0.4.48–0.4.53 verification run)
+
+- `toSeriesCsv([])` ended with a stray CRLF after the header
+- ShowGrid lint (`role="group"` + delegated `onKeyDown`, documented suppression)
+- e2e: poster tint read mid-fade; the no-CORS poster test never failed CORS (Playwright adds a permissive header) and waited 30s for a response that doesn't come; skeleton layout-shift checks moved to a clean CSV; Shows skeleton column check waits for the settled breakpoint
+
+### Added (tests)
+
+- `exportData.test.ts` (round trip incl. unknowns / commas / quotes / newlines / formula-like text, `safeCell`, JSON shape, file names), `download.test.ts`, `parseSeriesCsv.test.ts` (`CSV_COLUMNS` = `FIELDNAMES`, BOM, `unguardCell`); e2e `export` (4)
+
+## [0.4.53] — 2026-11-28
+
+Grid keyboard navigation (OpenSpec `add-grid-keyboard-nav`).
+
+### Added
+
+- **Shows grid is one Tab stop** (`#shows-grid`, labelled "Shows" with a screen-reader hint): ← / → previous / next card, ↑ / ↓ one row (current column count), Home / End the row's first / last card, Ctrl (⌘) + Home / End the first / last card on the page; no wrapping, no page scroll from handled keys. Tab leaves the grid (e.g. to the pagination); tabbing back returns to the last focused card, or the first after a new page / filter / sort. Enter / Space still open the show; app shortcuts keep working from a card
+- `src/utils/gridNav.ts` (pure `nextIndex`); `ShowCard` `gridIndex` / `tabStop` / `onGridFocus`
+- `VISUALLY_HIDDEN` style in `constants/ui.ts` (grid hint, skeleton labels)
+
+### Added (tests)
+
+- `gridNav.test.ts` (8); e2e `shows` grid keyboard (7)
+
+## [0.4.52] — 2026-11-28
+
+Poster-tinted hero (OpenSpec `add-poster-tinted-hero`).
+
+### Added
+
+- **Show Detail hero tinted by the poster** (`#show-hero`): a subtle background wash (≤ 18% toward the poster's dominant color) and border, faded in (instant under reduced motion), changing with the show. Hero text stays ≥ 4.5:1 — the tint is weakened until it does, or dropped. None for a missing / broken / unreadable poster, a greyscale poster, or High Contrast
+- The color comes from a separate small image (`w92` on TMDB) loaded with `crossOrigin="anonymous"` and sampled once per poster per session (`usePosterColor`); the visible poster is loaded exactly as before, so a CORS change can't hide posters
+- `src/utils/posterColor.ts` (pure): `smallPosterUrl`, `dominantColor`, `mixHex`, `tintBackground`, `heroTextBase`
+
+### Changed
+
+- The Show Detail hero always has 12px padding, rounded corners and a (transparent) border, so the tint never moves the layout; the Show Detail skeleton matches
+
+### Added (tests)
+
+- `posterColor.test.ts` (15, incl. every built-in theme × 108 colors), `usePosterColor.test.ts` (6); e2e `show-detail` poster tint (5) + broken poster
+
+## [0.4.51] — 2026-11-28
+
+Smarter not-found screens (OpenSpec `add-smarter-not-found`).
+
+### Added
+
+- **404 page:** "Did you mean Statistics?" when the path is a typo or two away from a page (`/stat`, `/show`, `/Stast`) — a link to that page; nothing for unrelated paths (`/wp-admin`). A search field (`#notfound-search`) opens Shows searched for the text
+- **Show not found:** a readable show URL (`/shows/breaking-bad`) lists up to 3 shows whose names best match (dashes, case and accents don't matter; weak matches left out), each opening that show, and pre-fills the search with the words; an unknown number (`/shows/999999`) says so and offers Browse all shows
+- `src/utils/fuzzy.ts` (pure): `decodeSafe`, `normalizeForMatch`, `similarity` (bigram Dice), `bestShowMatches`, `editDistance` (OSA), `closestPath`; `SearchShowsForm`
+- URL text on these screens is only ever plain text (`/shows/<b>x</b>` shows the characters)
+
+### Added (tests)
+
+- `fuzzy.test.ts` (16); e2e `not-found` (9), `subpath` (+1: suggestion link under `/sub/`)
+
+## [0.4.50] — 2026-11-28
+
+Page skeletons (OpenSpec `add-page-skeletons`).
+
+### Added
+
+- **Layout-matching loading placeholders** instead of the centered spinner on Dashboard, Shows, Show Detail and Statistics — while the CSV loads (`DataGate` `fallback`) and while a page's code loads on first visit (route `HydrateFallback` from the `PAGES` row's `skeleton`). Same rows / columns / spacing as the loaded page: Shows' placeholder grid has the loaded grid's column count, Statistics the stat bar's; the Dashboard's first stat tile lands where its placeholder was
+- `src/components/skeletons/` — `SkeletonFrame` (`role="status"`, `aria-busy`, a visually hidden "Loading dashboard…" etc., shapes `aria-hidden`), `SkeletonBox` / `SkeletonLine` / `SkeletonCard` / `StatTileSkeleton`, and one skeleton per page. No shimmer under reduced motion
+- `DataGate` `fallback` prop (default: the spinner)
+
+### Changed
+
+- `SHOW_GRID_COLUMNS` / `STATS_BAR_COLUMNS` moved to `constants/ui.ts` (shared by `ShowGrid` / `StatsBar` and the skeletons)
+
+### Added (tests)
+
+- `DataGate.test.tsx` (+2: fallback while loading, ignored on error / data); e2e `skeletons` (12: each page's skeleton, Shows columns at 3 widths, Dashboard / Shows position after load, reduced motion / shimmer, page-code hold); e2e `navigation` first-load test now expects the skeleton
+
+## [0.4.49] — 2026-11-28
+
+Customizable Dashboard (OpenSpec `add-customizable-dashboard`).
+
+### Added
+
+- **Customize** button (`#customize-dashboard`) on the Dashboard → "Customize dashboard" drawer (full width below `md`): every section with a show / hide switch (`#dash-section-<id>`) and Move up / Move down buttons (within its group, disabled at the ends; focus stays on the pressed button), grouped Top / Main column / Side column / Bottom, plus Reset to default. Changes apply at once and are saved (`dashboardLayout`); shortcuts are off while the drawer is open
+- Every section hidden → "Every Dashboard section is hidden" + a Customize button
+- `src/pages/dashboard/sections.ts` (`DASHBOARD_SECTIONS` — 10 sections: Summary, What should I watch?, Milestones, Highlights, Continue Watching, Recently Watched, Insights, Top Genres / Status / Ratings, Not Started, Explore), `src/utils/dashboardLayout.ts` (`parseDashboardLayout` repairs saved layouts: corrupt → default, unknown / repeated sections dropped, sections from a later version inserted visible at their default position; `moveSection`, `setVisible`, `columnEntries`)
+
+### Changed
+
+- Dashboard sections no longer carry their own outer margins; the page spaces each group evenly (`SECTION_GAP`), so the gap between Top Genres and Not Started is now 24px like every other section (was 12px). `InsightsCard` takes an optional `style`
+- "What should I watch?" is its own section (still tucked under the stat row by default)
+
+### Added (tests)
+
+- `dashboardLayout.test.ts` (19); e2e `dashboard` customizable layout (9: hide + reload, move, keyboard only, reset, all hidden, 3 corrupt values, `?reset`)
+
+## [0.4.48] — 2026-11-28
+
+Milestones (OpenSpec `add-milestones`).
+
+### Added
+
+- **Milestones card** (`#milestones`) on the Dashboard, under the stat row: one tile per track — shows in library (10 / 25 / 50 / 100 / 250 / 500), hours watched (100 … 5,000), completed shows (1 … 100), episodes watched (100 … 10,000), genres explored (a genre with ≥ 5 shows, all completed: 1 / 3 / 5 / 10). Each tile shows the highest earned badge (trophy in `theme.star`, "1,000 hours") and the next milestone ("742 / 1,000 hours" + `Progress` in `colorPrimary`, labeled). Wraps on mobile; recomputed from the CSV, never saved
+- `src/utils/milestones.ts` (pure): `MILESTONE_TRACKS`, `milestoneProgress(data)`, `hoursWatchedFloor` (floored — 999.9 h isn't the 1,000 badge), `exploredGenres`, `formatMilestone`, `milestonePercent`
+
+### Added (tests)
+
+- `milestones.test.ts` (17); e2e `dashboard` milestones (2: `TEST_CSV` badges / next steps, 375px wrap)
+
 ## [0.4.47] — 2026-11-28
 
 Code review of 0.4.38–0.4.46 (no new features).

@@ -3,10 +3,10 @@ import { Button, Col, Progress, Row, Segmented, Tag, Typography } from 'antd'
 import { PlayCircleOutlined } from '@ant-design/icons'
 import type { TvSeries } from '../../types/series'
 import type { Theme } from '../../themes'
-import { completionRate, formatRuntime, minutesLeft } from '../../utils/derive'
+import { completionRate, formatRuntime, minutesLeft, showName } from '../../utils/derive'
 import type { ContinueOrder } from '../../utils/showFilters'
 import { showsLink } from '../../utils/showsLink'
-import { SECTION_GAP, STATUSES } from '../../constants/ui'
+import { STATUSES } from '../../constants/ui'
 import { ShowRowCard } from './ShowRowCard'
 import { CONTINUE_ORDER_OPTIONS } from './continueOrder'
 
@@ -23,7 +23,7 @@ interface Props {
 
 export function ContinueWatching({ shows, order, onOrderChange, theme, navigate }: Props) {
   return (
-    <div style={{ marginBottom: SECTION_GAP }}>
+    <div>
       <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
         <Title level={5} style={{ margin: 0, marginRight: 'auto' }}><PlayCircleOutlined style={{ marginRight: 6 }} />Continue Watching</Title>
         <Segmented<ContinueOrder>
@@ -43,7 +43,7 @@ export function ContinueWatching({ shows, order, onOrderChange, theme, navigate 
             <Col key={series.tvId} xs={24} sm={12} xl={8}>
               <ShowRowCard series={series} bg={theme.posterFallbackBg} navigate={navigate}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                  <Text strong ellipsis style={{ display: 'block', fontSize: 13, flex: 1, minWidth: 0 }}>{series.name}</Text>
+                  <Text strong ellipsis style={{ display: 'block', fontSize: 13, flex: 1, minWidth: 0 }}>{showName(series)}</Text>
                   {series.status === 'Returning Series' && (
                     <Tag color={STATUSES['Returning Series'].tag} style={{ fontSize: 10, margin: 0, lineHeight: '16px', padding: '0 4px' }}>New eps</Tag>
                   )}

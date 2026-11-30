@@ -4,8 +4,8 @@ import { Card, Col, Row, Typography } from 'antd'
 import { CalendarOutlined, ClockCircleOutlined, PlayCircleOutlined, StarFilled, TrophyOutlined } from '@ant-design/icons'
 import type { TvSeries } from '../../types/series'
 import type { Theme } from '../../themes'
-import { formatRating, formatRuntime } from '../../utils/derive'
-import { SECTION_GAP, cardStyle, ratingColor } from '../../constants/ui'
+import { formatRating, formatRuntime, showName } from '../../utils/derive'
+import { cardStyle, ratingColor } from '../../constants/ui'
 import { HIGHLIGHT_THUMB, ShowRowCard } from './ShowRowCard'
 
 const { Title, Text } = Typography
@@ -48,7 +48,7 @@ export function Highlights({ topShow, topRated, newestShow, theme, navigate }: P
   )
 
   return (
-    <div style={{ marginBottom: SECTION_GAP }}>
+    <div>
       <Title level={5} style={{ marginBottom: 10 }}><TrophyOutlined style={{ marginRight: 6 }} />Highlights</Title>
       <Row gutter={[10, 10]}>
         {highlights.map(({ label, icon, series, detail }) => (
@@ -60,11 +60,11 @@ export function Highlights({ topShow, topRated, newestShow, theme, navigate }: P
                 navigate={navigate}
                 thumb={HIGHLIGHT_THUMB}
                 header={highlightHeader(icon, label)}
-                ariaLabel={`${label}: ${series.name}`}
+                ariaLabel={`${label}: ${showName(series)}`}
                 style={highlightStyle}
                 padding={14}
               >
-                <Text strong ellipsis style={{ display: 'block', fontSize: 14, marginBottom: 4 }}>{series.name}</Text>
+                <Text strong ellipsis style={{ display: 'block', fontSize: 14, marginBottom: 4 }}>{showName(series)}</Text>
                 {detail(series)}
               </ShowRowCard>
             ) : (

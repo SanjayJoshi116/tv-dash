@@ -19,6 +19,18 @@ Found during the 0.4.14 ideas pass and the Entry / root OpenSpec proposals (not 
 - [ ] High Contrast — unselected sidebar Menu items ("Dashboard", "Statistics") are nearly invisible (dark text on the black `Sider`); the selected item is fine. Found 2026-11-28 in the `add-shows-table-view` browser check. Add a sidebar Menu text check to the theme contract / `semantic-colors`
 - [ ] e2e theme colors — one `toHaveCSS('background-color', …)` check failed once in a full run on 2026-11-27 (126 / 127; the failing test wasn't captured); a second full run and `theme` / `custom-theme` / `theme-override` × 3 (81 / 81) all passed. Likely the same timing as above or a color read before the theme applied — capture the trace on the next occurrence
 
+## Fixed in 0.4.55 (2026-11-30)
+
+Code review of 0.4.48–0.4.54.
+
+- [x] Export CSV / JSON could fail or save an empty file in Safari / older Firefox: the Blob URL was revoked one tick after `click()`, before the browser read it. Now revoked after 40s (`REVOKE_DELAY_MS`)
+- [x] Show Detail poster tint could push the hero's "Show more" link below 4.5:1: `tintBackground` now also checks opaque `extraText` colors, and Show Detail passes the rendered `colorLink`
+- [x] Dashboard rendered blank (only the Customize button) when the visible sections all had nothing to show (e.g. only Continue Watching + Insights left, neither applicable) — the empty state now appears whenever nothing renders, with a matching message
+- [x] Shows grid: returning to a list seen before (page 1 → 2 → 1, filter A → B → A) restored its old Tab-stop card instead of card 0; the list key is now every `tvId` in order (a re-sort with the same ends counts as new)
+- [x] Show not found decoded the id twice (`/shows/a%2541` → "aA"): `useParams` already decodes, so the text, pre-filled search and `bestShowMatches` use the id as is (new `normalizeText`, no decoding)
+- [x] Shows Export CSV right after a filter change could save the previous result (deferred filters); the file is now built from the current filters at click time
+- [x] Blank show names: cards / Dashboard rows used `series.name` (empty label + empty `aria-label` on a focusable card) — now `showName(series)` (`Untitled show`)
+
 ## Fixed in 0.4.47 (2026-11-28)
 
 Code review of 0.4.38–0.4.46:

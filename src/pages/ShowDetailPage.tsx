@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation, useParams, useNavigate } from 'react-router-dom'
-import { Button, Card, Col, Descriptions, Empty, Grid, Progress, Row, Space, Tag, Typography } from 'antd'
+import { Link, useLocation, useParams, useNavigate } from 'react-router-dom'
+import { Button, Card, Col, ConfigProvider, Descriptions, Empty, Grid, Progress, Row, Space, Tag, Typography, theme as antTheme } from 'antd'
 import {
   ArrowLeftOutlined,
   CalendarOutlined,
@@ -18,11 +18,19 @@ import { useTheme } from '../ThemeContext'
 import { SECTION_GAP, SPACING, cardStyle as baseCardStyle, completionColor, genreTagColor, ratingTierColors, statusTagColor } from '../constants/ui'
 import { StatCard } from '../components/StatCard'
 import { DataGate } from '../components/DataGate'
+import { ShowDetailSkeleton } from '../components/skeletons/ShowDetailSkeleton'
 import { FilterLink } from '../components/FilterLink'
 import { showsLink } from '../utils/showsLink'
 import { showLinkProps } from '../utils/showLink'
 import { PosterThumb } from '../components/PosterThumb'
 import { WatchOrderNav } from './showDetail/WatchOrderNav'
+import { SearchShowsForm } from '../components/SearchShowsForm'
+// useParams already decodes the id: never decode it again (a literal `%41` stays `%41`)
+import { bestShowMatches, normalizeText } from '../utils/fuzzy'
+import { prefetchShowDetail } from '../routes/pageLoaders'
+import { usePosterColor } from '../hooks/usePosterColor'
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
+import { heroTextBase, tintBackground } from '../utils/posterColor'
 
 const { Title, Text } = Typography
 
@@ -62,6 +70,32 @@ export function ShowDetailPage() {
 
   const series = findShow(data, id)
   const similar = useMemo(() => (series ? similarShows(series, data) : []), [series, data])
+  // Poster tint: only for a poster that hasn't failed, never in High Contrast (its AAA guarantees
+  // are the point of the theme); weakened / dropped by tintBackground to keep text ≥ 4.5:1
+  const reducedMotion = usePrefersReducedMotion()
+  const tintSource = series?.posterUrl && failedPosterUrl !== series.posterUrl ? series.posterUrl : null
+  const posterColor = usePosterColor(tintSource)
+  // The rendered antd tokens (colorLink: the hero's "Show more" link, kept readable on the tint)
+  const { token } = antTheme.useToken()
+  const tint = useMemo(
+    () =>
+      posterColor && theme.name !== 'High Contrast'
+        ? tintBackground(theme.contentBg, posterColor, heroTextBase(theme), [token.colorLink])
+        : null,
+    [posterColor, theme, token.colorLink]
+  )
+  // Hero secondary text (Text type="secondary" — antd's colorTextDescription, 0.45 alpha) at
+  // colorTextSecondary (0.65) instead: 0.45 is below 4.5:1 even untinted on light themes, and 0.65
+  // is what tintBackground keeps readable (HERO_TEXT_ALPHAS)
+  const heroTextTheme = useMemo(() => ({ token: { colorTextDescription: token.colorTextSecondary } }), [token.colorTextSecondary])
+  // Show not found with a readable id (/shows/breaking-bad): name suggestions. A number no show
+  // has gets none (a link to Shows instead). Any digit run counts here (`007`, `0`), unlike
+  // findShow's canonical-id rule: those still read as "No show has ID …", not as a name.
+  const numericId = id != null && /^\d+$/.test(id)
+  const nameMatches = useMemo(
+    () => (!series && id && !numericId ? bestShowMatches(id, data) : []),
+    [series, id, numericId, data]
+  )
   const tvId = series?.tvId
   const neighbors = useMemo(() => (tvId != null ? watchOrderNeighbors(data, tvId) : null), [data, tvId])
   // Whole-library ranks (never a filtered subset) — unknown own value → null → row hidden
@@ -97,18 +131,39 @@ export function ShowDetailPage() {
   const renderShow = () => {
     if (!series) {
       return (
-        <div style={{ minHeight: '60vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ minHeight: '60vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: SPACING.lg }}>
           <Empty
+            style={{ margin: 0 }}
             description={
               <>
                 <Text strong>Show not found</Text>
                 <br />
-                <Text type="secondary">No show matches this ID — it may have been removed from the CSV</Text>
+                {/* The id is URL text: React text only, never markup */}
+                <Text type="secondary" id="notfound-id">
+                  {numericId
+                    ? `No show has ID ${id} — it may have been removed from the CSV`
+                    : `No show matches “${id ?? ''}”`}
+                </Text>
               </>
             }
           />
-          <Button icon={<ArrowLeftOutlined />} style={{ marginTop: 16 }} onClick={() => navigate('/shows')}>
-            Back to Shows
+          {nameMatches.length > 0 && (
+            <nav id="notfound-suggestions" aria-label="Did you mean">
+              <Text type="secondary">Did you mean:</Text>
+              <ul style={{ margin: `${SPACING.xs}px 0 0`, paddingInlineStart: 18 }}>
+                {nameMatches.map(s => (
+                  <li key={s.tvId}>
+                    <Link to={`/shows/${s.tvId}`} onMouseEnter={prefetchShowDetail} onFocus={prefetchShowDetail}>
+                      {showName(s)}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
+          <SearchShowsForm key={id} defaultValue={numericId ? undefined : normalizeText(id ?? '')} />
+          <Button id="notfound-shows-link" icon={<ArrowLeftOutlined />} onClick={() => navigate('/shows')}>
+            {numericId ? 'Browse all shows' : 'Back to Shows'}
           </Button>
         </div>
       )
@@ -150,155 +205,163 @@ export function ShowDetailPage() {
 
         {neighbors && <WatchOrderNav neighbors={neighbors} />}
 
-        {/* Hero: poster left, all info + stat cards right */}
-        <div style={{
-          display: 'flex',
-          gap: SPACING.xl,
-          marginBottom: SECTION_GAP,
-          flexDirection: screens.md ? 'row' : 'column',
-          alignItems: 'flex-start',
-        }}>
-          {showPoster ? (
-            <img
-              src={series.posterUrl}
-              alt={showName(series)}
-              onError={() => setFailedPosterUrl(series.posterUrl)}
-              style={{
-                width: screens.xl ? 260 : screens.md ? 200 : '100%',
+        {/* Hero: poster left, all info + stat cards right. Tinted by the poster's color when it
+            can be read (padding / radius / border always, so nothing moves when the tint lands) */}
+        <ConfigProvider theme={heroTextTheme}>
+          <div id="show-hero" data-tinted={tint ? 'true' : undefined} style={{
+            display: 'flex',
+            gap: SPACING.xl,
+            marginBottom: SECTION_GAP,
+            flexDirection: screens.md ? 'row' : 'column',
+            alignItems: 'flex-start',
+            padding: SPACING.md,
+            borderRadius: 12,
+            border: `1px solid ${tint ? tint.border : 'transparent'}`,
+            backgroundColor: tint ? tint.background : 'transparent',
+            transition: reducedMotion ? 'none' : 'background-color 0.4s, border-color 0.4s',
+          }}>
+            {showPoster ? (
+              <img
+                src={series.posterUrl}
+                alt={showName(series)}
+                onError={() => setFailedPosterUrl(series.posterUrl)}
+                style={{
+                  width: screens.xl ? 260 : screens.md ? 200 : '100%',
+                  maxWidth: 280,
+                  borderRadius: 12,
+                  objectFit: 'cover',
+                  flexShrink: 0,
+                  boxShadow: '0 8px 24px rgba(0,0,0,0.35)',
+                }}
+              />
+            ) : (
+              <div style={{
+                width: screens.md ? 200 : '100%',
                 maxWidth: 280,
+                aspectRatio: '2/3',
                 borderRadius: 12,
-                objectFit: 'cover',
+                background: theme.posterFallbackBg,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 12,
                 flexShrink: 0,
-                boxShadow: '0 8px 24px rgba(0,0,0,0.35)',
-              }}
-            />
-          ) : (
-            <div style={{
-              width: screens.md ? 200 : '100%',
-              maxWidth: 280,
-              aspectRatio: '2/3',
-              borderRadius: 12,
-              background: theme.posterFallbackBg,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 12,
-              flexShrink: 0,
-              border: `1px solid ${theme.borderColor}`,
-            }}>
-              <VideoCameraOutlined style={{ fontSize: 48, opacity: 0.4 }} />
-              <Text type="secondary" style={{ fontSize: 12, textAlign: 'center', padding: '0 12px' }}>
-                No Poster
-              </Text>
-            </div>
-          )}
-
-          <div style={{ flex: 1, minWidth: 0 }}>
-            {/* Title + Status */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
-              <Title level={3} style={{ margin: 0, lineHeight: 1.2 }}>{showName(series)}</Title>
-              {series.status && (
-                <FilterLink to={showsLink({ status: series.status })} ariaLabel={`Shows with status ${series.status}`}>
-                  <Tag color={statusTagColor(series.status)} style={{ fontSize: 12 }}>
-                    {series.status}
-                  </Tag>
-                </FilterLink>
-              )}
-            </div>
-
-            {/* Top-10% highlight — one line, rating preferred over watch time */}
-            {highlight && (
-              <Text id="library-highlight" style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8, fontSize: 13 }}>
-                <TrophyOutlined style={{ color: theme.star }} />{highlight}
-              </Text>
+                border: `1px solid ${theme.borderColor}`,
+              }}>
+                <VideoCameraOutlined style={{ fontSize: 48, opacity: 0.4 }} />
+                <Text type="secondary" style={{ fontSize: 12, textAlign: 'center', padding: '0 12px' }}>
+                  No Poster
+                </Text>
+              </div>
             )}
 
-            {/* Meta row */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
-              {series.voteAverage != null && (
-                <span style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 5,
-                  background: badge?.fill,
-                  color: badge?.onFill,
-                  padding: '3px 9px',
-                  borderRadius: 6,
-                  fontWeight: 700,
-                  fontSize: 14,
-                }}>
-                  <StarFilled />{formatRating(series.voteAverage)}
-                </span>
-              )}
-              {series.firstAirYear != null && <Text type="secondary">{series.firstAirYear}</Text>}
-              {series.ageRating && <Tag>{series.ageRating}</Tag>}
-              {series.language && (
-                <Text type="secondary" style={{ fontSize: 12, textTransform: 'uppercase' }}>
-                  {series.language}
+            <div style={{ flex: 1, minWidth: 0 }}>
+              {/* Title + Status */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
+                <Title level={3} style={{ margin: 0, lineHeight: 1.2 }}>{showName(series)}</Title>
+                {series.status && (
+                  <FilterLink to={showsLink({ status: series.status })} ariaLabel={`Shows with status ${series.status}`}>
+                    <Tag color={statusTagColor(series.status)} style={{ fontSize: 12 }}>
+                      {series.status}
+                    </Tag>
+                  </FilterLink>
+                )}
+              </div>
+
+              {/* Top-10% highlight — one line, rating preferred over watch time */}
+              {highlight && (
+                <Text id="library-highlight" style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8, fontSize: 13 }}>
+                  <TrophyOutlined style={{ color: theme.star }} />{highlight}
                 </Text>
               )}
+
+              {/* Meta row */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
+                {series.voteAverage != null && (
+                  <span style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                    background: badge?.fill,
+                    color: badge?.onFill,
+                    padding: '3px 9px',
+                    borderRadius: 6,
+                    fontWeight: 700,
+                    fontSize: 14,
+                  }}>
+                    <StarFilled />{formatRating(series.voteAverage)}
+                  </span>
+                )}
+                {series.firstAirYear != null && <Text type="secondary">{series.firstAirYear}</Text>}
+                {series.ageRating && <Tag>{series.ageRating}</Tag>}
+                {series.language && (
+                  <Text type="secondary" style={{ fontSize: 12, textTransform: 'uppercase' }}>
+                    {series.language}
+                  </Text>
+                )}
+              </div>
+
+              {/* Tagline */}
+              {series.tagline && (
+                <Text italic type="secondary" style={{ display: 'block', marginBottom: 8, fontSize: 13 }}>
+                  &ldquo;{series.tagline}&rdquo;
+                </Text>
+              )}
+
+              {/* Overview with expand/collapse */}
+              <p ref={overviewRef} style={{
+                margin: '0 0 4px',
+                lineHeight: 1.65,
+                fontSize: 14,
+                ...(overviewExpanded ? {} : {
+                  overflow: 'hidden',
+                  display: '-webkit-box',
+                  WebkitLineClamp: 4,
+                  WebkitBoxOrient: 'vertical',
+                }),
+              }}>
+                {series.overview}
+              </p>
+              {overviewOverflows || overviewExpanded ? (
+                <Button
+                  type="link"
+                  size="small"
+                  onClick={() => setOverviewExpanded(e => !e)}
+                  style={{ padding: '0 0 10px', height: 'auto' }}
+                >
+                  {overviewExpanded ? 'Show less' : 'Show more'}
+                </Button>
+              ) : (
+                <div style={{ marginBottom: 10 }} />
+              )}
+
+              {/* Genres */}
+              <Space wrap size={6} style={{ marginBottom: 14 }}>
+                {series.genres.map(g => (
+                  <FilterLink key={g} to={showsLink({ genre: g })} ariaLabel={`Shows in genre ${g}`}>
+                    <Tag color={genreTagColor(g)}>{g}</Tag>
+                  </FilterLink>
+                ))}
+              </Space>
+
+              {/* Stat cards inline */}
+              <Row gutter={[16, 16]}>
+                {[
+                  { title: 'Episodes Watched', value: series.episodesWatched, suffix: `/ ${series.totalEpisodes}`, prefix: <PlayCircleOutlined />, color: theme.chartColors[0] },
+                  { title: 'Watch Time', value: formatRuntime(series.totalRuntimeWatched), prefix: <ClockCircleOutlined />, color: theme.chartColors[3] },
+                  { title: 'Seasons Watched', value: series.seasonsWatched.length, suffix: `/ ${series.seasons ?? '–'}`, prefix: <TrophyOutlined />, color: theme.chartColors[5] },
+                  { title: 'First Aired', value: series.firstAirYear ?? '–', prefix: <CalendarOutlined />, color: theme.chartColors[2], formatter: String },
+                ].map(({ title, ...stat }) => (
+                  // 4 across only from xl — below that the hero's text column (beside the poster) is too narrow
+                  <Col key={title} xs={12} xl={6}>
+                    <StatCard title={title} {...stat} shadow={cardStyle.boxShadow} compact />
+                  </Col>
+                ))}
+              </Row>
             </div>
-
-            {/* Tagline */}
-            {series.tagline && (
-              <Text italic type="secondary" style={{ display: 'block', marginBottom: 8, fontSize: 13 }}>
-                &ldquo;{series.tagline}&rdquo;
-              </Text>
-            )}
-
-            {/* Overview with expand/collapse */}
-            <p ref={overviewRef} style={{
-              margin: '0 0 4px',
-              lineHeight: 1.65,
-              fontSize: 14,
-              ...(overviewExpanded ? {} : {
-                overflow: 'hidden',
-                display: '-webkit-box',
-                WebkitLineClamp: 4,
-                WebkitBoxOrient: 'vertical',
-              }),
-            }}>
-              {series.overview}
-            </p>
-            {overviewOverflows || overviewExpanded ? (
-              <Button
-                type="link"
-                size="small"
-                onClick={() => setOverviewExpanded(e => !e)}
-                style={{ padding: '0 0 10px', height: 'auto' }}
-              >
-                {overviewExpanded ? 'Show less' : 'Show more'}
-              </Button>
-            ) : (
-              <div style={{ marginBottom: 10 }} />
-            )}
-
-            {/* Genres */}
-            <Space wrap size={6} style={{ marginBottom: 14 }}>
-              {series.genres.map(g => (
-                <FilterLink key={g} to={showsLink({ genre: g })} ariaLabel={`Shows in genre ${g}`}>
-                  <Tag color={genreTagColor(g)}>{g}</Tag>
-                </FilterLink>
-              ))}
-            </Space>
-
-            {/* Stat cards inline */}
-            <Row gutter={[16, 16]}>
-              {[
-                { title: 'Episodes Watched', value: series.episodesWatched, suffix: `/ ${series.totalEpisodes}`, prefix: <PlayCircleOutlined />, color: theme.chartColors[0] },
-                { title: 'Watch Time', value: formatRuntime(series.totalRuntimeWatched), prefix: <ClockCircleOutlined />, color: theme.chartColors[3] },
-                { title: 'Seasons Watched', value: series.seasonsWatched.length, suffix: `/ ${series.seasons ?? '–'}`, prefix: <TrophyOutlined />, color: theme.chartColors[5] },
-                { title: 'First Aired', value: series.firstAirYear ?? '–', prefix: <CalendarOutlined />, color: theme.chartColors[2], formatter: String },
-              ].map(({ title, ...stat }) => (
-                // 4 across only from xl — below that the hero's text column (beside the poster) is too narrow
-                <Col key={title} xs={12} xl={6}>
-                  <StatCard title={title} {...stat} shadow={cardStyle.boxShadow} compact />
-                </Col>
-              ))}
-            </Row>
           </div>
-        </div>
+        </ConfigProvider>
 
         {/* Show Details + Watch History */}
         <Row gutter={[16, 16]} style={{ marginBottom: SECTION_GAP }}>
@@ -452,5 +515,5 @@ export function ShowDetailPage() {
     )
   }
 
-  return <DataGate state={tvData}>{renderShow}</DataGate>
+  return <DataGate state={tvData} fallback={<ShowDetailSkeleton />}>{renderShow}</DataGate>
 }

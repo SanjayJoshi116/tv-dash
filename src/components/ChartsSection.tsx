@@ -36,7 +36,7 @@ import {
   watchTimeByDecade,
   watchTimeByYear,
 } from '../utils/derive'
-import { cardStyle as baseCardStyle, completionColor, statusHex } from '../constants/ui'
+import { cardStyle as baseCardStyle, chartHeight as chartHeightFor, completionColor, statusHex } from '../constants/ui'
 import { useTheme } from '../ThemeContext'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import { isChartTab, type ChartTab, type DrillTarget } from '../utils/statsNav'
@@ -159,7 +159,7 @@ export const ChartsSection = memo(function ChartsSection({ data, activeTab, onTa
   const areaFill = theme.token.colorPrimary
   const cardStyle = baseCardStyle(theme.isDark)
 
-  const chartHeight = screens.md ? 280 : 220
+  const chartHeight = chartHeightFor(screens)
   const barHeight = screens.md ? 260 : 200
   const yAxisWidth = screens.md ? 110 : 70
 

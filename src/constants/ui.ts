@@ -6,6 +6,29 @@ import type { Theme, Tier } from '../themes'
 
 type Screens = ReturnType<typeof Grid.useBreakpoint>
 
+// Hidden on screen, still read by screen readers (no CSS file: the clip pattern inline) — skeleton
+// labels, the Shows grid's keyboard hint
+export const VISUALLY_HIDDEN = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  padding: 0,
+  margin: -1,
+  overflow: 'hidden',
+  clip: 'rect(0 0 0 0)',
+  whiteSpace: 'nowrap',
+  border: 0,
+} as const
+
+// Shows grid columns per breakpoint — ShowGrid and ShowsSkeleton (so the placeholder grid has the
+// loaded column count). Here, not in ShowGrid: the skeleton is in the main bundle, ShowGrid isn't.
+export const SHOW_GRID_COLUMNS = { xxl: 8, xl: 6, lg: 6, md: 4, sm: 3, base: 2 } as const
+// Statistics tiles (StatsBar and StatisticsSkeleton)
+export const STATS_BAR_COLUMNS = { xl: 5, md: 4, base: 2 } as const
+
+// Statistics chart height (ChartsSection and StatisticsSkeleton)
+export const chartHeight = (screens: Screens): number => (screens.md ? 280 : 220)
+
 export function responsiveColumns(
   screens: Screens,
   tiers: { xxl?: number; xl?: number; lg?: number; md?: number; sm?: number; base: number }
@@ -70,6 +93,8 @@ export const GENRE_MODE_OPTIONS: { label: string; value: GenreMode }[] = [
 
 export const SPACING = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 } as const
 export const SECTION_GAP = 24
+// A vertical run of sections spaced by SECTION_GAP (Dashboard groups and their skeleton)
+export const SECTION_STACK = { display: 'flex', flexDirection: 'column', gap: SECTION_GAP } as const
 
 // Good / medium / poor by threshold — pure; colors come from the active theme's `tiers`
 export const tier = (v: number, high: number, mid: number): Tier =>

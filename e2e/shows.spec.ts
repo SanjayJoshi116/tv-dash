@@ -1,4 +1,4 @@
-import { test, expect, content, pickOption, row, seedSettings, selectById, showCards, storedSettings, type Page } from './fixtures'
+import { test, expect, content, pickOption, row, seedSettings, selectById, showCardOrder, showCards, storedSettings, type Page } from './fixtures'
 import { csv } from '../src/utils/parseSeriesCsv.fixture'
 
 test('show card with unknown year / rating shows "–", no 0.0 or N/A', async ({ page }) => {
@@ -149,7 +149,6 @@ test.describe('more filters', () => {
 test.describe('table view', () => {
   const table = (page: Page) => page.locator('#shows-table')
   const tableNames = (page: Page) => table(page).locator('tbody a').allTextContents()
-  const gridNames = (page: Page) => showCards(page).evaluateAll(els => els.map(e => e.getAttribute('aria-label')))
   const showTable = async (page: Page) => {
     await page.locator('#shows-view').getByText('Table').click()
     await expect(table(page)).toBeVisible()
@@ -160,7 +159,7 @@ test.describe('table view', () => {
   test('lists the same shows as the grid, in the same order', async ({ page }) => {
     await page.goto('/shows')
     await expect(showCards(page)).toHaveCount(6)
-    const grid = await gridNames(page)
+    const grid = await showCardOrder(page)
     await showTable(page)
     expect(await tableNames(page)).toEqual(grid)
     expect(grid[0]).toBe('Newbie') // most recently watched first
@@ -197,7 +196,7 @@ test.describe('table view', () => {
     await pickOption(page, 'shows-sort', 'Rating')
     await page.locator('#shows-sort-dir').click()
     await expect(page).toHaveURL(/sort=voteAverage&dir=asc$/)
-    await expect.poll(() => gridNames(page)).toEqual(['Newbie', 'Fraction', 'Finished', 'Alpha', 'Huge', 'Unknowny'])
+    await expect.poll(() => showCardOrder(page)).toEqual(['Newbie', 'Fraction', 'Finished', 'Alpha', 'Huge', 'Unknowny'])
     await showTable(page)
     await expect.poll(() => tableNames(page)).toEqual(['Newbie', 'Fraction', 'Finished', 'Alpha', 'Huge', 'Unknowny'])
   })
@@ -232,3 +231,111 @@ test.describe('table view', () => {
   })
 })
 
+
+test.describe('grid keyboard navigation', () => {
+  // 20 shows: at 1280px the grid has 6 columns → rows of 6, 6, 6, 2; more than one page size
+  // option (12), so the pagination follows the grid
+  test.use({
+    csv: csv(...Array.from({ length: 20 }, (_, i) => row({ id: i + 1, name: `Show ${String(i + 1).padStart(2, '0')}` }))),
+    viewport: { width: 1280, height: 800 },
+  })
+
+  const card = (page: Page, i: number) => page.locator(`#shows-grid [data-grid-index="${i}"]`)
+  const focusedIndex = (page: Page) =>
+    page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.gridIndex ?? null)
+  // Focus the grid's Tab stop the way a keyboard user would: from the view switch
+  const tabIntoGrid = async (page: Page) => {
+    await page.locator('#shows-view').locator('input:checked').focus()
+    for (let i = 0; i < 5 && (await focusedIndex(page)) == null; i++) await page.keyboard.press('Tab')
+  }
+
+  test('one Tab stop: Tab from the grid goes on to the pagination', async ({ page }) => {
+    await page.goto('/shows')
+    await expect(card(page, 19)).toBeVisible()
+    expect(await page.locator('#shows-grid [tabindex="0"]').count()).toBe(1)
+    await tabIntoGrid(page)
+    expect(await focusedIndex(page)).toBe('0')
+    await page.keyboard.press('Tab')
+    expect(await focusedIndex(page)).toBeNull()
+    expect(await page.evaluate(() => !!document.activeElement?.closest('.ant-pagination'))).toBe(true)
+  })
+
+  test('arrows move by card / row (6 columns), edges stop, Ctrl+End → last', async ({ page }) => {
+    await page.goto('/shows')
+    await tabIntoGrid(page)
+    await page.keyboard.press('ArrowLeft')
+    expect(await focusedIndex(page)).toBe('0')
+    await page.keyboard.press('ArrowUp')
+    expect(await focusedIndex(page)).toBe('0')
+    await page.keyboard.press('ArrowRight')
+    expect(await focusedIndex(page)).toBe('1')
+    await page.keyboard.press('ArrowDown')
+    expect(await focusedIndex(page)).toBe('7')
+    await page.keyboard.press('End')
+    expect(await focusedIndex(page)).toBe('11')
+    await page.keyboard.press('Home')
+    expect(await focusedIndex(page)).toBe('6')
+    await page.keyboard.press('Control+End')
+    expect(await focusedIndex(page)).toBe('19')
+    await page.keyboard.press('ArrowDown')
+    expect(await focusedIndex(page)).toBe('19')
+    await page.keyboard.press('Control+Home')
+    expect(await focusedIndex(page)).toBe('0')
+    // The focused card is the one Tab stop
+    await expect(card(page, 0)).toHaveAttribute('tabindex', '0')
+    await expect(card(page, 1)).toHaveAttribute('tabindex', '-1')
+  })
+
+  test('Tab out and back returns to the 7th card', async ({ page }) => {
+    await page.goto('/shows')
+    await tabIntoGrid(page)
+    await page.keyboard.press('ArrowDown')
+    expect(await focusedIndex(page)).toBe('6')
+    await page.keyboard.press('Tab')
+    expect(await focusedIndex(page)).toBeNull()
+    await page.keyboard.press('Shift+Tab')
+    expect(await focusedIndex(page)).toBe('6')
+  })
+
+  test('a new list (sort) starts at the first card again', async ({ page }) => {
+    await page.goto('/shows')
+    await tabIntoGrid(page)
+    await page.keyboard.press('ArrowDown')
+    await expect(card(page, 6)).toHaveAttribute('tabindex', '0')
+    await pickOption(page, 'shows-sort', 'Name')
+    await expect(page).toHaveURL(/sort=name/)
+    await expect(card(page, 0)).toHaveAttribute('tabindex', '0')
+    expect(await page.locator('#shows-grid [tabindex="0"]').count()).toBe(1)
+  })
+
+  test('Enter opens the focused show', async ({ page }) => {
+    await page.goto('/shows')
+    await tabIntoGrid(page)
+    await page.keyboard.press('ArrowRight')
+    const name = await card(page, 1).getAttribute('aria-label')
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/\/shows\/\d+$/)
+    await expect(page.locator('.ant-layout-content h3').first()).toHaveText(name!)
+  })
+
+  test("handled keys don't scroll the page; app shortcuts still work from a card", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 500 })
+    await page.goto('/shows')
+    await tabIntoGrid(page)
+    const top = await content(page).evaluate(el => el.scrollTop)
+    await page.keyboard.press('ArrowUp') // edge: handled, nothing to move to
+    await page.keyboard.press('ArrowLeft')
+    expect(await content(page).evaluate(el => el.scrollTop)).toBe(top)
+    expect(await focusedIndex(page)).toBe('0')
+    await page.keyboard.press('g')
+    await page.keyboard.press('t')
+    await expect(page).toHaveURL(/\/stats$/)
+  })
+
+  test('the grid is a labelled group with a keyboard hint', async ({ page }) => {
+    await page.goto('/shows')
+    const grid = page.getByRole('group', { name: 'Shows' })
+    await expect(grid).toHaveAttribute('aria-describedby', 'shows-grid-hint')
+    await expect(page.locator('#shows-grid-hint')).toContainText('arrow keys')
+  })
+})
