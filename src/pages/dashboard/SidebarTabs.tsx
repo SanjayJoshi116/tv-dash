@@ -9,6 +9,7 @@ import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { cardStyle, statusHex } from '../../constants/ui'
 import { showsLink } from '../../utils/showsLink'
 import { FilterLink } from '../../components/FilterLink'
+import { tooltipProps } from '../../components/charts/tooltipProps'
 
 const { Text } = Typography
 
@@ -63,7 +64,7 @@ export const SidebarTabs = memo(function SidebarTabs({ topGenres, statuses, rati
                   <CartesianGrid strokeDasharray="3 3" stroke={theme.chartGrid} />
                   <XAxis dataKey="range" tick={{ fill: theme.chartText, fontSize: 11 }} />
                   <YAxis tick={{ fill: theme.chartText, fontSize: 11 }} allowDecimals={false} />
-                  <Tooltip formatter={(v: number) => [`${v} shows`, 'Count']} />
+                  <Tooltip {...tooltipProps(theme)} formatter={(v: number) => [`${v} shows`, 'Count']} />
                   <Bar isAnimationActive={!reducedMotion} dataKey="count" name="Shows" fill={theme.token.colorPrimary} radius={[3, 3, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>

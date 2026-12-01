@@ -60,6 +60,8 @@ function StatisticsContent({ data }: { data: TvSeries[] }) {
     [scopeKey, sets]
   )
   const active = isScopeActive(scope)
+  // The scope links / drill-downs keep (none for the whole library)
+  const linkScope = active ? scope : undefined
   const subset = useMemo(() => (active ? filterShows(data, scopeFilters(scope)) : data), [active, data, scope])
   // Insights follow the scope (and their links keep it, like drill-down)
   const insights = useMemo(() => buildInsights(subset), [subset])
@@ -99,8 +101,8 @@ function StatisticsContent({ data }: { data: TvSeries[] }) {
 
   // Drill-down keeps the scope (scope + the clicked element)
   const onDrill = useCallback(
-    (target: DrillTarget) => navigate(drillTo(target, active ? scope : undefined)),
-    [navigate, active, scope]
+    (target: DrillTarget) => navigate(drillTo(target, linkScope)),
+    [navigate, linkScope]
   )
 
   return (
@@ -128,14 +130,14 @@ function StatisticsContent({ data }: { data: TvSeries[] }) {
       </div>
       {subset.length || !active ? (
         <>
-          <StatsBar data={subset} />
+          <StatsBar data={subset} scope={linkScope} />
           {/* No outer margin of its own (Dashboard stacks it); spaced here, only when shown */}
           {insights.length > 0 && (
             <div style={{ marginBottom: SECTION_GAP }}>
-              <InsightsCard insights={insights} theme={theme} scope={active ? scope : undefined} />
+              <InsightsCard insights={insights} theme={theme} scope={linkScope} />
             </div>
           )}
-          <ChartsSection data={subset} activeTab={activeTab} onTabChange={onTabChange} onDrill={onDrill} />
+          <ChartsSection data={subset} activeTab={activeTab} onTabChange={onTabChange} onDrill={onDrill} scope={linkScope} />
         </>
       ) : (
         <Empty description="No shows in this scope">

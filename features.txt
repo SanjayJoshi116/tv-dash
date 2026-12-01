@@ -1,5 +1,5 @@
 TV Dashboard — Feature List
-Version 0.4.55
+Version 0.4.64
 
 ═══════════════════════════════════════
 DASHBOARD PAGE
@@ -59,9 +59,18 @@ DASHBOARD PAGE
 SHOWS PAGE
 ═══════════════════════════════════════
 - Responsive poster grid: 2–8 columns based on viewport width
+- Search suggestions while typing (show names, actors, creators — pick
+  one to search for it)
 - Keyboard: the grid is one Tab stop; arrow keys move between cards (↑ / ↓
   by row), Home / End the row's ends, Ctrl+Home / End the page's first /
   last card, Enter opens; Tab back in returns to the last card
+- Cards are links: open in a new tab / middle-click / copy link; screen
+  readers hear "Alpha, 2015, rated 8.5, 10 of 30 episodes watched"
+- Each card: progress bar along the poster's bottom (completion color),
+  "12 / 62 eps", a "Completed" mark for finished shows
+- Mouse hover (½ s) on a card: preview with tagline, overview excerpt and
+  status (not on touch screens or keyboard focus)
+- TMDB posters load a size close to how big they're drawn (srcset)
 - Default sort: Recently Watched (CSV row order, newest first)
 - Sort options: Recently watched, Rating, Popularity, Year, Watch time,
   Progress (% watched), Episodes watched, Name — each ascending or
@@ -95,7 +104,15 @@ SHOWS PAGE
   ("X of Y shows") with closable filter chips and a Reset filters link
 - All filters + sort persist across sessions via localStorage; last change
   flushed on navigate-away; saved genres/statuses no longer in the CSV are dropped
-- Pagination with configurable page size (12/24/48/96); bar stays visible
+- Page size 12 / 24 / 48 / 96 or All (size=all: every match on one page;
+  only the cards near the screen are rendered, so 500 shows scroll
+  smoothly; arrow keys / Ctrl+End reach every card)
+- On phones: search + a "Filters (n)" button; the other filters and the
+  sort open in a bottom drawer
+- "N of M shows" is announced to screen readers when it changes
+- Saved views: Save view stores the filters + sort under a name (up to
+  12); chips above the results apply one (Back undoes it) or delete it
+- Pagination; bar stays visible
   whenever results exceed 12, so the size picker is always reachable
 - Filters, sort, page and page size live in the URL (?q=, ?genre=, ?status=,
   ?progress=, ?rating=, ?years=, ?lang=, ?network=, ?genreMode=, ?sort=, ?dir=, ?page=, ?size= — defaults left out): a filtered view can be shared
@@ -169,10 +186,17 @@ Export JSON (above the stat cards): the scope (or none), summary numbers
 and every chart's data for the shows in scope, with the export time
 (tv-stats-YYYY-MM-DD.json)
 
-Stats Bar (10 cards):
+Stats Bar (12 cards, 6 across on very wide screens, 5 on desktop):
 - Shows Watched, Avg Rating, Unique Genres, Completion Rate,
-  Episodes Watched, Top Genre, Top Network,
-  Hours Watched, Minutes Watched, Years Watched
+  Episodes Watched, Top Genre, Top Network, Hours Watched (hover: hours ·
+  minutes · years), Completed Shows, Not Started, Avg Episode Runtime,
+  Most-Watched Show
+- Top Genre / Top Network / Completed / Not Started open the matching
+  Shows list (scope kept; Completed / Not Started only when the list is
+  exactly what they count); Most-Watched Show opens the show
+- Info buttons explain Completion Rate (episode-weighted), Avg Rating,
+  Hours Watched, Avg Episode Runtime and Top Genre (hover or focus)
+- Values count up briefly on first display (not with reduced motion)
 - Icon badge + colored top border + shadow (matches Dashboard stat cards)
 - Hover text shows the formatted value (precision + unit); Hours Watched
   matches the Dashboard figure
@@ -223,6 +247,18 @@ Tab labels shorten below the sm breakpoint ("Watch Time" → "Time",
 "People & Networks" → "People") to avoid clipping against antd's
 tab-overflow trigger on narrow screens. All chart cards: shadow +
 rounded corners (matches other pages).
+Chart tooltips (and the hover band behind bars) use the theme's colors
+— no white box on dark themes; text ≥ 4.5:1 in every theme, also on the
+Dashboard's Ratings chart. A chart with nothing to plot (e.g. no age
+ratings in the library or scope) shows "No age rating data" etc. at the
+chart's height instead of empty axes.
+Each chart card's header has two icon buttons: View as table (the same
+rows as a table — full names, exact values; on drillable charts each name
+is a link to the same Shows list / show a click on the chart opens, so
+drill-down works from the keyboard; per card, per visit) and Expand (the
+chart in a large dialog with the same tooltip, drill-down and table
+toggle; Escape returns to the button, shortcuts are off while it's open,
+a drill-down closes it).
 Pie/donut legends fade in after the slice animation, including on
 returning to the Overview tab (and stay visible if reduced motion is
 switched off mid-visit). Status donut has fixed colors for
@@ -329,8 +365,21 @@ CSV GENERATOR (series-search.py)
   unknown values written blank; appends follow the existing header
 
 ═══════════════════════════════════════
+HEADER
+═══════════════════════════════════════
+- Refresh data: reloads tv_series.csv in the background (the page and
+  its URL stay; new rows appear; a failure keeps the current data and
+  says "Couldn't refresh the data"); tooltip "Loaded 2 min ago"
+- Theme selector: every option shows a small preview (background + four
+  chart colors); System previews what it currently resolves to
+
+═══════════════════════════════════════
 KEYBOARD SHORTCUTS
 ═══════════════════════════════════════
+- Ctrl+K (⌘K on macOS), also while typing, or the header Search button:
+  quick switcher — recently watched shows, then matching shows / actors /
+  creators as you type (accents ignored) and "Search all shows for '…'";
+  arrows + Enter open a show's page or the Shows search for a person
 - g then d / s / t: go to Dashboard / Shows / Statistics (second key
   within 1 second), from any page incl. Show Detail
 - /: focus the Shows search field (goes to Shows first if needed; the
@@ -353,14 +402,16 @@ Desktop (viewport ≥ lg breakpoint):
 - Collapse trigger lives at the bottom of the Sider itself (moved off
   the Header — Header carries no menu-toggle button on desktop anymore)
 - Manual collapse: icon-rail (80px), nav icons stay visible/clickable,
-  hover shows tooltip with page name
+  hover or keyboard focus shows a tooltip with the page name
+- Sidebar logo: the app's TV mark as an SVG in theme colors (no emoji)
 - Content column capped at 1600px + centered — collapse only shifts
   margin above that width, consistent reflow feel across all 3 pages
 
 Mobile (viewport < lg breakpoint):
 - Sidebar/Sider fully hidden (collapsedWidth 0) — no hamburger, no
   drawer. Replaced by a fixed bottom nav bar: 3 icon+label buttons
-  (Dashboard/Shows/Statistics), active route highlighted
+  (Dashboard/Shows/Statistics), active route highlighted; tapping the
+  current page's button scrolls back to the top (no navigation)
 - Respects the OS reduce-motion setting (live): no chart entry animations,
   pie legends shown at once (no fade), no Ant Design motion, bottom nav
   hides/shows instantly instead of sliding
@@ -402,9 +453,16 @@ TECHNICAL
   blank/invalid/duplicate TV ID is skipped instead of failing the whole
   file; broken quotes and missing required columns are fatal (a bad quote
   would swallow later rows), and so is every row being skipped
-- Skipped rows show a dismissible warning banner above every page (first
-  3 listed, rest in the console); reappears after a reload that still
-  skips rows
+- Skipped rows show a warning banner above every page: first 3 listed,
+  "Show all N" lists every one in a scroll box, Copy copies the list for
+  a bug report. Dismissing it is remembered until the set of skipped rows
+  changes (a reset shows it again)
+- Data load errors: offline → "You're offline" and the data loads by
+  itself when the connection returns; otherwise Retry + Copy details
+- Page errors: stale page code after a deploy reloads the app once by
+  itself (no loop); otherwise the error shows with Retry, Go to Dashboard
+  and Copy details
+- The generic loading spinner only appears for loads over 200ms
 - Empty tv_series.csv shows the Dashboard empty state, not a parse error
 - CSV parsing is a pure module (parseSeriesCsv) separate from the fetch
   hook; a superseded or post-unmount request never updates state

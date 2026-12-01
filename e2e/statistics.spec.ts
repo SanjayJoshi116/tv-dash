@@ -1,5 +1,6 @@
 import { test, expect, content, exactText, pickOption, row, sidebarItem, type Page } from './fixtures'
 import { csv } from '../src/utils/parseSeriesCsv.fixture'
+import { contrast } from '../src/utils/contrast.fixture'
 
 // 5 shows: Drama is the top genre (3), "Net" the top network (3) then "A Very Long Network Name
 // Plus" (2 — 29 chars, truncated on the axis), years 1994–2015 (two in the 1990s), Alpha first in the scatter
@@ -178,3 +179,224 @@ test.describe('scope', () => {
   })
 })
 
+
+test.describe('chart cards', () => {
+  test.describe('themed tooltip', () => {
+    test.use({ theme: 'Default Dark' })
+
+    test('Top Networks tooltip is dark with readable text', async ({ page }) => {
+      await page.goto('/stats?tab=people')
+      const chart = card(page, 'Top Networks')
+      await chart.locator('.recharts-bar-rectangle').first().hover()
+      const box = chart.locator('.recharts-default-tooltip')
+      await expect(box).toBeVisible()
+      const { bg, fg } = await box.evaluate(el => {
+        const s = getComputedStyle(el)
+        const item = el.querySelector('.recharts-tooltip-item') ?? el
+        return { bg: s.backgroundColor, fg: getComputedStyle(item).color }
+      })
+      const [r, g, b] = bg.match(/\d+/g)!.map(Number)
+      expect(r + g + b).toBeLessThan(3 * 80) // dark, not Recharts' white box
+      expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5)
+    })
+  })
+
+  test.describe('empty chart', () => {
+    test.use({
+      csv: csv(
+        row({ id: 1, name: 'Alpha', age: '', poster: '' }),
+        row({ id: 2, name: 'Beta', age: 'N/A', poster: '' }),
+      ),
+    })
+
+    test('no age ratings → Age Rating Distribution says so, without a chart', async ({ page }) => {
+      await page.goto('/stats')
+      const ages = card(page, 'Age Rating Distribution')
+      await expect(ages).toContainText('No age rating data')
+      await expect(ages.locator('.recharts-surface')).toHaveCount(0)
+      // Other charts still render
+      await expect(card(page, 'Top Genres').locator('.recharts-wrapper')).toBeVisible()
+    })
+  })
+
+  test('the Dashboard Explore card states the chart count', async ({ page }) => {
+    await page.goto('/')
+    await expect(content(page)).toContainText('14 charts on genres, ratings, watch time, and more')
+  })
+})
+
+test.describe('table view and expanded chart', () => {
+  test('Top Genres as table: genres in pie order, pie hidden, back to chart', async ({ page }) => {
+    await page.goto('/stats')
+    const genres = card(page, 'Top Genres')
+    await expect(genres.locator('.recharts-legend-item-text').first()).toBeVisible()
+    const pieOrder = await genres.locator('.recharts-legend-item-text').allInnerTexts()
+    await page.locator('#chart-genres-table').click()
+    await expect(page.locator('#chart-genres-table')).toHaveAttribute('aria-pressed', 'true')
+    await expect(genres.locator('.recharts-wrapper')).toHaveCount(0)
+    const rows = genres.locator('.ant-table-tbody tr.ant-table-row')
+    await expect(rows.first()).toContainText('Drama')
+    const labels = await rows.locator('td:first-child').allInnerTexts()
+    expect(labels).toEqual(pieOrder)
+    await expect(rows.first().locator('td').nth(1)).toHaveText('3')
+    // Other cards unaffected
+    await expect(card(page, 'Status Breakdown').locator('.recharts-wrapper')).toBeVisible()
+    await page.locator('#chart-genres-table').click()
+    await expect(genres.locator('.recharts-wrapper')).toBeVisible()
+  })
+
+  test('keyboard: Tab to Drama in the table + Enter → Shows filtered, scope kept', async ({ page }) => {
+    await page.goto('/stats?status=Ended')
+    await page.locator('#chart-genres-table').click()
+    const drama = card(page, 'Top Genres').getByRole('link', { name: /Drama/ })
+    // Reach it with Tab from the toggle (no mouse on the link)
+    await page.locator('#chart-genres-table').focus()
+    for (let i = 0; i < 10 && !(await drama.evaluate(el => el === document.activeElement)); i++) await page.keyboard.press('Tab')
+    await expect(drama).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/\/shows\?/)
+    await expect(page).toHaveURL(/genre=Drama/)
+    await expect(page).toHaveURL(/status=Ended/)
+    await count(page, 3)
+  })
+
+  test('Actors table has plain names, no links', async ({ page }) => {
+    await page.goto('/stats?tab=people')
+    const people = card(page, 'Top Actors & Creators')
+    await page.locator('#chart-people-table').click()
+    await expect(people.locator('.ant-table-tbody tr.ant-table-row').first()).toBeVisible()
+    await expect(people.locator('.ant-table-tbody a')).toHaveCount(0)
+  })
+
+  test('expand the scatter: taller, dot opens the show and closes the dialog', async ({ page }) => {
+    await page.goto('/stats?tab=ratings')
+    const scatter = card(page, 'Rating vs Popularity')
+    const cardHeight = (await scatter.locator('.recharts-wrapper').boundingBox())!.height
+    await page.locator('#chart-ratingPopularity-expand').click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    const chart = dialog.locator('.recharts-wrapper')
+    await expect(chart).toBeVisible()
+    await expect.poll(async () => (await chart.boundingBox())?.height ?? 0).toBeGreaterThan(cardHeight)
+    const dot = dialog.locator('.recharts-scatter-symbol').first()
+    await dot.hover()
+    await expect(dialog.locator('.recharts-tooltip-wrapper')).toContainText('Click to open the show')
+    await dot.click()
+    await expect(page).toHaveURL(/\/shows\/\d+$/)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  })
+
+  test('Escape closes the dialog and focus returns to Expand; shortcuts off while open', async ({ page }) => {
+    await page.goto('/stats?tab=ratings')
+    const expand = page.locator('#chart-ratingPopularity-expand')
+    await expand.click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    await page.keyboard.press('g')
+    await page.keyboard.press('s')
+    await expect(page).toHaveURL(/\/stats\?tab=ratings$/)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(expand).toBeFocused()
+  })
+})
+
+test.describe('stat tiles', () => {
+  const tileTitle = (page: Page, title: string) => content(page).locator('.ant-statistic-title', { hasText: exactText(title) })
+  // `has` is relative to the card: a content-rooted locator would never match inside it
+  const tile = (page: Page, title: string) =>
+    content(page).locator('.ant-card', { has: page.locator('.ant-statistic-title', { hasText: exactText(title) }) })
+
+  test('twelve tiles: one Hours tile with minutes / years on hover, no Minutes / Years tiles', async ({ page }) => {
+    await page.goto('/stats')
+    await expect(tileTitle(page, 'Hours Watched')).toBeVisible()
+    await expect(content(page).locator('.ant-statistic-title')).toHaveCount(12)
+    await expect(tileTitle(page, 'Minutes Watched')).toHaveCount(0)
+    await expect(tileTitle(page, 'Years Watched')).toHaveCount(0)
+    for (const t of ['Completed Shows', 'Not Started', 'Avg Episode Runtime', 'Most-Watched Show']) await expect(tileTitle(page, t)).toBeVisible()
+    await expect(tile(page, 'Hours Watched').locator('[title]').first()).toHaveAttribute('title', /h · .* min · .* years$/)
+  })
+
+  test('Top Genre tile → Shows filtered to that genre', async ({ page }) => {
+    await page.goto('/stats')
+    const link = content(page).getByRole('link', { name: 'Top Genre: Drama — view shows' })
+    await link.click()
+    await expect(page).toHaveURL(/\/shows\?genre=Drama$/)
+    await count(page, 3)
+  })
+
+  test.describe('progress tiles', () => {
+    // Crime: one completed, one not started; Drama: one completed
+    test.use({
+      csv: csv(
+        row({ id: 1, name: 'Done Crime', genres: 'Crime', episodesWatched: '30', totalEpisodes: '30', poster: '' }),
+        row({ id: 2, name: 'New Crime', genres: 'Crime', episodesWatched: '0', runtimeWatched: '0', seasonsWatched: '', poster: '' }),
+        row({ id: 3, name: 'Done Drama', genres: 'Drama', episodesWatched: '30', totalEpisodes: '30', poster: '' }),
+      ),
+    })
+
+    test('scoped to Crime: Completed Shows links to completed Crime shows, the same count', async ({ page }) => {
+      await page.goto('/stats?genre=Crime')
+      const link = content(page).getByRole('link', { name: /^Completed Shows: 1 — view shows$/ })
+      const params = new URL((await link.getAttribute('href'))!, 'http://x').searchParams
+      expect(params.getAll('genre')).toEqual(['Crime'])
+      expect(params.get('progress')).toBe('completed')
+      await link.click()
+      await expect(content(page)).toContainText('1 of 3 shows')
+    })
+
+    test('a count of 0, or another progress in the scope → no link', async ({ page }) => {
+      // Scoped to not-started shows: Completed is 0 (and its list would ignore the scope's progress)
+      await page.goto('/stats?progress=notStarted')
+      await expect(tileTitle(page, 'Completed Shows')).toBeVisible()
+      await expect(content(page).getByRole('link', { name: /^Completed Shows:/ })).toHaveCount(0)
+      await expect(content(page).getByRole('link', { name: /^Not Started: 1 — view shows$/ })).toBeVisible()
+    })
+  })
+
+  test('Most-Watched Show tile opens the show', async ({ page }) => {
+    await page.goto('/stats')
+    await content(page).getByRole('link', { name: 'Most-Watched Show: Alpha — open show' }).click()
+    await expect(page).toHaveURL(/\/shows\/1$/)
+  })
+
+  test('the info button explains Completion Rate on keyboard focus', async ({ page }) => {
+    await page.goto('/stats')
+    await content(page).getByRole('button', { name: 'About Completion Rate' }).focus()
+    await expect(page.getByRole('tooltip')).toContainText('Episodes watched divided by total episodes')
+  })
+
+  test('reduced motion: final values at once', async ({ page }) => {
+    await page.goto('/stats')
+    const value = tile(page, 'Shows Watched').locator('.ant-statistic-content-value')
+    await expect(value).toBeVisible()
+    expect(await value.innerText()).toBe('5') // read once — no count-up to wait for
+  })
+
+  test.describe('without reduced motion', () => {
+    test.use({ reducedMotion: 'no-preference' })
+
+    test('values count up to the exact final value', async ({ page }) => {
+      await page.goto('/stats')
+      await expect(tile(page, 'Episodes Watched').locator('.ant-statistic-content-value')).toHaveText('50')
+      await expect(tile(page, 'Shows Watched').locator('.ant-statistic-content-value')).toHaveText('5')
+    })
+  })
+
+  test.describe('no rated shows, Default Dark', () => {
+    test.use({ theme: 'Default Dark', csv: csv(row({ id: 1, name: 'Alpha', rating: '', poster: '' }), row({ id: 2, name: 'Beta', rating: '', poster: '' })) })
+
+    test('Avg Rating keeps a tinted border and badge', async ({ page }) => {
+      await page.goto('/stats')
+      const avg = tile(page, 'Avg Rating')
+      await expect(avg).toContainText('–')
+      const { border, badge } = await avg.evaluate(el => ({
+        border: getComputedStyle(el).borderLeftColor,
+        badge: getComputedStyle(el.querySelector('.ant-card-body > [aria-hidden="true"]')!).backgroundColor,
+      }))
+      for (const c of [border, badge]) {
+        expect(c).toMatch(/^rgba\(\d+, \d+, \d+, 0\.\d+\)$/)
+      }
+    })
+  })
+})

@@ -1,10 +1,9 @@
 import type { CSSProperties, ReactNode } from 'react'
-import type { NavigateFunction } from 'react-router-dom'
 import { Card, Col, Row, Typography } from 'antd'
 import { CalendarOutlined, ClockCircleOutlined, PlayCircleOutlined, StarFilled, TrophyOutlined } from '@ant-design/icons'
 import type { TvSeries } from '../../types/series'
 import type { Theme } from '../../themes'
-import { formatRating, formatRuntime, showName } from '../../utils/derive'
+import { formatRating, formatRuntime, showAccessibleName, showName } from '../../utils/derive'
 import { cardStyle, ratingColor } from '../../constants/ui'
 import { HIGHLIGHT_THUMB, ShowRowCard } from './ShowRowCard'
 
@@ -15,10 +14,9 @@ interface Props {
   topRated: TvSeries | undefined
   newestShow: TvSeries | undefined
   theme: Theme
-  navigate: NavigateFunction
 }
 
-export function Highlights({ topShow, topRated, newestShow, theme, navigate }: Props) {
+export function Highlights({ topShow, topRated, newestShow, theme }: Props) {
   const highlights: { label: string; icon: ReactNode; series: TvSeries | undefined; detail: (s: TvSeries) => ReactNode }[] = [
     {
       label: 'Most Watched',
@@ -57,10 +55,9 @@ export function Highlights({ topShow, topRated, newestShow, theme, navigate }: P
               <ShowRowCard
                 series={series}
                 bg={theme.posterFallbackBg}
-                navigate={navigate}
                 thumb={HIGHLIGHT_THUMB}
                 header={highlightHeader(icon, label)}
-                ariaLabel={`${label}: ${showName(series)}`}
+                ariaLabel={`${label}: ${showAccessibleName(series)}`}
                 style={highlightStyle}
                 padding={14}
               >

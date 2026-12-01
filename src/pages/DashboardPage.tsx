@@ -19,7 +19,7 @@ import {
   totalEpisodesWatched,
   totalHoursWatched,
 } from '../utils/derive'
-import { SECTION_GAP, SECTION_STACK as STACK, SPACING, cardShadow, completionColor, ratingColor } from '../constants/ui'
+import { SECTION_GAP, SECTION_STACK as STACK, SPACING, STATS_TILE_INFO, cardShadow, completionColor, ratingColor } from '../constants/ui'
 import { getSettings, saveSetting } from '../utils/settings'
 import { columnEntries, moveSection, parseDashboardLayout, setVisible } from '../utils/dashboardLayout'
 import { DEFAULT_LAYOUT, type DashboardColumn, type DashboardLayout, type LayoutEntry, type SectionId } from './dashboard/sections'
@@ -121,11 +121,11 @@ function DashboardContent({ data, refetch }: { data: TvSeries[]; refetch: () => 
   const { totalEpisodes, completion, avg, hours } = stats
   const shadow = cardShadow(theme.isDark)
   const statCards = [
-    { title: 'Shows Watched', value: data.length, prefix: <VideoCameraOutlined />, color: theme.chartColors[0] },
-    { title: 'Hours Watched', value: hours, suffix: 'h', prefix: <ClockCircleOutlined />, color: theme.chartColors[3] },
-    { title: 'Avg Rating', value: formatRating(avg), suffix: '/ 10', prefix: <StarOutlined />, color: ratingColor(avg, theme) ?? theme.chartText },
-    { title: 'Episodes Watched', value: totalEpisodes.toLocaleString(), prefix: <PlayCircleOutlined />, color: theme.chartColors[5] },
-    { title: 'Completion Rate', value: completion, suffix: '%', prefix: <CheckCircleOutlined />, color: completionColor(completion, theme) },
+    { title: 'Shows Watched', value: data.length, prefix: <VideoCameraOutlined />, color: theme.chartColors[0], to: '/shows' },
+    { title: 'Hours Watched', value: hours, suffix: 'h', prefix: <ClockCircleOutlined />, color: theme.chartColors[3], info: STATS_TILE_INFO.hours },
+    { title: 'Avg Rating', value: formatRating(avg), suffix: '/ 10', prefix: <StarOutlined />, color: ratingColor(avg, theme) ?? theme.chartText, info: STATS_TILE_INFO.avgRating },
+    { title: 'Episodes Watched', value: totalEpisodes, prefix: <PlayCircleOutlined />, color: theme.chartColors[5] },
+    { title: 'Completion Rate', value: completion, suffix: '%', prefix: <CheckCircleOutlined />, color: completionColor(completion, theme), info: STATS_TILE_INFO.completion },
   ]
 
   // Every section's element; null = nothing to show right now (skipped, so it leaves no gap).
@@ -133,9 +133,9 @@ function DashboardContent({ data, refetch }: { data: TvSeries[]; refetch: () => 
   const sections: Record<SectionId, ReactNode> = {
     stats: (
       <Row gutter={[16, 16]}>
-        {statCards.map(({ title, value, suffix, prefix, color }) => (
+        {statCards.map(({ title, ...card }) => (
           <Col key={title} flex="1 1 180px">
-            <StatCard title={title} value={value} suffix={suffix} prefix={prefix} color={color} shadow={shadow} />
+            <StatCard title={title} {...card} shadow={shadow} />
           </Col>
         ))}
       </Row>
@@ -146,11 +146,11 @@ function DashboardContent({ data, refetch }: { data: TvSeries[]; refetch: () => 
       </div>
     ),
     milestones: <Milestones milestones={milestones} theme={theme} />,
-    highlights: <Highlights topShow={topShow} topRated={topRated} newestShow={newestShow} theme={theme} navigate={navigate} />,
+    highlights: <Highlights topShow={topShow} topRated={topRated} newestShow={newestShow} theme={theme} />,
     continue: inProgress.length > 0
       ? <ContinueWatching shows={inProgress} order={continueOrder} onOrderChange={setContinueOrder} theme={theme} navigate={navigate} />
       : null,
-    recent: <RecentlyWatched shows={recentlyWatched} theme={theme} navigate={navigate} />,
+    recent: <RecentlyWatched shows={recentlyWatched} theme={theme} />,
     insights: insights.length > 0 ? <InsightsCard insights={insights} theme={theme} /> : null,
     tabs: <SidebarTabs topGenres={topGenres} statuses={statuses} ratingDist={ratingDist} theme={theme} />,
     notStarted: <NotStartedList shows={notStarted} theme={theme} navigate={navigate} />,

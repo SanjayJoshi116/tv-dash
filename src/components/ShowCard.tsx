@@ -1,15 +1,16 @@
 import { memo } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Badge, Card, Tag, Typography } from 'antd'
+import { Badge, Card, Popover, Tag, Typography } from 'antd'
+import { CheckCircleFilled } from '@ant-design/icons'
 import type { TvSeries } from '../types/series'
-import { genreTagColor, STATUSES } from '../constants/ui'
+import { completionColor, genreTagColor, statusTagColor, STATUSES } from '../constants/ui'
 import { useTheme } from '../ThemeContext'
-import { showLinkProps } from '../utils/showLink'
-import { showName } from '../utils/derive'
+import { showAccessibleName, showName } from '../utils/derive'
+import { progressOf } from '../utils/showFilters'
 import { PosterThumb } from './PosterThumb'
 import { RatingBadge } from './RatingBadge'
+import { ShowLink } from './ShowLink'
 
-const { Text, Title } = Typography
+const { Text, Title, Paragraph } = Typography
 
 interface Props {
   series: TvSeries
@@ -18,64 +19,117 @@ interface Props {
   gridIndex?: number
   tabStop?: boolean
   onGridFocus?: (index: number) => void
+  // `sizes` for the poster's srcset (the grid's column width)
+  posterSizes?: string
+  // Hover preview (fine hovering pointer only — the grid decides)
+  preview?: boolean
 }
 
-export const ShowCard = memo(function ShowCard({ series, gridIndex, tabStop = true, onGridFocus }: Props) {
-  const navigate = useNavigate()
-  const theme = useTheme()
-  const link = showLinkProps(series.tvId, navigate)
-
+// Preview body: tagline, overview excerpt, status — CSV text rendered as text only
+function PreviewContent({ series }: { series: TvSeries }) {
   return (
-    <Card
-      hoverable
-      {...link}
+    <div style={{ maxWidth: 300 }}>
+      {series.tagline && <Text italic style={{ display: 'block', marginBottom: 6 }}>{series.tagline}</Text>}
+      {series.overview
+        ? <Paragraph ellipsis={{ rows: 5 }} style={{ marginBottom: 8, fontSize: 13 }}>{series.overview}</Paragraph>
+        : <Text type="secondary" style={{ display: 'block', marginBottom: 8, fontSize: 13 }}>No overview</Text>}
+      {series.status && <Tag color={statusTagColor(series.status)} style={{ margin: 0 }}>{series.status}</Tag>}
+    </div>
+  )
+}
+
+export const ShowCard = memo(function ShowCard({ series, gridIndex, tabStop = true, onGridFocus, posterSizes, preview = false }: Props) {
+  const theme = useTheme()
+  const { episodesWatched: watched, totalEpisodes: total } = series
+  const pct = total > 0 ? Math.min(100, Math.max(0, (watched / total) * 100)) : null
+  const completed = progressOf(series) === 'completed'
+
+  const link = (
+    <ShowLink
+      tvId={series.tvId}
+      ariaLabel={showAccessibleName(series)}
       tabIndex={tabStop ? 0 : -1}
-      data-grid-index={gridIndex}
-      onFocus={() => {
-        link.onFocus()
-        if (gridIndex != null) onGridFocus?.(gridIndex)
-      }}
-      aria-label={showName(series)}
-      style={{ height: '100%', display: 'flex', flexDirection: 'column', borderRadius: 10, overflow: 'hidden' }}
-      styles={{ body: { padding: 12, display: 'flex', flexDirection: 'column', flex: 1 } }}
-      cover={
-        <div style={{ position: 'relative', paddingTop: '150%', overflow: 'hidden', background: theme.posterFallbackBg }}>
-          <PosterThumb
-            series={series}
-            width="100%"
-            height="100%"
-            iconSize={40}
-            bg={theme.posterFallbackBg}
-            radius={0}
-            style={{ position: 'absolute', inset: 0 }}
-          />
-          {series.voteAverage != null && (
-            <Badge
-              count={<RatingBadge value={series.voteAverage} theme={theme} />}
-              style={{ position: 'absolute', top: 8, right: 8 }}
-            />
-          )}
-          {series.status === 'Returning Series' && (
-            <span style={{ position: 'absolute', top: 8, left: 8, background: STATUSES['Returning Series'].hex, color: '#fff', borderRadius: 4, padding: '2px 6px', fontSize: 11 }}>
-              Ongoing
-            </span>
-          )}
-        </div>
-      }
+      gridIndex={gridIndex}
+      onFocus={gridIndex != null ? () => onGridFocus?.(gridIndex) : undefined}
+      style={{ height: '100%', borderRadius: 10 }}
     >
-      <Title level={5} ellipsis={{ rows: 2 }} style={{ marginBottom: 4, marginTop: 0 }}>
-        {showName(series)}
-      </Title>
-      <Text type="secondary" style={{ fontSize: 12 }}>
-        {series.firstAirYear ?? '–'} · {series.episodesWatched} eps watched
-      </Text>
-      <div style={{ marginTop: 'auto', paddingTop: 8, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-        {series.genres.slice(0, 2).map(g => (
-          <Tag key={g} color={genreTagColor(g)} style={{ fontSize: 11, margin: 0 }}>
-            {g}
-          </Tag>
-        ))}
-      </div>
-    </Card>
+      <Card
+        hoverable
+        style={{ height: '100%', display: 'flex', flexDirection: 'column', borderRadius: 10, overflow: 'hidden' }}
+        styles={{ body: { padding: 12, display: 'flex', flexDirection: 'column', flex: 1 } }}
+        cover={
+          <div style={{ position: 'relative', paddingTop: '150%', overflow: 'hidden', background: theme.posterFallbackBg }}>
+            <PosterThumb
+              series={series}
+              width="100%"
+              height="100%"
+              iconSize={40}
+              bg={theme.posterFallbackBg}
+              radius={0}
+              sizes={posterSizes}
+              style={{ position: 'absolute', inset: 0 }}
+            />
+            {series.voteAverage != null && (
+              <Badge
+                count={<RatingBadge value={series.voteAverage} theme={theme} />}
+                style={{ position: 'absolute', top: 8, right: 8 }}
+              />
+            )}
+            {series.status === 'Returning Series' && (
+              <span style={{ position: 'absolute', top: 8, left: 8, background: STATUSES['Returning Series'].hex, color: '#fff', borderRadius: 4, padding: '2px 6px', fontSize: 11 }}>
+                Ongoing
+              </span>
+            )}
+            {/* Decorative — the link's accessible name carries the progress */}
+            {completed && (
+              <span
+                aria-hidden="true"
+                className="show-card-completed"
+                style={{
+                  position: 'absolute', bottom: 10, left: 8, display: 'inline-flex', alignItems: 'center', gap: 4,
+                  background: theme.tiers.success.fill, color: theme.tiers.success.onFill, borderRadius: 4, padding: '2px 6px', fontSize: 11,
+                }}
+              >
+                <CheckCircleFilled /> Completed
+              </span>
+            )}
+            {pct != null && (
+              <div aria-hidden="true" className="show-card-progress" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, background: theme.chartGrid }}>
+                <div style={{ width: `${pct}%`, height: '100%', background: completionColor(pct, theme) }} />
+              </div>
+            )}
+          </div>
+        }
+      >
+        <Title level={5} ellipsis={{ rows: 2 }} style={{ marginBottom: 4, marginTop: 0 }}>
+          {showName(series)}
+        </Title>
+        <Text type="secondary" style={{ fontSize: 12 }} className="show-card-meta">
+          {series.firstAirYear ?? '–'} · {total > 0 ? `${watched} / ${total} eps` : `${watched} eps`}
+        </Text>
+        <div style={{ marginTop: 'auto', paddingTop: 8, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+          {series.genres.slice(0, 2).map(g => (
+            <Tag key={g} color={genreTagColor(g)} style={{ fontSize: 11, margin: 0 }}>
+              {g}
+            </Tag>
+          ))}
+        </div>
+      </Card>
+    </ShowLink>
+  )
+
+  if (!preview) return link
+  // Mouse hover only (trigger="hover" never opens on focus); content rendered only when open.
+  // Anchored on the link itself (ShowLink forwards its ref and handlers).
+  return (
+    <Popover
+      trigger="hover"
+      mouseEnterDelay={0.5}
+      placement="right"
+      title={showName(series)}
+      content={<PreviewContent series={series} />}
+    >
+      {link}
+    </Popover>
   )
 })

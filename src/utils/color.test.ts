@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { contrastRatio, hexToHsl, hslToHex, parseHex, readableTextOn, rgbToHex, rgbToHsl, relativeLuminance, withContrast } from './color'
+import { contrastRatio, hexToHsl, withAlpha, hslToHex, parseHex, readableTextOn, rgbToHex, rgbToHsl, relativeLuminance, withContrast } from './color'
 import { contrast } from './contrast.fixture'
 
 describe('parseHex / rgbToHex', () => {
@@ -101,5 +101,17 @@ describe('readableTextOn', () => {
 
   it('non-hex input → white', () => {
     expect(readableTextOn('rgb(0,0,0)')).toBe('#ffffff')
+  })
+})
+
+describe('withAlpha', () => {
+  it('3- and 6-digit hex → the same rgba', () => {
+    expect(withAlpha('#ccc', 0.25)).toBe('rgba(204, 204, 204, 0.25)')
+    expect(withAlpha('#cccccc', 0.25)).toBe('rgba(204, 204, 204, 0.25)')
+    expect(withAlpha('#6366F1', 0.13)).toBe('rgba(99, 102, 241, 0.13)')
+  })
+
+  it('unparseable input comes back unchanged', () => {
+    for (const bad of ['red', 'rgb(1, 2, 3)', '#12', '', 'constructor']) expect(withAlpha(bad, 0.5)).toBe(bad)
   })
 })

@@ -1,12 +1,11 @@
 import type { Theme } from '../themes'
 import { AA_TEXT_CONTRAST, contrastRgb, parseHex, rgbToHex, rgbToHsl, type Rgb } from './color'
+import { tmdbSized } from './posterUrl'
 
 // Show Detail's poster tint: pure color logic (the hook that reads pixels is usePosterColor).
 
-const TMDB_SIZED = /^(https:\/\/image\.tmdb\.org\/t\/p\/)w\d+\//
-
 // The ~5 KB `w92` rendition of a TMDB poster (enough for one color); any other URL unchanged
-export const smallPosterUrl = (url: string): string => url.replace(TMDB_SIZED, '$1w92/')
+export const smallPosterUrl = (url: string): string => tmdbSized(url, 'w92')
 
 // Pixels skipped: mostly transparent, near-black / near-white, or greyish
 const MIN_ALPHA = 128

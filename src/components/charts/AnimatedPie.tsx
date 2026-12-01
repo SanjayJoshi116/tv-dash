@@ -1,0 +1,62 @@
+import { useEffect, useState } from 'react'
+import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
+import type { NameValue } from '../../types/series'
+import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
+import { DRILL_HINT } from './chartHints'
+import type { ChartTooltipProps } from './tooltipProps'
+
+// Pie + legend that fades in after the slice animation. The anim-done flag lives here,
+// not in ChartsSection, so it resets whenever the tab pane remounts (destroyOnHidden) —
+// otherwise the legend would be fully visible while the pie replays its entry animation.
+// Reduced motion: no animation → onAnimationEnd never fires, so the legend must not wait for it.
+export type PieLabel = false | ((p: { name: string; percent: number }) => string)
+interface Props {
+  data: NameValue[]
+  colors: string[]
+  height: number
+  ariaLabel: string
+  innerRadius?: number
+  outerRadius: number
+  label: PieLabel
+  tooltip: ChartTooltipProps
+  // Slice index → drill-down (the tooltip then carries the hint)
+  onSliceClick: (index: number) => void
+}
+export function AnimatedPie({ data, colors, height, ariaLabel, innerRadius, outerRadius, label, tooltip, onSliceClick }: Props) {
+  const reducedMotion = usePrefersReducedMotion()
+  const [animDone, setAnimDone] = useState(false)
+  // Latch: a legend shown under reduced motion stays shown if the preference is switched off
+  // (Recharts would replay the entry animation with the legend hidden). Plain effect on
+  // purpose — see CLAUDE.md on set-state-in-effect under StrictMode.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (reducedMotion) setAnimDone(true)
+  }, [reducedMotion])
+  return (
+    <ResponsiveContainer width="100%" height={height} debounce={200} aria-label={ariaLabel}>
+      <PieChart>
+        <Pie
+          data={data}
+          dataKey="value"
+          nameKey="name"
+          cx="50%"
+          cy="50%"
+          innerRadius={innerRadius}
+          outerRadius={outerRadius}
+          label={label}
+          labelLine={false}
+          isAnimationActive={!reducedMotion}
+          onAnimationEnd={() => setAnimDone(true)}
+          onClick={(_, i) => onSliceClick(i)}
+          cursor="pointer"
+        >
+          {data.map((_, i) => (
+            <Cell key={i} fill={colors[i]} />
+          ))}
+        </Pie>
+        <Tooltip {...tooltip} formatter={(v: number, name: string) => [`${v} shows · ${DRILL_HINT}`, name]} />
+        <Legend wrapperStyle={reducedMotion ? undefined : { opacity: animDone ? 1 : 0, transition: 'opacity 0.3s' }} />
+      </PieChart>
+    </ResponsiveContainer>
+  )
+}

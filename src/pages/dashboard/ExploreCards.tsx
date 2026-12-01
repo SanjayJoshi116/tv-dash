@@ -3,12 +3,13 @@ import { Button, Card, Col, Row, Typography } from 'antd'
 import { BarChartOutlined, UnorderedListOutlined } from '@ant-design/icons'
 import type { Theme } from '../../themes'
 import { cardStyle } from '../../constants/ui'
+import { CHART_COUNT } from '../../components/charts/chartCount'
 
 const { Text } = Typography
 
 const EXPLORE_CARDS = [
   { title: 'Browse the full catalogue', subtitle: 'Search, filter, and sort every show', button: 'Go to Shows', icon: <UnorderedListOutlined />, to: '/shows', primary: true },
-  { title: 'Dive into the analytics', subtitle: '14 charts on genres, ratings, watch time, and more', button: 'Go to Statistics', icon: <BarChartOutlined />, to: '/stats', primary: false },
+  { title: 'Dive into the analytics', subtitle: `${CHART_COUNT} charts on genres, ratings, watch time, and more`, button: 'Go to Statistics', icon: <BarChartOutlined />, to: '/stats', primary: false },
 ]
 
 interface Props {

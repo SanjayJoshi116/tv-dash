@@ -62,15 +62,16 @@ describe('routes mount their page', () => {
   it.each(['/shows', '/shows/'])('%s → Shows with both cards', async path => {
     renderAt(path)
     await header('Shows')
-    expect(await screen.findByRole('button', { name: /Breaking Bad/ })).toBeTruthy()
-    expect(await screen.findByRole('button', { name: /Better Call Saul/ })).toBeTruthy()
+    // Show cards are links named "<name>, <year>, …" (0.4.58)
+    expect(await screen.findByRole('link', { name: /^Breaking Bad,/ })).toBeTruthy()
+    expect(await screen.findByRole('link', { name: /^Better Call Saul,/ })).toBeTruthy()
   })
 
   it('/shows?q=saul → Shows filtered by the URL', async () => {
     renderAt('/shows?q=saul')
     await header('Shows')
-    expect(await screen.findByRole('button', { name: /Better Call Saul/ })).toBeTruthy()
-    await waitFor(() => expect(screen.queryByRole('button', { name: /Breaking Bad/ })).toBeNull())
+    expect(await screen.findByRole('link', { name: /^Better Call Saul,/ })).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole('link', { name: /^Breaking Bad,/ })).toBeNull())
     expect((screen.getByRole('searchbox', { name: 'Search shows' }) as HTMLInputElement).value).toBe('saul')
   })
 

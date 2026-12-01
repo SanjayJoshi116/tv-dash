@@ -1,18 +1,60 @@
-import { Component, type ReactNode } from 'react'
-import { Outlet, useRouteError } from 'react-router-dom'
+import { Component, useEffect, type ReactNode } from 'react'
+import { Button } from 'antd'
+import { HomeOutlined } from '@ant-design/icons'
+import { Outlet, useNavigate, useRouteError } from 'react-router-dom'
 import { ErrorState } from './ErrorState'
+import { LoadingState } from './LoadingState'
 import { errorMessage } from '../utils/errorMessage'
+import { isChunkLoadError, shouldAutoReload } from '../utils/chunkReload'
+import { activateWaitingServiceWorker } from '../utils/serviceWorker'
 
-// Pages route errorElement: a page that failed to render or whose code failed to load (e.g. a
-// stale hashed chunk after a deploy). Rendered inside AppLayout's <Outlet />, so the shell stays
-// usable; the data router clears it on the next navigation (new location).
-export function PageError() {
+const defaultReload = () => window.location.reload()
+
+// One guard decision per thrown error: StrictMode renders / runs effects twice, and a second
+// shouldAutoReload() call inside the window would say no (no reload at all)
+const autoReloadDecisions = new WeakMap<object, boolean>()
+function decideAutoReload(error: unknown): boolean {
+  // Offline, a failed import isn't a stale deploy, and a reload would land on the browser's offline
+  // page: show the in-layout error (Retry) instead
+  if (!isChunkLoadError(error) || navigator.onLine === false) return false
+  if (typeof error !== 'object' || error === null) return shouldAutoReload(Date.now())
+  let decision = autoReloadDecisions.get(error)
+  if (decision === undefined) {
+    decision = shouldAutoReload(Date.now())
+    autoReloadDecisions.set(error, decision)
+  }
+  return decision
+}
+
+interface PageErrorProps {
+  // Injectable for tests (jsdom's location.reload can't be stubbed)
+  reload?: () => void
+}
+
+// Pages route errorElement: a page that failed to render or whose code failed to load. Rendered
+// inside AppLayout's <Outlet />, so the shell stays usable; the data router clears it on the next
+// navigation (new location). Stale page code after a deploy (chunk load error) reloads the tab
+// once by itself — a waiting service worker activated first, so the new build is what loads; a
+// second failure within the guard window shows the error (no loop). Render errors never reload.
+export function PageError({ reload = defaultReload }: PageErrorProps) {
   const error = useRouteError()
+  const navigate = useNavigate()
+  const autoReload = decideAutoReload(error)
+  useEffect(() => {
+    if (!autoReload) return
+    let cancelled = false
+    void activateWaitingServiceWorker().then(() => { if (!cancelled) reload() })
+    return () => { cancelled = true }
+  }, [autoReload, reload])
+
+  if (autoReload) return <LoadingState tip="Updating…" />
   return (
     <ErrorState
       message="Something went wrong loading this page"
       description={errorMessage(error)}
-      onRetry={() => window.location.reload()}
+      onRetry={reload}
+      copyable
+      actions={<Button size="small" icon={<HomeOutlined />} onClick={() => navigate('/')}>Go to Dashboard</Button>}
     />
   )
 }

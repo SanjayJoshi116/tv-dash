@@ -1,0 +1,596 @@
+import type { ReactElement, ReactNode } from 'react'
+import { Tabs, Typography } from 'antd'
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ResponsiveContainer,
+  Scatter,
+  ScatterChart,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import { formatRating, formatRuntime, truncate } from '../../utils/derive'
+import { completionColor } from '../../constants/ui'
+import type { Theme } from '../../themes'
+import type { ChartTab, DrillTarget } from '../../utils/statsNav'
+import { AnimatedPie } from './AnimatedPie'
+import { ChartEmpty } from './ChartCard'
+import { listLabel, pointer, showLabel } from './chartHints'
+import type { ChartId } from './chartCount'
+import type { ChartRows } from './chartRows'
+import type { ChartTooltipProps } from './tooltipProps'
+
+const { Text } = Typography
+
+// Everything a chart renders from, built once (memoized) by ChartsSection
+export interface ChartContext {
+  rows: ChartRows
+  genreColors: string[]
+  statusColors: string[]
+  theme: Theme
+  tooltip: ChartTooltipProps
+  // Rating vs Popularity tooltip content (a stable element — see ScatterTooltipContent)
+  scatterTooltip: ReactElement
+  reducedMotion: boolean
+  md: boolean
+  chartHeight: number
+  barHeight: number
+  yAxisWidth: number
+  onDrill: (target: DrillTarget) => void
+}
+
+export interface ChartRender {
+  // Nothing to plot → the card shows `emptyText` at `height` instead of `node`
+  empty: boolean
+  emptyText: string
+  height: number
+  node: ReactNode
+}
+
+// The same rows as a table (View as table): label + formatted values, and the drill-down target
+// the chart element opens (null = not drillable → plain text)
+export interface ChartTableColumn {
+  key: string
+  title: string
+}
+export interface ChartTableRow {
+  key: string
+  label: string
+  values: Record<string, string>
+  target: DrillTarget | null
+}
+export interface ChartTableData {
+  labelTitle: string
+  columns: ChartTableColumn[]
+  rows: ChartTableRow[]
+}
+
+export interface ChartDef {
+  id: ChartId
+  tab: ChartTab
+  title: string
+  subtitle?: string
+  span: { xs: number; md: number }
+  render: (ctx: ChartContext) => ChartRender
+  // Built from the same rows and per-row targets as `render`, so a chart element and its table row
+  // can't disagree
+  table: (ctx: ChartContext) => ChartTableData
+}
+
+// Recharts chart-level onClick → the clicked category's index (bar / area charts: the whole
+// category band is the target, not only the — possibly tiny — bar)
+type ChartClickState = { activeTooltipIndex?: number } | null
+
+// Axis labels are truncated at the tick only (rows keep full names for drill-down)
+const TICK_NAME = (v: string) => truncate(String(v))
+const TICK_NAME_18 = (v: string) => truncate(String(v), 18)
+const MARGIN = { top: 5, right: 10, bottom: 5, left: 0 }
+const HALF = { xs: 24, md: 12 }
+const FULL = { xs: 24, md: 24 }
+
+const axisTick = (ctx: ChartContext) => ({ fill: ctx.theme.chartText, fontSize: 11 })
+const countLabel = (v: number) => [`${v} shows`, 'Count']
+const hoursLabel = (v: number) => [`${v}h`, 'Hours watched']
+
+// No positive value to plot (an all-zero bucket list draws only axes)
+const noValues = <T,>(rows: readonly T[], pick: (r: T) => number) => rows.every(r => !(pick(r) > 0))
+
+// Chart-level onClick for a list of rows: row → target (null = not drillable, e.g. an empty band)
+const drillRow = <T,>(ctx: ChartContext, rows: readonly T[], toTarget: (row: T) => DrillTarget | null) =>
+  (state: ChartClickState) => {
+    const i = state?.activeTooltipIndex
+    const row = i != null && i >= 0 ? rows[i] : undefined
+    const target = row !== undefined ? toTarget(row) : null
+    if (target) ctx.onDrill(target)
+  }
+
+// Horizontal "N shows per name" bar chart — Languages, Networks, Actors, Creators. `toTarget`
+// null = not drillable: Actors / Creators have no exact filter (a search for the name would also
+// match other fields and list more shows than the bar counts)
+function countBarChart<T extends { name: string }>(
+  ctx: ChartContext, items: T[], dataKey: string, color: string, toTarget: ((row: T) => DrillTarget) | null, ariaLabel?: string
+) {
+  const tick = axisTick(ctx)
+  return (
+    <ResponsiveContainer width="100%" height={ctx.barHeight} debounce={200} aria-label={ariaLabel}>
+      <BarChart
+        data={items}
+        layout="vertical"
+        margin={MARGIN}
+        onClick={toTarget ? drillRow(ctx, items, toTarget) : undefined}
+        style={toTarget ? pointer : undefined}
+      >
+        <CartesianGrid strokeDasharray="3 3" stroke={ctx.theme.chartGrid} />
+        <XAxis type="number" tick={tick} allowDecimals={false} />
+        <YAxis type="category" dataKey="name" width={ctx.yAxisWidth} tick={tick} tickFormatter={TICK_NAME} />
+        <Tooltip {...ctx.tooltip} formatter={countLabel} labelFormatter={toTarget ? listLabel : undefined} />
+        <Bar isAnimationActive={!ctx.reducedMotion} dataKey={dataKey} name="Shows" fill={color} radius={[0, 3, 3, 0]} />
+      </BarChart>
+    </ResponsiveContainer>
+  )
+}
+
+// Vertical bar chart over category rows — Age Ratings, First Air Year, Seasons Depth, Watch Time
+// by Release Year, Rating Distribution. `target` makes the whole category band drillable (null
+// rows aren't); `yTick` formats the value axis (default: whole numbers only)
+interface ColumnChart<T> {
+  xKey: string
+  valueKey: string
+  name: string
+  color: string
+  formatter: (v: number) => string[]
+  target?: (row: T) => DrillTarget | null
+  yTick?: (v: number) => string
+  interval?: 'preserveStartEnd'
+  ariaLabel?: string
+}
+function columnBarChart<T>(ctx: ChartContext, rows: T[], o: ColumnChart<T>) {
+  const tick = axisTick(ctx)
+  return (
+    <ResponsiveContainer width="100%" height={ctx.barHeight} debounce={200} aria-label={o.ariaLabel}>
+      <BarChart
+        data={rows}
+        margin={MARGIN}
+        onClick={o.target ? drillRow(ctx, rows, o.target) : undefined}
+        style={o.target ? pointer : undefined}
+      >
+        <CartesianGrid strokeDasharray="3 3" stroke={ctx.theme.chartGrid} />
+        <XAxis dataKey={o.xKey} tick={tick} interval={o.interval} />
+        <YAxis tick={tick} allowDecimals={o.yTick ? undefined : false} tickFormatter={o.yTick} />
+        <Tooltip {...ctx.tooltip} formatter={o.formatter} labelFormatter={o.target ? listLabel : undefined} />
+        <Bar isAnimationActive={!ctx.reducedMotion} dataKey={o.valueKey} name={o.name} fill={o.color} radius={[3, 3, 0, 0]} />
+      </BarChart>
+    </ResponsiveContainer>
+  )
+}
+const hoursTick = (v: number) => `${v}h`
+
+const genrePieLabel = ({ name, percent }: { name: string; percent: number }) => `${name} ${(percent * 100).toFixed(0)}%`
+const statusPieLabel = ({ percent }: { percent: number }) => `${(percent * 100).toFixed(0)}%`
+
+
+// Per-row drill targets — shared by each chart's click handler and its table links
+type Row<K extends keyof ChartRows> = ChartRows[K][number]
+const genreTarget = (r: { name: string }): DrillTarget => ({ kind: 'shows', link: { genre: r.name } })
+const statusTarget = (r: Row<'statuses'>): DrillTarget => ({ kind: 'shows', link: { status: r.name } })
+const languageTarget = (r: Row<'languages'>): DrillTarget => ({ kind: 'shows', link: { language: r.code } })
+const yearTarget = (r: { year: number }): DrillTarget => ({ kind: 'shows', link: { years: [r.year, r.year] } })
+const showTarget = (r: { tvId: number }): DrillTarget => ({ kind: 'show', tvId: r.tvId })
+const decadeTarget = (r: Row<'decades'>): DrillTarget => ({ kind: 'shows', link: { years: [r.from, r.to] } })
+const ratingTarget = (r: Row<'ratings'>): DrillTarget | null => (r.count ? { kind: 'shows', link: { rating: [r.min, r.max] } } : null)
+const networkTarget = (r: Row<'networks'>): DrillTarget => ({ kind: 'shows', link: { network: r.name } })
+const noTarget = (): null => null
+
+const SHOWS_COL: ChartTableColumn = { key: 'shows', title: 'Shows' }
+const HOURS_COL: ChartTableColumn = { key: 'hours', title: 'Hours watched' }
+// One value column per row (label + formatted value + drill target)
+function valueTable<T>(
+  labelTitle: string, column: ChartTableColumn, rows: readonly T[], label: (r: T) => string,
+  value: (r: T) => string, target: (r: T) => DrillTarget | null
+): ChartTableData {
+  return {
+    labelTitle,
+    columns: [column],
+    rows: rows.map((r, i) => ({ key: `${i}`, label: label(r), values: { [column.key]: value(r) }, target: target(r) })),
+  }
+}
+// "N shows per label" / "N h per label"
+const countTable = <T,>(labelTitle: string, rows: readonly T[], label: (r: T) => string, count: (r: T) => number, target: (r: T) => DrillTarget | null) =>
+  valueTable(labelTitle, SHOWS_COL, rows, label, r => String(count(r)), target)
+const hoursTable = <T extends { hours: number }>(labelTitle: string, rows: readonly T[], label: (r: T) => string, target: (r: T) => DrillTarget | null) =>
+  valueTable(labelTitle, HOURS_COL, rows, label, r => `${r.hours}h`, target)
+
+// The Statistics charts in page order (= CHART_IDS), grouped into tabs by `tab`. A new chart = a
+// row here + its id in chartCount.ts + its rows in chartRows.ts.
+export const CHARTS: readonly ChartDef[] = [
+  {
+    id: 'genres',
+    table: ctx => countTable('Genre', ctx.rows.genres, r => r.name, r => r.value, genreTarget),
+    tab: 'overview',
+    title: 'Top Genres',
+    span: HALF,
+    render: ctx => ({
+      empty: noValues(ctx.rows.genres, r => r.value),
+      emptyText: 'No genre data',
+      height: ctx.chartHeight,
+      node: (
+        <AnimatedPie
+          data={ctx.rows.genres}
+          colors={ctx.genreColors}
+          height={ctx.chartHeight}
+          ariaLabel="Top genres pie chart"
+          outerRadius={ctx.md ? 95 : 75}
+          label={ctx.md ? genrePieLabel : false}
+          tooltip={ctx.tooltip}
+          onSliceClick={i => ctx.rows.genres[i] && ctx.onDrill(genreTarget(ctx.rows.genres[i]))}
+        />
+      ),
+    }),
+  },
+  {
+    id: 'status',
+    table: ctx => countTable('Status', ctx.rows.statuses, r => r.name, r => r.value, statusTarget),
+    tab: 'overview',
+    title: 'Status Breakdown',
+    span: HALF,
+    render: ctx => ({
+      empty: noValues(ctx.rows.statuses, r => r.value),
+      emptyText: 'No status data',
+      height: ctx.chartHeight,
+      node: (
+        <AnimatedPie
+          data={ctx.rows.statuses}
+          colors={ctx.statusColors}
+          height={ctx.chartHeight}
+          ariaLabel="Show status breakdown donut chart"
+          innerRadius={ctx.md ? 55 : 40}
+          outerRadius={ctx.md ? 95 : 75}
+          label={statusPieLabel}
+          tooltip={ctx.tooltip}
+          onSliceClick={i => ctx.rows.statuses[i] && ctx.onDrill(statusTarget(ctx.rows.statuses[i]))}
+        />
+      ),
+    }),
+  },
+  {
+    id: 'languages',
+    table: ctx => countTable('Language', ctx.rows.languages, r => r.name, r => r.value, languageTarget),
+    tab: 'overview',
+    title: 'Language Breakdown',
+    span: HALF,
+    render: ctx => ({
+      empty: noValues(ctx.rows.languages, r => r.value),
+      emptyText: 'No language data',
+      height: ctx.barHeight,
+      node: countBarChart(ctx, ctx.rows.languages, 'value', ctx.theme.chartColors[7], languageTarget, 'Language breakdown bar chart'),
+    }),
+  },
+  {
+    id: 'ageRatings',
+    table: ctx => countTable('Age rating', ctx.rows.ageRatings, r => r.name, r => r.value, noTarget),
+    tab: 'overview',
+    title: 'Age Rating Distribution',
+    span: HALF,
+    render: ctx => ({
+      empty: noValues(ctx.rows.ageRatings, r => r.value),
+      emptyText: 'No age rating data',
+      height: ctx.barHeight,
+      node: columnBarChart(ctx, ctx.rows.ageRatings, {
+        xKey: 'name', valueKey: 'value', name: 'Shows', color: ctx.theme.chartColors[8], formatter: countLabel,
+        ariaLabel: 'Age rating distribution bar chart',
+      }),
+    }),
+  },
+  {
+    id: 'firstAirYear',
+    table: ctx => countTable('First air year', ctx.rows.byYear, r => String(r.year), r => r.count, yearTarget),
+    tab: 'overview',
+    title: 'Shows by First Air Year',
+    span: FULL,
+    render: ctx => ({
+      empty: noValues(ctx.rows.byYear, r => r.count),
+      emptyText: 'No first-air year data',
+      height: ctx.barHeight,
+      node: columnBarChart(ctx, ctx.rows.byYear, {
+        xKey: 'year', valueKey: 'count', name: 'Shows', color: ctx.theme.chartColors[1], formatter: countLabel,
+        target: yearTarget, interval: 'preserveStartEnd',
+      }),
+    }),
+  },
+  {
+    id: 'topWatchTime',
+    table: ctx => valueTable('Show', { key: 'time', title: 'Watch time' }, ctx.rows.topShows, r => r.name, r => formatRuntime(r.mins), showTarget),
+    tab: 'watchtime',
+    title: 'Top 10 by Watch Time',
+    span: HALF,
+    render: ctx => {
+      const tick = axisTick(ctx)
+      const rows = ctx.rows.topShows
+      return {
+        empty: noValues(rows, r => r.mins),
+        emptyText: 'No watch time data',
+        height: ctx.barHeight,
+        node: (
+          <>
+            <ResponsiveContainer width="100%" height={ctx.barHeight} debounce={200}>
+              <BarChart
+                data={rows}
+                layout="vertical"
+                margin={MARGIN}
+                onClick={drillRow(ctx, rows, showTarget)}
+                style={pointer}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke={ctx.theme.chartGrid} />
+                <XAxis type="number" tick={tick} tickFormatter={v => `${Math.round(v / 60)}h`} />
+                <YAxis type="category" dataKey="name" width={ctx.yAxisWidth} tick={tick} tickFormatter={TICK_NAME_18} />
+                <Tooltip {...ctx.tooltip} formatter={(v: number) => [formatRuntime(v), 'Watch time']} labelFormatter={showLabel} />
+                <Bar isAnimationActive={!ctx.reducedMotion} dataKey="mins" name="Watch time" fill={ctx.theme.chartColors[4]} radius={[0, 3, 3, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+            <Text type="secondary" style={{ fontSize: 11 }}>Sorted by total runtime watched</Text>
+          </>
+        ),
+      }
+    },
+  },
+  {
+    id: 'seasonsDepth',
+    table: ctx => countTable('Seasons watched', ctx.rows.depth, r => r.depth, r => r.count, noTarget),
+    tab: 'watchtime',
+    title: 'Seasons Watched Depth',
+    subtitle: 'Shows by seasons watched',
+    span: HALF,
+    render: ctx => ({
+      empty: noValues(ctx.rows.depth, r => r.count),
+      emptyText: 'No seasons watched yet',
+      height: ctx.barHeight,
+      node: columnBarChart(ctx, ctx.rows.depth, {
+        xKey: 'depth', valueKey: 'count', name: 'Shows', color: ctx.theme.chartColors[9], formatter: countLabel,
+      }),
+    }),
+  },
+  {
+    id: 'decadeWatchTime',
+    table: ctx => hoursTable('Decade', ctx.rows.decades, r => r.decade, decadeTarget),
+    tab: 'watchtime',
+    title: 'Watch Time by Decade',
+    subtitle: 'Hours watched, grouped by show era',
+    span: FULL,
+    render: ctx => {
+      const tick = axisTick(ctx)
+      const rows = ctx.rows.decades
+      const fill = ctx.theme.token.colorPrimary
+      return {
+        empty: noValues(rows, r => r.hours),
+        emptyText: 'No watch time data',
+        height: ctx.chartHeight,
+        node: (
+          <ResponsiveContainer width="100%" height={ctx.chartHeight} debounce={200}>
+            <AreaChart
+              data={rows}
+              margin={{ top: 10, right: 20, bottom: 5, left: 0 }}
+              onClick={drillRow(ctx, rows, decadeTarget)}
+              style={pointer}
+            >
+              <defs>
+                <linearGradient id="decadeGradient" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor={fill} stopOpacity={0.7} />
+                  <stop offset="95%" stopColor={fill} stopOpacity={0.05} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke={ctx.theme.chartGrid} />
+              <XAxis dataKey="decade" tick={tick} />
+              <YAxis tick={tick} tickFormatter={hoursTick} />
+              <Tooltip
+                {...ctx.tooltip}
+                cursor={{ stroke: ctx.theme.chartGrid }}
+                formatter={hoursLabel}
+                labelFormatter={listLabel}
+              />
+              <Area
+                isAnimationActive={!ctx.reducedMotion}
+                type="monotone"
+                dataKey="hours"
+                stroke={fill}
+                strokeWidth={2}
+                fill="url(#decadeGradient)"
+                dot={{ fill, r: 4 }}
+                activeDot={{ r: 6 }}
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        ),
+      }
+    },
+  },
+  {
+    id: 'yearWatchTime',
+    table: ctx => hoursTable('Release year', ctx.rows.yearWatch, r => String(r.year), yearTarget),
+    tab: 'watchtime',
+    title: 'Watch Time by Release Year',
+    subtitle: 'Hours watched per year',
+    span: FULL,
+    render: ctx => ({
+      empty: noValues(ctx.rows.yearWatch, r => r.hours),
+      emptyText: 'No watch time data',
+      height: ctx.barHeight,
+      node: columnBarChart(ctx, ctx.rows.yearWatch, {
+        xKey: 'year', valueKey: 'hours', name: 'Hours', color: ctx.theme.chartColors[3], formatter: hoursLabel,
+        target: yearTarget, interval: 'preserveStartEnd', yTick: hoursTick,
+      }),
+    }),
+  },
+  {
+    id: 'ratingDistribution',
+    table: ctx => countTable('Rating', ctx.rows.ratings, r => r.range, r => r.count, ratingTarget),
+    tab: 'ratings',
+    title: 'Rating Distribution',
+    span: HALF,
+    render: ctx => ({
+      empty: noValues(ctx.rows.ratings, r => r.count),
+      emptyText: 'No rating data',
+      height: ctx.barHeight,
+      node: columnBarChart(ctx, ctx.rows.ratings, {
+        xKey: 'range', valueKey: 'count', name: 'Shows', color: ctx.theme.chartColors[0], formatter: countLabel,
+        target: ratingTarget,
+      }),
+    }),
+  },
+  {
+    id: 'ratingPopularity',
+    table: ctx => ({
+      labelTitle: 'Show',
+      columns: [{ key: 'rating', title: 'Rating' }, { key: 'popularity', title: 'Popularity' }],
+      rows: ctx.rows.scatter.map((r, i) => ({
+        key: `${i}`, label: r.name, values: { rating: formatRating(r.x), popularity: String(Math.round(r.y)) }, target: showTarget(r),
+      })),
+    }),
+    tab: 'ratings',
+    title: 'Rating vs Popularity',
+    subtitle: 'Each dot is a show',
+    span: HALF,
+    render: ctx => {
+      const tick = axisTick(ctx)
+      const rows = ctx.rows.scatter
+      return {
+        empty: rows.length === 0,
+        emptyText: 'No rated shows with popularity data',
+        height: ctx.barHeight,
+        node: (
+          <ResponsiveContainer width="100%" height={ctx.barHeight} debounce={200}>
+            <ScatterChart margin={{ top: 10, right: 20, bottom: 20, left: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke={ctx.theme.chartGrid} />
+              <XAxis
+                type="number"
+                dataKey="x"
+                name="Rating"
+                domain={[0, 10]}
+                tick={tick}
+                label={{ value: 'Rating', position: 'insideBottom', offset: -10, fill: ctx.theme.chartText, fontSize: 11 }}
+              />
+              <YAxis
+                type="number"
+                dataKey="y"
+                name="Popularity"
+                tick={tick}
+                tickFormatter={v => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(v))}
+              />
+              <Tooltip content={ctx.scatterTooltip} cursor={{ stroke: ctx.theme.chartGrid }} />
+              <Scatter
+                isAnimationActive={!ctx.reducedMotion}
+                data={rows}
+                fill={ctx.theme.chartColors[0]}
+                opacity={0.65}
+                cursor="pointer"
+                onClick={(_, i) => rows[i] && ctx.onDrill(showTarget(rows[i]))}
+              />
+            </ScatterChart>
+          </ResponsiveContainer>
+        ),
+      }
+    },
+  },
+  {
+    id: 'genreCompletion',
+    table: ctx => valueTable('Genre', { key: 'pct', title: 'Episodes watched' }, ctx.rows.genreCompletion, r => r.name, r => `${r.pct}%`, genreTarget),
+    tab: 'ratings',
+    title: 'Completion Rate by Genre',
+    subtitle: '% episodes watched',
+    span: FULL,
+    render: ctx => {
+      const tick = axisTick(ctx)
+      const rows = ctx.rows.genreCompletion
+      return {
+        // A 0% bar is still data: empty only without genres
+        empty: rows.length === 0,
+        emptyText: 'No genre data',
+        height: ctx.barHeight,
+        node: (
+          <ResponsiveContainer width="100%" height={ctx.barHeight} debounce={200}>
+            <BarChart
+              data={rows}
+              layout="vertical"
+              margin={{ top: 5, right: 20, bottom: 5, left: 0 }}
+              onClick={drillRow(ctx, rows, genreTarget)}
+              style={pointer}
+            >
+              <CartesianGrid strokeDasharray="3 3" stroke={ctx.theme.chartGrid} />
+              <XAxis type="number" domain={[0, 100]} tick={tick} tickFormatter={v => `${v}%`} />
+              <YAxis type="category" dataKey="name" width={ctx.yAxisWidth} tick={tick} tickFormatter={TICK_NAME_18} />
+              <Tooltip {...ctx.tooltip} formatter={(v: number) => [`${v}%`, 'Completion']} labelFormatter={listLabel} />
+              <Bar isAnimationActive={!ctx.reducedMotion} dataKey="pct" name="Completion" radius={[0, 3, 3, 0]}>
+                {rows.map((entry, i) => (
+                  <Cell key={i} fill={completionColor(entry.pct, ctx.theme)} />
+                ))}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        ),
+      }
+    },
+  },
+  {
+    id: 'networks',
+    table: ctx => countTable('Network', ctx.rows.networks, r => r.name, r => r.value, networkTarget),
+    tab: 'people',
+    title: 'Top Networks',
+    span: HALF,
+    render: ctx => ({
+      empty: noValues(ctx.rows.networks, r => r.value),
+      emptyText: 'No network data',
+      height: ctx.barHeight,
+      node: countBarChart(ctx, ctx.rows.networks, 'value', ctx.theme.chartColors[2], networkTarget, 'Top networks bar chart'),
+    }),
+  },
+  {
+    id: 'people',
+    // Actors then creators; no exact filter for a person → no links
+    table: ctx => ({
+      labelTitle: 'Name',
+      columns: [{ key: 'role', title: 'Role' }, { key: 'shows', title: 'Shows' }],
+      rows: [
+        ...ctx.rows.actors.map((r, i) => ({ key: `a${i}`, label: r.name, values: { role: 'Actor', shows: String(r.count) }, target: null })),
+        ...ctx.rows.creators.map((r, i) => ({ key: `c${i}`, label: r.name, values: { role: 'Creator', shows: String(r.count) }, target: null })),
+      ],
+    }),
+    tab: 'people',
+    title: 'Top Actors & Creators',
+    span: HALF,
+    render: ctx => {
+      const { actors, creators } = ctx.rows
+      return {
+        // One card with inner tabs: empty only when both lists are
+        empty: actors.length === 0 && creators.length === 0,
+        emptyText: 'No actor or creator data',
+        height: ctx.barHeight,
+        node: (
+          <Tabs
+            size="small"
+            destroyOnHidden
+            items={[
+              {
+                key: 'actors',
+                label: 'Actors',
+                children: actors.length
+                  ? countBarChart(ctx, actors, 'count', ctx.theme.chartColors[5], null)
+                  : <ChartEmpty text="No actor data" height={ctx.barHeight} />,
+              },
+              {
+                key: 'creators',
+                label: 'Creators',
+                children: creators.length
+                  ? countBarChart(ctx, creators, 'count', ctx.theme.chartColors[6], null)
+                  : <ChartEmpty text="No creator data" height={ctx.barHeight} />,
+              },
+            ]}
+          />
+        ),
+      }
+    },
+  },
+]

@@ -145,6 +145,10 @@ describe.each(CONTRACT_CASES)('theme contract: %s', (label, theme) => {
     expect(contrast(theme.chartText, theme.contentBg)).toBeGreaterThanOrEqual(4.5)
   })
 
+  it('chartText ≥ 4.5:1 vs headerBg (chart tooltips — tooltipProps)', () => {
+    expect(contrast(theme.chartText, theme.headerBg)).toBeGreaterThanOrEqual(4.5)
+  })
+
   it.each(theme.chartColors)('chart color %s ≥ 3:1 vs contentBg (AA graphics)', color => {
     expect(contrast(color, theme.contentBg)).toBeGreaterThanOrEqual(3)
   })

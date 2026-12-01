@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
+  showAccessibleName,
+  avgEpisodeRuntime,
   ageRatingDistribution,
   avgRating,
   compareAscNullsLast,
@@ -621,4 +623,31 @@ describe('uniqueNetworks', () => {
     ]
     expect(uniqueNetworks(data)).toEqual(['Netflix', 'AMC', 'HBO'])
   })
-})
+})
+describe('showAccessibleName', () => {
+  it('name, year, displayed rating, progress', () => {
+    expect(showAccessibleName(makeSeries({ name: 'Breaking Bad', firstAirYear: 2008, voteAverage: 8.94, episodesWatched: 62, totalEpisodes: 62 })))
+      .toBe('Breaking Bad, 2008, rated 8.9, 62 of 62 episodes watched')
+  })
+
+  it('leaves out unknown year / rating and a zero total', () => {
+    expect(showAccessibleName(makeSeries({ name: 'X', firstAirYear: null, voteAverage: null, episodesWatched: 3, totalEpisodes: 0 }))).toBe('X')
+    expect(showAccessibleName(makeSeries({ name: 'X', firstAirYear: null, voteAverage: 7, episodesWatched: 0, totalEpisodes: 10 })))
+      .toBe('X, rated 7.0, 0 of 10 episodes watched')
+  })
+
+  it('blank name → Untitled show', () => {
+    expect(showAccessibleName(makeSeries({ name: '', firstAirYear: 2001, voteAverage: null, totalEpisodes: 0 }))).toBe('Untitled show, 2001')
+  })
+})
+
+describe('avgEpisodeRuntime', () => {
+  it('mean of known runtimes, rounded', () => {
+    expect(avgEpisodeRuntime([makeSeries({ episodeRuntime: 30 }), makeSeries({ episodeRuntime: 45 }), makeSeries({ episodeRuntime: null })])).toBe(38)
+  })
+
+  it('none known / empty → null', () => {
+    expect(avgEpisodeRuntime([makeSeries({ episodeRuntime: null })])).toBeNull()
+    expect(avgEpisodeRuntime([])).toBeNull()
+  })
+})

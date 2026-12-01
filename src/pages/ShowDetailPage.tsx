@@ -13,7 +13,7 @@ import {
   VideoCameraOutlined,
 } from '@ant-design/icons'
 import { useTvDataContext } from '../context/useTvDataContext'
-import { completionRate, episodesLeft, findShow, formatRating, formatRuntime, isTopTenth, libraryRank, minutesLeft, nextSeason, showName, similarShows, watchOrderNeighbors, type LibraryRank } from '../utils/derive'
+import { completionRate, episodesLeft, findShow, formatRating, formatRuntime, isTopTenth, libraryRank, minutesLeft, nextSeason, showAccessibleName, showName, similarShows, watchOrderNeighbors, type LibraryRank } from '../utils/derive'
 import { useTheme } from '../ThemeContext'
 import { SECTION_GAP, SPACING, cardStyle as baseCardStyle, completionColor, genreTagColor, ratingTierColors, statusTagColor } from '../constants/ui'
 import { StatCard } from '../components/StatCard'
@@ -21,7 +21,7 @@ import { DataGate } from '../components/DataGate'
 import { ShowDetailSkeleton } from '../components/skeletons/ShowDetailSkeleton'
 import { FilterLink } from '../components/FilterLink'
 import { showsLink } from '../utils/showsLink'
-import { showLinkProps } from '../utils/showLink'
+import { ShowLink } from '../components/ShowLink'
 import { PosterThumb } from '../components/PosterThumb'
 import { WatchOrderNav } from './showDetail/WatchOrderNav'
 import { SearchShowsForm } from '../components/SearchShowsForm'
@@ -351,6 +351,7 @@ export function ShowDetailPage() {
                   { title: 'Episodes Watched', value: series.episodesWatched, suffix: `/ ${series.totalEpisodes}`, prefix: <PlayCircleOutlined />, color: theme.chartColors[0] },
                   { title: 'Watch Time', value: formatRuntime(series.totalRuntimeWatched), prefix: <ClockCircleOutlined />, color: theme.chartColors[3] },
                   { title: 'Seasons Watched', value: series.seasonsWatched.length, suffix: `/ ${series.seasons ?? '–'}`, prefix: <TrophyOutlined />, color: theme.chartColors[5] },
+                  // formatter: no thousands separator, and no count-up for a year
                   { title: 'First Aired', value: series.firstAirYear ?? '–', prefix: <CalendarOutlined />, color: theme.chartColors[2], formatter: String },
                 ].map(({ title, ...stat }) => (
                   // 4 across only from xl — below that the hero's text column (beside the poster) is too narrow
@@ -493,10 +494,10 @@ export function ShowDetailPage() {
             <Row gutter={[10, 10]}>
               {similar.map(s => (
                 <Col key={s.tvId} xs={12} md={8} xl={4}>
-                  <div
-                    style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', minWidth: 0 }}
-                    {...showLinkProps(s.tvId, navigate)}
-                    aria-label={showName(s)}
+                  <ShowLink
+                    tvId={s.tvId}
+                    ariaLabel={showAccessibleName(s)}
+                    style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}
                   >
                     <PosterThumb series={s} width={48} height={72} iconSize={16} bg={theme.posterFallbackBg} />
                     <div style={{ flex: 1, minWidth: 0 }}>
@@ -505,7 +506,7 @@ export function ShowDetailPage() {
                         <StarFilled style={{ color: theme.star, fontSize: 11 }} /> {formatRating(s.voteAverage)}
                       </Text>
                     </div>
-                  </div>
+                  </ShowLink>
                 </Col>
               ))}
             </Row>

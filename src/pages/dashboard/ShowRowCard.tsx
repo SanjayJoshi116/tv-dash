@@ -1,17 +1,17 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { Card } from 'antd'
 import type { TvSeries } from '../../types/series'
-import { showLinkProps } from '../../utils/showLink'
-import { showName } from '../../utils/derive'
+import { showAccessibleName } from '../../utils/derive'
+import { ShowLink } from '../../components/ShowLink'
 import { PosterThumb } from '../../components/PosterThumb'
 
 interface ShowRowCardProps {
   series: TvSeries
   bg: string
-  navigate: (to: string) => void
   children: ReactNode
   thumb?: { width: number; height: number; iconSize: number }
   header?: ReactNode
+  // Defaults to showAccessibleName; Highlights prefix it with the highlight ("Top Rated: …")
   ariaLabel?: string
   style?: CSSProperties
   padding?: number
@@ -20,14 +20,13 @@ interface ShowRowCardProps {
 const DEFAULT_THUMB = { width: 48, height: 72, iconSize: 18 }
 export const HIGHLIGHT_THUMB = { width: 44, height: 66, iconSize: 16 }
 
-// The Dashboard's clickable show card (Highlights, Continue Watching, Recently Watched)
-export function ShowRowCard({ series, bg, navigate, children, thumb = DEFAULT_THUMB, header, ariaLabel, style, padding = 10 }: ShowRowCardProps) {
+// The Dashboard's show card (Highlights, Continue Watching, Recently Watched): a ShowLink around a Card
+export function ShowRowCard({ series, bg, children, thumb = DEFAULT_THUMB, header, ariaLabel, style, padding = 10 }: ShowRowCardProps) {
   return (
+    <ShowLink tvId={series.tvId} ariaLabel={ariaLabel ?? showAccessibleName(series)} style={{ height: style?.height }}>
     <Card
       hoverable
       size="small"
-      {...showLinkProps(series.tvId, navigate)}
-      aria-label={ariaLabel ?? showName(series)}
       style={style}
       styles={{ body: { padding } }}
     >
@@ -37,5 +36,6 @@ export function ShowRowCard({ series, bg, navigate, children, thumb = DEFAULT_TH
         <div style={{ flex: 1, minWidth: 0 }}>{children}</div>
       </div>
     </Card>
+    </ShowLink>
   )
 }

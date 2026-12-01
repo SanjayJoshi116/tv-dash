@@ -1,4 +1,3 @@
-import type { NavigateFunction } from 'react-router-dom'
 import { Col, Row, Typography } from 'antd'
 import { HistoryOutlined, StarFilled } from '@ant-design/icons'
 import type { TvSeries } from '../../types/series'
@@ -11,17 +10,16 @@ const { Title, Text } = Typography
 interface Props {
   shows: TvSeries[]
   theme: Theme
-  navigate: NavigateFunction
 }
 
-export function RecentlyWatched({ shows, theme, navigate }: Props) {
+export function RecentlyWatched({ shows, theme }: Props) {
   return (
     <div>
       <Title level={5} style={{ marginBottom: 10 }}><HistoryOutlined style={{ marginRight: 6 }} />Recently Watched</Title>
       <Row gutter={[10, 10]}>
         {shows.map(series => (
           <Col key={series.tvId} xs={24} sm={8}>
-            <ShowRowCard series={series} bg={theme.posterFallbackBg} navigate={navigate}>
+            <ShowRowCard series={series} bg={theme.posterFallbackBg}>
               <Text strong ellipsis style={{ display: 'block', fontSize: 13, marginBottom: 4 }}>{showName(series)}</Text>
               <Text type="secondary" style={{ fontSize: 11 }}>{series.firstAirYear ?? '–'}</Text>
               {series.voteAverage != null && (

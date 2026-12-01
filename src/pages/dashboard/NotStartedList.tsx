@@ -3,11 +3,11 @@ import { Button, Card, Divider, Typography } from 'antd'
 import { CheckCircleOutlined, StarFilled } from '@ant-design/icons'
 import type { TvSeries } from '../../types/series'
 import type { Theme } from '../../themes'
-import { formatRating, showName } from '../../utils/derive'
+import { formatRating, showAccessibleName, showName } from '../../utils/derive'
 import { STATUSES, cardStyle } from '../../constants/ui'
-import { showLinkProps } from '../../utils/showLink'
 import { showsLink } from '../../utils/showsLink'
 import { PosterThumb } from '../../components/PosterThumb'
+import { ShowLink } from '../../components/ShowLink'
 
 const { Text } = Typography
 
@@ -42,10 +42,10 @@ export function NotStartedList({ shows, theme, navigate }: Props) {
       {shows.map((series, i) => (
         <div key={series.tvId}>
           {i > 0 && <Divider style={{ margin: '8px 0' }} />}
-          <div
-            style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}
-            {...showLinkProps(series.tvId, navigate)}
-            aria-label={showName(series)}
+          <ShowLink
+            tvId={series.tvId}
+            ariaLabel={showAccessibleName(series)}
+            style={{ display: 'flex', alignItems: 'center', gap: 10 }}
           >
             <PosterThumb series={series} width={36} height={54} iconSize={14} bg={theme.posterFallbackBg} />
             <div style={{ flex: 1, minWidth: 0 }}>
@@ -55,7 +55,7 @@ export function NotStartedList({ shows, theme, navigate }: Props) {
                 {series.voteAverage != null && <> · <StarFilled style={{ color: theme.star, fontSize: 10 }} /> {formatRating(series.voteAverage)}</>}
               </Text>
             </div>
-          </div>
+          </ShowLink>
         </div>
       ))}
     </Card>

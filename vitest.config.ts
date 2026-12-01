@@ -16,6 +16,9 @@ export default mergeConfig(
       globals: true,
       // Unit tests only — e2e/*.spec.ts belongs to Playwright (`npm run e2e`)
       include: ['src/**/*.test.{ts,tsx}'],
+      // A file's first antd render (CSS-in-JS styles, cold module graph) can take > 5s under a full
+      // parallel run (App.test's Dashboard, CsvWarningBanner); alone they take well under a second
+      testTimeout: 15_000,
     },
   })
 )

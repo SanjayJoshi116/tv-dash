@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { it, expect, vi, afterEach } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { DataGate, type DataGateState } from './DataGate'
 import type { TvSeries } from '../types/series'
 
@@ -10,10 +10,10 @@ const show = { tvId: 1, name: 'Alpha' } as TvSeries
 const state = (over: Partial<DataGateState>): DataGateState => ({ data: [], loading: false, error: null, refetch: () => {}, ...over })
 const names = (data: TvSeries[]) => <p>{data.map(s => s.name).join(',') || 'empty'}</p>
 
-it('loading → spinner with the tip, children not called', () => {
+it('loading → spinner with the tip (after its 200ms delay), children not called', async () => {
   const children = vi.fn(names)
   render(<DataGate state={state({ loading: true })} tip="Loading series...">{children}</DataGate>)
-  expect(screen.getByText('Loading series...')).toBeTruthy()
+  expect(await screen.findByText('Loading series...')).toBeTruthy()
   expect(children).not.toHaveBeenCalled()
 })
 
@@ -56,8 +56,36 @@ it('loaded empty data still renders children (pages own their empty state)', () 
   expect(screen.getByText('empty')).toBeTruthy()
 })
 
-it('loading wins over an error', () => {
+it('loading wins over an error', async () => {
   render(<DataGate state={state({ loading: true, error: 'stale' })}>{names}</DataGate>)
   expect(screen.queryByText('Failed to load data')).toBeNull()
-  expect(screen.getByText('Loading...')).toBeTruthy()
+  expect(await screen.findByText('Loading...')).toBeTruthy()
+})
+
+// navigator.onLine is read by useOnlineStatus; flip it and fire the event
+const setOnline = (value: boolean) => {
+  Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => value })
+  act(() => { window.dispatchEvent(new Event(value ? 'online' : 'offline')) })
+}
+
+it("offline error → \"You're offline\", no Copy details; back online → refetch once", () => {
+  const refetch = vi.fn()
+  setOnline(false)
+  render(<DataGate state={state({ error: 'Failed to fetch', refetch })}>{names}</DataGate>)
+  expect(screen.getByText("You're offline")).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Copy details' })).toBeNull()
+  expect(refetch).not.toHaveBeenCalled()
+  setOnline(true)
+  expect(refetch).toHaveBeenCalledOnce()
+  expect(screen.getByText('Failed to load data')).toBeTruthy()
+})
+
+it('online error → Copy details writes title + description', async () => {
+  setOnline(true)
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+  render(<DataGate state={state({ error: 'HTTP 500' })}>{names}</DataGate>)
+  fireEvent.click(screen.getByRole('button', { name: 'Copy details' }))
+  expect(writeText).toHaveBeenCalledWith('Failed to load data\nHTTP 500')
+  expect(await screen.findByText('Copied')).toBeTruthy()
 })

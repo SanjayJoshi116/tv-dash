@@ -1,5 +1,11 @@
 import type { ReactNode } from 'react'
-import { Card, Statistic, type StatisticProps } from 'antd'
+import { Link, type To } from 'react-router-dom'
+import { Card, Statistic, Tooltip, type StatisticProps } from 'antd'
+import { InfoCircleOutlined } from '@ant-design/icons'
+import { PLAIN_LINK, VISUALLY_HIDDEN } from '../constants/ui'
+import { withAlpha } from '../utils/color'
+import { useCountUp } from '../hooks/useCountUp'
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 
 interface Props {
   title: string
@@ -8,45 +14,105 @@ interface Props {
   prefix: ReactNode
   suffix?: string
   precision?: number
-  // e.g. String to skip Statistic's thousands separator for a year ("2,019")
+  // e.g. String for a year: no thousands separator ("2,019"), and a formatted value doesn't count up
   formatter?: StatisticProps['formatter']
   shadow: string
   // compact: smaller icon badge + value, ellipsized (full value on hover) — for dense grids
   compact?: boolean
+  // Hover text override for compact tiles (e.g. Hours Watched → "72 h · 4,350 min · 0.01 years")
+  hover?: string
+  // One-sentence definition behind an info button (hover + keyboard focus)
+  info?: string
+  // The tile is a link: only from showsLink() or /shows/<integer id> (safe link sources). Ignored
+  // for an unknown value ('–').
+  to?: To
+  // What the link does, appended to its name ("Top Genre: Drama — view shows")
+  toLabel?: string
 }
 
 // Hover text matching what the tile renders (precision + suffix), not the raw float
-function hoverText(value: string | number, precision?: number, suffix?: string): string {
-  const v = typeof value === 'number' && precision != null ? value.toFixed(precision) : String(value)
+function hoverText(value: string | number, precision?: number, suffix?: string, formatted = false): string {
+  const v = typeof value === 'number' && !formatted
+    ? (precision != null ? value.toFixed(precision) : value.toLocaleString())
+    : String(value)
   return suffix ? `${v} ${suffix}` : v
 }
 
-// Stat tile: tinted icon badge + colored top border + colored Statistic value
-export function StatCard({ title, value, color, prefix, suffix, precision, formatter, shadow, compact }: Props) {
-  const badge = compact ? 36 : 40
+type ValueProps = Pick<Props, 'title' | 'value' | 'suffix' | 'precision' | 'formatter' | 'color' | 'compact'>
+
+// The Statistic itself — its own component, so the count-up's per-frame state re-renders only this,
+// not the tile's Card / Link / Tooltip. Plain quantities count up once on first display (not under
+// reduced motion, not for a formatted value such as a year); hidden from assistive tech, which
+// gets the exact value from StatCard.
+function TileValue({ title, value, suffix, precision, formatter, color, compact }: ValueProps) {
+  const reducedMotion = usePrefersReducedMotion()
+  const counts = typeof value === 'number' && !formatter
+  const animated = useCountUp(counts ? value : 0, counts && !reducedMotion)
+  // Mid-animation numbers keep the tile's precision (integers stay integers)
+  const shown = counts ? (precision != null ? animated : Math.round(animated)) : value
   return (
+    <div aria-hidden="true">
+      <Statistic
+        title={title}
+        value={shown}
+        suffix={suffix}
+        precision={precision}
+        formatter={formatter}
+        valueStyle={compact
+          ? { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color, fontWeight: 700, fontSize: 20 }
+          : { color, fontWeight: 700 }}
+      />
+    </div>
+  )
+}
+
+// Stat tile: tinted icon badge + colored top border + colored value (TileValue)
+export function StatCard({ title, value, color, prefix, suffix, precision, formatter, shadow, compact, hover, info, to, toLabel = 'view shows' }: Props) {
+  const exact = hoverText(value, precision, suffix, formatter != null)
+  const badge = compact ? 36 : 40
+  const link = to != null && value !== '–' ? to : undefined
+
+  const card = (
     <Card
       size="small"
-      style={{ height: '100%', borderRadius: 10, border: `1px solid ${color}40`, borderTop: `3px solid ${color}`, boxShadow: shadow }}
-      styles={{ body: { display: 'flex', alignItems: 'center', gap: 12 } }}
+      hoverable={link != null}
+      style={{ height: '100%', borderRadius: 10, border: `1px solid ${withAlpha(color, 0.25)}`, borderTop: `3px solid ${color}`, boxShadow: shadow }}
+      styles={{ body: { display: 'flex', alignItems: 'center', gap: 12, paddingRight: info ? 32 : undefined } }}
     >
-      <div style={{ width: badge, height: badge, borderRadius: compact ? 8 : 10, background: `${color}22`, color, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: compact ? 16 : 18, flexShrink: 0 }}>
+      <div aria-hidden="true" style={{ width: badge, height: badge, borderRadius: compact ? 8 : 10, background: withAlpha(color, 0.13), color, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: compact ? 16 : 18, flexShrink: 0 }}>
         {prefix}
       </div>
       {/* minWidth 0: a flex child won't shrink below its content otherwise, so the compact
           value's ellipsis would never kick in and the text would overflow the card */}
-      <div style={{ flex: 1, minWidth: 0 }} title={compact ? hoverText(value, precision, suffix) : undefined}>
-        <Statistic
-          title={title}
-          value={value}
-          suffix={suffix}
-          precision={precision}
-          formatter={formatter}
-          valueStyle={compact
-            ? { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color, fontWeight: 700, fontSize: 20 }
-            : { color, fontWeight: 700 }}
-        />
+      <div style={{ flex: 1, minWidth: 0 }} title={compact ? (hover ?? exact) : undefined}>
+        {/* Screen readers: title + exact value once; the (animating) Statistic is hidden from them */}
+        <span style={VISUALLY_HIDDEN}>{`${title}: ${exact}`}</span>
+        <TileValue title={title} value={value} suffix={suffix} precision={precision} formatter={formatter} color={color} compact={compact} />
       </div>
     </Card>
+  )
+
+  return (
+    <div style={{ position: 'relative', height: '100%' }}>
+      {link != null
+        ? (
+            <Link to={link} aria-label={`${title}: ${exact} — ${toLabel}`} style={{ ...PLAIN_LINK, height: '100%' }}>
+              {card}
+            </Link>
+          )
+        : card}
+      {/* Outside the link — no nested interactive elements */}
+      {info && (
+        <Tooltip title={info} trigger={['hover', 'focus']}>
+          <button
+            type="button"
+            aria-label={`About ${title}`}
+            style={{ position: 'absolute', top: 8, right: 6, padding: 4, lineHeight: 0, border: 0, background: 'transparent', color: 'inherit', opacity: 0.6, cursor: 'help' }}
+          >
+            <InfoCircleOutlined />
+          </button>
+        </Tooltip>
+      )}
+    </div>
   )
 }

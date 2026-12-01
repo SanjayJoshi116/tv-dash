@@ -41,7 +41,7 @@ export function ContinueWatching({ shows, order, onOrderChange, theme, navigate 
           const left = minutesLeft(series)
           return (
             <Col key={series.tvId} xs={24} sm={12} xl={8}>
-              <ShowRowCard series={series} bg={theme.posterFallbackBg} navigate={navigate}>
+              <ShowRowCard series={series} bg={theme.posterFallbackBg}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
                   <Text strong ellipsis style={{ display: 'block', fontSize: 13, flex: 1, minWidth: 0 }}>{showName(series)}</Text>
                   {series.status === 'Returning Series' && (

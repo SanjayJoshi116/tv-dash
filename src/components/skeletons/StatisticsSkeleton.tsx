@@ -3,7 +3,7 @@ import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { SECTION_GAP, SPACING, STATS_BAR_COLUMNS, chartHeight, responsiveColumns } from '../../constants/ui'
 import { SkeletonBox, SkeletonCard, SkeletonFrame, SkeletonLine, StatTileSkeleton } from './SkeletonFrame'
 
-// Scope bar (card from md, a button below), StatsBar's 10 tiles with its column count, the tab
+// Scope bar (card from md, a button below), StatsBar's 12 tiles with its column count, the tab
 // strip and one row of chart cards at ChartsSection's chart height
 export function StatisticsSkeleton() {
   const active = !usePrefersReducedMotion()
@@ -26,7 +26,7 @@ export function StatisticsSkeleton() {
         <SkeletonBox active={active} height={24} width={110} />
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: `repeat(${columns}, 1fr)`, gap: SPACING.lg, marginBottom: SECTION_GAP }}>
-        {Array.from({ length: 10 }, (_, i) => <StatTileSkeleton key={i} compact />)}
+        {Array.from({ length: 12 }, (_, i) => <StatTileSkeleton key={i} compact />)}
       </div>
       <div style={{ display: 'flex', gap: SPACING.xl, marginBottom: SPACING.lg }}>
         {[80, 100, 70, 130].map(w => <SkeletonLine key={w} active={active} width={w} height={18} />)}

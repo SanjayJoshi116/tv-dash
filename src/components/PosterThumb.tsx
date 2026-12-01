@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from 'react'
 import { VideoCameraOutlined } from '@ant-design/icons'
 import type { TvSeries } from '../types/series'
+import { tmdbSrcSet } from '../utils/posterUrl'
 
 interface Props {
   series: TvSeries
@@ -10,15 +11,27 @@ interface Props {
   bg: string
   radius?: number
   style?: CSSProperties
+  // Drawn width for the srcset (e.g. a grid column); a numeric `width` gives `<width>px` by itself
+  sizes?: string
 }
 
 // Poster image with VideoCameraOutlined fallback for an empty OR broken/404 posterUrl
-export function PosterThumb({ series, width, height, iconSize, bg, radius = 4, style }: Props) {
+export function PosterThumb({ series, width, height, iconSize, bg, radius = 4, style, sizes }: Props) {
   const box: CSSProperties = { width, height, borderRadius: radius, flexShrink: 0, ...style }
   // Tracks which URL failed, so a different posterUrl gets a fresh attempt
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
+  const srcSet = tmdbSrcSet(series.posterUrl)
   return series.posterUrl && failedUrl !== series.posterUrl ? (
-    <img src={series.posterUrl} alt={series.name} loading="lazy" onError={() => setFailedUrl(series.posterUrl)} style={{ ...box, objectFit: 'cover' }} />
+    <img
+      // src stays the original URL (no-srcset fallback); TMDB URLs also offer smaller renditions
+      src={series.posterUrl}
+      srcSet={srcSet}
+      sizes={srcSet ? sizes ?? (typeof width === 'number' ? `${width}px` : undefined) : undefined}
+      alt={series.name}
+      loading="lazy"
+      onError={() => setFailedUrl(series.posterUrl)}
+      style={{ ...box, objectFit: 'cover' }}
+    />
   ) : (
     <div style={{ ...box, background: bg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <VideoCameraOutlined style={{ fontSize: iconSize, opacity: 0.4 }} />

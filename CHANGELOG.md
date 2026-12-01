@@ -1,5 +1,166 @@
 # Changelog
 
+## [0.4.64] — 2026-12-01
+
+Simplify + code review of 0.4.56–0.4.60 (charts, show cards, error feedback, stat tiles). 959 unit tests pass; the affected e2e specs (statistics, shows, dashboard, navigation, show-detail, semantic-colors, prefetch, skeletons) pass.
+
+### Fixed
+
+- Statistics Completed / Not Started tiles could link to a list that didn't match their count: with another progress already in the scope, the link replaced it (tile 0, list not empty), and a 0 tile linked to an empty list. They now link only when the count is > 0 and the scope has no other progress
+- A page-code load failure while offline reloaded the tab by itself, landing on the browser's offline page (no service worker): offline now shows the in-layout error with Retry
+- Chart tables showed a blank show name as an empty link ("Open "): chart rows go through `showName()`
+- Chart-table rows for one show used `FilterLink` (prefetched the Shows page): they're `ShowLink`s now (Show Detail prefetch)
+- Rating vs Popularity table / tooltip showed the raw rating (8.45 where badges and filters say 8.5): `formatRating`
+- Statistics tiles were 6 across from `xl` (~158px at 1280px with the sidebar open, below the ~170px compact minimum): 6 only from `xxl`, 5 at `xl` (`STATS_BAR_COLUMNS` `{ xxl: 6, xl: 5, md: 4, base: 2 }`)
+
+### Changed
+
+- Chart table: the 5 vertical bar charts share `columnBarChart`, the tables `valueTable` (`countTable` / `hoursTable`); `ChartsSection` memoizes the active tab's renders and open tables, so a table toggle or Expand doesn't re-render the other charts
+- `StatCard`: the count-up lives in an inner `TileValue` (per-frame renders stay inside the Statistic); a value with a `formatter` doesn't count up (Show Detail's First Aired is a number with `formatter: String` again); link style shared as `PLAIN_LINK` (`constants/ui.ts`)
+- `StatsBar`: props typed from `StatCard`, `scope?: Scope`, `maxBy` for the most-watched show; `StatisticsPage` computes the link scope once
+- `useCopyToClipboard()` (`src/hooks/`) shared by `ErrorState` (`copyable`, replaces `copyText`) and the CSV warning banner
+- `ShowLink` forwards its ref and anchor props, so the show-card hover preview anchors on it (no wrapper div)
+- Vitest `testTimeout` 15s (first antd render in a file can exceed 5s under a full parallel run)
+
+## [0.4.63] — 2026-12-01
+
+App shell polish (OpenSpec `polish-app-shell`). Verification of 0.4.56–0.4.63: 958 unit tests, 284 e2e (8.1 min), 4 PWA and 9 sub-path e2e pass. Archived as `openspec/changes/archive/2026-12-01-polish-app-shell`. New main spec `app-shell-controls`. No changes open.
+
+### Fixed
+
+- Quick switcher: closing it (Escape / click outside) didn't return focus to what had it before — the field was focused before rc-dialog recorded the opener; it's now focused only after the dialog has opened
+- Tests updated for the 0.4.56–0.4.63 changes: `App.test` (show cards are links, the Shows search is a combobox), `StatCard` tint read per side, stale `role=button` / name-only card selectors in semantic-colors / shows-url, stat-tile / chip / legend locators, chunk-reload load counting (`load`, not `framenavigated`), the windowed grid's scroll checks, the offline test simulating `navigator.onLine` in the page (`context.setOffline` also cut Vite's dev websocket, which reloaded the page); Vitest `testTimeout` 15s
+
+### Added
+
+- Header **Refresh data** (`#refresh-data`): reloads the CSV in the background — the page stays, new data replaces it (URL kept), a failure keeps the data and shows "Couldn't refresh the data"; tooltip "Loaded 2 min ago". `useTvData` `refresh()` / `refreshing` / `loadedAt`, `utils/relativeTime.ts`
+- Theme selector previews: each option shows its background with four chart colors (System → the theme it resolves to, Custom → the current custom theme)
+- Bottom nav: tapping the current page's item scrolls to the top (instant under reduced motion), no navigation
+- Sidebar: theme-colored SVG TV logo (`AppLogo`) instead of the 📺 emoji; collapsed items show their label on hover and keyboard focus
+- `NavProgress.test.tsx`
+
+## [0.4.62] — 2026-12-01
+
+Shows controls (OpenSpec `improve-shows-controls`). Archived as `openspec/changes/archive/2026-12-01-improve-shows-controls`. New main spec `filter-presets`; `shows-filters` + phone layout / announced count; `shows-url-state` + "Show all". 1 change still open.
+
+### Added
+
+- Phones (below `sm`): Shows shows the search, a "Filters (n)" button and the chips; every other filter and the sort are in a bottom drawer (`#shows-filters-drawer`)
+- Saved views: "Save view" (`#shows-save-view`, name prefilled from the filters) stores filters + sort; saved views are chips above the results (apply = new history entry, delete with confirmation); up to 12, setting `filterPresets` (`src/utils/filterPresets.ts`), cleared by a reset
+- Page size **All** (`size=all`, no page in the URL): every match on one page; the grid renders only the rows near the viewport (`useGridWindow`, `#app-content`), keyboard navigation (Ctrl+End too) and scroll restoration keep working
+- The "N of M shows" count is a polite live region (`#shows-result-count`)
+- `FilterBar.test.tsx`, `filterPresets.test.ts`
+
+### Changed
+
+- Page size is a separate select (`#shows-page-size`) next to the pagination (antd's size changer can't offer "All")
+
+## [0.4.61] — 2026-12-01
+
+Quick switcher (OpenSpec `add-quick-switcher`). Archived as `openspec/changes/archive/2026-12-01-add-quick-switcher`. New main spec `quick-switcher`; `keyboard-shortcuts` typing rule updated (Ctrl/⌘ K exception); `shows-filters` + "Search suggestions". 2 changes still open.
+
+### Added
+
+- **Quick switcher** — Ctrl+K (⌘K on macOS), also while typing in a field, or the header Search button (`#quick-switcher-button`): recently watched shows when empty; as you type, matching shows / actors / creators (case- and accent-insensitive) and "Search all shows for '…'". Arrows + Enter or a click: a show opens its page, a person or Search all opens Shows searching for it
+- Shows search suggestions (show names, actors, creators from 2 characters; picking one fills the search)
+- `useHotkeys` `Mod+<key>` bindings (exact platform modifier, work in fields); `utils/platform.ts` (`isMac`, `formatKeys`); the cheat sheet lists Ctrl K / ⌘ K
+- `src/utils/suggestions.ts` (`buildSuggestionIndex`, `suggest`), `src/utils/quickSwitcherEvents.ts`
+
+## [0.4.60] — 2026-12-01
+
+Stat tiles (OpenSpec `upgrade-stat-cards`). Archived as `openspec/changes/archive/2026-12-01-upgrade-stat-cards`. New main spec `stat-tiles`. 3 changes still open.
+
+### Added
+
+- Statistics tiles: Completed Shows, Not Started, Avg Episode Runtime (`avgEpisodeRuntime`) and Most-Watched Show — twelve tiles, 6 across from `xxl`, 5 at `xl` (`STATS_BAR_COLUMNS` `{ xxl: 6, xl: 5, md: 4, base: 2 }`, skeleton 12 tiles); Completed / Not Started link only when the count is > 0 and the scope has no other progress filter
+- `StatCard` `info` (an "About <title>" button with a one-sentence definition on hover / focus — Completion Rate, Avg Rating, Hours Watched, Avg Episode Runtime, Top Genre) and `to` (the tile is a link): Top Genre / Top Network → filtered Shows, Completed / Not Started → progress filter, Most-Watched Show → its page; Statistics links keep the scope (`StatsBar` `scope` prop); Dashboard Shows Watched → Shows
+- Count-up on first display (`useCountUp`, 600ms ease-out, not under reduced motion); screen readers get only the exact value
+- `withAlpha(color, a)` in `utils/color.ts`
+
+### Changed
+
+- Hours Watched's hover text shows hours · minutes · years; the separate Minutes / Years tiles are gone
+- Show Detail's First Aired value is text (no count-up for a year)
+
+### Fixed
+
+- `StatCard` tint broke for 3-digit colors (`#ccc40`): Avg Rating with no rated shows lost its border and badge tint in Default Dark
+
+## [0.4.59] — 2026-12-01
+
+Error feedback (OpenSpec `improve-error-feedback`). Archived as `openspec/changes/archive/2026-12-01-improve-error-feedback`. New main specs `csv-warnings`, `error-feedback`; `navigation-feedback` page-error requirement updated. 4 changes still open.
+
+### Added
+
+- Stale page code after a deploy (dynamic-import failure) reloads the tab once by itself, activating a waiting service worker first; a second failure within 30s shows the error instead (no loop). `src/utils/chunkReload.ts` (`isChunkLoadError`, `shouldAutoReload` — sessionStorage `tvdash-chunk-reload`)
+- Page errors: **Go to Dashboard** next to Retry, and Copy details
+- Data errors: offline → "You're offline" and an automatic retry when the connection returns; online → Copy details (`ErrorState` `actions` / `copyText`)
+- CSV warning banner: "Show all N" lists every skipped row (scrollable), Copy puts them on the clipboard; dismissal is remembered for the same set of warnings (`dismissedWarnings` setting, `hashWarnings` in `src/utils/hash.ts`) and comes back for a different set or after a reset
+- Component tests: `CsvWarningBanner`, `PageError`, `LoadingState`; `DataGate` offline / copy cases; `chunkReload`, `hash`, `parseDismissedWarnings` unit tests
+
+### Changed
+
+- The generic `LoadingState` spinner appears only after 200ms (`Spin delay`)
+
+## [0.4.58] — 2026-12-01
+
+Show cards (OpenSpec `upgrade-show-cards`). Archived as `openspec/changes/archive/2026-12-01-upgrade-show-cards`. New main spec `show-cards`; `grid-keyboard-nav` "Opening and describing" updated. 5 changes still open.
+
+### Added
+
+- Shows grid cards: progress bar along the poster's bottom (completion tier color), "12 / 62 eps", and a "Completed" mark for finished shows
+- Hover preview on Shows grid cards (mouse / fine pointer only, after 0.5s): tagline, overview excerpt, status
+- `showAccessibleName(s)` (`derive.ts`): every show link is named "Breaking Bad, 2008, rated 8.9, 62 of 62 episodes watched" (unknown parts left out)
+- `src/utils/posterUrl.ts` (`tmdbSized`, `tmdbSrcSet`): TMDB posters get a `srcset` (w92–w500) + `sizes`, so thumbnails don't download the 500px image; other URLs unchanged
+
+### Changed
+
+- Every element that opens a show (Shows grid cards, Dashboard Highlights / Continue Watching / Recently Watched / Not Started, Show Detail's More like this) is a real link (`ShowLink`): open in new tab, middle / Ctrl-click and copy link work. Enter opens; Space no longer does (link behavior). Grid arrow-key navigation unchanged
+- `smallPosterUrl` uses `tmdbSized(…, 'w92')`
+
+### Removed
+
+- `src/utils/showLink.ts` (`showLinkProps`) and its test
+
+## [0.4.57] — 2026-12-01
+
+Chart table view + expanded chart (OpenSpec `add-chart-expand-and-table`). Archived as `openspec/changes/archive/2026-12-01-add-chart-expand-and-table`. New main spec `chart-detail-views`. 6 changes still open.
+
+### Added
+
+- **View as table** on every Statistics chart card (`#chart-<id>-table`, `aria-pressed`): the chart's rows as an antd `Table` (`ChartTableView`) — full names, formatted values, height-capped scroll. On drillable charts each label is a `FilterLink` to `drillTo(target, scope)` — the same destination as a click on the chart element, so drill-down works from the keyboard; Actors / Creators / Age Ratings / Seasons stay plain text. Per card, per visit (not saved, not in the URL)
+- **Expand** (`#chart-<id>-expand`): `ExpandedChart` — antd `Modal` (`min(1100px, 95vw)`), the chart at `min(70vh, 640px)` with the same tooltip / drill-down and its own table toggle; shortcuts suspended while open; a drill-down closes it and navigates; focus returns to Expand
+- `CHARTS` entries gain `table(ctx)`; per-row targets (`genreTarget`, `yearTarget`, …) are shared by the chart click and the table link
+- `src/utils/statsNav.test.ts` (`drillTo` for shows / lists / scope, `isChartTab`)
+
+### Changed
+
+- `ChartsSection` takes `scope` (for table link targets only); empty charts have no actions
+
+## [0.4.56] — 2026-12-01
+
+Chart cards (OpenSpec `add-chart-cards`). Releases 0.4.56–0.4.63 were implemented together and verified together: lint, build, 958 unit tests, 284 e2e (8.1 min), 4 PWA and 9 sub-path e2e pass. Archived as `openspec/changes/archive/2026-12-01-add-chart-cards`. New main spec `chart-cards`. 7 changes still open.
+
+### Fixed (tests)
+
+- e2e `skeletons` "same column count" was flaky: it re-read the placeholder grid after the poll, landing on the remounted skeleton's first (breakpoint-less, 1-column) render — it now keeps the polled value
+- e2e `export` was flaky: Export was clicked before the Name sort reached the URL (router transition) — it now waits for `sort=name` and the first card
+
+### Added
+
+- Empty states for every Statistics chart: a chart with nothing to plot shows "No … data" (antd `Empty`, simple image) at the chart's height instead of blank axes; Actors / Creators use the same state
+- `src/components/charts/`: `chartTable.tsx` (`CHARTS` — id, tab, title, subtitle, span, `render(ctx)` → `{ empty, emptyText, height, node }`; one row per chart, page order), `chartCount.ts` (`CHART_IDS` / `ChartId` / `CHART_COUNT`, no Recharts import), `chartRows.ts` (every chart's rows, pure), `ChartCard.tsx` (+ `ChartEmpty`), `tooltipProps.ts`, `AnimatedPie.tsx`, `ScatterTooltip.tsx`, `chartHints.tsx`
+- Theme contract: `chartText` ≥ 4.5:1 on `headerBg` (every built-in theme + Custom samples)
+
+### Changed
+
+- `ChartsSection` renders the active tab's charts from the table (one `ChartCard` each); derives in one `chartRows` memo on `data`. Chart order, tabs, drill-down, animation / reduced motion unchanged
+- Dashboard Explore card's chart count comes from `CHART_COUNT`
+
+### Fixed
+
+- Chart tooltips used Recharts' white box + grey hover cursor on dark themes: every Statistics tooltip and the Dashboard Ratings chart now spread `tooltipProps(theme)` (background `headerBg`, border `chartGrid`, text `chartText`, cursor `chartGrid`)
+
 ## [0.4.55] — 2026-11-30
 
 Code review of 0.4.48–0.4.54.

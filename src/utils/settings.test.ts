@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { SIDEBAR_KEY, consumeResetParam, getSettings, resetSettings, saveSetting, subscribeSettings } from './settings'
+import { SIDEBAR_KEY, consumeResetParam, getSettings, parseDismissedWarnings, resetSettings, saveSetting, subscribeSettings } from './settings'
 
 beforeEach(() => localStorage.clear())
 afterEach(() => vi.restoreAllMocks())
@@ -138,5 +138,12 @@ describe('saveSetting', () => {
     localStorage.setItem('tvdash-settings', JSON.stringify({ themeName: 'Dracula' }))
     saveSetting('filters', { search: 'x' })
     expect(getSettings()).toEqual({ themeName: 'Dracula', filters: { search: 'x' } })
+  })
+})
+
+describe('parseDismissedWarnings', () => {
+  it('a non-empty string → itself; anything else → null', () => {
+    expect(parseDismissedWarnings('a1b2c3d4')).toBe('a1b2c3d4')
+    for (const bad of [undefined, null, '', 42, {}, ['x'], true]) expect(parseDismissedWarnings(bad)).toBeNull()
   })
 })

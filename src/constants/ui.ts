@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import type { Grid } from 'antd'
 import type { GenreMode, Progress, SortKey } from '../types/filters'
 import { KNOWN_STATUSES, type KnownStatus } from '../types/series'
@@ -24,7 +25,21 @@ export const VISUALLY_HIDDEN = {
 // loaded column count). Here, not in ShowGrid: the skeleton is in the main bundle, ShowGrid isn't.
 export const SHOW_GRID_COLUMNS = { xxl: 8, xl: 6, lg: 6, md: 4, sm: 3, base: 2 } as const
 // Statistics tiles (StatsBar and StatisticsSkeleton)
-export const STATS_BAR_COLUMNS = { xl: 5, md: 4, base: 2 } as const
+// A router link wrapping a card / row: block, the content's own color, no underline (ShowLink,
+// linked StatCards). Focus ring stays the browser's default <a> outline.
+export const PLAIN_LINK: CSSProperties = { display: 'block', color: 'inherit', textDecoration: 'none' }
+
+// 6 across only from xxl: at xl (sidebar open) six compact tiles fall below ~170px
+export const STATS_BAR_COLUMNS = { xxl: 6, xl: 5, md: 4, base: 2 } as const
+
+// Stat tile definitions (StatCard `info`) — shared by Statistics' StatsBar and the Dashboard tiles
+export const STATS_TILE_INFO = {
+  avgRating: 'Mean TMDB rating of the shows that have one (unrated shows are left out).',
+  completion: 'Episodes watched divided by total episodes, across all shows — long shows weigh more.',
+  hours: 'Total runtime watched (episodes watched × episode runtime), all shows.',
+  runtime: 'Mean episode length of the shows with a known runtime.',
+  topGenre: 'The genre with the most watch time (a show counts for each of its genres).',
+} as const
 
 // Statistics chart height (ChartsSection and StatisticsSkeleton)
 export const chartHeight = (screens: Screens): number => (screens.md ? 280 : 220)

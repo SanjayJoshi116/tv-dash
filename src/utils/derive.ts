@@ -43,6 +43,19 @@ export function formatRating(v: number | null): string {
 // A show's display name; a blank Name in the CSV → 'Untitled show'
 export const showName = (s: Pick<TvSeries, 'name'>): string => s.name || 'Untitled show'
 
+// A show link's accessible name: name, first-air year, displayed rating, progress — unknown parts
+// left out (never read as '–'). "Breaking Bad, 2008, rated 8.9, 62 of 62 episodes watched"
+export function showAccessibleName(
+  s: Pick<TvSeries, 'name' | 'firstAirYear' | 'voteAverage' | 'episodesWatched' | 'totalEpisodes'>
+): string {
+  return [
+    showName(s),
+    s.firstAirYear != null ? String(s.firstAirYear) : null,
+    s.voteAverage != null ? `rated ${formatRating(s.voteAverage)}` : null,
+    s.totalEpisodes > 0 ? `${Math.max(0, s.episodesWatched)} of ${s.totalEpisodes} episodes watched` : null,
+  ].filter(Boolean).join(', ')
+}
+
 // null when no show is rated — callers format with formatRating and color with ratingColor
 export function avgRating(data: TvSeries[]): number | null {
   const ratings = data.flatMap(s => (s.voteAverage != null ? [s.voteAverage] : []))
@@ -199,6 +212,12 @@ export function completionRate(data: TvSeries[]): number {
   const watched = totalEpisodesWatched(data)
   if (!total) return 0
   return Math.round((watched / total) * 100)
+}
+
+// Mean episode runtime (minutes) over shows with a known runtime; null when none is known
+export function avgEpisodeRuntime(data: TvSeries[]): number | null {
+  const known = data.flatMap(s => (s.episodeRuntime != null ? [s.episodeRuntime] : []))
+  return known.length ? Math.round(known.reduce((a, b) => a + b, 0) / known.length) : null
 }
 
 export function topGenreByWatchTime(data: TvSeries[]): string {

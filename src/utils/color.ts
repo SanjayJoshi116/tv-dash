@@ -12,6 +12,13 @@ export function parseHex(hex: string): Rgb | null {
   return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)) as unknown as Rgb
 }
 
+// A translucent version of a hex color for tints (`#ccc` and `#cccccc` alike) — `rgba(r, g, b, a)`.
+// Anything unparseable comes back unchanged (no tint, never a broken CSS value like `#ccc40`).
+export function withAlpha(color: string, alpha: number): string {
+  const rgb = parseHex(color)
+  return rgb ? `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha})` : color
+}
+
 export function rgbToHex([r, g, b]: Rgb): string {
   return '#' + [r, g, b].map(v => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('')
 }

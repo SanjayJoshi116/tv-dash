@@ -51,6 +51,12 @@ export function saveSetting(key: string, value: unknown): void {
   }
 }
 
+// Saved `dismissedWarnings`: the hash (hashWarnings) of the CSV warning set the user dismissed;
+// anything but a non-empty string → null (nothing dismissed)
+export function parseDismissedWarnings(raw: unknown): string | null {
+  return typeof raw === 'string' && raw !== '' ? raw : null
+}
+
 // Clears every key the dashboard owns (never localStorage.clear(): other apps may share the
 // origin, e.g. localhost during dev). Each removal in its own try — blocked storage is a no-op.
 export function resetSettings(): void {
