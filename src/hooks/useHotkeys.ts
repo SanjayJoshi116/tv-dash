@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { lookup } from '../utils/lookup'
+import { isMac } from '../utils/platform'
 import { useShortcutsSuspended } from './useShortcutsSuspended'
 
 export type HotkeyMap = Record<string, (e: KeyboardEvent) => void>
@@ -19,9 +20,12 @@ export function isTypingTarget(target: EventTarget | null): boolean {
 
 // Global keyboard shortcuts — the one keydown listener for app-wide keys. Keys are `e.key`
 // values (layout-aware: `?` / `/` are whatever the keyboard produces; Shift isn't a modifier
-// here) or two-key sequences `'g d'`. A binding that fires gets preventDefault.
-// Ignored: typing targets, Ctrl / Meta / Alt, IME composition, auto-repeat — and everything while a
-// dialog holds a shortcut suspension (useSuspendShortcuts), so no caller can forget it.
+// here) or two-key sequences `'g d'`, or `'Mod+<key>'` — exactly the platform modifier (Ctrl, ⌘ on
+// macOS) + the key, no Alt / Shift / other modifier. A binding that fires gets preventDefault.
+// `Mod+` bindings are the one exception to the rules below: they also fire in typing targets and
+// while a dialog holds a shortcut suspension.
+// Ignored: typing targets, Ctrl / Meta / Alt, IME composition, auto-repeat — and every other key
+// while a dialog holds a shortcut suspension (useSuspendShortcuts), so no caller can forget it.
 // The map is read from a ref, so callers can pass an inline object without re-subscribing.
 export function useHotkeys(map: HotkeyMap, { enabled = true }: { enabled?: boolean } = {}): void {
   const mapRef = useRef(map)
@@ -29,14 +33,29 @@ export function useHotkeys(map: HotkeyMap, { enabled = true }: { enabled?: boole
     mapRef.current = map
   })
   const suspended = useShortcutsSuspended()
-  const active = enabled && !suspended
+  const suspendedRef = useRef(suspended)
+  useEffect(() => {
+    suspendedRef.current = suspended
+  })
 
   useEffect(() => {
-    if (!active) return
+    if (!enabled) return
     let prefix: { key: string; at: number } | null = null
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.repeat) return
+      if (e.isComposing || e.repeat) return
+      const mac = isMac()
+      const mod = mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey
+      if (mod && !e.altKey && !e.shiftKey) {
+        const handler = lookup(mapRef.current, `Mod+${e.key.toLowerCase()}`)
+        if (handler) {
+          e.preventDefault()
+          prefix = null
+          handler(e)
+          return
+        }
+      }
+      if (suspendedRef.current || e.ctrlKey || e.metaKey || e.altKey) return
       if (isTypingTarget(e.target)) return
       const bindings = mapRef.current
 
@@ -64,5 +83,5 @@ export function useHotkeys(map: HotkeyMap, { enabled = true }: { enabled?: boole
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [active])
+  }, [enabled])
 }

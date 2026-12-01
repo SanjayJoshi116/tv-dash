@@ -22,6 +22,7 @@ import {
   progressOf,
   parsePage,
   parsePageSize,
+  PAGE_SIZE_ALL,
   sanitizeFilters,
   withShowParams,
 } from './showFilters'
@@ -489,5 +490,18 @@ describe('continueWatching', () => {
     const input = [...data, tie]
     expect(ids(continueWatching(input, 'leastTime', 2))).toEqual([3, 6])
     expect(ids(input)).toEqual([1, 4, 2, 5, 3, 7, 6])
+  })
+})
+
+describe('size=all', () => {
+  it('parses all; anything else still falls back', () => {
+    expect(parsePageSize('all')).toBe(PAGE_SIZE_ALL)
+    for (const raw of ['ALL', 'everything', 'all ', '0']) expect(parsePageSize(raw)).toBe(DEFAULT_PAGE_SIZE)
+  })
+
+  it('writes size=all without a page; round trip', () => {
+    const p = filtersToParams({ ...DEFAULT_FILTERS, genres: ['Drama'] }, 3, PAGE_SIZE_ALL)
+    expect(p.toString()).toBe('genre=Drama&size=all')
+    expect(parsePageSize(p.get('size'))).toBe(PAGE_SIZE_ALL)
   })
 })

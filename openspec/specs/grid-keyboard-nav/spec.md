@@ -29,7 +29,7 @@ Within the grid, Right / Left SHALL move focus to the next / previous card, Down
 - **THEN** focus stays on that card
 
 ### Requirement: Opening and describing
-Enter and Space SHALL open the focused show as before. The grid SHALL have an accessible name and a description of the arrow-key navigation.
+Enter SHALL open the focused show (cards are links, so link actions such as opening in a new tab also work). Space SHALL NOT be required to open a card. The grid SHALL have an accessible name and a description of the arrow-key navigation that mentions Enter to open.
 
 #### Scenario: Open with Enter
 - **WHEN** the user moves to a card with the arrow keys and presses Enter

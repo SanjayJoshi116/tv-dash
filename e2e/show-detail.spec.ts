@@ -77,13 +77,14 @@ test.describe('More like this', () => {
     ),
   })
   const section = (page: Page) => page.locator('#more-like-this')
-  const items = (page: Page) => section(page).getByRole('button')
+  const items = (page: Page) => section(page).getByRole('link')
 
   test('ranks the closest show first; poster fallback in a suggestion', async ({ page }) => {
     await page.goto('/shows/1')
     await expect(items(page)).toHaveCount(2)
-    await expect(items(page).nth(0)).toHaveAccessibleName('Twin')
-    await expect(items(page).nth(1)).toHaveAccessibleName('Loose')
+    await expect(items(page).nth(0)).toHaveAccessibleName(/^Twin, /)
+    await expect(items(page).nth(1)).toHaveAccessibleName(/^Loose, /)
+    await expect(items(page).nth(0)).toHaveAttribute('href', '/shows/2')
     await expect(items(page).nth(1).locator('img')).toHaveCount(0)
     await expect(fallbackIcon(items(page).nth(1))).toBeVisible()
     await expect(items(page).nth(1)).toContainText('9.9')
@@ -108,7 +109,7 @@ test.describe('More like this', () => {
     await expect(page).toHaveURL(/\/shows\/2$/)
     expect(await isMarkedNode(title)).toBe(true)
     await expect.poll(() => content(page).evaluate(el => el.scrollTop)).toBe(0)
-    await expect(items(page).nth(0)).toHaveAccessibleName('Heist')
+    await expect(items(page).nth(0)).toHaveAccessibleName(/^Heist, /)
   })
 })
 

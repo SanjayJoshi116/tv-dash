@@ -1,5 +1,5 @@
 import type { BrowserContext, Page } from '@playwright/test'
-import { test, expect, content, CSV_GLOB, pickTheme, spaNavigate, TEST_CSV } from './fixtures'
+import { test, expect, content, CSV_GLOB, showCards, pickTheme, spaNavigate, TEST_CSV } from './fixtures'
 import { THEMES } from '../src/themes'
 
 // Runs only via playwright.pwa.config.ts (`npm run e2e:pwa`): a production build on `vite preview`,
@@ -57,7 +57,7 @@ test('works offline after one visit: every page, cached data, offline notice', a
 
   await spaNavigate(page, '/shows')
   await expect(page.locator('#shows-search')).toBeVisible()
-  await expect(content(page).locator('[role=button][aria-label]')).toHaveCount(6)
+  await expect(showCards(page)).toHaveCount(6)
   await spaNavigate(page, '/stats')
   await expect(page.locator('.ant-tabs')).toBeVisible()
 

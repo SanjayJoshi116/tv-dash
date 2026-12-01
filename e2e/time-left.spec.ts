@@ -1,11 +1,11 @@
-import { test, expect, content, continueSection, type Page } from './fixtures'
+import { test, expect, cardName, content, continueSection, SHOW_LINK, showLinkNamed, type Page } from './fixtures'
 
 // TEST_CSV in-progress shows — Alpha: 10/30 × 45m → 15h left, seasons 3 with S1 watched → next S2;
 // Fraction: 5/10, runtime 0 (unknown) → no time left; Newbie: 20/40 × 30m → 10h left.
 // Most watched: Fraction / Newbie (50%, data order) then Alpha (33%). Least time left: Newbie, Alpha, Fraction.
 
 const rowNames = (page: Page) =>
-  continueSection(page).locator('[role=button][aria-label]').evaluateAll(els => els.map(e => e.getAttribute('aria-label')))
+  continueSection(page).locator(SHOW_LINK).evaluateAll(els => els.map(e => e.getAttribute('aria-label'))).then(ls => ls.map(cardName))
 
 test('Show Detail shows time left and the next season', async ({ page }) => {
   await page.goto('/shows/1')
@@ -30,10 +30,10 @@ test('Show Detail hides time left for an unknown runtime and a finished show', a
 test('Continue Watching order toggle: Most watched by default, Least time left puts unknown runtime last', async ({ page }) => {
   await page.goto('/')
   const section = continueSection(page)
-  await expect(section.locator('[role=button][aria-label]')).toHaveCount(3)
+  await expect(section.locator(SHOW_LINK)).toHaveCount(3)
   expect(await rowNames(page)).toEqual(['Fraction', 'Newbie', 'Alpha'])
-  await expect(section.getByRole('button', { name: 'Newbie' })).toContainText('20/40 eps · 50% · 10h left')
-  await expect(section.getByRole('button', { name: 'Fraction' })).toContainText(/5\/10 eps · 50%$/)
+  await expect(showLinkNamed(section, 'Newbie')).toContainText('20/40 eps · 50% · 10h left')
+  await expect(showLinkNamed(section, 'Fraction')).toContainText(/5\/10 eps · 50%$/)
 
   await section.getByText('Least time left', { exact: true }).click()
   await expect.poll(() => rowNames(page)).toEqual(['Newbie', 'Alpha', 'Fraction'])
@@ -47,7 +47,7 @@ for (const width of [375, 768, 1280]) {
   test(`Continue Watching row text stays inside its card at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/')
-    const rows = continueSection(page).locator('[role=button][aria-label]')
+    const rows = continueSection(page).locator(SHOW_LINK)
     await expect(rows).toHaveCount(3)
     const overflowing = await rows.evaluateAll(els =>
       els.filter(el => {

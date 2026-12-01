@@ -79,6 +79,7 @@ test.describe('page errors', () => {
     const alert = page.locator('.ant-layout-content .ant-alert-error')
     await expect(alert).toContainText('boom: page crash')
     await expect(alert.getByRole('button', { name: 'Retry' })).toBeVisible()
+    await expect(alert.getByRole('button', { name: /Go to Dashboard/ })).toBeVisible()
     await expect(page.locator('.ant-layout-sider')).toBeVisible()
 
     await sidebarItem(page, 'Dashboard').click()
@@ -130,4 +131,44 @@ test('reduced motion: the bar still shows, without a width transition', async ({
   expect(await bar(page).evaluate(el => getComputedStyle(el).transitionDuration)).toBe('0s')
   release()
   await expect(bar(page)).toHaveCount(0)
+})
+
+test.describe('stale page code (chunk load failure)', () => {
+  // The aborted module request + the dynamic-import failure it causes are provoked on purpose
+  test.use({ allowConsoleErrors: allowProvokedErrors('Failed to fetch dynamically imported module|net::ERR_FAILED|Failed to load resource') })
+  const PAGE_MODULE = '**/src/pages/StatisticsPage.tsx*'
+
+  // Document loads (the first goto + any reload) — `load`, not framenavigated, which also fires for
+  // the router's pushState / replaceState
+  const countLoads = (page: Page) => {
+    const loads = { n: 0 }
+    page.on('load', () => { loads.n++ })
+    return loads
+  }
+
+  test('fails once → the app reloads by itself and the page renders', async ({ page }) => {
+    let aborted = 0
+    await page.route(PAGE_MODULE, r => (aborted++ === 0 ? r.abort() : r.fallback()))
+    const loads = countLoads(page)
+    await page.goto('/stats')
+    await expect(page.getByText('Top Genres')).toBeVisible()
+    expect(aborted).toBeGreaterThanOrEqual(2)
+    expect(loads.n).toBe(2) // the goto + one automatic reload
+    await expect(page.locator('.ant-layout-content .ant-alert-error')).toHaveCount(0)
+  })
+
+  test('fails every time → one reload, then the error with Retry and Go to Dashboard (no loop)', async ({ page }) => {
+    await page.route(PAGE_MODULE, r => r.abort())
+    const loads = countLoads(page)
+    await page.goto('/stats')
+    const alert = page.locator('.ant-layout-content .ant-alert-error')
+    await expect(alert).toContainText('Something went wrong loading this page')
+    await expect(alert.getByRole('button', { name: 'Retry' })).toBeVisible()
+    await expect(alert.getByRole('button', { name: /Go to Dashboard/ })).toBeVisible()
+    await page.waitForTimeout(1000)
+    expect(loads.n).toBe(2)
+    await alert.getByRole('button', { name: /Go to Dashboard/ }).click()
+    await expect(page.getByText('Highlights')).toBeVisible()
+    expect(new URL(page.url()).pathname).toBe('/')
+  })
 })

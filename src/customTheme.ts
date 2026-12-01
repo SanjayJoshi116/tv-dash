@@ -1,4 +1,4 @@
-import { CUSTOM_BASES, CUSTOM_THEME, THEMES, type CustomBase, type Theme } from './themes'
+import { CUSTOM_BASES, CUSTOM_THEME, THEMES, resolveThemeName, type CustomBase, type CustomThemeSettings, type Theme, type ThemePreference } from './themes'
 import { contrastRgb, hslToHex, parseHex, rgbToHsl, type Hsl, type Rgb } from './utils/color'
 
 // The Custom theme: a built-in base (Default Dark / Default Light — surfaces, text, tiers, star,
@@ -61,4 +61,10 @@ export function buildCustomTheme(accent: string, base: CustomBase): Theme {
     token: { ...baseTheme.token, colorPrimary: chartColors[0] },
     chartColors,
   }
+}
+
+// The Theme a preference shows: Custom → built from its settings, System → the OS-matched default,
+// a name → that theme. AppThemeProvider (the live theme) and ThemeToggle's option previews share it.
+export function themeForPreference(pref: ThemePreference, prefersDark: boolean, custom: CustomThemeSettings): Theme {
+  return pref === CUSTOM_THEME ? buildCustomTheme(custom.accent, custom.base) : THEMES[resolveThemeName(pref, prefersDark)]
 }

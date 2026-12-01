@@ -1,0 +1,91 @@
+import { test, expect, quickSwitcherInput as input, row, type Page } from './fixtures'
+import { csv } from '../src/utils/parseSeriesCsv.fixture'
+
+// Ctrl/⌘ K quick switcher: recent shows, grouped matches, where each result leads.
+test.use({
+  csv: csv(
+    row({ id: 1, name: 'Breaking Bad', creators: 'Vince Gilligan', poster: '' }),
+    row({ id: 2, name: 'Pokémon', creators: 'Satoshi Tajiri', poster: '' }),
+    row({ id: 3, name: '<b>Bold</b>', creators: 'Someone', poster: '' }),
+    row({ id: 4, name: 'Better Call Saul', creators: 'Vince Gilligan,Peter Gould', poster: '' }),
+  ),
+})
+
+const options = (page: Page) => page.getByRole('listbox', { name: 'Results' }).getByRole('option')
+const open = async (page: Page) => {
+  await page.keyboard.press('ControlOrMeta+k')
+  await expect(input(page)).toBeFocused()
+}
+
+test('empty field lists the most recently watched shows', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByText('Highlights')).toBeVisible()
+  await open(page)
+  await expect(options(page)).toHaveText(['Better Call Saul', '<b>Bold</b>', 'Pokémon', 'Breaking Bad'])
+})
+
+test('accent-insensitive show match → Enter opens the show and closes the switcher', async ({ page }) => {
+  await page.goto('/')
+  await open(page)
+  await input(page).fill('pokemon')
+  await expect(options(page).first()).toHaveText('Pokémon')
+  await expect(options(page).last()).toHaveText("Search all shows for 'pokemon'")
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/shows\/2$/)
+  await expect(input(page)).toHaveCount(0)
+})
+
+test('arrow keys + Enter on a creator → Shows searching for that name', async ({ page }) => {
+  await page.goto('/')
+  await open(page)
+  await input(page).fill('gilli')
+  await expect(page.getByRole('listbox', { name: 'Results' })).toContainText('Creators')
+  // Shows: none match "gilli" by name → the creator is first
+  await expect(options(page).first()).toHaveText('Vince Gilligan')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowUp')
+  await expect(options(page).first()).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/shows\?q=Vince\+Gilligan$/)
+})
+
+test('"Search all" → Shows search', async ({ page }) => {
+  await page.goto('/')
+  await open(page)
+  await input(page).fill('bad')
+  await options(page).last().click()
+  await expect(page).toHaveURL(/\/shows\?q=bad$/)
+})
+
+test('show names render as text, not markup', async ({ page }) => {
+  await page.goto('/')
+  await open(page)
+  await input(page).fill('bold')
+  await expect(options(page).first()).toHaveText('<b>Bold</b>')
+  await expect(page.getByRole('listbox', { name: 'Results' }).locator('b')).toHaveCount(0)
+})
+
+test('the header button opens it; Escape returns focus to the button', async ({ page }) => {
+  await page.goto('/')
+  const button = page.locator('#quick-switcher-button')
+  await button.click()
+  await expect(input(page)).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(input(page)).toHaveCount(0)
+  await expect(button).toBeFocused()
+})
+
+test.describe('375px', () => {
+  test.use({ viewport: { width: 375, height: 760 } })
+
+  test('icon button opens a usable switcher', async ({ page }) => {
+    await page.goto('/')
+    await page.locator('#quick-switcher-button').click()
+    await expect(input(page)).toBeInViewport()
+    await input(page).fill('saul')
+    await expect(options(page).first()).toBeInViewport()
+    const box = await page.getByRole('dialog').boundingBox()
+    expect(box!.x).toBeGreaterThanOrEqual(0)
+    expect(box!.x + box!.width).toBeLessThanOrEqual(375)
+  })
+})

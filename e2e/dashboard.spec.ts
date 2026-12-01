@@ -1,4 +1,4 @@
-import { test, expect, content, fallbackIcon, row, seedSettings, storedSettings, type Page } from './fixtures'
+import { test, expect, content, CSV_GLOB, fallbackIcon, SHOW_LINK, showLinkNamed, row, seedSettings, storedSettings, type Page } from './fixtures'
 import { DASHBOARD_SECTIONS } from '../src/pages/dashboard/sections'
 import { csv } from '../src/utils/parseSeriesCsv.fixture'
 
@@ -13,53 +13,92 @@ test.describe('CSV warning banner', () => {
     await expect(banner).toContainText('invalid TV ID')
     await banner.locator('.ant-alert-close-icon').click()
     await expect(banner).toHaveCount(0)
+    // Remembered for the same set of warnings
+    await page.reload()
+    await expect(page.getByText('Highlights')).toBeVisible()
+    await expect(banner).toHaveCount(0)
+    expect((await storedSettings(page))?.dismissedWarnings).toMatch(/^[0-9a-f]{8}$/)
+  })
+
+  test('Copy puts every warning on the clipboard', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await page.goto('/')
+    const banner = page.locator('#csv-warnings')
+    await banner.getByRole('button', { name: 'Copy' }).click()
+    await expect(page.getByText('Copied')).toBeVisible()
+    const text = await page.evaluate(() => navigator.clipboard.readText())
+    expect(text.split('\n')).toHaveLength(3)
+    expect(text).toContain('duplicate TV ID 1')
+  })
+
+  test.describe('many skipped rows', () => {
+    test.use({
+      csv: csv(
+        row({ id: 1, name: 'Alpha' }),
+        ...Array.from({ length: 6 }, (_, i) => `${i + 10},Too,Few`),
+      ),
+    })
+
+    test('Show all lists every skipped row in place', async ({ page }) => {
+      await page.goto('/')
+      const banner = page.locator('#csv-warnings')
+      await expect(banner).toContainText('6 rows in tv_series.csv skipped')
+      await expect(banner.getByRole('listitem')).toHaveCount(3)
+      await expect(banner).not.toContainText('console')
+      await banner.getByRole('button', { name: 'Show all 6' }).click()
+      await expect(banner.getByRole('listitem')).toHaveCount(6)
+    })
   })
 })
 
 test.describe('Dashboard highlights', () => {
   test('pick the right shows, with poster fallback for a broken URL', async ({ page }) => {
     await page.goto('/')
-    const most = page.getByRole('button', { name: 'Most Watched: Newbie' })
-    const top = page.getByRole('button', { name: 'Top Rated: Huge' })
-    const newest = page.getByRole('button', { name: 'Newest Release: Newbie' })
+    const most = showLinkNamed(page, 'Most Watched: Newbie')
+    const top = showLinkNamed(page, 'Top Rated: Huge')
+    const newest = showLinkNamed(page, 'Newest Release: Newbie')
     await expect(most).toBeVisible()
     await expect(top).toContainText('9.1 rating')
     await expect(newest).toContainText('2024')
     await expect(fallbackIcon(top)).toHaveCount(1) // broken poster
     await expect(top.locator('img')).toHaveCount(0)
     await expect(most.locator('img')).toHaveCount(1) // good poster
-    await expect(top).toHaveAttribute('tabindex', '0')
+    await expect(top).toHaveAttribute('href', '/shows/4')
   })
 
-  test('navigate on click, Enter and Space', async ({ page }) => {
+  test('cards are links: click and Enter open the show', async ({ page }) => {
     await page.goto('/')
     // The URL changes before the lazy page commits (transition) — wait for the page title too,
     // or goBack() races the pending Show Detail render, which then steals focus from the card
-    await page.getByRole('button', { name: 'Top Rated: Huge' }).click()
+    await expect(showLinkNamed(page, 'Top Rated: Huge')).toHaveAttribute('href', '/shows/4')
+    await showLinkNamed(page, 'Top Rated: Huge').click()
     await expect(page).toHaveURL(/\/shows\/4$/)
     await expect(page).toHaveTitle(/^Huge · /)
 
     await page.goBack() // SPA history — no app reload / CSV re-fetch
     await expect(page).toHaveTitle(/^Dashboard · /)
-    await page.getByRole('button', { name: 'Most Watched: Newbie' }).focus()
+    await showLinkNamed(page, 'Most Watched: Newbie').focus()
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/\/shows\/5$/)
     await expect(page).toHaveTitle(/^Newbie · /)
 
     await page.goBack()
     await expect(page).toHaveTitle(/^Dashboard · /)
-    await page.getByRole('button', { name: 'Newest Release: Newbie' }).focus()
-    await page.keyboard.press(' ')
-    await expect(page).toHaveURL(/\/shows\/5$/)
-    await expect(page).toHaveTitle(/^Newbie · /)
+    // Not Started rows are links too
+    const huge = showLinkNamed(page.locator('.ant-card', { has: page.locator('.ant-card-head-title', { hasText: 'Not Started' }) }), 'Huge')
+    await expect(huge).toHaveAttribute('href', '/shows/4')
+    await huge.focus()
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/\/shows\/4$/)
+    await expect(page).toHaveTitle(/^Huge · /)
   })
 })
 
 test('Not Started list: unknowns show "–", rated shows first, no N/A', async ({ page }) => {
   await page.goto('/')
   const card = page.locator('.ant-card', { has: page.locator('.ant-card-head-title', { hasText: 'Not Started' }) })
-  await expect(card.locator('[role=button]').first()).toContainText('Huge')
-  const unknowny = card.getByRole('button', { name: 'Unknowny' })
+  await expect(card.locator(SHOW_LINK).first()).toContainText('Huge')
+  const unknowny = showLinkNamed(card, 'Unknowny')
   await expect(unknowny).toContainText('–')
   await expect(unknowny).not.toContainText(/\b0(\.0)?\b/)
   await expect(content(page)).not.toContainText('N/A')
@@ -311,5 +350,33 @@ test.describe('customizable dashboard', () => {
     await page.goto('/?reset')
     await expect(section(page, 'explore')).toBeVisible()
     expect(await order(page)).toEqual(defaultIds)
+  })
+})
+
+test.describe('offline data error', () => {
+  test.use({ allowConsoleErrors: /Failed to fetch|net::ERR_|Failed to load resource|CSV/ })
+
+  test("\"You're offline\", then the data loads by itself when back online", async ({ page }) => {
+    let held: import('@playwright/test').Route | undefined
+    const hold = async (r: import('@playwright/test').Route) => { held = r }
+    await page.route(CSV_GLOB, hold)
+    await page.goto('/')
+    await expect.poll(() => held != null).toBe(true)
+    // navigator.onLine + the event, in the page: context.setOffline would also cut Vite's dev
+    // websocket, and its client reloads the page when it reconnects
+    const setOnline = (online: boolean) => page.evaluate(on => {
+      Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => on })
+      window.dispatchEvent(new Event(on ? 'online' : 'offline'))
+    }, online)
+    await setOnline(false)
+    await held!.abort('internetdisconnected')
+    const alert = content(page).locator('.ant-alert-error')
+    await expect(alert).toContainText("You're offline")
+    await expect(alert.getByRole('button', { name: 'Copy details' })).toHaveCount(0)
+
+    await page.unroute(CSV_GLOB, hold) // the fixture serves TEST_CSV again
+    await setOnline(true)
+    await expect(page.getByText('Highlights')).toBeVisible()
+    await expect(alert).toHaveCount(0)
   })
 })

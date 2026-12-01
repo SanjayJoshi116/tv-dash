@@ -8,16 +8,22 @@ import type { ShortcutKey } from '../constants/shortcuts'
 import { normalizePath } from '../utils/pageTitle'
 import { SHOWS_SEARCH_ID, cancelSearchFocusRequest, requestSearchFocus } from '../utils/searchFocus'
 import { ShortcutsHelp } from './ShortcutsHelp'
+import { QuickSwitcher } from './QuickSwitcher'
+import type { TvSeries } from '../types/series'
+import { onQuickSwitcherRequest } from '../utils/quickSwitcherEvents'
 
 // App-wide keys (SHORTCUTS) + the `?` cheat sheet. Rendered once by AppLayout; its own component
 // so opening the sheet re-renders only this, not the shell. The open sheet holds a shortcut
 // suspension (useSuspendShortcuts), which turns off every useHotkeys — these keys and page-scoped
-// ones such as Show Detail's `[` / `]`.
-export function GlobalShortcuts() {
+// ones such as Show Detail's `[` / `]`. It also owns the quick switcher (Ctrl/⌘ K or the header
+// button via requestQuickSwitcher), which suspends shortcuts itself while open.
+export function GlobalShortcuts({ data }: { data: TvSeries[] }) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const { preference, setPreference } = useThemeSetting()
   const [helpOpen, setHelpOpen] = useState(false)
+  const [switcherOpen, setSwitcherOpen] = useState(false)
+  useEffect(() => onQuickSwitcherRequest(() => setSwitcherOpen(true)), [])
   useSuspendShortcuts(helpOpen)
   const onShows = normalizePath(pathname) === '/shows'
 
@@ -29,6 +35,8 @@ export function GlobalShortcuts() {
 
   // Record<ShortcutKey, …>: an entry in SHORTCUTS without a handler fails to compile
   const handlers: Record<ShortcutKey, () => void> = {
+    // Works in fields too (useHotkeys' Mod+ exception)
+    'Mod+k': () => setSwitcherOpen(true),
     'g d': () => navigate('/'),
     'g s': () => navigate('/shows'),
     'g t': () => navigate('/stats'),
@@ -46,5 +54,10 @@ export function GlobalShortcuts() {
   }
   useHotkeys(handlers as HotkeyMap)
 
-  return <ShortcutsHelp open={helpOpen} onClose={() => setHelpOpen(false)} />
+  return (
+    <>
+      <ShortcutsHelp open={helpOpen} onClose={() => setHelpOpen(false)} />
+      <QuickSwitcher open={switcherOpen} onClose={() => setSwitcherOpen(false)} data={data} />
+    </>
+  )
 }

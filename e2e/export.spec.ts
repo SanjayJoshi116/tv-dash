@@ -23,6 +23,9 @@ test('Shows: exports every filtered show across pages, in the displayed order, a
   await pickOption(page, 'shows-sort', 'Name')
   await expect(content(page)).toContainText('14 of 40 shows')
   await expect(showCards(page)).toHaveCount(12) // page 1 of 2
+  // The sort change navigates in a transition: wait until it's applied before exporting
+  await expect(page).toHaveURL(/[?&]sort=name(&|$)/)
+  await expect(showCards(page).first()).toContainText('Show 01')
 
   const { name, text } = await download(page, 'shows-export')
   expect(name).toMatch(/^tv-shows-\d{4}-\d{2}-\d{2}\.csv$/)

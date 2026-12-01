@@ -1,5 +1,5 @@
 TV Dashboard — Feature List
-Version 0.4.64
+Version 0.4.65
 
 ═══════════════════════════════════════
 DASHBOARD PAGE
@@ -376,7 +376,8 @@ HEADER
 ═══════════════════════════════════════
 KEYBOARD SHORTCUTS
 ═══════════════════════════════════════
-- Ctrl+K (⌘K on macOS), also while typing, or the header Search button:
+- Ctrl+K (⌘K on macOS), also while typing or over another dialog, or the
+  header Search button:
   quick switcher — recently watched shows, then matching shows / actors /
   creators as you type (accents ignored) and "Search all shows for '…'";
   arrows + Enter open a show's page or the Shows search for a person
@@ -411,7 +412,8 @@ Mobile (viewport < lg breakpoint):
 - Sidebar/Sider fully hidden (collapsedWidth 0) — no hamburger, no
   drawer. Replaced by a fixed bottom nav bar: 3 icon+label buttons
   (Dashboard/Shows/Statistics), active route highlighted; tapping the
-  current page's button scrolls back to the top (no navigation)
+  current page's button scrolls back to the top (no navigation) — on a
+  filtered list it goes to the plain page instead, like the sidebar
 - Respects the OS reduce-motion setting (live): no chart entry animations,
   pie legends shown at once (no fade), no Ant Design motion, bottom nav
   hides/shows instantly instead of sliding

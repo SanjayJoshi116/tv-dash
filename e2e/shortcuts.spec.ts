@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { test, expect, CSV_GLOB, content, header, holdRoute, isMarkedNode, markNode, scrollContent, seedSettings, selectedTheme, sidebarItem } from './fixtures'
+import { test, expect, CSV_GLOB, quickSwitcherInput, content, header, holdRoute, isMarkedNode, markNode, scrollContent, seedSettings, selectedTheme, sidebarItem } from './fixtures'
 import { SHOWS_SEARCH_ID } from '../src/utils/searchFocus'
 
 // Global keyboard shortcuts (useHotkeys via GlobalShortcuts). Timing / modifier / IME rules are
@@ -91,6 +91,8 @@ test('? opens the cheat sheet; Escape closes it and restores focus; shortcuts ar
   await expect(dialog).toBeVisible()
   await expect(dialog).toContainText('Go to Statistics')
   await expect(dialog).toContainText('Next theme')
+  // The quick switcher chord, with this platform's modifier
+  await expect(dialog).toContainText(/Ctrl K|⌘ K/)
   // antd moves focus into the dialog once its open animation ends; Escape is handled there
   await expect.poll(() => dialog.evaluate(d => d.contains(document.activeElement))).toBe(true)
 
@@ -189,5 +191,42 @@ test.describe('[ / ] on Show Detail (watch order)', () => {
     await expect(dialog).toBeHidden()
     await page.keyboard.press(']')
     await expect(title(page)).toHaveText('Unknowny')
+  })
+})
+
+test.describe('Ctrl/⌘ K quick switcher', () => {
+  const switcher = quickSwitcherInput
+
+  test('opens from the Dashboard with focus in its field; g s is inert while open; Escape returns focus', async ({ page }) => {
+    await open(page, '/', dashboardReady)
+    const collapse = page.getByRole('button', { name: 'Collapse sidebar' })
+    await collapse.focus()
+    await page.keyboard.press('ControlOrMeta+k')
+    await expect(switcher(page)).toBeFocused()
+    await page.keyboard.press('Escape') // close, then reopen to try g s from outside the field
+    await expect(collapse).toBeFocused()
+
+    await page.keyboard.press('ControlOrMeta+k')
+    await expect(switcher(page)).toBeFocused()
+    // Out of the field (a typing target would ignore g s anyway): only the suspension can stop it
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    await page.keyboard.press('g')
+    await page.keyboard.press('s')
+    await expect(page).toHaveURL(/\/$/)
+    // antd handles Escape inside the dialog — back into the field first
+    await switcher(page).focus()
+    await page.keyboard.press('Escape')
+    await expect(switcher(page)).toHaveCount(0)
+  })
+
+  test('works from inside the Shows search field', async ({ page }) => {
+    await open(page, '/shows', p => expect(search(p)).toBeVisible())
+    await search(page).click()
+    await page.keyboard.type('al')
+    await page.keyboard.press('ControlOrMeta+k')
+    await expect(switcher(page)).toBeFocused()
+    // Nothing extra typed into the Shows field
+    await page.keyboard.press('Escape')
+    await expect(search(page)).toHaveValue('al')
   })
 })

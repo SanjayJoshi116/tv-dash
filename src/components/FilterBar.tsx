@@ -1,14 +1,16 @@
-import { useMemo, useState, type ReactNode } from 'react'
-import { Badge, Button, Card, Col, Input, Row, Segmented, Select, Tag, Typography } from 'antd'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { AutoComplete, Badge, Button, Card, Col, Drawer, Grid, Input, Row, Segmented, Select, Space, Tag, Typography } from 'antd'
 import { CloseCircleOutlined, DownloadOutlined, FilterOutlined, SortAscendingOutlined, SortDescendingOutlined } from '@ant-design/icons'
 import type { TvSeries } from '../types/series'
 import type { Filters } from '../types/filters'
 import { RangeFilter, YearRangeFilter, formatRange, isYearSpan } from './RangeFilter'
-import { languageName, uniqueGenres, uniqueNetworks, yearBounds } from '../utils/derive'
+import { languageName, showName, uniqueGenres, uniqueNetworks, yearBounds } from '../utils/derive'
 import { GENRE_MODE_OPTIONS, PROGRESS_LABELS, PROGRESS_OPTIONS, SECTION_GAP, SORT_OPTIONS, cardStyle, sortStatuses } from '../constants/ui'
 import { useTheme } from '../ThemeContext'
+import { useSuspendShortcuts } from '../hooks/useShortcutsSuspended'
 import { SHOWS_SEARCH_ID } from '../utils/searchFocus'
-import { RATING_SPAN, clearFilters, effectiveSortDir, extraFilterCount, hasActiveFilters, normalizeSortDir } from '../utils/showFilters'
+import { buildSuggestionIndex, suggest } from '../utils/suggestions'
+import { RATING_SPAN, activeFilterCount, clearFilters, effectiveSortDir, extraFilterCount, hasActiveFilters, normalizeSortDir } from '../utils/showFilters'
 
 const { Text } = Typography
 
@@ -26,9 +28,11 @@ interface Props {
   resultCount: number
   // Downloads every matching show (all pages) as CSV; disabled at 0 results
   onExport: () => void
+  // Extra buttons in the count / export row (ShowsPage: Save view)
+  actions?: ReactNode
 }
 
-export function FilterBar({ data, filters, onChange, resultCount, onExport }: Props) {
+export function FilterBar({ data, filters, onChange, resultCount, onExport, actions }: Props) {
   const genreOptions = useMemo(() => uniqueGenres(data).map(g => ({ label: g, value: g })), [data])
   // From the loaded data (like genres): no options that always give 0 results, and unknown
   // statuses stay selectable
@@ -44,6 +48,19 @@ export function FilterBar({ data, filters, onChange, resultCount, onExport }: Pr
   )
   const networkOptions = useMemo(() => uniqueNetworks(data).map(n => ({ label: n, value: n })), [data])
   const yearSpan = useMemo(() => yearBounds(data), [data])
+  // Search suggestions (show names, actors, creators) from 2 characters; text only
+  const suggestionIndex = useMemo(() => buildSuggestionIndex(data), [data])
+  const searchOptions = useMemo(() => {
+    if (filters.search.trim().length < 2) return []
+    const r = suggest(suggestionIndex, filters.search, { perGroup: 4 })
+    const group = (label: string, options: { key: string; value: string }[]) =>
+      options.length ? [{ label, options: options.map(o => ({ ...o, label: o.value })) }] : []
+    return [
+      ...group('Shows', r.shows.map(s => ({ key: `show-${s.tvId}`, value: showName(s) }))),
+      ...group('Actors', r.actors.map(name => ({ key: `actor-${name}`, value: name }))),
+      ...group('Creators', r.creators.map(name => ({ key: `creator-${name}`, value: name }))),
+    ]
+  }, [suggestionIndex, filters.search])
   const theme = useTheme()
 
   const filtersActive = hasActiveFilters(filters)
@@ -52,6 +69,20 @@ export function FilterBar({ data, filters, onChange, resultCount, onExport }: Pr
   // Opens on mount when an extra filter is already active (link, saved filters); after that only
   // the toggle changes it. Not saved, not in the URL.
   const [moreOpen, setMoreOpen] = useState(() => extraCount > 0)
+  // Phones (below sm): search + a Filters button; every other control lives in a bottom drawer.
+  // `sm === false`, not `!sm`: the first render has no breakpoints yet (desktop layout until known).
+  const screens = Grid.useBreakpoint()
+  const phone = screens.sm === false
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  useSuspendShortcuts(phone && drawerOpen)
+  // Leaving phone width closes it — otherwise rotating back would reopen it untouched. Plain effect
+  // (StrictMode-safe idempotent reset; see CLAUDE.md on set-state-in-effect)
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!phone) setDrawerOpen(false)
+  }, [phone])
+  // The Filters button's count: every active filter but the search (the field is right there)
+  const drawerCount = activeFilterCount(filters) - (filters.search ? 1 : 0)
 
   // One removable chip per active filter value; closing one applies its patch. Keys: fixed names
   // have no ':', per-value keys are `<field>:<value>` — a CSV value can't collide with either
@@ -68,151 +99,254 @@ export function FilterBar({ data, filters, onChange, resultCount, onExport }: Pr
     ...filters.networks.map(n => ({ key: `network:${n}`, label: n, patch: { networks: without(filters.networks, n) } })),
   ]
 
-  return (
-    <Card
-      size="small"
-      style={{ marginBottom: SECTION_GAP, ...cardStyle(theme.isDark) }}
+  // Each control once; the layout (desktop row / panel, or the phone drawer) places them, and only
+  // one layout renders at a time — ids stay unique
+  const searchEl = (
+    // AutoComplete owns value / onChange (typing and picking a suggestion both land in onChange)
+    // and puts its id on the inner input; we filter the options ourselves
+    <AutoComplete
+      id={SHOWS_SEARCH_ID}
+      aria-label="Search shows"
+      value={filters.search}
+      options={searchOptions}
+      filterOption={false}
+      onChange={value => onChange({ ...filters, search: value ?? '' }, { replace: true })}
+      style={{ width: '100%' }}
     >
-    <Row gutter={[16, 16]}>
-      {/* sm–xl: 12 / 12, then 8 / 8 / 8; xxl+: one row 6 / 6 / 4 / 4 / 4 (one row below xxl — e.g.
-          1280px with the sidebar open — truncated the sort label) */}
-      <Col xs={24} sm={12} xxl={6}>
-        <Input.Search
-          id={SHOWS_SEARCH_ID}
-          name="search"
-          placeholder="Search by title, person, genre, keyword…"
-          aria-label="Search shows"
-          value={filters.search}
-          onChange={e => onChange({ ...filters, search: e.target.value }, { replace: true })}
-          allowClear
-        />
-      </Col>
-      <Col xs={24} sm={12} xxl={6}>
-        <Select
-          id="shows-genre-filter"
-          mode="multiple"
-          placeholder="Filter by genre"
-          aria-label="Filter by genre"
-          style={{ width: '100%' }}
-          value={filters.genres}
-          onChange={genres => onChange({ ...filters, genres })}
-          options={genreOptions}
-          maxTagCount="responsive"
-          allowClear
-        />
-      </Col>
-      <Col xs={24} sm={8} xxl={4}>
-        <Select
-          id="shows-status-filter"
-          placeholder="Status"
-          aria-label="Filter by status"
-          style={{ width: '100%' }}
-          value={filters.status || undefined}
-          onChange={status => onChange({ ...filters, status: status ?? '' })}
-          allowClear
-          options={statusOptions}
-        />
-      </Col>
-      <Col xs={24} sm={8} xxl={4}>
-        <Select
-          id="shows-progress-filter"
-          placeholder="Progress"
-          aria-label="Filter by progress"
-          style={{ width: '100%' }}
-          value={filters.progress === 'all' ? undefined : filters.progress}
-          onChange={progress => onChange({ ...filters, progress: progress ?? 'all' })}
-          allowClear
-          options={PROGRESS_OPTIONS}
-        />
-      </Col>
-      <Col xs={24} sm={8} xxl={4}>
+      <Input.Search name="search" placeholder="Search by title, person, genre, keyword…" allowClear />
+    </AutoComplete>
+  )
+  const genreEl = (
+    <Select
+      id="shows-genre-filter"
+      mode="multiple"
+      placeholder="Filter by genre"
+      aria-label="Filter by genre"
+      style={{ width: '100%' }}
+      value={filters.genres}
+      onChange={genres => onChange({ ...filters, genres })}
+      options={genreOptions}
+      maxTagCount="responsive"
+      allowClear
+    />
+  )
+  const statusEl = (
+    <Select
+      id="shows-status-filter"
+      placeholder="Status"
+      aria-label="Filter by status"
+      style={{ width: '100%' }}
+      value={filters.status || undefined}
+      onChange={status => onChange({ ...filters, status: status ?? '' })}
+      allowClear
+      options={statusOptions}
+    />
+  )
+  const progressEl = (
+    <Select
+      id="shows-progress-filter"
+      placeholder="Progress"
+      aria-label="Filter by progress"
+      style={{ width: '100%' }}
+      value={filters.progress === 'all' ? undefined : filters.progress}
+      onChange={progress => onChange({ ...filters, progress: progress ?? 'all' })}
+      allowClear
+      options={PROGRESS_OPTIONS}
+    />
+  )
+  const sortEl = (
+    <div style={{ display: 'flex', gap: 8 }}>
+      <Select
+        id="shows-sort"
+        aria-label="Sort shows by"
+        style={{ flex: 1, minWidth: 0 }}
+        value={filters.sortBy}
+        // A new key starts in its own default direction
+        onChange={sortBy => onChange({ ...filters, sortBy, sortDir: null })}
+        options={SORT_OPTIONS}
+      />
+      <Button
+        id="shows-sort-dir"
+        aria-label={`Sort direction: ${sortDir === 'asc' ? 'ascending' : 'descending'}`}
+        title={sortDir === 'asc' ? 'Ascending' : 'Descending'}
+        icon={sortDir === 'asc' ? <SortAscendingOutlined /> : <SortDescendingOutlined />}
+        onClick={() => onChange({ ...filters, sortDir: normalizeSortDir(filters.sortBy, sortDir === 'asc' ? 'desc' : 'asc') })}
+      />
+    </div>
+  )
+  const ratingEl = (
+    <RangeFilter
+      id="shows-rating-filter"
+      label="Rating"
+      span={RATING_SPAN}
+      value={filters.rating}
+      step={0.1}
+      digits={1}
+      handleLabels={['Minimum rating', 'Maximum rating']}
+      marks={[0, 5, 10]}
+      onCommit={rating => onChange({ ...filters, rating })}
+    />
+  )
+  const yearEl = isYearSpan(yearSpan)
+    ? <YearRangeFilter id="shows-year-filter" span={yearSpan} value={filters.years} onCommit={years => onChange({ ...filters, years })} />
+    : null
+  const languageEl = (
+    <Select
+      id="shows-language-filter"
+      mode="multiple"
+      placeholder="Language"
+      aria-label="Filter by language"
+      style={{ width: '100%' }}
+      value={filters.languages}
+      onChange={languages => onChange({ ...filters, languages })}
+      options={languageOptions}
+      optionFilterProp="label"
+      maxTagCount="responsive"
+      allowClear
+    />
+  )
+  const networkEl = (
+    <Select
+      id="shows-network-filter"
+      mode="multiple"
+      showSearch
+      placeholder="Network"
+      aria-label="Filter by network"
+      style={{ width: '100%' }}
+      value={filters.networks}
+      onChange={networks => onChange({ ...filters, networks })}
+      options={networkOptions}
+      maxTagCount="responsive"
+      allowClear
+    />
+  )
+  const genreModeEl = (
+    <Segmented
+      id="shows-genre-mode"
+      aria-label="Genre match"
+      block
+      size="middle"
+      value={filters.genreMode}
+      onChange={genreMode => onChange({ ...filters, genreMode })}
+      options={GENRE_MODE_OPTIONS}
+    />
+  )
+
+  const countText = `${resultCount} of ${data.length} shows`
+  const showsWord = resultCount === 1 ? 'show' : 'shows'
+  // Polite live region: the new count is announced after a filter change (from the deferred
+  // result, so once typing settles), focus stays where it is
+  const countEl = (
+    <span id="shows-result-count" aria-live="polite" aria-atomic="true">
+      <Text type="secondary" style={{ fontSize: 12 }}>{countText}</Text>
+    </span>
+  )
+  const exportEl = (
+    <Button
+      id="shows-export"
+      size="small"
+      icon={<DownloadOutlined />}
+      disabled={resultCount === 0}
+      aria-label={`Export ${resultCount} ${showsWord} as CSV`}
+      onClick={onExport}
+    >
+      Export CSV
+    </Button>
+  )
+  const chipsEl = chips.map(c => (
+    <Tag key={c.key} closable onClose={() => onChange({ ...filters, ...c.patch })} style={{ margin: 0 }}>
+      {c.label}
+    </Tag>
+  ))
+  const resetEl = filtersActive && (
+    <Button
+      type="link"
+      size="small"
+      icon={<CloseCircleOutlined />}
+      onClick={() => onChange(clearFilters(filters.sortBy, filters.sortDir))}
+      style={{ padding: 0, marginLeft: 'auto' }}
+    >
+      Reset filters
+    </Button>
+  )
+  // The count / export / actions / chips / reset row, shared by both layouts
+  const rowTail = <>{countEl}{exportEl}{actions}{chipsEl}{resetEl}</>
+  const rowStyle = { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 14, paddingTop: 14, borderTop: `1px solid ${theme.borderColor}` } as const
+
+  if (phone) {
+    const labelled = (label: string, el: ReactNode) => (
+      <div>
+        <Text type="secondary" style={{ display: 'block', fontSize: 12, marginBottom: 4 }}>{label}</Text>
+        {el}
+      </div>
+    )
+    return (
+      <Card size="small" style={{ marginBottom: SECTION_GAP, ...cardStyle(theme.isDark) }}>
         <div style={{ display: 'flex', gap: 8 }}>
-          <Select
-            id="shows-sort"
-            aria-label="Sort shows by"
-            style={{ flex: 1, minWidth: 0 }}
-            value={filters.sortBy}
-            // A new key starts in its own default direction
-            onChange={sortBy => onChange({ ...filters, sortBy, sortDir: null })}
-            options={SORT_OPTIONS}
-          />
+          <div style={{ flex: 1, minWidth: 0 }}>{searchEl}</div>
           <Button
-            id="shows-sort-dir"
-            aria-label={`Sort direction: ${sortDir === 'asc' ? 'ascending' : 'descending'}`}
-            title={sortDir === 'asc' ? 'Ascending' : 'Descending'}
-            icon={sortDir === 'asc' ? <SortAscendingOutlined /> : <SortDescendingOutlined />}
-            onClick={() => onChange({ ...filters, sortDir: normalizeSortDir(filters.sortBy, sortDir === 'asc' ? 'desc' : 'asc') })}
-          />
+            id="shows-filters-button"
+            icon={<FilterOutlined />}
+            aria-haspopup="dialog"
+            aria-expanded={drawerOpen}
+            onClick={() => setDrawerOpen(true)}
+          >
+            {drawerCount ? `Filters (${drawerCount})` : 'Filters'}
+          </Button>
         </div>
-      </Col>
-    </Row>
+        <div style={rowStyle}>
+          {rowTail}
+        </div>
+        <Drawer
+          id="shows-filters-drawer"
+          title="Filters"
+          placement="bottom"
+          height="85vh"
+          open={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          extra={<Text type="secondary" style={{ fontSize: 12 }}>{countText}</Text>}
+        >
+          <Space direction="vertical" size={16} style={{ width: '100%' }}>
+            {labelled('Genres', genreEl)}
+            {labelled('Genre match', genreModeEl)}
+            {labelled('Status', statusEl)}
+            {labelled('Progress', progressEl)}
+            {labelled('Sort', sortEl)}
+            {ratingEl}
+            {yearEl}
+            {labelled('Language', languageEl)}
+            {labelled('Network', networkEl)}
+            <Button block type="primary" onClick={() => setDrawerOpen(false)}>Show {resultCount} {showsWord}</Button>
+          </Space>
+        </Drawer>
+      </Card>
+    )
+  }
 
-    {moreOpen && (
-      <Row id={MORE_FILTERS_PANEL_ID} gutter={[16, 16]} style={{ marginTop: 16 }} align="bottom">
-        <Col xs={24} md={12} xxl={6}>
-          <RangeFilter
-            id="shows-rating-filter"
-            label="Rating"
-            span={RATING_SPAN}
-            value={filters.rating}
-            step={0.1}
-            digits={1}
-            handleLabels={['Minimum rating', 'Maximum rating']}
-            marks={[0, 5, 10]}
-            onCommit={rating => onChange({ ...filters, rating })}
-          />
-        </Col>
-        {isYearSpan(yearSpan) && (
-          <Col xs={24} md={12} xxl={6}>
-            <YearRangeFilter id="shows-year-filter" span={yearSpan} value={filters.years} onCommit={years => onChange({ ...filters, years })} />
-          </Col>
-        )}
-        <Col xs={24} sm={12} xl={8} xxl={4}>
-          <Select
-            id="shows-language-filter"
-            mode="multiple"
-            placeholder="Language"
-            aria-label="Filter by language"
-            style={{ width: '100%' }}
-            value={filters.languages}
-            onChange={languages => onChange({ ...filters, languages })}
-            options={languageOptions}
-            optionFilterProp="label"
-            maxTagCount="responsive"
-            allowClear
-          />
-        </Col>
-        <Col xs={24} sm={12} xl={8} xxl={4}>
-          <Select
-            id="shows-network-filter"
-            mode="multiple"
-            showSearch
-            placeholder="Network"
-            aria-label="Filter by network"
-            style={{ width: '100%' }}
-            value={filters.networks}
-            onChange={networks => onChange({ ...filters, networks })}
-            options={networkOptions}
-            maxTagCount="responsive"
-            allowClear
-          />
-        </Col>
-        <Col xs={24} xl={8} xxl={4}>
-          <Segmented
-            id="shows-genre-mode"
-            aria-label="Genre match"
-            block
-            size="middle"
-            value={filters.genreMode}
-            onChange={genreMode => onChange({ ...filters, genreMode })}
-            options={GENRE_MODE_OPTIONS}
-          />
-        </Col>
+  return (
+    <Card size="small" style={{ marginBottom: SECTION_GAP, ...cardStyle(theme.isDark) }}>
+      <Row gutter={[16, 16]}>
+        {/* sm–xl: 12 / 12, then 8 / 8 / 8; xxl+: one row 6 / 6 / 4 / 4 / 4 (one row below xxl — e.g.
+            1280px with the sidebar open — truncated the sort label) */}
+        <Col xs={24} sm={12} xxl={6}>{searchEl}</Col>
+        <Col xs={24} sm={12} xxl={6}>{genreEl}</Col>
+        <Col xs={24} sm={8} xxl={4}>{statusEl}</Col>
+        <Col xs={24} sm={8} xxl={4}>{progressEl}</Col>
+        <Col xs={24} sm={8} xxl={4}>{sortEl}</Col>
       </Row>
-    )}
 
-    {/* Always shown: it carries the "More filters" toggle */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 14, paddingTop: 14, borderTop: `1px solid ${theme.borderColor}` }}>
+      {moreOpen && (
+        <Row id={MORE_FILTERS_PANEL_ID} gutter={[16, 16]} style={{ marginTop: 16 }} align="bottom">
+          <Col xs={24} md={12} xxl={6}>{ratingEl}</Col>
+          {yearEl && <Col xs={24} md={12} xxl={6}>{yearEl}</Col>}
+          <Col xs={24} sm={12} xl={8} xxl={4}>{languageEl}</Col>
+          <Col xs={24} sm={12} xl={8} xxl={4}>{networkEl}</Col>
+          <Col xs={24} xl={8} xxl={4}>{genreModeEl}</Col>
+        </Row>
+      )}
+
+      {/* Always shown: it carries the "More filters" toggle */}
+      <div style={rowStyle}>
         <Badge count={extraCount} size="small" color={theme.token.colorPrimary}>
           <Button
             id="shows-more-filters"
@@ -226,35 +360,7 @@ export function FilterBar({ data, filters, onChange, resultCount, onExport }: Pr
             More filters
           </Button>
         </Badge>
-        <Text type="secondary" style={{ fontSize: 12 }}>{resultCount} of {data.length} shows</Text>
-        <Button
-          id="shows-export"
-          size="small"
-          icon={<DownloadOutlined />}
-          disabled={resultCount === 0}
-          aria-label={`Export ${resultCount} ${resultCount === 1 ? 'show' : 'shows'} as CSV`}
-          onClick={onExport}
-        >
-          Export CSV
-        </Button>
-
-        {chips.map(c => (
-          <Tag key={c.key} closable onClose={() => onChange({ ...filters, ...c.patch })} style={{ margin: 0 }}>
-            {c.label}
-          </Tag>
-        ))}
-
-        {filtersActive && (
-          <Button
-            type="link"
-            size="small"
-            icon={<CloseCircleOutlined />}
-            onClick={() => onChange(clearFilters(filters.sortBy, filters.sortDir))}
-            style={{ padding: 0, marginLeft: 'auto' }}
-          >
-            Reset filters
-          </Button>
-        )}
+        {rowTail}
       </div>
     </Card>
   )

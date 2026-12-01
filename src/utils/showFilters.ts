@@ -134,6 +134,9 @@ export function parseFilters(raw: unknown): Filters {
 
 export const DEFAULT_PAGE_SIZE = 24
 export const PAGE_SIZE_OPTIONS: readonly number[] = [12, 24, 48, 96]
+// `size=all`: every matching show on one page (the grid windows its cards)
+export const PAGE_SIZE_ALL = 'all'
+export type PageSize = number | typeof PAGE_SIZE_ALL
 
 const FILTER_PARAMS = ['q', 'genre', 'status', 'progress', 'sort', 'dir', 'rating', 'years', 'lang', 'network', 'genreMode'] as const
 const SHOW_PARAMS: readonly string[] = [...FILTER_PARAMS, 'page', 'size']
@@ -172,14 +175,15 @@ export function parsePage(raw: string | null): number {
   return raw != null && POSITIVE_INT.test(raw) ? Number(raw) : 1
 }
 
-// One of PAGE_SIZE_OPTIONS, else the default
-export function parsePageSize(raw: string | null): number {
+// One of PAGE_SIZE_OPTIONS or 'all', else the default
+export function parsePageSize(raw: string | null): PageSize {
+  if (raw === PAGE_SIZE_ALL) return PAGE_SIZE_ALL
   const n = raw != null && POSITIVE_INT.test(raw) ? Number(raw) : NaN
   return PAGE_SIZE_OPTIONS.includes(n) ? n : DEFAULT_PAGE_SIZE
 }
 
-// The Shows params for a view, defaults omitted
-export function filtersToParams(filters: Filters, page: number, size: number): URLSearchParams {
+// The Shows params for a view, defaults omitted; `size=all` never carries a page
+export function filtersToParams(filters: Filters, page: number, size: PageSize): URLSearchParams {
   const p = new URLSearchParams()
   if (filters.search) p.set('q', filters.search)
   for (const g of filters.genres) p.append('genre', g)
@@ -192,7 +196,7 @@ export function filtersToParams(filters: Filters, page: number, size: number): U
   for (const n of filters.networks) p.append('network', n)
   if (filters.sortBy !== DEFAULT_FILTERS.sortBy) p.set('sort', filters.sortBy)
   if (filters.sortDir) p.set('dir', filters.sortDir)
-  if (page > 1) p.set('page', String(page))
+  if (page > 1 && size !== PAGE_SIZE_ALL) p.set('page', String(page))
   if (size !== DEFAULT_PAGE_SIZE) p.set('size', String(size))
   return p
 }

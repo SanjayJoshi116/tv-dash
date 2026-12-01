@@ -1,4 +1,4 @@
-import { test, expect, expectDocTheme, markNoReload, pickTheme, rgb, selectedTheme, spaNavigate, stillNoReload, countStorageEvents, storageEvents } from './fixtures'
+import { test, expect, expectDocTheme, markNoReload, pickTheme, rgb, selectedTheme, spaNavigate, stillNoReload, countStorageEvents, showLinkNamed, storageEvents } from './fixtures'
 import { THEMES } from '../src/themes'
 import { SETTINGS_KEY } from '../src/utils/settings'
 
@@ -51,8 +51,8 @@ test("a filtered Shows link in the other tab shows the link's filters, not the s
 
   await b.goto('/shows?q=alp')
   await expect(b.locator('#shows-search')).toHaveValue('alp')
-  await expect(b.getByRole('button', { name: 'Alpha' })).toBeVisible()
-  await expect(b.getByRole('button', { name: 'Fraction' })).toHaveCount(0)
+  await expect(showLinkNamed(b, 'Alpha')).toBeVisible()
+  await expect(showLinkNamed(b, 'Fraction')).toHaveCount(0)
 })
 
 test('corrupt or unknown settings from another tab are ignored', async ({ page: a, newTab }) => {

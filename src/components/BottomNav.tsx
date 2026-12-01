@@ -4,6 +4,8 @@ import { useTheme } from '../ThemeContext'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import { prefetchPage } from '../routes/pageLoaders'
 import type { PageKey } from '../routes/pages'
+import { normalizePath } from '../utils/pageTitle'
+import { THEME_PARAM } from '../themes'
 
 const { Text } = Typography
 
@@ -16,6 +18,8 @@ interface Props {
   items: NavItem[]
   selectedKey: string
   pathname: string
+  // The URL's query (filters, tab, scope…) — a tap only scrolls to the top on the plain page
+  search: string
   // The scroll container (AppLayout's Content — not window)
   scrollRef: RefObject<HTMLElement | null>
   onNavigate: (key: string) => void
@@ -24,7 +28,7 @@ interface Props {
 // Mobile (below lg) fixed bottom nav. Hides on scroll-down, reappears on scroll-up / near the top.
 // Owns its visibility state so a scroll-direction flip re-renders only this bar, not the whole
 // shell. AppLayout mounts it only while `broken`, so entering mobile always starts visible.
-export function BottomNav({ items, selectedKey, pathname, scrollRef, onNavigate }: Props) {
+export function BottomNav({ items, selectedKey, pathname, search, scrollRef, onNavigate }: Props) {
   const theme = useTheme()
   const reducedMotion = usePrefersReducedMotion()
   const { token } = antTheme.useToken()
@@ -69,6 +73,10 @@ export function BottomNav({ items, selectedKey, pathname, scrollRef, onNavigate 
     return () => el.removeEventListener('scroll', handleScroll)
   }, [scrollRef])
 
+  const rest = new URLSearchParams(search)
+  rest.delete(THEME_PARAM)
+  const plainQuery = rest.toString() === ''
+
   return (
     <nav style={{
       position: 'fixed',
@@ -87,10 +95,19 @@ export function BottomNav({ items, selectedKey, pathname, scrollRef, onNavigate 
     }}>
       {items.map(item => {
         const active = item.key === selectedKey
+        // Exactly this page, unfiltered (not Show Detail under Shows, not /shows?genre=…): a tap scrolls
+        // back to the top instead — no navigation, no history entry. With filters / a tab / a scope it
+        // navigates to the plain page, like the sidebar (?theme= alone doesn't count)
+        const here = item.key === normalizePath(pathname) && plainQuery
+        const onTap = () => {
+          if (!here) return onNavigate(item.key)
+          scrollRef.current?.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' })
+          setVisible(true)
+        }
         return (
           <button
             key={item.key}
-            onClick={() => onNavigate(item.key)}
+            onClick={onTap}
             // Touch has no hover: pointerdown fires before click, so the chunk starts loading first
             onPointerDown={() => prefetchPage(item.page)}
             onFocus={() => prefetchPage(item.page)}

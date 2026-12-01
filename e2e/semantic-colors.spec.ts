@@ -1,5 +1,5 @@
 import type { Locator } from '@playwright/test'
-import { test, expect, content, saveTheme } from './fixtures'
+import { test, expect, content, saveTheme, showLinkNamed } from './fixtures'
 import { contrast } from '../src/utils/contrast.fixture'
 
 async function badgeContrast(badge: Locator): Promise<number> {
@@ -23,7 +23,7 @@ for (const themeName of ['Default Light', 'Default Dark']) {
       await page.goto('/shows')
       // Alpha 8.5 / Huge 9.1 → success, Fraction 7.0 / Newbie 6.0 → warning
       for (const [name, rating] of [['Alpha', '8.5'], ['Fraction', '7.0'], ['Newbie', '6.0'], ['Huge', '9.1']]) {
-        const badge = ratingBadge(page.getByRole('button', { name }), rating)
+        const badge = ratingBadge(showLinkNamed(page, name), rating)
         await expect(badge).toBeVisible()
         expect(await badgeContrast(badge), `${name} ${rating}`).toBeGreaterThanOrEqual(4.5)
       }

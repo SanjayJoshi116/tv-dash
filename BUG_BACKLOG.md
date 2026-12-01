@@ -18,6 +18,18 @@ Found during the 0.4.14 ideas pass and the Entry / root OpenSpec proposals (not 
 - [ ] e2e theme colors — one `toHaveCSS('background-color', …)` check failed once in a full run on 2026-11-27 (126 / 127; the failing test wasn't captured); a second full run and `theme` / `custom-theme` / `theme-override` × 3 (81 / 81) all passed. Likely the same timing as above or a color read before the theme applied — capture the trace on the next occurrence
 - [ ] `ShowsSkeleton` / `StatisticsSkeleton` — on first load the skeleton grid can flash 1 column: the route's `HydrateFallback` skeleton is replaced by `DataGate`'s once the page code arrives, and `Grid.useBreakpoint()` is empty on that remount's first render (found 2026-12-01 via a flaky `skeletons` e2e, test fixed to keep the polled value)
 
+## Fixed in 0.4.65
+
+Simplify + code review of 0.4.61–0.4.63.
+
+- [x] `useTvData` refresh — a broken CSV was recorded as loaded before parsing; a second refresh reported success with stale data
+- [x] `QuickSwitcher` — Enter confirming an IME composition opened a result
+- [x] `BottomNav` — tap-to-top on a filtered Shows list kept the filters (desktop sidebar clears them)
+- [x] `ShowGrid` (size=all) — stale pending keyboard focus could steal focus later; Tab back in skipped the last-focused card once it was off-window
+- [x] `useHotkeys` — Ctrl/⌘ K was dead over other dialogs and the browser took the key
+- [x] `ThemeToggle` — Custom preview rebuilt on every accent-picker pointer move
+- [x] `FilterBar` — the phone filters drawer reopened after a rotation round trip
+
 ## Fixed in 0.4.64
 
 Simplify + code review of 0.4.56–0.4.60.

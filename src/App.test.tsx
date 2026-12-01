@@ -72,7 +72,7 @@ describe('routes mount their page', () => {
     await header('Shows')
     expect(await screen.findByRole('link', { name: /^Better Call Saul,/ })).toBeTruthy()
     await waitFor(() => expect(screen.queryByRole('link', { name: /^Breaking Bad,/ })).toBeNull())
-    expect((screen.getByRole('searchbox', { name: 'Search shows' }) as HTMLInputElement).value).toBe('saul')
+    expect((screen.getByRole('combobox', { name: 'Search shows' }) as HTMLInputElement).value).toBe('saul')
   })
 
   it('/shows/2 → that show', async () => {

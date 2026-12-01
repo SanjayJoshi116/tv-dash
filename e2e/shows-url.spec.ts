@@ -31,7 +31,7 @@ test('a filtered URL opens that view in a fresh page', async ({ page }) => {
   await expect(page.locator('.ant-pagination-item-active')).toHaveText('2')
   await expect(showCards(page)).toHaveCount(8)
   // Crime = every third show from Show 03; recentFirst → page 2 starts at the 13th from the end
-  await expect(showCards(page).first()).toHaveAttribute('aria-label', 'Show 24')
+  await expect(showCards(page).first()).toHaveAttribute('aria-label', /^Show 24,/)
 })
 
 test('URL filters win over saved filters', async ({ page }) => {
@@ -59,11 +59,11 @@ test('saved filters seed only once per mount: Shows in the nav after paging is u
   await page.locator('.ant-pagination-item').filter({ hasText: /^2$/ }).click()
   await expect(page).toHaveURL(/\?sort=name&page=2$/)
   await expect(page.locator('.ant-pagination-item-active')).toHaveText('2')
-  await expect(showCards(page).first()).toHaveAttribute('aria-label', 'Show 25')
+  await expect(showCards(page).first()).toHaveAttribute('aria-label', /^Show 25,/)
   await sidebarItem(page, 'Shows').click()
   await expect(page).toHaveURL(/\/shows$/)
   // Default recentFirst order, not the saved name sort
-  await expect(showCards(page).first()).toHaveAttribute('aria-label', 'Show 60')
+  await expect(showCards(page).first()).toHaveAttribute('aria-label', /^Show 60,/)
 })
 
 test.describe('failed CSV load', () => {
@@ -120,7 +120,7 @@ test('page 3 → a show → Back returns to page 3 at the same scroll position',
   await page.goto('/shows?size=12')
   await page.locator('.ant-pagination-item', { hasText: /^3$/ }).click()
   await expect(page).toHaveURL(/\/shows\?page=3&size=12$/)
-  await expect(showCards(page).first()).toHaveAttribute('aria-label', 'Show 36')
+  await expect(showCards(page).first()).toHaveAttribute('aria-label', /^Show 36,/)
   await scrollContent(page, 250)
   // Let the rAF-throttled recorder store the position (scrollTop may clamp to the list's height)
   await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
@@ -156,4 +156,11 @@ test('page and size are never saved', async ({ page }) => {
   const saved = (await storedSettings(page))?.filters as Record<string, unknown>
   expect(saved).not.toHaveProperty('page')
   expect(saved).not.toHaveProperty('size')
+})
+
+test('an invalid size is corrected to the default; size=all drops the page', async ({ page }) => {
+  await page.goto('/shows?size=everything')
+  await expect(page).toHaveURL(/\/shows$/)
+  await page.goto('/shows?size=all&page=3')
+  await expect(page).toHaveURL(/\/shows\?size=all$/)
 })

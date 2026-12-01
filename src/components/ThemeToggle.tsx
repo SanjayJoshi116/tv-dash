@@ -1,11 +1,29 @@
+import { useDeferredValue, useMemo } from 'react'
 import { Button, ColorPicker, Grid, Popover, Segmented, Select } from 'antd'
 import { BgColorsOutlined } from '@ant-design/icons'
-import { CUSTOM_THEME, THEMES, THEME_OPTIONS, isCustomBase, type CustomThemeSettings } from '../themes'
+import { CUSTOM_THEME, THEMES, THEME_OPTIONS, isCustomBase, type CustomThemeSettings, type Theme, type ThemePreference } from '../themes'
+import { themeForPreference } from '../customTheme'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useThemeSetting } from '../ThemeContext'
 import { SPACING } from '../constants/ui'
 
 // The built-in primaries as one-click presets (deduped: OLED Black shares Default Dark's)
 const PRESETS = [{ label: 'Theme colors', colors: [...new Set(Object.values(THEMES).map(t => t.token.colorPrimary))] }]
+// Decorative preview in a selector option: the theme's page background with four chart colors
+function ThemeSwatch({ theme }: { theme: Theme }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="theme-swatch"
+      style={{ display: 'inline-flex', gap: 3, padding: '3px 5px', borderRadius: 4, background: theme.contentBg, border: `1px solid ${theme.borderColor}`, flexShrink: 0 }}
+    >
+      {theme.chartColors.slice(0, 4).map((c, i) => (
+        <span key={i} style={{ width: 8, height: 8, borderRadius: '50%', background: c }} />
+      ))}
+    </span>
+  )
+}
+
 const BASE_OPTIONS = [{ label: 'Dark', value: 'dark' }, { label: 'Light', value: 'light' }]
 
 // Theme preference ('System', a theme name or 'Custom') — reads/sets it via context, like
@@ -17,6 +35,15 @@ export function ThemeToggle() {
   // the Custom controls move into a "Customize" popover
   const compact = !Grid.useBreakpoint().md
   const withAccent = (hex: string): CustomThemeSettings => ({ ...custom, accent: hex.toLowerCase() })
+  // Option previews: System → what it resolves to now, Custom → the current custom theme
+  const prefersDark = useMediaQuery('(prefers-color-scheme: dark)')
+  // Deferred like AppThemeProvider's: a picker drag (a value per pointer move) doesn't rebuild the
+  // Custom preview every frame
+  const deferredCustom = useDeferredValue(custom)
+  const previews = useMemo(
+    () => new Map(THEME_OPTIONS.map(o => [o, themeForPreference(o, prefersDark, deferredCustom)])),
+    [prefersDark, deferredCustom]
+  )
 
   const customControls = (
     <>
@@ -67,6 +94,14 @@ export function ThemeToggle() {
         value={preference}
         onChange={setPreference}
         options={THEME_OPTIONS.map(n => ({ label: n, value: n }))}
+        // The selected value shows the plain name; the dropdown adds each theme's swatch
+        optionRender={option => (
+          <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm }}>
+            <span>{option.label}</span>
+            <ThemeSwatch theme={previews.get(option.value as ThemePreference)!} />
+          </span>
+        )}
+        popupMatchSelectWidth={false}
         style={{ width: compact ? 136 : 160 }}
         size="small"
       />

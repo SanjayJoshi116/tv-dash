@@ -150,13 +150,25 @@ export const scrollContent = (page: Page, y: number) => content(page).evaluate((
 // Mobile BottomNav (below lg)
 export const bottomNav = (page: Page): Locator => page.locator('nav').filter({ has: page.getByRole('button', { name: 'Dashboard' }) })
 // Whole-text match for `hasText` — the text is escaped, so labels with ( ) + ? . match literally
-export const exactText = (text: string): RegExp => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)
+// A label as a literal RegExp fragment — never interpolate a label into a RegExp raw
+const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+export const exactText = (text: string): RegExp => new RegExp(`^${escapeRegExp(text)}$`)
 
-// Clickable show cards / rows in the page content, and their aria-labels sorted
-export const showCards = (page: Page): Locator => content(page).locator('[role=button][aria-label]')
+// Show cards / rows in the page content: links to /shows/<id> (ShowLink) — tag / bar links go to
+// /shows?… and don't match. Their accessible name starts with the show name ("Alpha, 2015, rated …")
+export const SHOW_LINK = 'a[href*="/shows/"][aria-label]'
+export const showCards = (page: Page): Locator => content(page).locator(SHOW_LINK)
+// A show link by name (optionally with a Dashboard prefix: "Top Rated: Huge") — the accessible name
+// continues with ", year, …" or ends there
+export const showLinkNamed = (scope: Page | Locator, name: string): Locator =>
+  scope.getByRole('link', { name: new RegExp(`^${escapeRegExp(name)}(,|$)`) })
+// The quick switcher's search field (Ctrl/⌘ K dialog)
+export const quickSwitcherInput = (page: Page): Locator => page.locator('#quick-switcher-input')
+// The show name part of a card's accessible name
+export const cardName = (label: string | null): string | null => (label == null ? null : label.split(', ')[0])
 // Card names in display order; showCardNames sorted
 export const showCardOrder = (page: Page): Promise<(string | null)[]> =>
-  showCards(page).evaluateAll(els => els.map(e => e.getAttribute('aria-label')))
+  showCards(page).evaluateAll(els => els.map(e => e.getAttribute('aria-label'))).then(ls => ls.map(cardName))
 export const showCardNames = async (page: Page): Promise<(string | null)[]> => (await showCardOrder(page)).sort()
 // Dashboard's Continue Watching section (heading + order toggle + rows)
 export const continueSection = (page: Page): Locator =>

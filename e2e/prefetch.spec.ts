@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { test, expect, content } from './fixtures'
+import { test, expect, content, showCards } from './fixtures'
 
 // In the dev server every module is its own request, so a page's code = its page module URL
 const PAGES = ['DashboardPage', 'ShowsPage', 'StatisticsPage', 'ShowDetailPage'] as const
@@ -42,7 +42,7 @@ test.describe('with Data Saver', () => {
   test('hovering show cards requests Show Detail code once', async ({ page }) => {
     const counts = trackPageRequests(page)
     await page.goto('/shows')
-    const cards = content(page).locator('[role=button][aria-label]')
+    const cards = showCards(page)
     await expect(cards).toHaveCount(6)
     await afterIdle(page)
     expect(counts.ShowDetailPage).toBe(0)

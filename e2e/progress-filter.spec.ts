@@ -31,7 +31,7 @@ test('an empty result offers Clear filters, which keeps the sort', async ({ page
   await content(page).getByRole('button', { name: 'Clear filters' }).click()
   await expect(page).toHaveURL(/\/shows\?sort=name$/)
   await expect(showCards(page)).toHaveCount(6)
-  await expect(showCards(page).first()).toHaveAttribute('aria-label', 'Alpha')
+  await expect(showCards(page).first()).toHaveAttribute('aria-label', /^Alpha, /)
   // Back returns to the empty filtered view (Clear filters pushed)
   await page.goBack()
   await expect(content(page)).toContainText('No shows match your filters')

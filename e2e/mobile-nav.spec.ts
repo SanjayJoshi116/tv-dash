@@ -44,6 +44,26 @@ test.describe('mobile bottom nav', () => {
     await expect(page).toHaveURL(/\/shows$/)
     await expect(nav(page).getByRole('button', { name: 'Shows' })).toHaveAttribute('aria-current', 'page')
   })
+
+  test('tapping the current (unfiltered) page scrolls to the top: no navigation, no history entry', async ({ page }) => {
+    await page.goto('/shows')
+    await expect(content(page)).toContainText('of 6 shows')
+    await scrollContent(page, 300)
+    await scrollContent(page, 250) // scroll up a little: the bar is shown
+    await expectShown(page)
+    const entries = await page.evaluate(() => window.history.length)
+    await nav(page).getByRole('button', { name: 'Shows' }).click()
+    await expect.poll(() => content(page).evaluate(el => el.scrollTop)).toBe(0)
+    await expect(page).toHaveURL(/\/shows$/)
+    expect(await page.evaluate(() => window.history.length)).toBe(entries)
+  })
+
+  test('on a filtered Shows list, Shows goes to the unfiltered list (like the sidebar)', async ({ page }) => {
+    await page.goto('/shows?genre=Drama')
+    await expect(content(page)).toContainText('of 6 shows')
+    await nav(page).getByRole('button', { name: 'Shows' }).click()
+    await expect(page).toHaveURL(/\/shows$/)
+  })
 })
 
 test('desktop → mobile while scrolled: bar starts visible', async ({ page }) => {

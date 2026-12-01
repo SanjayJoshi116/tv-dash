@@ -1,10 +1,14 @@
 import { useMemo, useRef, useState } from 'react'
 import { Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom'
-import { Button, Grid, Layout, Menu, Typography } from 'antd'
+import { Button, Grid, Layout, Typography } from 'antd'
 import { MenuFoldOutlined, MenuUnfoldOutlined } from '@ant-design/icons'
 import { ThemeToggle } from './ThemeToggle'
 import { NavProgress } from './NavProgress'
 import { GlobalShortcuts } from './GlobalShortcuts'
+import { QuickSwitcherButton } from './QuickSwitcherButton'
+import { RefreshDataButton } from './RefreshDataButton'
+import { AppLogo } from './AppLogo'
+import { SidebarMenu } from './SidebarMenu'
 import { CsvWarningBanner } from './CsvWarningBanner'
 import { OfflineNotice } from './OfflineNotice'
 import { UpdatePrompt } from './UpdatePrompt'
@@ -13,9 +17,9 @@ import { useTvDataContext } from '../context/useTvDataContext'
 import { useTheme } from '../ThemeContext'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useScrollRestoration } from '../hooks/useScrollRestoration'
+import { SCROLL_CONTAINER_ID } from '../hooks/useGridWindow'
 import { APP_NAME, normalizePath, pageTitleFor } from '../utils/pageTitle'
 import { SIDEBAR_KEY } from '../utils/settings'
-import { prefetchPage } from '../routes/pageLoaders'
 import { NAV_PAGES } from '../routes/pages'
 
 const { Sider, Header, Content } = Layout
@@ -31,17 +35,6 @@ const NAV_ITEMS: NavItem[] = NAV_PAGES.map(({ page, path, nav: { label, icon: Ic
   page,
 }))
 
-// antd Menu items, built from the table without a `page` field (it would land on the <li> as an
-// unknown DOM attribute); rc-menu focuses the <li> during keyboard navigation, so onFocus covers
-// arrow keys too
-const MENU_ITEMS = NAV_PAGES.map(({ page, path, nav: { label, icon: Icon } }) => ({
-  key: path,
-  label,
-  icon: <Icon />,
-  onMouseEnter: () => prefetchPage(page),
-  onFocus: () => prefetchPage(page),
-}))
-
 function loadSidebarCollapsed(): boolean {
   try { return localStorage.getItem(SIDEBAR_KEY) === 'true' } catch { return false }
 }
@@ -50,7 +43,7 @@ export function AppLayout() {
   const theme = useTheme()
   // Shell-level, like the theme: skipped-row warnings apply to every page; data / loading
   // only feed the page title (show name on Show Detail)
-  const { warnings, data, loading } = useTvDataContext()
+  const { warnings, data, loading, error, refresh, refreshing, loadedAt } = useTvDataContext()
   const location = useLocation()
   const navigate = useNavigate()
   const screens = Grid.useBreakpoint()
@@ -111,18 +104,12 @@ export function AppLayout() {
           borderBottom: `1px solid ${theme.borderColor}`,
           overflow: 'hidden',
         }}>
-          <Title level={4} style={{ margin: 0, whiteSpace: 'nowrap' }}>
-            {collapsed ? '📺' : '📺 TV'}
-          </Title>
+          <div role="img" aria-label="TV Dashboard" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <AppLogo />
+            {!collapsed && <Title level={4} aria-hidden="true" style={{ margin: 0, whiteSpace: 'nowrap' }}>TV</Title>}
+          </div>
         </div>
-        <Menu
-          mode="inline"
-          selectedKeys={[selectedKey]}
-          theme={theme.isDark ? 'dark' : 'light'}
-          style={{ background: 'transparent', borderRight: 'none', flex: 1 }}
-          items={MENU_ITEMS}
-          onClick={({ key }) => navigate(key)}
-        />
+        <SidebarMenu collapsed={broken || collapsed} selectedKey={selectedKey} isDark={theme.isDark} onNavigate={navigate} />
         <div style={{
           display: 'flex',
           justifyContent: 'center',
@@ -151,7 +138,11 @@ export function AppLayout() {
           <Title level={4} ellipsis style={{ margin: 0, minWidth: 0, flex: 1 }}>
             {pageTitle}
           </Title>
-          <ThemeToggle />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: 8 }}>
+            <RefreshDataButton refresh={refresh} refreshing={refreshing} loadedAt={loadedAt} disabled={loading || error != null} />
+            <QuickSwitcherButton />
+            <ThemeToggle />
+          </div>
         </Header>
 
         {/* Zero-height anchor: the bar overlays the top edge of Content without shifting it */}
@@ -160,6 +151,7 @@ export function AppLayout() {
         </div>
 
         <Content
+          id={SCROLL_CONTAINER_ID}
           ref={contentRef}
           style={{
             background: theme.contentBg,
@@ -182,13 +174,14 @@ export function AppLayout() {
         </Content>
       </Layout>
 
-      <GlobalShortcuts />
+      <GlobalShortcuts data={data} />
 
       {broken && (
         <BottomNav
           items={NAV_ITEMS}
           selectedKey={selectedKey}
           pathname={location.pathname}
+          search={location.search}
           scrollRef={contentRef}
           onNavigate={navigate}
         />

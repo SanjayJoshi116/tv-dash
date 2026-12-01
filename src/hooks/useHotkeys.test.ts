@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { renderHook } from '@testing-library/react'
+import { act, renderHook } from '@testing-library/react'
 import { SEQUENCE_TIMEOUT_MS, isTypingTarget, useHotkeys, type HotkeyMap } from './useHotkeys'
+import { suspendShortcuts } from './useShortcutsSuspended'
 
 function press(key: string, init: KeyboardEventInit = {}, target: EventTarget = document.body) {
   const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
@@ -138,6 +139,49 @@ describe('useHotkeys', () => {
   })
 })
 
+describe('Mod+ bindings', () => {
+  const setPlatform = (platform: string) => Object.defineProperty(navigator, 'platform', { configurable: true, get: () => platform })
+  afterEach(() => setPlatform(''))
+
+  it('Ctrl+K on Windows / Linux fires and prevents the default, also inside an input', () => {
+    setPlatform('Win32')
+    const k = vi.fn()
+    renderHook(() => useHotkeys({ ...map, 'Mod+k': k }))
+    const e = press('k', { ctrlKey: true })
+    expect(k).toHaveBeenCalledOnce()
+    expect(e.defaultPrevented).toBe(true)
+    press('K', { ctrlKey: true }, el('input', { type: 'text' }))
+    expect(k).toHaveBeenCalledTimes(2)
+  })
+
+  it('⌘K on macOS; Ctrl+K there does nothing', () => {
+    setPlatform('MacIntel')
+    const k = vi.fn()
+    renderHook(() => useHotkeys({ 'Mod+k': k }))
+    press('k', { ctrlKey: true })
+    expect(k).not.toHaveBeenCalled()
+    press('k', { metaKey: true })
+    expect(k).toHaveBeenCalledOnce()
+  })
+
+  it('only the exact chord: Shift / Alt / both modifiers ignored', () => {
+    setPlatform('Win32')
+    const k = vi.fn()
+    renderHook(() => useHotkeys({ 'Mod+k': k }))
+    for (const init of [{ ctrlKey: true, shiftKey: true }, { ctrlKey: true, altKey: true }, { ctrlKey: true, metaKey: true }, {}]) {
+      expect(press('k', init).defaultPrevented).toBe(false)
+    }
+    expect(k).not.toHaveBeenCalled()
+  })
+
+  it('other keys still ignore modifiers', () => {
+    setPlatform('Win32')
+    renderHook(() => useHotkeys({ ...map, 'Mod+k': vi.fn() }))
+    press('t', { ctrlKey: true })
+    expect(spies.t).not.toHaveBeenCalled()
+  })
+})
+
 describe('isTypingTarget', () => {
   it('is false for non-elements and plain elements', () => {
     expect(isTypingTarget(null)).toBe(false)
@@ -148,5 +192,23 @@ describe('isTypingTarget', () => {
 
   it('is true for select', () => {
     expect(isTypingTarget(el('select'))).toBe(true)
+  })
+})
+
+describe('during a shortcut suspension', () => {
+  it('only Mod+ bindings fire', () => {
+    Object.defineProperty(navigator, 'platform', { configurable: true, get: () => 'Win32' })
+    const k = vi.fn()
+    renderHook(() => useHotkeys({ ...map, 'Mod+k': k }))
+    let release!: () => void
+    act(() => { release = suspendShortcuts() })
+    press('t')
+    expect(spies.t).not.toHaveBeenCalled()
+    press('k', { ctrlKey: true })
+    expect(k).toHaveBeenCalledOnce()
+    act(() => release())
+    press('t')
+    expect(spies.t).toHaveBeenCalledOnce()
+    Object.defineProperty(navigator, 'platform', { configurable: true, get: () => '' })
   })
 })

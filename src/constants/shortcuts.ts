@@ -1,8 +1,9 @@
 // Global keyboard shortcuts — the one list. GlobalShortcuts maps every entry to a handler
 // (typed by ShortcutKey, so an entry without one fails to compile) and ShortcutsHelp renders it,
-// so the cheat sheet can't drift from the behavior. Keys are useHotkeys keys (`e.key`, or
-// two-key `'g d'` sequences).
+// so the cheat sheet can't drift from the behavior. Keys are useHotkeys keys (`e.key`, two-key
+// `'g d'` sequences, or `'Mod+k'` — shown via formatKeys as Ctrl K / ⌘ K).
 export const SHORTCUTS = [
+  { keys: 'Mod+k', label: 'Quick switcher (jump to a show, actor or creator)' },
   { keys: 'g d', label: 'Go to Dashboard' },
   { keys: 'g s', label: 'Go to Shows' },
   { keys: 'g t', label: 'Go to Statistics' },

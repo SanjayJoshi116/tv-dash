@@ -1,0 +1,38 @@
+## Purpose
+
+Lets users jump to any show, or to the shows of an actor or creator, from anywhere in the app with one shortcut or one header button.
+
+## ADDED Requirements
+
+### Requirement: Open from anywhere
+The quick switcher SHALL open from a search button in the header (on every page and screen size) and from Ctrl+K (Windows / Linux) or ⌘K (macOS), including while focus is in a text field. Opening SHALL focus its search field. Escape or the close button SHALL close it and return focus to where it was. Other global shortcuts SHALL be inactive while it is open.
+
+#### Scenario: Shortcut while typing
+- **WHEN** focus is in the Shows search field and the user presses Ctrl+K
+- **THEN** the quick switcher opens with its own search field focused
+
+#### Scenario: Close
+- **WHEN** the switcher is open and the user presses Escape
+- **THEN** it closes and focus returns to the previously focused element
+
+### Requirement: Grouped results
+As the user types, the switcher SHALL list matching shows (by name), actors and creators in separate groups, matching case- and accent-insensitively ("pokemon" finds "Pokémon"), each group limited to a few best matches, and SHALL always end with "Search all shows for '<text>'". With an empty field it SHALL show the most recently watched shows. Result text SHALL be displayed as text only.
+
+#### Scenario: Name and actor matches
+- **WHEN** the user types "bryan"
+- **THEN** the Actors group lists "Bryan Cranston" and the last item is "Search all shows for 'bryan'"
+
+#### Scenario: Empty field
+- **WHEN** the switcher opens with nothing typed
+- **THEN** it lists the most recently watched shows
+
+### Requirement: Results lead to the right place
+Arrow keys SHALL move through results and Enter (or a click) SHALL open the selected one and close the switcher: a show opens its page; an actor, creator or "Search all" opens the Shows page searching for that text.
+
+#### Scenario: Open a show
+- **WHEN** the user types "break", selects "Breaking Bad" and presses Enter
+- **THEN** Breaking Bad's page opens and the switcher is closed
+
+#### Scenario: Actor
+- **WHEN** the user selects the actor "Bryan Cranston"
+- **THEN** the Shows page opens searching for "Bryan Cranston"

@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.4.65] — 2026-12-01
+
+Simplify + code review of 0.4.61–0.4.63 (quick switcher, Shows controls, shell polish). 962 unit tests pass; the affected e2e specs (shows, shows-url, mobile-nav, shell, quick-switcher, shortcuts, theme, custom-theme, theme-override, settings-sync, navigation, dashboard, export) pass.
+
+### Fixed
+
+- Refresh data with a broken CSV recorded the text and "loaded at" before parsing, so a second refresh of the same broken file reported success while the old data stayed on screen: the CSV is parsed before anything is recorded
+- Quick switcher: with an IME (e.g. Japanese input) the Enter that confirms the typed text also opened the highlighted result — keys are ignored during composition
+- Bottom nav: tapping Shows on a filtered list only scrolled to the top (the sidebar clears the filters) — tap-to-top now applies only to the plain page; with filters / a tab / a scope it goes to the plain page
+- Shows "All" grid: a pending keyboard focus could survive a list change and steal focus later (now keyed by the list, dropped on a pointer press); Tab back into the grid landed on the first rendered card instead of the last-focused one once that had scrolled out of the rendered rows
+- Ctrl/⌘ K did nothing over another dialog (all shortcuts were off) and the browser took the key — `Mod+` bindings now stay live during a shortcut suspension; the cheat sheet says so
+- Theme selector previews rebuilt the Custom theme on every accent-picker pointer move — built from the deferred settings now
+- Phone filters drawer reopened by itself after rotating to landscape and back — it closes when the layout leaves phone width
+
+### Changed
+
+- `useTvData`: the full load and the background refresh share `fetchCsv` + `apply`; one `refreshRef`; an unchanged CSV on refresh keeps the same `data` array (no data-keyed memo reruns), only `loadedAt` moves
+- `SidebarMenu` (new): the sidebar Menu + collapsed-label tooltip state moved out of `AppLayout`, so hovering the rail re-renders only the menu
+- `useGridWindow`: listeners subscribe once (rows / pitch in a ref), observes the grid element, no forced layout on keyboard jumps; `ShowGrid` memoizes its list key and has one render path
+- Suggestions: one index per data array (`WeakMap`, shared by the switcher and the Shows search), counts from `topActors` / `topCreators`
+- `themeForPreference()` (`customTheme.ts`) shared by `AppThemeProvider` and the theme previews; `focusOnOpen(id)` (`utils/a11y.ts`) for the switcher and Save view dialogs
+- Small clean-ups: FilterBar row / count text written once, `showAll` reused, unused exports removed; e2e `escapeRegExp` + `quickSwitcherInput` fixtures
+
 ## [0.4.64] — 2026-12-01
 
 Simplify + code review of 0.4.56–0.4.60 (charts, show cards, error feedback, stat tiles). 959 unit tests pass; the affected e2e specs (statistics, shows, dashboard, navigation, show-detail, semantic-colors, prefetch, skeletons) pass.

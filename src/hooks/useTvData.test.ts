@@ -131,3 +131,90 @@ describe('useTvData', () => {
     expect(fetchFn).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('refresh (background reload)', () => {
+  it('success replaces data + loadedAt without a loading state', async () => {
+    stubFetch(fakeResponse(VALID_CSV), fakeResponse(csv(VALID_ROW, withId('2'))))
+    const result = await renderLoaded()
+    const first = result.current.loadedAt
+    expect(first).not.toBeNull()
+    let ok: boolean | undefined
+    await act(async () => { ok = await result.current.refresh() })
+    expect(ok).toBe(true)
+    expect(result.current.loading).toBe(false)
+    expect(result.current.data).toHaveLength(2)
+    expect(result.current.loadedAt!).toBeGreaterThanOrEqual(first!)
+    expect(result.current.refreshing).toBe(false)
+  })
+
+  it('failure keeps the data and sets no error', async () => {
+    stubFetch(fakeResponse(VALID_CSV), fakeResponse('boom', 500))
+    const result = await renderLoaded()
+    let ok: boolean | undefined
+    await act(async () => { ok = await result.current.refresh() })
+    expect(ok).toBe(false)
+    expect(result.current.error).toBeNull()
+    expect(result.current.data.map(s => s.name)).toEqual(['Breaking Bad'])
+  })
+
+  it('a second refresh while one runs shares it (one fetch)', async () => {
+    const fetchFn = stubFetch(fakeResponse(VALID_CSV))
+    const result = await renderLoaded()
+    const slow = deferredFetchResponse()
+    fetchFn.mockReturnValueOnce(slow.promise)
+    let a!: Promise<boolean>
+    let b!: Promise<boolean>
+    act(() => { a = result.current.refresh(); b = result.current.refresh() })
+    expect(a).toBe(b)
+    expect(result.current.refreshing).toBe(true)
+    await act(async () => { slow.release(fakeResponse(VALID_CSV)); await a })
+    expect(fetchFn).toHaveBeenCalledTimes(2)
+  })
+
+  it('refetch after a refresh still clears data on error', async () => {
+    stubFetch(fakeResponse(VALID_CSV), fakeResponse(VALID_CSV), fakeResponse('x', 500))
+    const result = await renderLoaded()
+    await act(async () => { await result.current.refresh() })
+    act(() => result.current.refetch())
+    await waitFor(() => expect(result.current.error).not.toBeNull())
+    expect(result.current.data).toEqual([])
+  })
+
+  it('refresh after unmount is a no-op', async () => {
+    const fetchFn = stubFetch(fakeResponse(VALID_CSV))
+    const hook = renderHook(() => useTvData())
+    await waitFor(() => expect(hook.result.current.loading).toBe(false))
+    const { refresh } = hook.result.current
+    hook.unmount()
+    expect(await refresh()).toBe(false)
+    expect(fetchFn).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('refresh with an unchanged CSV', () => {
+  it('keeps the same data array (no data-keyed memo reruns) but updates loadedAt', async () => {
+    stubFetch(fakeResponse(VALID_CSV), fakeResponse(VALID_CSV))
+    const result = await renderLoaded()
+    const before = result.current.data
+    const firstLoaded = result.current.loadedAt!
+    await new Promise(r => setTimeout(r, 5))
+    await act(async () => { expect(await result.current.refresh()).toBe(true) })
+    expect(result.current.data).toBe(before)
+    expect(result.current.loadedAt!).toBeGreaterThan(firstLoaded)
+  })
+})
+
+describe('refresh with a broken CSV', () => {
+  it('fails every time (never remembered as loaded), keeping the old data and loadedAt', async () => {
+    const broken = 'TV ID,Name\n1,"unclosed'
+    stubFetch(fakeResponse(VALID_CSV), fakeResponse(broken), fakeResponse(broken))
+    const result = await renderLoaded()
+    const before = result.current.data
+    const loaded = result.current.loadedAt
+    for (let i = 0; i < 2; i++) {
+      await act(async () => { expect(await result.current.refresh()).toBe(false) })
+    }
+    expect(result.current.data).toBe(before)
+    expect(result.current.loadedAt).toBe(loaded)
+  })
+})

@@ -118,3 +118,17 @@ for (const name of ['High Contrast', 'OLED Black', 'Nord', 'Solarized Light'] as
     await expectThemePainted(page, name)
   })
 }
+
+test('the theme selector previews each theme: its background with its chart colors', async ({ page }) => {
+  await page.goto('/')
+  await themeSelect(page).click()
+  const options = page.locator('.ant-select-dropdown:visible .ant-select-item-option')
+  for (const name of Object.keys(THEMES) as (keyof typeof THEMES)[]) {
+    const swatch = options.filter({ hasText: name }).locator('.theme-swatch')
+    await expect(swatch).toHaveCSS('background-color', rgb(THEMES[name].contentBg))
+    await expect(swatch.locator('span')).toHaveCount(4)
+    await expect(swatch).toHaveAttribute('aria-hidden', 'true')
+  }
+  await expect(options.filter({ hasText: 'System' }).locator('.theme-swatch')).toHaveCount(1)
+  await expect(options.filter({ hasText: 'Custom' }).locator('.theme-swatch')).toHaveCount(1)
+})

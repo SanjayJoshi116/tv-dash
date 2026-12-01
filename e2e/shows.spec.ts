@@ -1,9 +1,9 @@
-import { test, expect, content, pickOption, row, seedSettings, selectById, showCardOrder, showCards, storedSettings, type Page } from './fixtures'
+import { test, expect, cardName, content, pickOption, row, scrollContent, seedSettings, selectById, showCardOrder, showCards, showLinkNamed, storedSettings, type Page } from './fixtures'
 import { csv } from '../src/utils/parseSeriesCsv.fixture'
 
 test('show card with unknown year / rating shows "–", no 0.0 or N/A', async ({ page }) => {
   await page.goto('/shows')
-  const card = page.getByRole('button', { name: /Unknowny/ }).first()
+  const card = showLinkNamed(page, 'Unknowny').first()
   await expect(card).toContainText(/^\s*Unknowny\s*–\s*·/) // textContent: no spaces between elements
   await expect(card).not.toContainText(/\b0\.0\b/)
   await expect(card).not.toContainText('N/A')
@@ -11,10 +11,10 @@ test('show card with unknown year / rating shows "–", no 0.0 or N/A', async ({
 
 test('search narrows the grid', async ({ page }) => {
   await page.goto('/shows')
-  await expect(page.getByRole('button', { name: /Unknowny/ })).toBeVisible()
+  await expect(showLinkNamed(page, 'Unknowny')).toBeVisible()
   await page.locator('#shows-search').fill('frac')
   await expect(content(page)).toContainText('1 of 6 shows')
-  const cards = content(page).locator('[role=button][aria-label]')
+  const cards = showCards(page)
   await expect(cards).toHaveCount(1)
   await expect(cards.first()).toHaveAttribute('aria-label', /Fraction/)
 })
@@ -46,7 +46,7 @@ test.describe('more filters', () => {
   })
 
   const count = (page: Page, n: number) => expect(content(page)).toContainText(`${n} of 5 shows`)
-  const card = (page: Page, name: string) => content(page).getByRole('button', { name, exact: true })
+  const card = (page: Page, name: string) => showLinkNamed(content(page), name)
   const toggle = (page: Page) => page.locator('#shows-more-filters')
   const params = (page: Page) => new URL(page.url()).searchParams
 
@@ -312,7 +312,7 @@ test.describe('grid keyboard navigation', () => {
     await page.goto('/shows')
     await tabIntoGrid(page)
     await page.keyboard.press('ArrowRight')
-    const name = await card(page, 1).getAttribute('aria-label')
+    const name = cardName(await card(page, 1).getAttribute('aria-label'))
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/\/shows\/\d+$/)
     await expect(page.locator('.ant-layout-content h3').first()).toHaveText(name!)
@@ -337,5 +337,272 @@ test.describe('grid keyboard navigation', () => {
     const grid = page.getByRole('group', { name: 'Shows' })
     await expect(grid).toHaveAttribute('aria-describedby', 'shows-grid-hint')
     await expect(page.locator('#shows-grid-hint')).toContainText('arrow keys')
+  })
+})
+
+test.describe('show cards', () => {
+  test('a card is a link to its show, named with year / rating / progress', async ({ page }) => {
+    await page.goto('/shows')
+    const alpha = showLinkNamed(page, 'Alpha')
+    await expect(alpha).toHaveAttribute('href', '/shows/1')
+    await expect(alpha).toHaveAccessibleName('Alpha, 2015, rated 8.5, 10 of 30 episodes watched')
+    // Unknown year / rating left out
+    await expect(showLinkNamed(page, 'Unknowny')).toHaveAccessibleName(/^Unknowny, 0 of 30 episodes watched$/)
+  })
+
+  test('Ctrl-click opens the show in a new tab; this tab stays on Shows', async ({ page, context }) => {
+    await page.goto('/shows')
+    const [popup] = await Promise.all([
+      context.waitForEvent('page'),
+      showLinkNamed(page, 'Alpha').click({ modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] }),
+    ])
+    await popup.waitForLoadState()
+    expect(new URL(popup.url()).pathname).toBe('/shows/1')
+    await expect(page).toHaveURL(/\/shows$/)
+    await popup.close()
+  })
+
+  test('progress: "w / t eps", a bar, Completed mark only when finished', async ({ page }) => {
+    await page.goto('/shows')
+    const finished = showLinkNamed(page, 'Finished')
+    await expect(finished.locator('.show-card-meta')).toHaveText('2010 · 30 / 30 eps')
+    await expect(finished.locator('.show-card-completed')).toHaveText('Completed')
+    await expect(finished.locator('.show-card-progress > div')).toHaveAttribute('style', /width: 100%/)
+    const newbie = showLinkNamed(page, 'Newbie')
+    await expect(newbie.locator('.show-card-meta')).toHaveText('2024 · 20 / 40 eps')
+    await expect(newbie.locator('.show-card-completed')).toHaveCount(0)
+    await expect(newbie.locator('.show-card-progress > div')).toHaveAttribute('style', /width: 50%/)
+  })
+
+  test('hover (mouse) shows a preview with the overview', async ({ page }) => {
+    await page.goto('/shows')
+    await showLinkNamed(page, 'Alpha').hover()
+    const preview = page.locator('.ant-popover:visible')
+    await expect(preview).toContainText('An overview')
+    await expect(preview).toContainText('Ended')
+    await page.mouse.move(0, 0)
+    await expect(preview).toHaveCount(0)
+  })
+
+  test.describe('touch', () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } })
+
+    test('a tap opens the show, no preview', async ({ page }) => {
+      await page.goto('/shows')
+      await showLinkNamed(page, 'Alpha').tap()
+      await expect(page).toHaveURL(/\/shows\/1$/)
+      await expect(page.locator('.ant-popover:visible')).toHaveCount(0)
+    })
+  })
+
+  test.describe('poster sizes', () => {
+    const TMDB = 'https://image.tmdb.org/t/p/w500/poster.png'
+    test.use({
+      csv: csv(
+        row({ id: 1, name: 'Tmdb', poster: TMDB }),
+        row({ id: 2, name: 'Elsewhere' }), // GOOD_POSTER data URI
+      ),
+    })
+
+    test('TMDB posters offer smaller renditions; other hosts unchanged', async ({ page }) => {
+      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+      await page.route('https://image.tmdb.org/**', r => r.fulfill({ status: 200, contentType: 'image/png', body: png }))
+      await page.goto('/shows')
+      const tmdb = showLinkNamed(page, 'Tmdb').locator('img')
+      await expect(tmdb).toHaveAttribute('src', TMDB)
+      await expect(tmdb).toHaveAttribute('srcset', /\/w92\/poster\.png 92w/)
+      await expect(tmdb).toHaveAttribute('sizes', /calc\(min\(100vw, 1600px\) \/ \d+\)/)
+      const other = showLinkNamed(page, 'Elsewhere').locator('img')
+      await expect(other).toHaveCount(1)
+      expect(await other.getAttribute('srcset')).toBeNull()
+    })
+  })
+})
+
+test.describe('search suggestions', () => {
+  const option = (page: Page, text: string) => page.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: text })
+
+  test('picking a show name fills the search and filters', async ({ page }) => {
+    await page.goto('/shows')
+    await page.locator('#shows-search').click()
+    await page.keyboard.type('alp')
+    await expect(page.locator('.ant-select-dropdown:visible')).toContainText('Shows')
+    await option(page, 'Alpha').click()
+    await expect(page.locator('#shows-search')).toHaveValue('Alpha')
+    await expect(content(page)).toContainText('1 of 6 shows')
+    await expect(page).toHaveURL(/[?&]q=Alpha(&|$)/)
+  })
+
+  test('picking a creator fills the search', async ({ page }) => {
+    await page.goto('/shows')
+    await page.locator('#shows-search').click()
+    await page.keyboard.type('some')
+    await expect(page.locator('.ant-select-dropdown:visible')).toContainText('Creators')
+    await option(page, 'Someone').click()
+    await expect(page.locator('#shows-search')).toHaveValue('Someone')
+  })
+
+  test('typing on without picking keeps exactly the typed text', async ({ page }) => {
+    await page.goto('/shows')
+    await page.locator('#shows-search').click()
+    await page.keyboard.type('fraction')
+    await expect(page.locator('#shows-search')).toHaveValue('fraction')
+    await expect(content(page)).toContainText('1 of 6 shows')
+  })
+})
+
+test.describe('phone filters', () => {
+  test.use({ viewport: { width: 375, height: 800 } })
+
+  test('search + Filters button; the first card is in the first screen', async ({ page }) => {
+    await page.goto('/shows')
+    await expect(page.locator('#shows-filters-button')).toBeVisible()
+    await expect(page.locator('#shows-genre-filter')).toHaveCount(0)
+    await expect(showCards(page).first()).toBeInViewport()
+  })
+
+  test('Drama in the drawer → "Filters (1)" + a Drama chip', async ({ page }) => {
+    await page.goto('/shows')
+    await page.locator('#shows-filters-button').click()
+    await expect(page.locator('.ant-drawer-open')).toBeVisible()
+    await pickOption(page, 'shows-genre-filter', 'Drama')
+    await page.locator('.ant-drawer-open').getByRole('button', { name: /^Show \d+ shows?$/ }).click()
+    await expect(page.locator('#shows-filters-button')).toHaveText(/Filters \(1\)/)
+    await expect(content(page).locator('.ant-tag', { has: page.locator('.ant-tag-close-icon'), hasText: 'Drama' })).toBeVisible()
+    await expect(page).toHaveURL(/[?&]genre=Drama/)
+  })
+})
+
+test('desktop keeps the full filter row (no Filters button)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/shows')
+  await expect(page.locator('#shows-genre-filter')).toBeVisible()
+  await expect(page.locator('#shows-filters-button')).toHaveCount(0)
+  await expect(page.locator('#shows-result-count')).toHaveAttribute('aria-live', 'polite')
+})
+
+test.describe('saved views', () => {
+  const views = (page: Page) => page.locator('#shows-saved-views')
+  // Missing fields fall back to defaults (parseFilters)
+  const TO_START = { genres: ['Drama'], progress: 'notStarted' }
+
+  test('save the current view under a name; it survives a reload', async ({ page }) => {
+    await page.goto('/shows?genre=Drama&progress=notStarted')
+    await expect(content(page)).toContainText('2 of 6 shows')
+    await page.locator('#shows-save-view').click()
+    const name = page.locator('#shows-view-name')
+    await expect(name).toHaveValue('Drama, Not started')
+    await name.fill('To start')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(views(page).getByRole('button', { name: 'To start', exact: true })).toBeVisible()
+    await page.reload()
+    await expect(views(page).getByRole('button', { name: 'To start', exact: true })).toBeVisible()
+    const saved = (await storedSettings(page))?.filterPresets as { name: string }[]
+    expect(saved.map(v => v.name)).toEqual(['To start'])
+  })
+
+  test('applying a view filters (new history entry); Back returns', async ({ page }) => {
+    await seedSettings(page, { filterPresets: [{ name: 'To start', filters: TO_START }] })
+    await page.goto('/shows')
+    await expect(content(page)).toContainText('6 of 6 shows')
+    await views(page).getByRole('button', { name: 'To start', exact: true }).click()
+    await expect(page).toHaveURL(/\/shows\?genre=Drama&progress=notStarted$/)
+    await expect(content(page)).toContainText('2 of 6 shows')
+    await page.goBack()
+    await expect(content(page)).toContainText('6 of 6 shows')
+  })
+
+  test('delete with confirmation; gone after a reload', async ({ page }) => {
+    await seedSettings(page, { filterPresets: [{ name: 'To start', filters: TO_START }] })
+    await page.goto('/shows')
+    await views(page).getByRole('button', { name: 'Delete view To start' }).click()
+    await page.locator('.ant-popconfirm').getByRole('button', { name: 'Delete' }).click()
+    await expect(views(page)).toHaveCount(0)
+    await page.reload()
+    await expect(content(page)).toContainText('6 of 6 shows')
+    await expect(views(page)).toHaveCount(0)
+  })
+
+  test('a corrupt stored value is ignored; ?reset clears saved views', async ({ page }) => {
+    await seedSettings(page, { filterPresets: 'nope' })
+    await page.goto('/shows')
+    await expect(content(page)).toContainText('6 of 6 shows')
+    await expect(views(page)).toHaveCount(0)
+
+    await seedSettings(page, { filterPresets: [{ name: 'To start', filters: TO_START }] })
+    await page.goto('/shows?reset')
+    await expect(content(page)).toContainText('6 of 6 shows')
+    await expect(views(page)).toHaveCount(0)
+  })
+})
+
+test.describe('show all (size=all)', () => {
+  const pad3 = (n: number) => String(n).padStart(3, '0')
+  test.use({
+    viewport: { width: 1280, height: 900 },
+    csv: csv(...Array.from({ length: 300 }, (_, i) => row({ id: i + 1, name: `Show ${pad3(i + 1)}`, poster: '' }))),
+  })
+  const grid = (page: Page) => page.locator('#shows-grid')
+
+  test('picking All: size=all, no page, only nearby cards rendered, the end reachable by scrolling', async ({ page }) => {
+    await page.goto('/shows?page=2')
+    await pickOption(page, 'shows-page-size', 'All')
+    await expect(page).toHaveURL(/\/shows\?size=all$/)
+    await expect(content(page)).toContainText('300 of 300 shows')
+    await expect(showCards(page).first()).toBeVisible()
+    expect(await showCards(page).count()).toBeLessThan(300)
+    // recentFirst: the last card is the first CSV row. Scroll to the end until it's rendered (the
+    // measured row height can still settle after the first scroll, which changes the full height)
+    await expect.poll(async () => {
+      await scrollContent(page, 1e7)
+      return showLinkNamed(page, 'Show 001').count()
+    }).toBe(1)
+    await expect(showLinkNamed(page, 'Show 001')).toBeInViewport()
+  })
+
+  test('Ctrl+End from the first card focuses the last card', async ({ page }) => {
+    await page.goto('/shows?size=all')
+    const first = grid(page).locator('[data-grid-index="0"]')
+    await first.focus()
+    await page.keyboard.press('Control+End')
+    await expect(grid(page).locator('[data-grid-index="299"]')).toBeFocused()
+    await expect(grid(page).locator('[data-grid-index="299"]')).toBeInViewport()
+  })
+
+  test('Tab back into the grid returns to the last-focused card even after it scrolled out of the rendered rows', async ({ page }) => {
+    await page.goto('/shows?size=all')
+    const card = (i: number) => grid(page).locator(`[data-grid-index="${i}"]`)
+    await card(0).focus()
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight') // card 2 is the remembered one
+    await expect(card(2)).toBeFocused()
+    // Mouse-scroll far down: card 2 leaves the rendered rows
+    await scrollContent(page, 20_000)
+    await expect(card(2)).toHaveCount(0)
+    // Out of the grid and back in with the keyboard
+    await page.locator('#shows-page-size').focus()
+    await page.keyboard.press('Shift+Tab')
+    await expect(card(2)).toBeFocused()
+  })
+
+  test('show → Back keeps the scroll position', async ({ page }) => {
+    await page.goto('/shows?size=all')
+    await expect(showCards(page).first()).toBeVisible()
+    await scrollContent(page, 6000)
+    await expect.poll(() => content(page).evaluate(el => el.scrollTop)).toBe(6000)
+    const card = showCards(page).nth(4)
+    await card.dispatchEvent('click')
+    await expect(page).toHaveURL(/\/shows\/\d+$/)
+    await page.goBack()
+    await expect.poll(() => content(page).evaluate(el => el.scrollTop)).toBe(6000)
+    // The window follows the restored scroll: some rendered card is on screen (the first rendered
+    // one is in the overscan above it)
+    await expect.poll(() => content(page).evaluate(el => {
+      const box = el.getBoundingClientRect()
+      return [...el.querySelectorAll('[data-grid-index]')].some(c => {
+        const r = c.getBoundingClientRect()
+        return r.bottom > box.top && r.top < box.bottom
+      })
+    })).toBe(true)
   })
 })

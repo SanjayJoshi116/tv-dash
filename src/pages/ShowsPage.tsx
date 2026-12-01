@@ -1,6 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Button, Pagination, Segmented } from 'antd'
+import { Button, Pagination, Segmented, Select } from 'antd'
 import { AppstoreOutlined, TableOutlined } from '@ant-design/icons'
 import { useTvDataContext } from '../context/useTvDataContext'
 import { FilterBar, type FilterChangeOptions } from '../components/FilterBar'
@@ -8,6 +8,8 @@ import { ShowGrid } from '../components/ShowGrid'
 import { ShowTable } from '../components/ShowTable'
 import { DataGate } from '../components/DataGate'
 import { ShowsSkeleton } from '../components/skeletons/ShowsSkeleton'
+import { FilterPresets, SaveViewButton } from '../components/FilterPresets'
+import { addPreset, parsePresets, removePreset, type FilterPreset } from '../utils/filterPresets'
 import { getSettings, saveSetting } from '../utils/settings'
 import { SHOWS_SEARCH_ID, takeSearchFocusRequest } from '../utils/searchFocus'
 import {
@@ -22,7 +24,9 @@ import {
   normalizeSortDir,
   parseShowsView,
   type ShowsView,
+  PAGE_SIZE_ALL,
   PAGE_SIZE_OPTIONS,
+  type PageSize,
   parseFilters,
   parsePage,
   parsePageSize,
@@ -33,6 +37,12 @@ import { SECTION_GAP } from '../constants/ui'
 import { exportFileName, toSeriesCsv } from '../utils/exportData'
 import { downloadBlob } from '../utils/download'
 import type { Filters, SortDir, SortKey } from '../types/filters'
+
+// Page sizes in the size select: the fixed sizes, then All (size=all — every match, windowed grid)
+const SIZE_OPTIONS: { label: string; value: PageSize }[] = [
+  ...PAGE_SIZE_OPTIONS.map(n => ({ label: `${n} / page`, value: n })),
+  { label: 'All', value: PAGE_SIZE_ALL },
+]
 
 const VIEW_OPTIONS = [
   { label: 'Grid', value: 'grid' as const, icon: <AppstoreOutlined /> },
@@ -87,6 +97,13 @@ export function ShowsPage() {
     saveSetting('showsView', v)
   }
 
+  // Saved views: read once per mount, saved at once on every change (not synced across tabs)
+  const [presets, setPresets] = useState<FilterPreset[]>(() => parsePresets(getSettings().filterPresets))
+  const updatePresets = (next: FilterPreset[]) => {
+    setPresets(next)
+    saveSetting('filterPresets', next)
+  }
+
   const saveTimeoutRef = useRef<ReturnType<typeof setTimeout>>()
   // Latest unsaved filters, so unmount can flush a pending debounced save
   const pendingSaveRef = useRef<Filters | null>(null)
@@ -125,8 +142,10 @@ export function ShowsPage() {
     [data, deferredFilters, searchIndex]
   )
 
-  // Clamp page in-render when the list is shorter than the URL's page (bookmark, shrunk data)
-  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize))
+  // Clamp page in-render when the list is shorter than the URL's page (bookmark, shrunk data).
+  // size=all: one page (the URL never carries a page then)
+  const showAll = pageSize === PAGE_SIZE_ALL
+  const pageCount = showAll ? 1 : Math.max(1, Math.ceil(filtered.length / pageSize))
   const currentPage = Math.min(page, pageCount)
 
   // Keep the URL canonical with replace (no history entry): seeds an empty URL from saved filters,
@@ -176,14 +195,30 @@ export function ShowsPage() {
       toSeriesCsv(filterAndSortShows(data, validFilters, searchIndex))
     )
 
-  // Page / page size changes push, so Back returns to the previous page
-  const handlePageChange = (p: number, ps: number) =>
-    setSearchParams(prev => withShowParams(prev, filtersToParams(validFilters, p, ps)))
+  // Page / page size changes push, so Back returns to the previous page; a new size starts at page 1
+  const handlePageChange = (p: number) =>
+    setSearchParams(prev => withShowParams(prev, filtersToParams(validFilters, p, pageSize)))
+  const handleSizeChange = (size: PageSize) =>
+    setSearchParams(prev => withShowParams(prev, filtersToParams(validFilters, 1, size)))
 
   const paged = useMemo(
-    () => filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize),
-    [filtered, currentPage, pageSize]
+    () => (showAll ? filtered : filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize)),
+    [filtered, currentPage, pageSize, showAll]
   )
+
+  // Saved views. Applying one is like following a link: sanitized against the data, pushed, page 1
+  const applyPreset = (preset: FilterPreset) => handleFiltersChange(sanitizeFilters(preset.filters, filterSets))
+  const savePreset = (name: string) => {
+    const next = addPreset(presets, { name, filters: validFilters })
+    if (!next) return false
+    updatePresets(next)
+    return true
+  }
+  // Something to save: a filter, or a sort other than the default
+  const viewIsCustom = filtersActive || validFilters.sortBy !== DEFAULT_FILTERS.sortBy || validFilters.sortDir != null
+  const saveViewAction = viewIsCustom
+    ? <SaveViewButton filters={validFilters} onSave={savePreset} count={presets.length} />
+    : null
 
   // The URL hooks above stay outside the gate on purpose: they seed / canonicalize the URL while
   // the CSV is still loading, exactly as before DataGate (an inner component would wait for data)
@@ -191,25 +226,35 @@ export function ShowsPage() {
     <DataGate state={tvData} fallback={<ShowsSkeleton />}>
       {loaded => (
         <>
-          <FilterBar data={loaded} filters={validFilters} onChange={handleFiltersChange} resultCount={filtered.length} onExport={handleExport} />
+          <FilterBar data={loaded} filters={validFilters} onChange={handleFiltersChange} resultCount={filtered.length} onExport={handleExport} actions={saveViewAction} />
+          <FilterPresets presets={presets} onApply={applyPreset} onDelete={name => updatePresets(removePreset(presets, name))} />
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -12, marginBottom: 12 }}>
             <Segmented id="shows-view" aria-label="View" value={view} onChange={changeView} options={VIEW_OPTIONS} />
           </div>
           {view === 'table' ? (
             <ShowTable data={paged} sortBy={sortBy} sortDir={sortDir} onSortChange={handleSortChange} emptyAction={clearFiltersAction} />
           ) : (
-            <ShowGrid data={paged} emptyAction={clearFiltersAction} />
+            <ShowGrid data={paged} emptyAction={clearFiltersAction} windowed={showAll} />
           )}
-          {filtered.length > PAGE_SIZE_OPTIONS[0] && (
-            <div style={{ display: 'flex', justifyContent: 'center', marginTop: SECTION_GAP }}>
-              <Pagination
-                current={currentPage}
-                pageSize={pageSize}
-                total={filtered.length}
-                showSizeChanger
-                pageSizeOptions={[...PAGE_SIZE_OPTIONS]}
-                showTotal={(total, range) => `${range[0]}–${range[1]} of ${total} shows`}
-                onChange={handlePageChange}
+          {(filtered.length > PAGE_SIZE_OPTIONS[0] || showAll) && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 12, marginTop: SECTION_GAP }}>
+              {!showAll && (
+                <Pagination
+                  current={currentPage}
+                  pageSize={pageSize}
+                  total={filtered.length}
+                  showSizeChanger={false}
+                  showTotal={(total, range) => `${range[0]}–${range[1]} of ${total} shows`}
+                  onChange={handlePageChange}
+                />
+              )}
+              <Select<PageSize>
+                id="shows-page-size"
+                aria-label="Shows per page"
+                value={pageSize}
+                onChange={handleSizeChange}
+                options={SIZE_OPTIONS}
+                style={{ width: 120 }}
               />
             </div>
           )}

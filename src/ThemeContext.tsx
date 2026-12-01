@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ConfigProvider } from 'antd'
 import type { CustomThemeSettings, Theme, ThemePreference } from './themes'
-import { CUSTOM_THEME, DEFAULT_THEME_NAME, SYSTEM_THEME, THEMES, isThemePreference, parseCustomTheme, parseThemePreference, readThemeOverride, resolveThemeName } from './themes'
-import { buildCustomTheme } from './customTheme'
+import { DEFAULT_THEME_NAME, SYSTEM_THEME, THEMES, isThemePreference, parseCustomTheme, parseThemePreference, readThemeOverride } from './themes'
+import { themeForPreference } from './customTheme'
 import { antdThemeConfig } from './antdTheme'
 import { getSettings, saveSetting, subscribeSettings } from './utils/settings'
 import { useMediaQuery } from './hooks/useMediaQuery'
@@ -55,10 +55,9 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
   const prefersDark = useMediaQuery('(prefers-color-scheme: dark)')
   const reducedMotion = usePrefersReducedMotion()
 
-  const isCustom = preference === CUSTOM_THEME
   const theme = useMemo(
-    () => (isCustom ? buildCustomTheme(deferredCustom.accent, deferredCustom.base) : THEMES[resolveThemeName(preference, prefersDark)]),
-    [isCustom, deferredCustom, preference, prefersDark],
+    () => themeForPreference(preference, prefersDark, deferredCustom),
+    [deferredCustom, preference, prefersDark],
   )
 
   // Native controls (Content's scrollbar, autofill) + overscroll match the theme. The boot

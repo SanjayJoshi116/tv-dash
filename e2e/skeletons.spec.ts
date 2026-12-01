@@ -42,9 +42,13 @@ test.describe('Shows placeholder grid', () => {
       const release = await holdRoute(page, CSV_GLOB)
       await page.goto('/shows')
       await expect(page.locator('#shows-skeleton-grid')).toBeVisible()
-      // Grid.useBreakpoint() is empty on the very first render: wait for the settled count
-      await expect.poll(() => gridColumns(page, '#shows-skeleton-grid')).toBe(columns)
-      const placeholder = await gridColumns(page, '#shows-skeleton-grid')
+      // Grid.useBreakpoint() is empty on the very first render (and the route's HydrateFallback
+      // skeleton is replaced by DataGate's once the page code loads): keep the settled count from
+      // the poll instead of re-reading, which can land on that remount's first render
+      let placeholder = 0
+      await expect
+        .poll(async () => (placeholder = await gridColumns(page, '#shows-skeleton-grid')))
+        .toBe(columns)
       release()
       await expect(showCards(page).first()).toBeVisible()
       // ShowCard's wrapper is the grid cell; its parent is the grid
