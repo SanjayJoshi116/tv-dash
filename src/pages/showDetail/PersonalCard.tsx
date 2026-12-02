@@ -1,0 +1,79 @@
+import type { CSSProperties } from 'react'
+import { Button, Card, Input, Rate, Space, Switch, Typography } from 'antd'
+import { HeartFilled, HeartOutlined } from '@ant-design/icons'
+import type { TvSeries } from '../../types/series'
+import type { Theme } from '../../themes'
+import { PERSONAL_NOTES_MAX, type PersonalEntry, type PersonalPatch } from '../../types/personal'
+import { formatRating } from '../../utils/derive'
+
+const { Text } = Typography
+
+interface Props {
+  series: TvSeries
+  entry: PersonalEntry | undefined
+  onChange: (patch: PersonalPatch) => void
+  // Notes come from IndexedDB a moment after the first render; the field waits for them
+  notesLoaded: boolean
+  theme: Theme
+  style?: CSSProperties
+}
+
+// "Your take": favorite, own rating (½–5 stars stored as 1–10), dropped, notes. Applies at once;
+// notes save shortly after typing stops (PersonalProvider). Notes are user text — React text only.
+export function PersonalCard({ series, entry, onChange, theme, style, notesLoaded }: Props) {
+  const favorite = entry?.favorite === true
+  const myRating = entry?.myRating ?? null
+  return (
+    <Card id="personal" title="Your take" size="small" style={style}>
+      <Space direction="vertical" size={12} style={{ width: '100%' }}>
+        <Space wrap size={16} align="center">
+          <Button
+            id="personal-favorite"
+            icon={favorite ? <HeartFilled style={{ color: theme.star }} /> : <HeartOutlined />}
+            aria-pressed={favorite}
+            onClick={() => onChange({ favorite: !favorite })}
+          >
+            {favorite ? 'Favorite' : 'Add to favorites'}
+          </Button>
+          <Space size={8} align="center">
+            <Rate
+              id="personal-rating"
+              allowHalf
+              value={myRating != null ? myRating / 2 : 0}
+              onChange={stars => onChange({ myRating: stars > 0 ? Math.round(stars * 2) : null })}
+              aria-label="Your rating"
+            />
+            {myRating != null && (
+              <Button type="link" size="small" style={{ padding: 0 }} onClick={() => onChange({ myRating: null })}>
+                Clear
+              </Button>
+            )}
+          </Space>
+          <Space size={8} align="center">
+            <Switch id="personal-dropped" checked={entry?.dropped === true} onChange={dropped => onChange({ dropped })} />
+            <label htmlFor="personal-dropped">Dropped</label>
+          </Space>
+        </Space>
+        {myRating != null && (
+          <Text id="personal-rating-compare" type="secondary">
+            You {myRating}{series.voteAverage != null && ` · TMDB ${formatRating(series.voteAverage)}`}
+          </Text>
+        )}
+        <div>
+          <label htmlFor="personal-notes" style={{ display: 'block', marginBottom: 4 }}>Notes</label>
+          <Input.TextArea
+            id="personal-notes"
+            name="personal-notes"
+            value={entry?.notes ?? ''}
+            onChange={e => onChange({ notes: e.target.value })}
+            maxLength={PERSONAL_NOTES_MAX}
+            showCount
+            autoSize={{ minRows: 2, maxRows: 8 }}
+            disabled={!notesLoaded}
+            placeholder={notesLoaded ? 'Only you can see these — saved in this browser' : 'Loading notes…'}
+          />
+        </div>
+      </Space>
+    </Card>
+  )
+}

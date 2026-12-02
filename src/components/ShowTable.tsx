@@ -3,13 +3,16 @@ import { Link } from 'react-router-dom'
 import { Empty, Table, Tag, type TableColumnsType } from 'antd'
 import type { TvSeries } from '../types/series'
 import type { SortDir, SortKey } from '../types/filters'
-import { genreTagColor, statusTagColor } from '../constants/ui'
+import { VISUALLY_HIDDEN, genreTagColor, statusTagColor } from '../constants/ui'
 import { formatRuntime, showName } from '../utils/derive'
 import { SORT_VALUE, defaultSortDir, effectiveSortDir } from '../utils/showFilters'
 import { prefetchShowDetail } from '../routes/pageLoaders'
 import { useTheme } from '../ThemeContext'
 import { PosterThumb } from './PosterThumb'
 import { RatingBadge } from './RatingBadge'
+import { HeartFilled } from '@ant-design/icons'
+import type { PersonalData } from '../types/personal'
+import { personalEntry } from '../utils/personal'
 
 const MAX_GENRES = 3
 // Wide content scrolls inside the table, never the page
@@ -27,11 +30,13 @@ interface Props {
   onSortChange: (sortBy: SortKey, sortDir: SortDir) => void
   // Under the empty message (memoized node)
   emptyAction?: ReactNode
+  // The user's personal entries (favorite / dropped marks next to the name)
+  personal?: PersonalData
 }
 
 // Dense, sortable view of the Shows list. Sorting is controlled: the page sorts (one pipeline for
 // both views), the headers only reflect / set Filters.sortBy + sortDir.
-export const ShowTable = memo(function ShowTable({ data, sortBy, sortDir, onSortChange, emptyAction }: Props) {
+export const ShowTable = memo(function ShowTable({ data, sortBy, sortDir, onSortChange, emptyAction, personal }: Props) {
   const theme = useTheme()
 
   const columns = useMemo<TableColumnsType<TvSeries>>(() => {
@@ -58,11 +63,21 @@ export const ShowTable = memo(function ShowTable({ data, sortBy, sortDir, onSort
       {
         ...sortable('name'),
         title: 'Name',
-        render: (_, s) => (
-          <Link to={`/shows/${s.tvId}`} onMouseEnter={prefetchShowDetail} onFocus={prefetchShowDetail} style={{ fontWeight: 500 }}>
-            {showName(s)}
-          </Link>
-        ),
+        render: (_, s) => {
+          const mine = personal && personalEntry(personal, s.tvId)
+          return (
+            <>
+              <Link to={`/shows/${s.tvId}`} onMouseEnter={prefetchShowDetail} onFocus={prefetchShowDetail} style={{ fontWeight: 500 }}>
+                {showName(s)}
+                {/* The marks below are decorative; the link's name carries them */}
+                {mine?.favorite && <span style={VISUALLY_HIDDEN}>, favorite</span>}
+                {mine?.dropped && <span style={VISUALLY_HIDDEN}>, dropped</span>}
+              </Link>
+              {mine?.favorite && <HeartFilled aria-hidden="true" className="show-row-favorite" style={{ color: theme.star, marginLeft: 6 }} />}
+              {mine?.dropped && <Tag aria-hidden="true" className="show-row-dropped" style={{ marginLeft: 6 }}>Dropped</Tag>}
+            </>
+          )
+        },
       },
       { ...sortable('firstAirYear'), title: 'Year', align: 'right', render: (_, s) => s.firstAirYear ?? '–' },
       {
@@ -70,6 +85,12 @@ export const ShowTable = memo(function ShowTable({ data, sortBy, sortDir, onSort
         title: 'Rating',
         align: 'right',
         render: (_, s) => (s.voteAverage == null ? '–' : <RatingBadge value={s.voteAverage} theme={theme} />),
+      },
+      {
+        ...sortable('myRating'),
+        title: 'My rating',
+        align: 'right',
+        render: (_, s) => (personal && personalEntry(personal, s.tvId)?.myRating) ?? '–',
       },
       {
         ...sortable('progress'),
@@ -108,7 +129,7 @@ export const ShowTable = memo(function ShowTable({ data, sortBy, sortDir, onSort
         ) : '–',
       },
     ]
-  }, [sortBy, sortDir, theme])
+  }, [sortBy, sortDir, theme, personal])
 
   const locale = useMemo(() => ({ emptyText: <Empty description="No shows match your filters">{emptyAction}</Empty> }), [emptyAction])
 

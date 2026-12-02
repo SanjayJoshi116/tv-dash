@@ -3,9 +3,7 @@
 ## Purpose
 
 Makes the Shows list addressable: its filters, sort and page live in the URL, so filtered views can be shared, bookmarked and undone with browser Back, and returning from a show lands where the user left.
-
 ## Requirements
-
 ### Requirement: Shows filters and page are reflected in the URL
 The Shows page SHALL keep its search text, selected genres, status, sort order, page number and page size in the URL query string. Values equal to their default SHALL be omitted, so the unfiltered first page is plain `/shows`.
 
@@ -108,3 +106,15 @@ The page-size options SHALL include "All", stored in the URL as `size=all` (with
 #### Scenario: Invalid size
 - **WHEN** the URL has `size=everything`
 - **THEN** the default page size is used and the URL is corrected
+
+### Requirement: Personal filter is part of the URL
+The Shows URL SHALL carry the "Mine" filter (favorites, rated by me, or dropped) alongside the other filters, omitted when inactive. An unknown value SHALL fall back to inactive, with the URL corrected without adding a history entry. Selecting or clearing it SHALL add a history entry like the other filters, and saved views SHALL include it.
+
+#### Scenario: Shared favorites view
+- **WHEN** the user selects Mine → Favorites on the Shows page
+- **THEN** the URL contains the favorites filter and only shows the user marked as favorite are listed
+
+#### Scenario: Unknown value
+- **WHEN** the user opens a Shows URL with an unknown Mine value
+- **THEN** the Mine filter is inactive and the parameter is removed from the URL
+

@@ -1,0 +1,49 @@
+import { NOTES_DB_NAME } from './settings'
+import { runTx, type IdbSpec } from './idb'
+import { parseNotesById, type NotesById, type StoredNote } from './personal'
+
+// Personal notes in IndexedDB (database `tvdash-notes`, one record per show, key = TV ID string).
+// Its own database: resetSettings() deletes `tvdash` (the saved CSV copy) but never this — notes are
+// user content. Every call degrades to "unavailable" (null / false) and never throws, like
+// csvCache.ts.
+
+const STORE = 'notes'
+const DB: IdbSpec = { name: NOTES_DB_NAME, version: 1, stores: [STORE] }
+
+// Every stored note (malformed records skipped, as parseNotesById does for any untrusted value), or
+// null when IndexedDB is unavailable
+export async function readAllNotes(): Promise<NotesById | null> {
+  let keys: IDBValidKey[] = []
+  let values: unknown[] = []
+  const res = await runTx(DB, STORE, 'readonly', store => {
+    const k = store.getAllKeys()
+    const v = store.getAll()
+    k.onsuccess = () => { keys = k.result }
+    v.onsuccess = () => { values = v.result }
+  })
+  if (!res) return null
+  const raw: Record<string, unknown> = {}
+  keys.forEach((key, i) => {
+    if (typeof key === 'string') raw[key] = values[i]
+  })
+  return parseNotesById(raw)
+}
+
+// Store (or delete, with null) several shows' notes in one transaction; false when it couldn't be written
+export async function writeNotes(notes: readonly (readonly [tvId: number, note: StoredNote | null])[]): Promise<boolean> {
+  if (!notes.length) return true
+  const res = await runTx(DB, STORE, 'readwrite', store => {
+    for (const [tvId, note] of notes) {
+      if (note) store.put(note, String(tvId))
+      else store.delete(String(tvId))
+    }
+  })
+  return res !== null
+}
+
+// One show's note (null = delete it)
+export const writeNote = (tvId: number, note: StoredNote | null): Promise<boolean> => writeNotes([[tvId, note]])
+
+export async function clearNotes(): Promise<boolean> {
+  return (await runTx(DB, STORE, 'readwrite', store => store.clear())) !== null
+}

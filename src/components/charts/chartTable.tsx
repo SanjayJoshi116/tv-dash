@@ -7,6 +7,7 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  ReferenceLine,
   ResponsiveContainer,
   Scatter,
   ScatterChart,
@@ -24,6 +25,8 @@ import { listLabel, pointer, showLabel } from './chartHints'
 import type { ChartId } from './chartCount'
 import type { ChartRows } from './chartRows'
 import type { ChartTooltipProps } from './tooltipProps'
+import type { PersonalRatingRows } from '../../utils/personalStats'
+import { ShowLink } from '../ShowLink'
 
 const { Text } = Typography
 
@@ -36,6 +39,10 @@ export interface ChartContext {
   tooltip: ChartTooltipProps
   // Rating vs Popularity tooltip content (a stable element — see ScatterTooltipContent)
   scatterTooltip: ReactElement
+  // The user's own ratings vs TMDB (personal data) — separate from `rows`, so a note edit never
+  // recomputes every chart
+  personalRows: PersonalRatingRows
+  myRatingTooltip: ReactElement
   reducedMotion: boolean
   md: boolean
   chartHeight: number
@@ -491,6 +498,94 @@ export const CHARTS: readonly ChartDef[] = [
               />
             </ScatterChart>
           </ResponsiveContainer>
+        ),
+      }
+    },
+  },
+  {
+    id: 'myRating',
+    table: ctx => ({
+      labelTitle: 'Show',
+      columns: [{ key: 'mine', title: 'You' }, { key: 'tmdb', title: 'TMDB' }],
+      rows: ctx.personalRows.points.map((r, i) => ({
+        key: `${i}`, label: r.name, values: { mine: String(r.y), tmdb: formatRating(r.x) }, target: showTarget(r),
+      })),
+    }),
+    tab: 'ratings',
+    title: 'Your rating vs TMDB',
+    subtitle: 'Each dot is a show you rated — above the line you liked it more',
+    span: HALF,
+    render: ctx => {
+      const tick = axisTick(ctx)
+      const rows = ctx.personalRows.points
+      return {
+        empty: rows.length === 0,
+        emptyText: 'No shows rated by you yet — rate them on their pages to compare with TMDB',
+        height: ctx.barHeight,
+        node: (
+          <ResponsiveContainer width="100%" height={ctx.barHeight} debounce={200}>
+            <ScatterChart margin={{ top: 10, right: 20, bottom: 20, left: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke={ctx.theme.chartGrid} />
+              <XAxis
+                type="number"
+                dataKey="x"
+                name="TMDB"
+                domain={[0, 10]}
+                tick={tick}
+                label={{ value: 'TMDB rating', position: 'insideBottom', offset: -10, fill: ctx.theme.chartText, fontSize: 11 }}
+              />
+              <YAxis type="number" dataKey="y" name="You" domain={[0, 10]} tick={tick} />
+              <ReferenceLine segment={[{ x: 0, y: 0 }, { x: 10, y: 10 }]} stroke={ctx.theme.chartGrid} strokeDasharray="4 4" ifOverflow="hidden" />
+              <Tooltip content={ctx.myRatingTooltip} cursor={{ stroke: ctx.theme.chartGrid }} />
+              <Scatter
+                isAnimationActive={!ctx.reducedMotion}
+                data={rows}
+                fill={ctx.theme.chartColors[1]}
+                opacity={0.7}
+                cursor="pointer"
+                onClick={(_, i) => rows[i] && ctx.onDrill(showTarget(rows[i]))}
+              />
+            </ScatterChart>
+          </ResponsiveContainer>
+        ),
+      }
+    },
+  },
+  {
+    id: 'disagreement',
+    table: ctx => ({
+      labelTitle: 'Show',
+      columns: [{ key: 'gap', title: 'Difference' }, { key: 'mine', title: 'You' }, { key: 'tmdb', title: 'TMDB' }],
+      rows: ctx.personalRows.disagreements.map(r => ({
+        key: String(r.tvId), label: r.name, values: { gap: formatRating(r.gap), mine: String(r.mine), tmdb: formatRating(r.tmdb) }, target: showTarget(r),
+      })),
+    }),
+    tab: 'ratings',
+    title: 'Where you disagree most',
+    subtitle: 'Biggest gaps between your rating and TMDB’s',
+    span: HALF,
+    render: ctx => {
+      const rows = ctx.personalRows.disagreements
+      return {
+        empty: rows.length === 0,
+        // Every rated show matching TMDB is not a disagreement
+        emptyText: ctx.personalRows.points.length > 0
+          ? 'Your ratings match TMDB’s for every show you rated'
+          : 'No shows rated by you yet — rate them on their pages to compare with TMDB',
+        height: ctx.barHeight,
+        node: (
+          <ol id="disagreement-list" style={{ margin: 0, paddingInlineStart: 20, minHeight: ctx.barHeight }}>
+            {rows.map(r => (
+              <li key={r.tvId} style={{ marginBottom: 8 }}>
+                <ShowLink tvId={r.tvId} ariaLabel={`${r.name}: you ${r.mine}, TMDB ${formatRating(r.tmdb)}, ${formatRating(r.gap)} apart`}>
+                  <span style={{ fontWeight: 500 }}>{r.name}</span>
+                </ShowLink>
+                <span style={{ color: ctx.theme.chartText, marginLeft: 8, fontSize: 12 }}>
+                  You {r.mine} · TMDB {formatRating(r.tmdb)} · {r.mine > r.tmdb ? '+' : '−'}{formatRating(r.gap)}
+                </span>
+              </li>
+            ))}
+          </ol>
         ),
       }
     },

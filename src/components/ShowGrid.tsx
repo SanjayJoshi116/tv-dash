@@ -6,6 +6,8 @@ import { nextIndex } from '../utils/gridNav'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useGridWindow } from '../hooks/useGridWindow'
 import { ShowCard } from './ShowCard'
+import type { PersonalData } from '../types/personal'
+import { personalEntry } from '../utils/personal'
 
 interface Props {
   data: TvSeries[]
@@ -13,6 +15,8 @@ interface Props {
   emptyAction?: ReactNode
   // Shows' size=all: render only the rows near the visible area (from WINDOW_MIN cards)
   windowed?: boolean
+  // The user's personal entries (favorite / dropped marks on the cards)
+  personal?: PersonalData
 }
 
 // Below this many cards everything renders even with `windowed`
@@ -26,7 +30,7 @@ const listKeyOf = (data: TvSeries[]) => data.map(s => s.tvId).join(',')
 
 // The poster grid. One Tab stop (roving tabIndex): arrows / Home / End move between cards in the
 // grid's own onKeyDown — not useHotkeys, which is for app-wide keys.
-export const ShowGrid = memo(function ShowGrid({ data, emptyAction, windowed = false }: Props) {
+export const ShowGrid = memo(function ShowGrid({ data, emptyAction, windowed = false, personal }: Props) {
   const screens = Grid.useBreakpoint()
   const columnCount = responsiveColumns(screens, SHOW_GRID_COLUMNS)
   const gridRef = useRef<HTMLDivElement>(null)
@@ -155,6 +159,7 @@ export const ShowGrid = memo(function ShowGrid({ data, emptyAction, windowed = f
           onGridFocus={onGridFocus}
           posterSizes={posterSizes}
           preview={preview}
+          mine={personal && personalEntry(personal, series.tvId)}
         />
         )
       })}

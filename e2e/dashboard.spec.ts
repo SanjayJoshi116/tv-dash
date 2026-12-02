@@ -11,6 +11,8 @@ test.describe('CSV warning banner', () => {
     await expect(banner).not.toContainText(/line \d/)
     await expect(banner).toContainText('duplicate TV ID 1')
     await expect(banner).toContainText('invalid TV ID')
+    // Summary by reason, fixed order
+    await expect(page.locator('#csv-warnings-summary')).toHaveText('1 wrong field count · 1 invalid TV ID · 1 duplicate TV ID')
     await banner.locator('.ant-alert-close-icon').click()
     await expect(banner).toHaveCount(0)
     // Remembered for the same set of warnings
@@ -255,8 +257,9 @@ test.describe('customizable dashboard', () => {
     await page.locator('#customize-dashboard').click()
     await expect(drawer(page)).toBeVisible()
   }
-  // With TEST_CSV every section has content (3 in-progress shows, insights qualify) → table order
-  const defaultIds = DASHBOARD_SECTIONS.map(s => s.id) as string[]
+  // With TEST_CSV every section has content (3 in-progress shows, insights qualify) → table order,
+  // except Favorites, which renders nothing without favorites (none are marked here)
+  const defaultIds = DASHBOARD_SECTIONS.map(s => s.id).filter(id => id !== 'favorites') as string[]
 
   test('hiding a section removes it and survives a reload', async ({ page }) => {
     await page.goto('/')

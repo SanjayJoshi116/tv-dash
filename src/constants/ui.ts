@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import type { Grid } from 'antd'
 import type { GenreMode, Progress, SortKey } from '../types/filters'
+import type { MineFilter } from '../types/personal'
 import { KNOWN_STATUSES, type KnownStatus } from '../types/series'
 import { lookup } from '../utils/lookup'
 import type { Theme, Tier } from '../themes'
@@ -82,6 +83,7 @@ const SORT_LABELS: Record<SortKey, string> = {
   // Direction-free: the direction toggle next to the menu (and table headers) set it
   recentFirst: 'Recently watched',
   voteAverage: 'Rating',
+  myRating: 'My rating',
   popularity: 'Popularity',
   firstAirYear: 'Year',
   totalRuntimeWatched: 'Watch time',
@@ -99,6 +101,10 @@ export const PROGRESS_LABELS: Record<Exclude<Progress, 'all'>, string> = {
   completed: 'Completed',
 }
 export const PROGRESS_OPTIONS = (Object.keys(PROGRESS_LABELS) as Exclude<Progress, 'all'>[]).map(value => ({ label: PROGRESS_LABELS[value], value }))
+
+// Shows "Mine" filter (personal data) — select options + chip labels
+export const MINE_LABELS: Record<MineFilter, string> = { favorites: 'Favorites', rated: 'Rated by me', dropped: 'Dropped' }
+export const MINE_OPTIONS = (Object.keys(MINE_LABELS) as MineFilter[]).map(value => ({ label: MINE_LABELS[value], value }))
 
 // Genre match mode Segmented (Shows "More filters" + Statistics scope)
 export const GENRE_MODE_OPTIONS: { label: string; value: GenreMode }[] = [

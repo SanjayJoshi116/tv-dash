@@ -1,4 +1,4 @@
-import { test, expect, allowProvokedErrors, content, CSV_GLOB, row, showCards, showLinkNamed, sidebarItem } from './fixtures'
+import { test, expect, allowProvokedErrors, content, controlVisibility, CSV_GLOB, row, setVisibility, showCards, showLinkNamed, sidebarItem } from './fixtures'
 import { csv } from '../src/utils/parseSeriesCsv.fixture'
 
 // App shell controls: header Refresh data, sidebar logo and collapsed labels.
@@ -53,5 +53,78 @@ test.describe('sidebar', () => {
     await page.getByRole('button', { name: 'Collapse sidebar' }).click()
     await sidebarItem(page, 'Statistics').focus()
     await expect(page.getByRole('tooltip')).toHaveText('Statistics')
+  })
+})
+
+test.describe('refresh on returning to the tab', () => {
+  test.use({ allowConsoleErrors: allowProvokedErrors('Failed to load resource|500') })
+
+  test.beforeEach(({ page }) => controlVisibility(page))
+
+  test('back after 30s+ → new rows in place; sooner → no request; a failure stays silent', async ({ page }) => {
+    await page.clock.install()
+    let body = csv(row({ id: 1, name: 'Alpha', poster: '' }))
+    let fail = false
+    let requests = 0
+    await page.route(CSV_GLOB, r => {
+      requests++
+      return fail ? r.fulfill({ status: 500, body: 'boom' }) : r.fulfill({ status: 200, contentType: 'text/csv', body })
+    })
+    await page.goto('/shows?sort=name')
+    await expect(showCards(page)).toHaveCount(1)
+    expect(requests).toBe(1)
+
+    // Back within 10s: nothing
+    await setVisibility(page, 'hidden')
+    await page.clock.fastForward(10_000)
+    await setVisibility(page, 'visible')
+    await page.waitForTimeout(300)
+    expect(requests).toBe(1)
+
+    // Away for a minute while a row is added: picked up without a click
+    await setVisibility(page, 'hidden')
+    body = csv(row({ id: 1, name: 'Alpha', poster: '' }), row({ id: 2, name: 'Gamma', poster: '' }))
+    await page.clock.fastForward(60_000)
+    await setVisibility(page, 'visible')
+    await expect(showLinkNamed(page, 'Gamma')).toBeVisible()
+    await expect(page).toHaveURL(/\/shows\?sort=name$/)
+    await expect(content(page).locator('.page-skeleton')).toHaveCount(0)
+
+    // A failed automatic refresh keeps the data and shows no message
+    fail = true
+    await setVisibility(page, 'hidden')
+    await page.clock.fastForward(60_000)
+    await setVisibility(page, 'visible')
+    await expect.poll(() => requests).toBe(3)
+    await expect(showCards(page)).toHaveCount(2)
+    await expect(page.getByText("Couldn't refresh the data")).toHaveCount(0)
+  })
+})
+
+test.describe('conditional refresh', () => {
+  test('the dev server sends validators for static files', async ({ page }) => {
+    const res = await page.request.get('/tv.svg')
+    expect(res.headers()['etag']).toBeTruthy()
+  })
+
+  test('an unchanged CSV answers 304: same shows, "Loaded just now"', async ({ page }) => {
+    const body = csv(row({ id: 1, name: 'Alpha', poster: '' }))
+    const seen: (string | undefined)[] = []
+    await page.route(CSV_GLOB, r => {
+      const tag = r.request().headers()['if-none-match']
+      seen.push(tag)
+      return tag === '"v1"'
+        ? r.fulfill({ status: 304, headers: { ETag: '"v1"' } })
+        : r.fulfill({ status: 200, contentType: 'text/csv', headers: { ETag: '"v1"' }, body })
+    })
+    await page.goto('/shows')
+    await expect(showCards(page)).toHaveCount(1)
+    await page.locator('#refresh-data').click()
+    await expect.poll(() => seen.length).toBe(2)
+    expect(seen).toEqual([undefined, '"v1"'])
+    await expect(showCards(page)).toHaveCount(1)
+    await expect(page.getByText("Couldn't refresh the data")).toHaveCount(0)
+    await page.locator('#refresh-data').hover()
+    await expect(page.getByRole('tooltip')).toContainText('Loaded just now')
   })
 })

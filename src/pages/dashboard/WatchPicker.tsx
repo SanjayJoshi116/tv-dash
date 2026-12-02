@@ -1,22 +1,25 @@
 import { useMemo, useState } from 'react'
 import type { NavigateFunction } from 'react-router-dom'
 import { Button, Empty, Modal, Segmented, Space, Tag, Typography } from 'antd'
-import { BulbOutlined, ReloadOutlined } from '@ant-design/icons'
+import { BulbOutlined, ReloadOutlined, HeartFilled } from '@ant-design/icons'
 import type { TvSeries } from '../../types/series'
 import type { Theme } from '../../themes'
-import { formatRuntime, minutesLeft, showName } from '../../utils/derive'
+import { formatRuntime, minutesLeft, showName, showAccessibleName } from '../../utils/derive'
 import { genreTagColor } from '../../constants/ui'
 import { RatingBadge } from '../../components/RatingBadge'
 import { progressOf } from '../../utils/showFilters'
 import {
   DEFAULT_PICKER_OPTIONS,
+  normalizePickerOptions,
   pickerCandidates,
+  pickerChipPool,
   pickerGenres,
   pickerMean,
   pickerPool,
   pickWeighted,
   withPickerMode,
   type PickerMode,
+  type IsFavorite,
   type PickerOptions,
 } from '../../utils/picker'
 import { useSuspendShortcuts } from '../../hooks/useShortcutsSuspended'
@@ -34,7 +37,13 @@ interface LauncherProps {
   data: TvSeries[]
   theme: Theme
   navigate: NavigateFunction
+  // The user's favorites (personal data): weighted up, "Favorites only" toggle — stable callback
+  isFavorite?: IsFavorite
+  // Some unfinished shows were left out because they're dropped (the "nothing left" message says so)
+  hasDropped?: boolean
 }
+
+const noFavorites: IsFavorite = () => false
 
 // The Dashboard's "What should I watch?" button + dialog. Owns the open state, so opening /
 // closing re-renders only this, not the whole Dashboard.
@@ -58,7 +67,7 @@ interface Props extends LauncherProps {
 // "What should I watch?" dialog. Global / page shortcuts are suspended while it's open (so `g s`
 // can't navigate behind it); antd handles Escape, the focus trap and focus return. The body is
 // destroyed on close, so every open starts with fresh restrictions and a fresh pick.
-export function WatchPicker({ open, onClose, data, theme, navigate }: Props) {
+export function WatchPicker({ open, onClose, data, theme, navigate, isFavorite = noFavorites, hasDropped = false }: Props) {
   useSuspendShortcuts(open)
   return (
     <Modal
@@ -69,32 +78,49 @@ export function WatchPicker({ open, onClose, data, theme, navigate }: Props) {
       destroyOnHidden
       width={480}
     >
-      <PickerBody data={data} theme={theme} onOpenShow={tvId => { onClose(); navigate(`/shows/${tvId}`) }} />
+      <PickerBody data={data} theme={theme} isFavorite={isFavorite} hasDropped={hasDropped} onOpenShow={tvId => { onClose(); navigate(`/shows/${tvId}`) }} />
     </Modal>
   )
 }
 
-function PickerBody({ data, theme, onOpenShow }: { data: TvSeries[]; theme: Theme; onOpenShow: (tvId: number) => void }) {
+function PickerBody({ data, theme, isFavorite, hasDropped, onOpenShow }: { data: TvSeries[]; theme: Theme; isFavorite: IsFavorite; hasDropped: boolean; onOpenShow: (tvId: number) => void }) {
   const mean = useMemo(() => pickerMean(data), [data])
-  const [options, setOptions] = useState<PickerOptions>(DEFAULT_PICKER_OPTIONS)
+  const [chosen, setOptions] = useState<PickerOptions>(DEFAULT_PICKER_OPTIONS)
+  // Favorites change live (another tab): what's in effect is always something the dialog shows
+  const options = useMemo(() => normalizePickerOptions(data, chosen, isFavorite), [data, chosen, isFavorite])
   // The first pick happens on open (state initializer — one draw per open, not per render)
-  const [current, setCurrent] = useState<TvSeries | null>(() => pickWeighted(pickerCandidates(data, DEFAULT_PICKER_OPTIONS), mean))
+  const [current, setCurrent] = useState<TvSeries | null>(
+    () => pickWeighted(pickerCandidates(data, DEFAULT_PICKER_OPTIONS, isFavorite), mean, Math.random, null, isFavorite)
+  )
 
   const pool = useMemo(() => pickerPool(data, options.mode), [data, options.mode])
-  const genres = useMemo(() => pickerGenres(pool), [pool])
-  const candidates = useMemo(() => pickerCandidates(data, options), [data, options])
+  // Chips from the pool the pick draws from (favorites only when that's on)
+  const genres = useMemo(
+    () => pickerGenres(pickerChipPool(data, options.mode, options.favoritesOnly, isFavorite)),
+    [data, options.mode, options.favoritesOnly, isFavorite]
+  )
+  // "Favorites only" is offered only when the mode's pool has a favorite
+  const hasFavorites = useMemo(() => pool.some(isFavorite), [pool, isFavorite])
+  const candidates = useMemo(() => pickerCandidates(data, options, isFavorite), [data, options, isFavorite])
   const everythingFinished = useMemo(() => pickerPool(data, 'either').length === 0, [data])
 
   // A new restriction → a new pick from the narrowed pool (a different show while there's one)
-  const restrict = (next: PickerOptions) => {
+  const restrict = (requested: PickerOptions) => {
+    const next = normalizePickerOptions(data, requested, isFavorite)
     setOptions(next)
-    setCurrent(pickWeighted(pickerCandidates(data, next), mean, Math.random, current))
+    setCurrent(pickWeighted(pickerCandidates(data, next, isFavorite), mean, Math.random, current, isFavorite))
   }
   const toggleGenre = (g: string, on: boolean) =>
     restrict({ ...options, genres: on ? [...options.genres, g] : options.genres.filter(x => x !== g) })
 
   if (everythingFinished) {
-    return <Empty description="Nothing left to start or continue — every show is finished." />
+    return (
+      <Empty
+        description={hasDropped
+          ? 'Nothing left to start or continue — every unfinished show is marked dropped.'
+          : 'Nothing left to start or continue — every show is finished.'}
+      />
+    )
   }
 
   return (
@@ -104,9 +130,23 @@ function PickerBody({ data, theme, onOpenShow }: { data: TvSeries[]; theme: Them
         aria-label="Continue or start new"
         block
         value={options.mode}
-        onChange={mode => restrict(withPickerMode(data, options, mode))}
+        onChange={mode => restrict(withPickerMode(data, options, mode, isFavorite))}
         options={MODE_OPTIONS}
       />
+      {hasFavorites && (
+        <Button
+          id="picker-favorites"
+          size="small"
+          shape="round"
+          icon={<HeartFilled aria-hidden="true" />}
+          type={options.favoritesOnly ? 'primary' : 'default'}
+          aria-pressed={options.favoritesOnly}
+          style={{ alignSelf: 'flex-start' }}
+          onClick={() => restrict({ ...options, favoritesOnly: !options.favoritesOnly })}
+        >
+          Favorites only
+        </Button>
+      )}
       {genres.length > 0 && (
         <div role="group" aria-label="Mood (genres)" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {/* Toggle buttons, not antd CheckableTag (a span: no focus, no keyboard) */}
@@ -122,7 +162,7 @@ function PickerBody({ data, theme, onOpenShow }: { data: TvSeries[]; theme: Them
       )}
 
       {current ? (
-        <Suggestion series={current} theme={theme} />
+        <Suggestion series={current} theme={theme} favorite={isFavorite(current)} />
       ) : (
         <Empty description="No show matches these choices.">
           <Button onClick={() => restrict(DEFAULT_PICKER_OPTIONS)}>Clear</Button>
@@ -134,12 +174,19 @@ function PickerBody({ data, theme, onOpenShow }: { data: TvSeries[]; theme: Them
         <Button
           id="picker-again"
           icon={<ReloadOutlined />}
-          disabled={candidates.length < 2}
-          onClick={() => setCurrent(pickWeighted(candidates, mean, Math.random, current))}
+          // With no current pick (the choices changed under it), one candidate is enough
+          disabled={candidates.length < (current ? 2 : 1)}
+          onClick={() => setCurrent(pickWeighted(candidates, mean, Math.random, current, isFavorite))}
         >
           Pick again
         </Button>
-        <Button id="picker-open" type="primary" disabled={!current} onClick={() => current && onOpenShow(current.tvId)}>
+        <Button
+          id="picker-open"
+          type="primary"
+          disabled={!current}
+          aria-label={current ? `Open show: ${showAccessibleName(current, { favorite: isFavorite(current) })}` : undefined}
+          onClick={() => current && onOpenShow(current.tvId)}
+        >
           Open show
         </Button>
       </div>
@@ -147,14 +194,17 @@ function PickerBody({ data, theme, onOpenShow }: { data: TvSeries[]; theme: Them
   )
 }
 
-function Suggestion({ series, theme }: { series: TvSeries; theme: Theme }) {
+function Suggestion({ series, theme, favorite }: { series: TvSeries; theme: Theme; favorite: boolean }) {
   const left = minutesLeft(series)
   const started = progressOf(series) !== 'notStarted'
   return (
     <div id="picker-suggestion" aria-live="polite" style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
       <PosterThumb series={series} width={96} height={144} iconSize={28} bg={theme.posterFallbackBg} radius={6} />
       <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <Title level={4} style={{ margin: 0 }}>{showName(series)}</Title>
+        <Title level={4} style={{ margin: 0 }}>
+          {showName(series)}
+          {favorite && <HeartFilled aria-label="favorite" style={{ color: theme.star, marginLeft: 8, fontSize: 16 }} />}
+        </Title>
         <Space size={8} wrap>
           {series.voteAverage != null ? (
             <RatingBadge value={series.voteAverage} theme={theme} />

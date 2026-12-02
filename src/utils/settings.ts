@@ -3,6 +3,12 @@ export const SETTINGS_KEY = 'tvdash-settings'
 // Sidebar collapsed state — read/written directly by AppLayout (intentional isolation from
 // tvdash-settings); defined here so resetSettings() knows every key the dashboard owns.
 export const SIDEBAR_KEY = 'tvdash-sidebar'
+// IndexedDB database holding the last loaded CSV (utils/csvCache.ts) — named here, so the reset
+// below can delete it without importing anything (this file stays dependency-free)
+export const CSV_DB_NAME = 'tvdash'
+// Personal notes (utils/notesStore.ts) — a separate database that resetSettings() never deletes:
+// notes are user content, like tvdash-personal below
+export const NOTES_DB_NAME = 'tvdash-notes'
 
 type Settings = Record<string, unknown>
 
@@ -29,15 +35,22 @@ export function getSettings(): Settings {
 // listener gets the new settings — {} when they were removed (reset / localStorage.clear()) —
 // and is NOT called for a corrupt value, so garbage never looks like a reset. Returns unsubscribe.
 export function subscribeSettings(listener: (settings: Settings) => void): () => void {
+  // parseSettings: {} on removal and on clear(), null (skipped) for garbage
+  return subscribeKey(SETTINGS_KEY, raw => parseSettings(raw) ?? undefined, listener)
+}
+
+// Another tab wrote `key` in this origin's localStorage (or cleared it — `e.key` null, newValue null):
+// the listener gets parse(newValue); `undefined` from parse = unusable value, not called.
+function subscribeKey<T>(key: string, parse: (raw: string | null) => T | undefined, listener: (value: T) => void): () => void {
   const onStorage = (e: StorageEvent) => {
-    if (e.key !== SETTINGS_KEY && e.key !== null) return
+    if (e.key !== key && e.key !== null) return
     try {
       if (e.storageArea !== localStorage) return
     } catch {
       return // storage blocked
     }
-    const settings = parseSettings(e.newValue) // null on removal and on clear()
-    if (settings) listener(settings)
+    const value = parse(e.newValue)
+    if (value !== undefined) listener(value)
   }
   window.addEventListener('storage', onStorage)
   return () => window.removeEventListener('storage', onStorage)
@@ -67,6 +80,13 @@ export function resetSettings(): void {
       // Storage blocked — nothing to clear.
     }
   }
+  // The saved copy of the data too. Fire-and-forget: deleteDatabase is queued ahead of any later
+  // open, so the reloaded app finds it gone
+  try {
+    globalThis.indexedDB?.deleteDatabase(CSV_DB_NAME)
+  } catch {
+    // IndexedDB blocked / missing — nothing to clear.
+  }
 }
 
 // A raw query segment (`reset`, `reset=1`) names the reset param. Raw on purpose: removing it
@@ -90,3 +110,62 @@ export function consumeResetParam(
   hist.replaceState(hist.state, '', url.href)
   return true
 }
+// Personal notes (favorite / own rating / dropped / notes per show) — user content, not settings:
+// its own key, and NOT cleared by resetSettings() (the reset is the escape hatch for broken
+// settings; notes are what the user wrote). Raw JSON here; utils/personal.ts validates it.
+export const PERSONAL_KEY = 'tvdash-personal'
+
+function parseJson(raw: string | null): unknown {
+  if (raw == null) return {}
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return undefined
+  }
+}
+
+// Raw JSON under one key, unvalidated: {} when nothing is stored, it's unparseable or storage is blocked
+function readJsonKey(key: string): unknown {
+  try {
+    return parseJson(localStorage.getItem(key)) ?? {}
+  } catch {
+    return {}
+  }
+}
+
+function writeJsonKey(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    // Storage blocked or full — the value only lasts for this visit.
+  }
+}
+
+function removeKey(key: string): void {
+  try {
+    localStorage.removeItem(key)
+  } catch {
+    // Storage blocked — nothing to remove.
+  }
+}
+
+export const readPersonalRaw = (): unknown => readJsonKey(PERSONAL_KEY)
+// Storage blocked or full → the edit only lasts for this visit
+export const writePersonalRaw = (value: unknown): void => writeJsonKey(PERSONAL_KEY, value)
+export const removePersonal = (): void => removeKey(PERSONAL_KEY)
+
+// Personal data written by another tab: the raw new value ({} when removed / cleared). Not called
+// for unparseable JSON.
+export function subscribePersonal(listener: (raw: unknown) => void): () => void {
+  return subscribeKey(PERSONAL_KEY, parseJson, listener)
+}
+
+// Notes still waiting for their IndexedDB save when the page was hidden / closed (`pagehide` can't
+// wait for IndexedDB): { [tvId]: { text, updatedAt } }, folded into IndexedDB on the next load.
+// Not cleared by resetSettings (user content).
+export const NOTES_PENDING_KEY = 'tvdash-notes-pending'
+
+export const readNotesPendingRaw = (): unknown => readJsonKey(NOTES_PENDING_KEY)
+// Storage blocked or full → the IndexedDB save may still complete
+export const writeNotesPendingRaw = (value: unknown): void => writeJsonKey(NOTES_PENDING_KEY, value)
+export const removeNotesPending = (): void => removeKey(NOTES_PENDING_KEY)

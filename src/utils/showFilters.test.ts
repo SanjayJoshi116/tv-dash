@@ -28,6 +28,7 @@ import {
 } from './showFilters'
 import type { TvSeries } from '../types/series'
 import { makeSeries as baseSeries } from './series.fixture'
+import { parsePersonal } from './personal'
 import type { Filters, NumericSortKey, SortKey } from '../types/filters'
 
 // Empty name lists by default, so search / genre tests only match what they set
@@ -503,5 +504,68 @@ describe('size=all', () => {
     const p = filtersToParams({ ...DEFAULT_FILTERS, genres: ['Drama'] }, 3, PAGE_SIZE_ALL)
     expect(p.toString()).toBe('genre=Drama&size=all')
     expect(parsePageSize(p.get('size'))).toBe(PAGE_SIZE_ALL)
+  })
+})
+
+describe('mine filter (personal data)', () => {
+  const a = baseSeries({ tvId: 1, name: 'A' })
+  const b = baseSeries({ tvId: 2, name: 'B' })
+  const personal = parsePersonal({ '1': { favorite: true, updatedAt: 1 }, '2': { dropped: true, myRating: 4, updatedAt: 1 } })
+  const runMine = (mine: Filters['mine'], p = personal) =>
+    filterAndSortShows([a, b], filters({ mine }), buildSearchIndex([a, b]), p).map(s => s.name)
+
+  it('favorites / rated / dropped; inactive keeps all', () => {
+    expect(runMine('favorites')).toEqual(['A'])
+    expect(runMine('rated')).toEqual(['B'])
+    expect(runMine('dropped')).toEqual(['B'])
+    expect(runMine(null)).toEqual(['A', 'B'])
+  })
+
+  it('without personal data nothing matches an active Mine filter', () => {
+    expect(filterAndSortShows([a, b], filters({ mine: 'favorites' }), buildSearchIndex([a, b])).map(s => s.name)).toEqual([])
+  })
+
+  it('parseFilters: missing (older saved filters) / unknown / inherited → null', () => {
+    expect(parseFilters({}).mine).toBeNull()
+    expect(parseFilters({ mine: 'nope' }).mine).toBeNull()
+    expect(parseFilters({ mine: 'constructor' }).mine).toBeNull()
+    expect(parseFilters({ mine: 'rated' }).mine).toBe('rated')
+  })
+
+  it('URL round trip; counts as an extra filter', () => {
+    const p = filtersToParams(filters({ mine: 'favorites' }), 1, DEFAULT_PAGE_SIZE)
+    expect(p.get('mine')).toBe('favorites')
+    expect(filtersFromParams(p)?.mine).toBe('favorites')
+    expect(filtersFromParams(new URLSearchParams('mine=bogus'))?.mine).toBeNull()
+    expect(filtersToParams(filters(), 1, DEFAULT_PAGE_SIZE).has('mine')).toBe(false)
+    expect(extraFilterCount(filters({ mine: 'dropped' }))).toBe(1)
+  })
+})
+
+describe('myRating sort (personal data)', () => {
+  const a = baseSeries({ tvId: 1, name: 'A' })
+  const b = baseSeries({ tvId: 2, name: 'B' })
+  const c = baseSeries({ tvId: 3, name: 'C' })
+  const d = baseSeries({ tvId: 4, name: 'D' })
+  const personal = parsePersonal({ '1': { myRating: 6, updatedAt: 1 }, '2': { myRating: 9, updatedAt: 1 }, '4': { myRating: 8, updatedAt: 1 } })
+  const sorted = (sortDir: Filters['sortDir'], p: typeof personal | undefined = personal) =>
+    filterAndSortShows([a, b, c, d], filters({ sortBy: 'myRating', sortDir }), buildSearchIndex([a, b, c, d]), p).map(s => s.name)
+
+  it('highest first by default, unrated last; asc keeps unrated last', () => {
+    expect(sorted(null)).toEqual(['B', 'D', 'A', 'C'])
+    expect(sorted('asc')).toEqual(['A', 'D', 'B', 'C'])
+  })
+
+  it('without personal data every value is unknown → CSV order', () => {
+    const none = filterAndSortShows([a, b, c, d], filters({ sortBy: 'myRating' }), buildSearchIndex([a, b, c, d]))
+    expect(none.map(s => s.name)).toEqual(['A', 'B', 'C', 'D'])
+  })
+
+  it('?sort=myRating round-trips; desc is the default direction', () => {
+    const p = filtersToParams(filters({ sortBy: 'myRating' }), 1, DEFAULT_PAGE_SIZE)
+    expect(p.get('sort')).toBe('myRating')
+    expect(p.has('dir')).toBe(false)
+    expect(filtersFromParams(p)?.sortBy).toBe('myRating')
+    expect(defaultSortDir('myRating')).toBe('desc')
   })
 })

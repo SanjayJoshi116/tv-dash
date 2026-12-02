@@ -130,6 +130,32 @@ function toSeries(row: RawRow): TvSeries | null {
   return out as unknown as TvSeries
 }
 
+// Why a row was skipped — fixed order (WARNING_REASONS) for the banner's summary
+export const WARNING_REASONS = ['field-count', 'invalid-id', 'duplicate-id'] as const
+export type WarningReason = (typeof WARNING_REASONS)[number]
+
+export interface CsvWarning {
+  record: number // 1-based data row
+  name: string | null // the row's Name cell, when the row could be read
+  tvId: number | null // the parsed TV ID, for duplicates
+  reason: WarningReason
+  // The human-readable line: listed, copied and hashed (saved dismissals) — keep its wording stable
+  message: string
+}
+
+function formatWarning(record: number, name: string | null, why: string): string {
+  return name === null
+    ? `tv_series.csv: skipped record ${record} — ${why}`
+    : `tv_series.csv: skipped record ${record} (${name || 'unnamed'}) — ${why}`
+}
+
+// Count per reason that occurs, in WARNING_REASONS order
+export function summarizeWarnings(warnings: readonly CsvWarning[]): { reason: WarningReason; count: number }[] {
+  return WARNING_REASONS
+    .map(reason => ({ reason, count: warnings.filter(w => w.reason === reason).length }))
+    .filter(r => r.count > 0)
+}
+
 /**
  * Parses tv_series.csv text. Throws on file-level problems: quote/delimiter errors, missing
  * required columns, or every data row skipped. Row-level problems (wrong field count, invalid
@@ -137,13 +163,13 @@ function toSeries(row: RawRow): TvSeries | null {
  * doesn't take down every page. Warnings say "record N" (Nth data row), not a file line number:
  * quoted newlines in Overview and skipped blank lines make line numbers unreliable.
  */
-export function parseSeriesCsv(text: string): { rows: TvSeries[]; warnings: string[] } {
+export function parseSeriesCsv(text: string): { rows: TvSeries[]; warnings: CsvWarning[] } {
   // Fixed delimiter: auto-detect fails on an empty file ("UndetectableDelimiter"), which
   // would show a parse error instead of the Dashboard's empty state
   // A UTF-8 BOM (Excel, our own export) would otherwise stick to the first header ('TV ID')
   const result = Papa.parse<RawRow>(text.replace(/^\uFEFF/, ''), { header: true, skipEmptyLines: true, delimiter: ',' })
 
-  const warnings: string[] = []
+  const warnings: CsvWarning[] = []
   const badRows = new Set<number>()
   for (const e of result.errors) {
     // Only FieldMismatch is safely row-local. A bad quote makes Papa swallow every following
@@ -151,7 +177,7 @@ export function parseSeriesCsv(text: string): { rows: TvSeries[]; warnings: stri
     // "that row" would keep the corrupted one and silently lose the rest of the file.
     if (e.type !== 'FieldMismatch' || e.row == null) throw new Error(`CSV parse error: ${e.message}`)
     badRows.add(e.row)
-    warnings.push(`tv_series.csv: skipped record ${e.row + 1} — ${e.message}`)
+    warnings.push({ record: e.row + 1, name: null, tvId: null, reason: 'field-count', message: formatWarning(e.row + 1, null, e.message) })
   }
 
   const cols = result.meta.fields ?? []
@@ -165,10 +191,12 @@ export function parseSeriesCsv(text: string): { rows: TvSeries[]; warnings: stri
   const seenIds = new Set<number>()
   result.data.forEach((raw, i) => {
     if (badRows.has(i)) return
-    const skip = (why: string) => warnings.push(`tv_series.csv: skipped record ${i + 1} (${raw[HEADER.name] || 'unnamed'}) — ${why}`)
+    const name = raw[HEADER.name] ?? ''
+    const skip = (reason: WarningReason, why: string, tvId: number | null = null) =>
+      warnings.push({ record: i + 1, name: name || null, tvId, reason, message: formatWarning(i + 1, name, why) })
     const series = toSeries(raw)
-    if (!series) return skip('invalid TV ID')
-    if (seenIds.has(series.tvId)) return skip(`duplicate TV ID ${series.tvId}`)
+    if (!series) return skip('invalid-id', 'invalid TV ID')
+    if (seenIds.has(series.tvId)) return skip('duplicate-id', `duplicate TV ID ${series.tvId}`, series.tvId)
     seenIds.add(series.tvId)
     rows.push(series)
   })
@@ -176,7 +204,7 @@ export function parseSeriesCsv(text: string): { rows: TvSeries[]; warnings: stri
   // Every row skipped is a file-level problem (e.g. header/column-count drift), not row noise —
   // fail visibly instead of rendering the "no data" empty state
   if (result.data.length > 0 && rows.length === 0) {
-    throw new Error(`CSV has no valid rows — all ${result.data.length} skipped. First: ${warnings[0]}`)
+    throw new Error(`CSV has no valid rows — all ${result.data.length} skipped. First: ${warnings[0].message}`)
   }
   return { rows, warnings }
 }

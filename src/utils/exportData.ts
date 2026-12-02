@@ -22,6 +22,8 @@ import {
   watchTimeByYear,
 } from './derive'
 import type { Scope } from './showFilters'
+import type { PersonalData } from '../types/personal'
+import { personalEntry } from './personal'
 
 // Shows CSV / Statistics JSON export: pure builders (the download itself is utils/download.ts).
 
@@ -49,9 +51,22 @@ const BOM = '\uFEFF'
 
 // The same columns and list formatting as tv_series.csv; unknowns as empty cells. BOM first (so
 // Excel reads UTF-8), CRLF rows, Papa quotes cells with commas / quotes / newlines.
-export function toSeriesCsv(rows: readonly TvSeries[]): string {
-  const fields = CSV_COLUMNS.map(c => c.header)
-  const data = rows.map(s => CSV_COLUMNS.map(c => cell(c.kind, s[c.field])))
+// "Export CSV with my notes": the user's own marks after the standard columns. The parser maps
+// columns by header, so these are ignored when the file is opened again.
+export const PERSONAL_EXPORT_COLUMNS = ['Favorite', 'My Rating', 'Dropped', 'Notes'] as const
+
+function personalCells(personal: PersonalData, s: TvSeries): string[] {
+  const e = personalEntry(personal, s.tvId)
+  return [e?.favorite ? 'yes' : '', e?.myRating != null ? String(e.myRating) : '', e?.dropped ? 'yes' : '', safeCell(e?.notes ?? '')]
+}
+
+export function toSeriesCsv(rows: readonly TvSeries[], personal?: PersonalData): string {
+  const fields: string[] = CSV_COLUMNS.map(c => c.header)
+  if (personal) fields.push(...PERSONAL_EXPORT_COLUMNS)
+  const data = rows.map(s => {
+    const cells = CSV_COLUMNS.map(c => cell(c.kind, s[c.field]))
+    return personal ? [...cells, ...personalCells(personal, s)] : cells
+  })
   // Array-of-rows form: with no data rows it's just the header line (the { fields, data } form
   // would end the header with a newline)
   return BOM + Papa.unparse([fields, ...data], { quotes: false, newline: '\r\n' })
@@ -103,7 +118,9 @@ const pad = (n: number) => String(n).padStart(2, '0')
 
 // tv-shows-YYYY-MM-DD.csv / tv-stats-YYYY-MM-DD.json — the user's local date (unlike CSV dates,
 // which are UTC)
-export function exportFileName(kind: 'shows' | 'stats', date: Date): string {
+export function exportFileName(kind: 'shows' | 'shows-notes' | 'stats' | 'personal', date: Date): string {
   const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+  if (kind === 'personal') return `tv-notes-${day}.json`
+  if (kind === 'shows-notes') return `tv-shows-notes-${day}.csv`
   return kind === 'shows' ? `tv-shows-${day}.csv` : `tv-stats-${day}.json`
 }

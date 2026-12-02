@@ -3,7 +3,8 @@ import type { TvSeries } from '../types/series'
 import { makeSeries } from './series.fixture'
 import { parseSeriesCsv } from './parseSeriesCsv'
 import { VALID_CSV } from './parseSeriesCsv.fixture'
-import { exportFileName, safeCell, statsExport, toSeriesCsv } from './exportData'
+import { PERSONAL_EXPORT_COLUMNS, exportFileName, safeCell, statsExport, toSeriesCsv } from './exportData'
+import { parsePersonal } from './personal'
 import { DEFAULT_FILTERS } from './showFilters'
 
 const roundTrip = (rows: TvSeries[]) => parseSeriesCsv(toSeriesCsv(rows))
@@ -21,7 +22,7 @@ describe('safeCell', () => {
 describe('toSeriesCsv', () => {
   it('BOM, the header row, CRLF rows', () => {
     const out = toSeriesCsv([makeSeries()])
-    expect(out.startsWith('﻿TV ID,Name,Language,')).toBe(true)
+    expect(out.startsWith('\uFEFFTV ID,Name,Language,')).toBe(true)
     expect(out.split('\r\n')).toHaveLength(2)
   })
 
@@ -110,5 +111,29 @@ describe('exportFileName', () => {
   it('kind + local date, zero-padded', () => {
     expect(exportFileName('shows', new Date(2026, 10, 25))).toBe('tv-shows-2026-11-25.csv')
     expect(exportFileName('stats', new Date(2026, 0, 5, 23, 59))).toBe('tv-stats-2026-01-05.json')
+  })
+})
+
+describe('toSeriesCsv with personal columns', () => {
+  const rows = [makeSeries({ tvId: 1, name: 'A' }), makeSeries({ tvId: 2, name: 'B' })]
+  const personal = parsePersonal({ '1': { favorite: true, myRating: 8, notes: '=SUM(A1)', updatedAt: 1 } })
+
+  it('adds Favorite / My Rating / Dropped / Notes after the standard columns; notes guarded', () => {
+    const text = toSeriesCsv(rows, personal)
+    const lines = text.replace(/^\uFEFF/, '').split('\r\n')
+    expect(lines[0].endsWith(PERSONAL_EXPORT_COLUMNS.join(','))).toBe(true)
+    expect(lines[1].endsWith(",yes,8,,'=SUM(A1)")).toBe(true)
+    expect(lines[2].endsWith(',,,,')).toBe(true)
+  })
+
+  it('re-imports as the same shows (extra columns ignored); no personal → unchanged output', () => {
+    const back = parseSeriesCsv(toSeriesCsv(rows, personal))
+    expect(back.warnings).toEqual([])
+    expect(back.rows.map(s => s.name)).toEqual(['A', 'B'])
+    expect(toSeriesCsv(rows, undefined)).toBe(toSeriesCsv(rows))
+  })
+
+  it('file name for the notes export', () => {
+    expect(exportFileName('shows-notes', new Date(2026, 11, 1))).toBe('tv-shows-notes-2026-12-01.csv')
   })
 })

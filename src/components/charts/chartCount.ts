@@ -13,6 +13,8 @@ export const CHART_IDS = [
   'yearWatchTime',
   'ratingDistribution',
   'ratingPopularity',
+  'myRating',
+  'disagreement',
   'genreCompletion',
   'networks',
   'people',

@@ -1,9 +1,14 @@
 TV Dashboard — Feature List
-Version 0.4.65
+Version 0.4.78
 
 ═══════════════════════════════════════
 DASHBOARD PAGE
 ═══════════════════════════════════════
+- Favorites section (when you have favorites): up to six, most recently
+  watched first, with progress and your rating; View all → Shows
+  filtered to favorites. "What should I watch?" counts favorites double
+  and has a Favorites only toggle (mood chips then list only favorites'
+  genres)
 - Customize button → a panel listing every section (Summary, What should I
   watch?, Milestones, Highlights, Continue Watching, Recently Watched,
   Insights, Top Genres / Status / Ratings, Not Started, Explore): show /
@@ -58,6 +63,11 @@ DASHBOARD PAGE
 ═══════════════════════════════════════
 SHOWS PAGE
 ═══════════════════════════════════════
+- Favorite shows show a heart, dropped ones "Dropped" (grid and table);
+  More filters → Mine: Favorites / Rated by me / Dropped (in the URL)
+- Sort by My rating (unrated last), My rating table column; "Export CSV
+  with my notes" adds Favorite / My Rating / Dropped / Notes columns
+  (shows "Loading notes…" until your notes are read)
 - Responsive poster grid: 2–8 columns based on viewport width
 - Search suggestions while typing (show names, actors, creators — pick
   one to search for it)
@@ -132,6 +142,10 @@ SHOWS PAGE
 ═══════════════════════════════════════
 SHOW DETAIL PAGE
 ═══════════════════════════════════════
+- "Your take" card: favorite, your own rating (½–5 stars, shown as 1–10
+  next to TMDB's), dropped, notes — saved in this browser (never in the
+  CSV), synced across open tabs, not cleared by ?reset. Notes are kept in
+  IndexedDB (no size squeeze); a note that can't be saved says so
 - Hero section: poster, title, status tag, rating badge, year, age rating, language
 - Tagline display
 - Overview with 4-line clamp + expand/collapse toggle — toggle shown only
@@ -237,11 +251,13 @@ Watch Time tab:
 Ratings tab:
 10. Rating Distribution — vertical bar (0–10 buckets)
 11. Rating vs Popularity — scatter plot
-12. Completion Rate by Genre — horizontal bar (color-coded)
+12. Your rating vs TMDB — scatter with a y = x line (your rated shows)
+13. Where you disagree most — top 5 gaps (equal ratings left out)
+14. Completion Rate by Genre — horizontal bar (color-coded)
 
 People & Networks tab:
-13. Top Networks — horizontal bar
-14. Top Actors & Creators — tabbed horizontal bar
+15. Top Networks — horizontal bar
+16. Top Actors & Creators — tabbed horizontal bar
 
 Tab labels shorten below the sm breakpoint ("Watch Time" → "Time",
 "People & Networks" → "People") to avoid clipping against antd's
@@ -370,6 +386,26 @@ HEADER
 - Refresh data: reloads tv_series.csv in the background (the page and
   its URL stay; new rows appear; a failure keeps the current data and
   says "Couldn't refresh the data"); tooltip "Loaded 2 min ago"
+- Coming back to the tab after 30 s or more refreshes the data the same
+  way by itself (silently on failure); an unchanged file is a 304 — no
+  download, no re-parse
+- Dev server: saving public/tv_series.csv updates the open dashboard
+  within a second, no page reload
+- Instant start: the last loaded CSV is kept in the browser and shown
+  at once on the next visit, then checked for a newer file in the
+  background; if that check fails, a notice says the data may be out of
+  date (with when it was saved) and offers Retry. ?reset deletes it
+- Data button: open your own CSV from disk (or drop it on the window) —
+  read in the browser only, same parsing and warnings, data replaced in
+  place and remembered until "Use the site's data"; a file that can't be
+  used keeps the current data and says why. "Data file not found" offers
+  the same. Big files (1 MB+) are parsed in a background worker
+- Chrome / Edge: an opened file is followed — back to the tab re-reads it
+  when it changed; after a reload, "Reconnect to <name>" (one click)
+- Dev server: ?data=demo shows a built-in demo library for that visit
+- Data panel: export / import / delete your notes (JSON; on import the
+  newer edit of each show wins). Dropped shows leave Continue Watching,
+  Not Started and "What should I watch?"
 - Theme selector: every option shows a small preview (background + four
   chart colors); System previews what it currently resolves to
 
@@ -458,9 +494,13 @@ TECHNICAL
 - Skipped rows show a warning banner above every page: first 3 listed,
   "Show all N" lists every one in a scroll box, Copy copies the list for
   a bug report. Dismissing it is remembered until the set of skipped rows
-  changes (a reset shows it again)
+  changes (a reset shows it again). A summary line counts the skipped
+  rows by reason ("1 wrong field count · 2 duplicate TV IDs")
 - Data load errors: offline → "You're offline" and the data loads by
-  itself when the connection returns; otherwise Retry + Copy details
+  itself when the connection returns; otherwise Retry + Copy details,
+  and the message names the cause: data file not found (with how to add
+  it), server error (status code), no response within 10 seconds,
+  server unreachable, or the file couldn't be read (with the reason)
 - Page errors: stale page code after a deploy reloads the app once by
   itself (no loop); otherwise the error shows with Retry, Go to Dashboard
   and Copy details

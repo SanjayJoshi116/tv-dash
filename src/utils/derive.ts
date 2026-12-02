@@ -1,11 +1,12 @@
 import type { NameCount, NameValue, TvSeries } from '../types/series'
 import { lookup } from './lookup'
+import { getTvIndex } from './tvIndex'
 
 // The show a `/shows/:id` param points at — one lookup for Show Detail and the page title.
 // Canonical ids only (TV IDs are positive integers): `0x1`, `1e0`, `01`, ` 1` are not show 1.
 export function findShow(data: TvSeries[], id: string | undefined): TvSeries | undefined {
   if (id == null || !/^[1-9]\d*$/.test(id)) return undefined
-  return data.find(s => s.tvId === Number(id))
+  return getTvIndex(data).byId.get(Number(id))
 }
 
 // CSV rows have no timestamp field — last row = most recently watched.
@@ -35,6 +36,12 @@ export function totalYearsWatched(data: TvSeries[]): number {
 // list (toFixed alone rounds 8.45 → "8.4" while Math.round gives 8.5)
 export const displayedRating = (v: number): number => Math.round(v * 10) / 10
 
+// "12 / 24 eps" — or "3 eps" when the total is unknown (0)
+export const episodesLabel = (watched: number, total: number) => (total > 0 ? `${watched} / ${total} eps` : `${watched} eps`)
+
+// "1 show" / "N shows"
+export const showCount = (n: number) => `${n} ${n === 1 ? 'show' : 'shows'}`
+
 // One decimal, or '–' for an unknown rating (null)
 export function formatRating(v: number | null): string {
   return v == null ? '–' : displayedRating(v).toFixed(1)
@@ -46,13 +53,17 @@ export const showName = (s: Pick<TvSeries, 'name'>): string => s.name || 'Untitl
 // A show link's accessible name: name, first-air year, displayed rating, progress — unknown parts
 // left out (never read as '–'). "Breaking Bad, 2008, rated 8.9, 62 of 62 episodes watched"
 export function showAccessibleName(
-  s: Pick<TvSeries, 'name' | 'firstAirYear' | 'voteAverage' | 'episodesWatched' | 'totalEpisodes'>
+  s: Pick<TvSeries, 'name' | 'firstAirYear' | 'voteAverage' | 'episodesWatched' | 'totalEpisodes'>,
+  // The user's own marks (personal data), when the caller has them
+  mine?: { favorite?: boolean; dropped?: boolean },
 ): string {
   return [
     showName(s),
     s.firstAirYear != null ? String(s.firstAirYear) : null,
     s.voteAverage != null ? `rated ${formatRating(s.voteAverage)}` : null,
     s.totalEpisodes > 0 ? `${Math.max(0, s.episodesWatched)} of ${s.totalEpisodes} episodes watched` : null,
+    mine?.favorite ? 'favorite' : null,
+    mine?.dropped ? 'dropped' : null,
   ].filter(Boolean).join(', ')
 }
 
@@ -400,8 +411,8 @@ export interface WatchOrderNeighbors {
 // Where a show sits in watch order (CSV row order — later = watched more recently) and the shows
 // watched just before / after it. `null` when the id isn't in the data.
 export function watchOrderNeighbors(data: TvSeries[], tvId: number): WatchOrderNeighbors | null {
-  const index = data.findIndex(s => s.tvId === tvId)
-  if (index < 0) return null
+  const index = getTvIndex(data).position.get(tvId)
+  if (index === undefined) return null
   return { position: index + 1, total: data.length, before: data[index - 1] ?? null, after: data[index + 1] ?? null }
 }
 

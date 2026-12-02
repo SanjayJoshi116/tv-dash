@@ -1,10 +1,11 @@
 import { memo } from 'react'
 import { Badge, Card, Popover, Tag, Typography } from 'antd'
-import { CheckCircleFilled } from '@ant-design/icons'
+import { CheckCircleFilled, HeartFilled } from '@ant-design/icons'
 import type { TvSeries } from '../types/series'
+import type { PersonalEntry } from '../types/personal'
 import { completionColor, genreTagColor, statusTagColor, STATUSES } from '../constants/ui'
 import { useTheme } from '../ThemeContext'
-import { showAccessibleName, showName } from '../utils/derive'
+import { episodesLabel, showAccessibleName, showName } from '../utils/derive'
 import { progressOf } from '../utils/showFilters'
 import { PosterThumb } from './PosterThumb'
 import { RatingBadge } from './RatingBadge'
@@ -23,6 +24,8 @@ interface Props {
   posterSizes?: string
   // Hover preview (fine hovering pointer only — the grid decides)
   preview?: boolean
+  // The user's own marks for this show (personal data)
+  mine?: PersonalEntry
 }
 
 // Preview body: tagline, overview excerpt, status — CSV text rendered as text only
@@ -38,16 +41,19 @@ function PreviewContent({ series }: { series: TvSeries }) {
   )
 }
 
-export const ShowCard = memo(function ShowCard({ series, gridIndex, tabStop = true, onGridFocus, posterSizes, preview = false }: Props) {
+export const ShowCard = memo(function ShowCard({ series, gridIndex, tabStop = true, onGridFocus, posterSizes, preview = false, mine }: Props) {
   const theme = useTheme()
   const { episodesWatched: watched, totalEpisodes: total } = series
   const pct = total > 0 ? Math.min(100, Math.max(0, (watched / total) * 100)) : null
   const completed = progressOf(series) === 'completed'
+  const favorite = mine?.favorite === true
+  // The user's verdict wins the pill slot over Completed
+  const dropped = mine?.dropped === true
 
   const link = (
     <ShowLink
       tvId={series.tvId}
-      ariaLabel={showAccessibleName(series)}
+      ariaLabel={showAccessibleName(series, mine)}
       tabIndex={tabStop ? 0 : -1}
       gridIndex={gridIndex}
       onFocus={gridIndex != null ? () => onGridFocus?.(gridIndex) : undefined}
@@ -80,8 +86,24 @@ export const ShowCard = memo(function ShowCard({ series, gridIndex, tabStop = tr
                 Ongoing
               </span>
             )}
-            {/* Decorative — the link's accessible name carries the progress */}
-            {completed && (
+            {/* Decorative — the link's accessible name carries the progress and the marks */}
+            {favorite && (
+              <HeartFilled
+                aria-hidden="true"
+                className="show-card-favorite"
+                style={{ position: 'absolute', bottom: 10, right: 8, fontSize: 18, color: theme.star, filter: 'drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5))' }}
+              />
+            )}
+            {dropped && (
+              <span
+                aria-hidden="true"
+                className="show-card-dropped"
+                style={{ position: 'absolute', bottom: 10, left: 8, background: theme.headerBg, color: theme.chartText, border: `1px solid ${theme.borderColor}`, borderRadius: 4, padding: '2px 6px', fontSize: 11 }}
+              >
+                Dropped
+              </span>
+            )}
+            {completed && !dropped && (
               <span
                 aria-hidden="true"
                 className="show-card-completed"
@@ -105,7 +127,7 @@ export const ShowCard = memo(function ShowCard({ series, gridIndex, tabStop = tr
           {showName(series)}
         </Title>
         <Text type="secondary" style={{ fontSize: 12 }} className="show-card-meta">
-          {series.firstAirYear ?? '–'} · {total > 0 ? `${watched} / ${total} eps` : `${watched} eps`}
+          {series.firstAirYear ?? '–'} · {episodesLabel(watched, total)}
         </Text>
         <div style={{ marginTop: 'auto', paddingTop: 8, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
           {series.genres.slice(0, 2).map(g => (

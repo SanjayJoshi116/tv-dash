@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { CSV_COLUMNS, parseSeriesCsv, unguardCell } from './parseSeriesCsv'
+import { CSV_COLUMNS, parseSeriesCsv, summarizeWarnings, unguardCell } from './parseSeriesCsv'
 import { VALID_CSV, VALID_ROW, csv, withId } from './parseSeriesCsv.fixture'
 
 describe('parseSeriesCsv', () => {
@@ -26,7 +26,9 @@ describe('parseSeriesCsv', () => {
     const { rows, warnings } = parseSeriesCsv(csv(VALID_ROW, '2,Broken Row,en'))
     expect(rows.map(s => s.name)).toEqual(['Breaking Bad'])
     expect(warnings).toHaveLength(1)
-    expect(warnings[0]).toContain('record 2')
+    expect(warnings[0]).toMatchObject({ record: 2, name: null, tvId: null, reason: 'field-count' })
+    // Same text as before warnings were structured (saved dismissals hash it)
+    expect(warnings[0].message).toMatch(/^tv_series\.csv: skipped record 2 — /)
   })
 
   it('treats a broken quote as fatal instead of silently swallowing later rows', () => {
@@ -38,20 +40,39 @@ describe('parseSeriesCsv', () => {
     const { rows, warnings } = parseSeriesCsv(csv(VALID_ROW, withId(''), withId('abc')))
     expect(rows.map(s => s.tvId)).toEqual([1])
     expect(warnings).toHaveLength(2)
-    expect(warnings[0]).toContain('invalid TV ID')
+    expect(warnings[0]).toMatchObject({ record: 2, name: 'Breaking Bad', tvId: null, reason: 'invalid-id' })
+    expect(warnings[0].message).toBe('tv_series.csv: skipped record 2 (Breaking Bad) — invalid TV ID')
   })
 
   it('numbers records by data row, not file line, when an earlier field spans lines', () => {
     const multiline = VALID_ROW.replace('A chemistry teacher', '"A chemistry\nteacher"')
     const { rows, warnings } = parseSeriesCsv(csv(multiline, '2,Broken Row,en'))
     expect(rows[0].overview).toBe('A chemistry\nteacher')
-    expect(warnings[0]).toContain('record 2')
+    expect(warnings[0].record).toBe(2)
   })
 
   it('skips duplicate TV IDs, keeping the first', () => {
     const { rows, warnings } = parseSeriesCsv(csv(VALID_ROW, VALID_ROW.replace('Breaking Bad', 'Dupe')))
     expect(rows.map(s => s.name)).toEqual(['Breaking Bad'])
-    expect(warnings).toEqual([expect.stringContaining('duplicate TV ID 1')])
+    expect(warnings).toEqual([{
+      record: 2, name: 'Dupe', tvId: 1, reason: 'duplicate-id',
+      message: 'tv_series.csv: skipped record 2 (Dupe) — duplicate TV ID 1',
+    }])
+  })
+
+  it('names a row without a Name "unnamed" in the message', () => {
+    const { warnings } = parseSeriesCsv(csv(VALID_ROW, withId('x').replace('Breaking Bad', '')))
+    expect(warnings[0].name).toBeNull()
+    expect(warnings[0].message).toBe('tv_series.csv: skipped record 2 (unnamed) — invalid TV ID')
+  })
+
+  it('summarizes warnings by reason in a fixed order', () => {
+    const { warnings } = parseSeriesCsv(csv(VALID_ROW, VALID_ROW, '2,Broken Row,en', VALID_ROW))
+    expect(summarizeWarnings(warnings)).toEqual([
+      { reason: 'field-count', count: 1 },
+      { reason: 'duplicate-id', count: 2 },
+    ])
+    expect(summarizeWarnings([])).toEqual([])
   })
 
   it('throws when every data row is skipped', () => {

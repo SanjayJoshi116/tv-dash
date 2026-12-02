@@ -3,9 +3,12 @@ import ReactDOM from 'react-dom/client'
 import App from './App.tsx'
 import { RootErrorBoundary } from './components/RootErrorBoundary'
 import { consumeResetParam } from './utils/settings'
+import { deleteLegacyDataCache } from './utils/serviceWorker'
 
 // `?reset` escape hatch: clear saved settings before anything reads them
 consumeResetParam()
+// The CSV copy older service workers kept (the app's own IndexedDB copy replaced it)
+void deleteLegacyDataCache()
 
 const rootEl = document.getElementById('root')
 if (!rootEl) throw new Error('#root element missing in index.html')

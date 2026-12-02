@@ -9,7 +9,8 @@ import { THEMES } from '../src/themes'
 // which `page.route` never sees — so TEST_CSV is served with `context.route` (Chromium applies
 // it to SW traffic too) and the page-level CSV route is off (`csv: null`). The real
 // public/tv_series.csv copied into dist/ is therefore never read. Going offline = unroute the
-// CSV + `context.setOffline(true)`, so the SW's NetworkFirst has to fall back to its cache.
+// CSV + `context.setOffline(true)`: the SW doesn't cache the CSV, so offline data comes from the
+// app's own saved copy in IndexedDB (written on the online visit).
 test.use({ csv: null, allowConsoleErrors: /ERR_INTERNET_DISCONNECTED|Failed to load resource/ })
 
 
@@ -18,7 +19,7 @@ async function serveCsv(context: BrowserContext) {
 }
 
 // First visit installs the SW, but (prompt mode, no clients.claim) it only controls the page
-// after a reload — that second load is the one whose CSV fetch the SW caches.
+// after a reload.
 async function visitControlled(page: Page) {
   await page.goto('/')
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
@@ -88,4 +89,17 @@ test('theme-color meta follows the active theme', async ({ page, context }) => {
 
   await pickTheme(page, 'Default Light')
   await expect(meta).toHaveAttribute('content', THEMES['Default Light'].headerBg)
+})
+
+test('a refresh through the service worker works with an unchanged CSV (304 or 200)', async ({ page, context }) => {
+  // The CSV answers 304 to a matching If-None-Match — it must pass through the SW-controlled page
+  await context.route(CSV_GLOB, r =>
+    r.request().headers()['if-none-match'] === '"v1"'
+      ? r.fulfill({ status: 304, headers: { ETag: '"v1"' } })
+      : r.fulfill({ status: 200, contentType: 'text/csv', headers: { ETag: '"v1"' }, body: TEST_CSV }))
+  await visitControlled(page)
+  await page.locator('#refresh-data').click()
+  await expect(page.locator('#refresh-data')).not.toHaveAttribute('aria-busy', 'true')
+  await expect(page.getByText("Couldn't refresh the data")).toHaveCount(0)
+  await expect(content(page)).toContainText('Alpha')
 })

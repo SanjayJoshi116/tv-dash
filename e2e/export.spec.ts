@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { test, expect, content, CSV_GLOB, pickOption, row, showCardOrder, showCards, type Page } from './fixtures'
+import { test, expect, content, CSV_GLOB, disableFilePicker, pickOption, row, showCardOrder, showCards, type Page } from './fixtures'
 import { csv } from '../src/utils/parseSeriesCsv.fixture'
 import { parseSeriesCsv } from '../src/utils/parseSeriesCsv'
 
@@ -73,4 +73,30 @@ test('Statistics: unscoped export covers the whole library', async ({ page }) =>
   const json = JSON.parse(text)
   expect(json.scope).toBeNull()
   expect(json.summary.shows).toBe(40)
+})
+
+test('Shows: Export CSV with my notes adds the personal columns; the file opens as the same shows', async ({ page }) => {
+  await page.goto('/shows/1')
+  await page.locator('#personal-favorite').click()
+  await page.locator('#personal-notes').fill('=SUM(A1)')
+  await page.goto('/shows?genre=Drama&sort=name')
+  await expect(content(page)).toContainText('14 of 40 shows')
+
+  await page.locator('#shows-export-more').click()
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#shows-export-notes').click()])
+  expect(dl.suggestedFilename()).toMatch(/^tv-shows-notes-\d{4}-\d{2}-\d{2}\.csv$/)
+  const text = await readFile(await dl.path(), 'utf-8')
+  const lines = text.split('\r\n')
+  expect(lines[0].endsWith(',Favorite,My Rating,Dropped,Notes')).toBe(true)
+  // Show 01 (id 1, Drama) is first by name: favorite, no rating, not dropped, guarded note
+  expect(lines[1].endsWith(",yes,,,'=SUM(A1)")).toBe(true)
+
+  // Opened through the Data panel it's the same 14 shows (the extra columns are ignored) — via the
+  // file input, not Chromium's File System Access picker
+  await disableFilePicker(page)
+  await page.locator('#data-source').click()
+  const chooser = page.waitForEvent('filechooser')
+  await page.locator('#data-source-open').click()
+  await (await chooser).setFiles({ name: 'with-notes.csv', mimeType: 'text/csv', buffer: Buffer.from(text) })
+  await expect(content(page)).toContainText('14 of 14 shows')
 })

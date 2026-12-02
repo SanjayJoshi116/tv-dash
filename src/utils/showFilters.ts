@@ -2,13 +2,16 @@ import type { TvSeries } from '../types/series'
 import type { Filters, GenreMode, Progress, Range, SortDir, SortKey } from '../types/filters'
 import { PROGRESS_LABELS, SORT_OPTIONS } from '../constants/ui'
 import { compareAscNullsLast, compareDescNullsLast, displayedRating, minutesLeft, recentFirst, showName, uniqueGenres, yearBounds } from './derive'
+import { getTvIndex } from './tvIndex'
+import { isMineFilter, matchesMine, personalEntry } from './personal'
+import type { PersonalData } from '../types/personal'
 
 // Pure Shows-list logic: saved-filter validation, search index, stale-value cleanup, filter + sort.
 // No React / storage imports — ShowsPage owns state, persistence and memo wiring.
 
 export const DEFAULT_FILTERS: Filters = {
   search: '', genres: [], status: '', sortBy: 'recentFirst', sortDir: null, progress: 'all',
-  rating: null, years: null, languages: [], networks: [], genreMode: 'all',
+  rating: null, years: null, languages: [], networks: [], genreMode: 'all', mine: null,
 }
 
 export const RATING_SPAN: Range = [0, 10]
@@ -16,7 +19,7 @@ export const RATING_SPAN: Range = [0, 10]
 // Active filters of the "More filters" panel (its toggle badge). Genre mode counts only while it
 // has an effect (a genre is selected).
 export function extraFilterCount(f: Filters): number {
-  return (f.rating ? 1 : 0) + (f.years ? 1 : 0) + (f.languages.length ? 1 : 0) + (f.networks.length ? 1 : 0)
+  return (f.rating ? 1 : 0) + (f.years ? 1 : 0) + (f.languages.length ? 1 : 0) + (f.networks.length ? 1 : 0) + (f.mine ? 1 : 0)
     + (f.genreMode !== DEFAULT_FILTERS.genreMode && f.genres.length ? 1 : 0)
 }
 
@@ -36,7 +39,8 @@ export function clearFilters(sortBy: SortKey, sortDir: SortDir | null = null): F
 // ── Sorting ──────────────────────────────────────────────────────────────────────────────────
 // Each value-sorted key's value (null = unknown, always listed last) — a new SortKey without an
 // accessor fails to compile
-export const SORT_VALUE: Record<Exclude<SortKey, 'recentFirst' | 'name'>, (s: TvSeries) => number | null> = {
+// `personal` only matters to myRating (the user's own rating; none given → every value unknown)
+export const SORT_VALUE: Record<Exclude<SortKey, 'recentFirst' | 'name'>, (s: TvSeries, personal?: PersonalData) => number | null> = {
   voteAverage: s => s.voteAverage,
   popularity: s => s.popularity,
   firstAirYear: s => s.firstAirYear,
@@ -44,6 +48,7 @@ export const SORT_VALUE: Record<Exclude<SortKey, 'recentFirst' | 'name'>, (s: Tv
   episodesWatched: s => s.episodesWatched,
   // Share watched; an unknown total (0) has no share
   progress: s => (s.totalEpisodes > 0 ? s.episodesWatched / s.totalEpisodes : null),
+  myRating: (s, personal) => (personal ? personalEntry(personal, s.tvId)?.myRating ?? null : null),
 }
 
 // Newest-watched first, highest value first, A–Z
@@ -122,6 +127,8 @@ export function parseFilters(raw: unknown): Filters {
     languages: isStringArray(f.languages) ? [...new Set(f.languages)] : DEFAULT_FILTERS.languages,
     networks: isStringArray(f.networks) ? [...new Set(f.networks)] : DEFAULT_FILTERS.networks,
     genreMode: GENRE_MODES.includes(f.genreMode as GenreMode) ? (f.genreMode as GenreMode) : DEFAULT_FILTERS.genreMode,
+    // Missing in filters saved before personal data → inactive
+    mine: isMineFilter(f.mine) ? f.mine : DEFAULT_FILTERS.mine,
   }
 }
 
@@ -138,7 +145,7 @@ export const PAGE_SIZE_OPTIONS: readonly number[] = [12, 24, 48, 96]
 export const PAGE_SIZE_ALL = 'all'
 export type PageSize = number | typeof PAGE_SIZE_ALL
 
-const FILTER_PARAMS = ['q', 'genre', 'status', 'progress', 'sort', 'dir', 'rating', 'years', 'lang', 'network', 'genreMode'] as const
+const FILTER_PARAMS = ['q', 'genre', 'status', 'progress', 'sort', 'dir', 'rating', 'years', 'lang', 'network', 'genreMode', 'mine'] as const
 const SHOW_PARAMS: readonly string[] = [...FILTER_PARAMS, 'page', 'size']
 
 // `8-10`, `7.5-9`, `1990-1999` → [min, max] for parseRange to validate; anything else (`5`, `a-b`,
@@ -165,6 +172,7 @@ export function filtersFromParams(params: URLSearchParams): Filters | null {
     languages: params.getAll('lang'),
     networks: params.getAll('network'),
     genreMode: params.get('genreMode') ?? DEFAULT_FILTERS.genreMode,
+    mine: params.get('mine'),
   })
 }
 
@@ -194,6 +202,7 @@ export function filtersToParams(filters: Filters, page: number, size: PageSize):
   if (filters.years) p.set('years', filters.years.join('-'))
   for (const l of filters.languages) p.append('lang', l)
   for (const n of filters.networks) p.append('network', n)
+  if (filters.mine) p.set('mine', filters.mine)
   if (filters.sortBy !== DEFAULT_FILTERS.sortBy) p.set('sort', filters.sortBy)
   if (filters.sortDir) p.set('dir', filters.sortDir)
   if (page > 1 && size !== PAGE_SIZE_ALL) p.set('page', String(page))
@@ -242,10 +251,10 @@ export function isScopeActive(scope: Scope): boolean {
   return hasActiveFilters(scopeFilters(scope))
 }
 
-// Per-row lowercase search text, built once per data (a keystroke doesn't re-lowercase every row).
-// '\n'-joined: a query (no newline) can't match across two fields.
-export function buildSearchIndex(data: TvSeries[]): Map<TvSeries, string> {
-  return new Map(data.map(s => [s, [s.name, ...s.actors, ...s.keywords, ...s.genres, ...s.creators, ...s.networks].join('\n').toLowerCase()]))
+// Per-row lowercase search text — the shared per-data index (tvIndex.ts), so a keystroke doesn't
+// re-lowercase every row and Shows doesn't rebuild it on every mount
+export function buildSearchIndex(data: TvSeries[]): ReadonlyMap<TvSeries, string> {
+  return getTvIndex(data).search
 }
 
 export interface FilterSets {
@@ -297,10 +306,11 @@ export function sanitizeFilters(filters: Filters, sets: FilterSets): Filters {
 }
 
 // The filter steps only — search → genres (every / any per genreMode) → status → progress →
-// rating → years → language → network. Keeps the input order (CSV = watch order, so Statistics'
+// rating → years → language → network → mine. Keeps the input order (CSV = watch order, so Statistics'
 // order-sensitive helpers see a scoped subset in file order). An active range excludes unknown
-// values. Never mutates `data`. `index` is only needed for a search (built on the fly without it).
-export function filterShows(data: TvSeries[], filters: Filters, index?: Map<TvSeries, string>): TvSeries[] {
+// values. Never mutates `data`. `index` is only needed for a search (built on the fly without it);
+// `personal` only for the Mine filter (none given → no show matches it).
+export function filterShows(data: TvSeries[], filters: Filters, index?: ReadonlyMap<TvSeries, string>, personal?: PersonalData): TvSeries[] {
   let result = data
 
   if (filters.search) {
@@ -345,13 +355,18 @@ export function filterShows(data: TvSeries[], filters: Filters, index?: Map<TvSe
     result = result.filter(s => s.networks.some(n => nets.has(n)))
   }
 
+  const { mine } = filters
+  if (mine) {
+    result = personal ? result.filter(s => matchesMine(personal, s, mine)) : []
+  }
+
   return result
 }
 
 // filterShows, then sort in the chosen direction: unknown values last either way, ties in CSV
 // order (stable sort); recentFirst desc = reversed CSV, asc = CSV order. Never mutates `data`.
-export function filterAndSortShows(data: TvSeries[], filters: Filters, index: Map<TvSeries, string>): TvSeries[] {
-  const result = filterShows(data, filters, index)
+export function filterAndSortShows(data: TvSeries[], filters: Filters, index: ReadonlyMap<TvSeries, string>, personal?: PersonalData): TvSeries[] {
+  const result = filterShows(data, filters, index, personal)
   const key = filters.sortBy
   const dir = effectiveSortDir(key, filters.sortDir)
   if (key === 'recentFirst') return dir === 'desc' ? recentFirst(result) : [...result]
@@ -361,5 +376,5 @@ export function filterAndSortShows(data: TvSeries[], filters: Filters, index: Ma
   }
   const value = SORT_VALUE[key]
   const compare = dir === 'asc' ? compareAscNullsLast : compareDescNullsLast
-  return [...result].sort((a, b) => compare(value(a), value(b)))
+  return [...result].sort((a, b) => compare(value(a, personal), value(b, personal)))
 }

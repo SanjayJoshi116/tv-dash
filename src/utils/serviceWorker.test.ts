@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { activateWaitingServiceWorker } from './serviceWorker'
+import { activateWaitingServiceWorker, deleteLegacyDataCache, LEGACY_DATA_CACHE } from './serviceWorker'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -54,5 +54,21 @@ describe('activateWaitingServiceWorker', () => {
   it('never throws when the registration lookup fails', async () => {
     vi.stubGlobal('navigator', { serviceWorker: { getRegistration: () => Promise.reject(new Error('denied')) } })
     await expect(activateWaitingServiceWorker()).resolves.toBeUndefined()
+  })
+})
+
+describe('deleteLegacyDataCache', () => {
+  it('deletes the old CSV cache', async () => {
+    const del = vi.fn().mockResolvedValue(true)
+    vi.stubGlobal('caches', { delete: del })
+    await deleteLegacyDataCache()
+    expect(del).toHaveBeenCalledWith(LEGACY_DATA_CACHE)
+  })
+
+  it('no Cache Storage / a failing delete → no throw', async () => {
+    vi.stubGlobal('caches', undefined)
+    await expect(deleteLegacyDataCache()).resolves.toBeUndefined()
+    vi.stubGlobal('caches', { delete: () => Promise.reject(new Error('blocked')) })
+    await expect(deleteLegacyDataCache()).resolves.toBeUndefined()
   })
 })

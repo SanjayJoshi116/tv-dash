@@ -55,6 +55,14 @@ export function ShowDetailSkeleton() {
           </Col>
         ))}
       </Row>
+      {/* "Your take" (PersonalCard), full width under the two cards */}
+      <div style={{ marginTop: SECTION_GAP }}>
+        <SkeletonCard title>
+          {[40, 90].map(w => (
+            <div key={w} style={{ marginBottom: SPACING.sm }}><SkeletonLine active={active} width={`${w}%`} /></div>
+          ))}
+        </SkeletonCard>
+      </div>
     </SkeletonFrame>
   )
 }

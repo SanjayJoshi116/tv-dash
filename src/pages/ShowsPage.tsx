@@ -2,7 +2,8 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import { useSearchParams } from 'react-router-dom'
 import { Button, Pagination, Segmented, Select } from 'antd'
 import { AppstoreOutlined, TableOutlined } from '@ant-design/icons'
-import { useTvDataContext } from '../context/useTvDataContext'
+import { readyData, useTvData } from '../context/useTvDataContext'
+import { usePersonal } from '../context/usePersonal'
 import { FilterBar, type FilterChangeOptions } from '../components/FilterBar'
 import { ShowGrid } from '../components/ShowGrid'
 import { ShowTable } from '../components/ShowTable'
@@ -62,8 +63,9 @@ function readUrl(paramString: string) {
 }
 
 export function ShowsPage() {
-  const tvData = useTvDataContext()
-  const { data, loading } = tvData
+  const tvData = useTvData()
+  const data = readyData(tvData)
+  const loading = tvData.status === 'loading'
   const [searchParams, setSearchParams] = useSearchParams()
   const paramString = searchParams.toString()
   // Memoized on the string, so the filters object is stable for memos / useDeferredValue
@@ -130,16 +132,20 @@ export function ShowsPage() {
 
   // Per-data sets / search index, so a keystroke doesn't rescan or re-lowercase every row
   const filterSets = useMemo(() => buildFilterSets(data), [data])
-  const searchIndex = useMemo(() => buildSearchIndex(data), [data])
+  // The shared per-data index (computed once per data array, not per Shows mount)
+  const searchIndex = buildSearchIndex(data)
 
   // Drop saved genre/status values that no longer exist in the data (same object if none)
   const validFilters = useMemo(() => sanitizeFilters(filters, filterSets), [filters, filterSets])
 
   const deferredFilters = useDeferredValue(validFilters)
 
+  // The list reads marks only (Mine filter, My rating sort, card hearts) — stable while notes
+  // change; the notes export reads the full entries at click time
+  const { marks, entries, notesLoaded } = usePersonal()
   const filtered = useMemo(
-    () => filterAndSortShows(data, deferredFilters, searchIndex),
-    [data, deferredFilters, searchIndex]
+    () => filterAndSortShows(data, deferredFilters, searchIndex, marks),
+    [data, deferredFilters, searchIndex, marks]
   )
 
   // Clamp page in-render when the list is shorter than the URL's page (bookmark, shrunk data).
@@ -154,7 +160,7 @@ export function ShowsPage() {
   // StrictMode's re-run is a no-op. The page is clamped only once data has loaded and the deferred
   // filters have caught up — otherwise a lagging `filtered` would clamp a valid page. Never after a
   // failed load (data is [] then): a bookmarked page must survive until Retry succeeds.
-  const settled = !loading && !tvData.error && deferredFilters === validFilters
+  const settled = tvData.status === 'ready' && deferredFilters === validFilters
   useEffect(() => {
     const ours = filtersToParams(validFilters, settled ? currentPage : page, pageSize)
     const canonical = withShowParams(new URLSearchParams(paramString), ours).toString()
@@ -188,11 +194,11 @@ export function ShowsPage() {
 
   // Export: the whole filtered + sorted list (every page). Computed from the current filters at
   // click time — `filtered` follows the deferred filters and can still be the previous result
-  const handleExport = () =>
+  const handleExport = (withNotes: boolean) =>
     downloadBlob(
-      exportFileName('shows', new Date()),
+      exportFileName(withNotes ? 'shows-notes' : 'shows', new Date()),
       'text/csv;charset=utf-8',
-      toSeriesCsv(filterAndSortShows(data, validFilters, searchIndex))
+      toSeriesCsv(filterAndSortShows(data, validFilters, searchIndex, marks), withNotes ? entries : undefined)
     )
 
   // Page / page size changes push, so Back returns to the previous page; a new size starts at page 1
@@ -226,15 +232,15 @@ export function ShowsPage() {
     <DataGate state={tvData} fallback={<ShowsSkeleton />}>
       {loaded => (
         <>
-          <FilterBar data={loaded} filters={validFilters} onChange={handleFiltersChange} resultCount={filtered.length} onExport={handleExport} actions={saveViewAction} />
+          <FilterBar data={loaded} filters={validFilters} onChange={handleFiltersChange} resultCount={filtered.length} onExport={handleExport} hasPersonal={Object.keys(entries).length > 0} notesLoaded={notesLoaded} actions={saveViewAction} />
           <FilterPresets presets={presets} onApply={applyPreset} onDelete={name => updatePresets(removePreset(presets, name))} />
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -12, marginBottom: 12 }}>
             <Segmented id="shows-view" aria-label="View" value={view} onChange={changeView} options={VIEW_OPTIONS} />
           </div>
           {view === 'table' ? (
-            <ShowTable data={paged} sortBy={sortBy} sortDir={sortDir} onSortChange={handleSortChange} emptyAction={clearFiltersAction} />
+            <ShowTable data={paged} personal={marks} sortBy={sortBy} sortDir={sortDir} onSortChange={handleSortChange} emptyAction={clearFiltersAction} />
           ) : (
-            <ShowGrid data={paged} emptyAction={clearFiltersAction} windowed={showAll} />
+            <ShowGrid data={paged} personal={marks} emptyAction={clearFiltersAction} windowed={showAll} />
           )}
           {(filtered.length > PAGE_SIZE_OPTIONS[0] || showAll) && (
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 12, marginTop: SECTION_GAP }}>

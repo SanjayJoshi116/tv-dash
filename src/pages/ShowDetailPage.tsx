@@ -12,8 +12,8 @@ import {
   TrophyOutlined,
   VideoCameraOutlined,
 } from '@ant-design/icons'
-import { useTvDataContext } from '../context/useTvDataContext'
-import { completionRate, episodesLeft, findShow, formatRating, formatRuntime, isTopTenth, libraryRank, minutesLeft, nextSeason, showAccessibleName, showName, similarShows, watchOrderNeighbors, type LibraryRank } from '../utils/derive'
+import { readyData, useShow, useTvData } from '../context/useTvDataContext'
+import { completionRate, episodesLeft, formatRating, formatRuntime, isTopTenth, libraryRank, minutesLeft, nextSeason, showAccessibleName, showName, similarShows, watchOrderNeighbors, type LibraryRank } from '../utils/derive'
 import { useTheme } from '../ThemeContext'
 import { SECTION_GAP, SPACING, cardStyle as baseCardStyle, completionColor, genreTagColor, ratingTierColors, statusTagColor } from '../constants/ui'
 import { StatCard } from '../components/StatCard'
@@ -24,6 +24,9 @@ import { showsLink } from '../utils/showsLink'
 import { ShowLink } from '../components/ShowLink'
 import { PosterThumb } from '../components/PosterThumb'
 import { WatchOrderNav } from './showDetail/WatchOrderNav'
+import { PersonalCard } from './showDetail/PersonalCard'
+import { usePersonal } from '../context/usePersonal'
+import { personalEntry } from '../utils/personal'
 import { SearchShowsForm } from '../components/SearchShowsForm'
 // useParams already decodes the id: never decode it again (a literal `%41` stays `%41`)
 import { bestShowMatches, normalizeText } from '../utils/fuzzy'
@@ -58,8 +61,9 @@ export function ShowDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
-  const tvData = useTvDataContext()
-  const { data } = tvData
+  const tvData = useTvData()
+  const data = readyData(tvData)
+  const personal = usePersonal()
   const screens = Grid.useBreakpoint()
   const theme = useTheme()
   const [overviewExpanded, setOverviewExpanded] = useState(false)
@@ -68,7 +72,8 @@ export function ShowDetailPage() {
   const [overviewOverflows, setOverviewOverflows] = useState(false)
   const overviewRef = useRef<HTMLParagraphElement>(null)
 
-  const series = findShow(data, id)
+  const lookup = useShow(id)
+  const series = lookup.status === 'found' ? lookup.show : undefined
   const similar = useMemo(() => (series ? similarShows(series, data) : []), [series, data])
   // Poster tint: only for a poster that hasn't failed, never in High Contrast (its AAA guarantees
   // are the point of the theme); weakened / dropped by tintBackground to keep text ≥ 4.5:1
@@ -460,6 +465,15 @@ export function ShowDetailPage() {
             </Card>
           </Col>
         </Row>
+
+        <PersonalCard
+          series={series}
+          entry={personalEntry(personal.entries, series.tvId)}
+          onChange={patch => personal.update(series.tvId, patch)}
+          notesLoaded={personal.notesLoaded}
+          theme={theme}
+          style={{ ...cardStyle, marginBottom: SECTION_GAP }}
+        />
 
         {/* Cast + Keywords side by side */}
         <Row gutter={[16, 16]}>

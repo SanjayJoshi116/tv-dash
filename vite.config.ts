@@ -1,8 +1,10 @@
+import path from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { SYSTEM_THEME, THEMES, resolveThemeName } from './src/themes'
 import { BOOT_THEME_COLOR, themeBootScript } from './src/themeBootScript'
+import { CSV_FILE } from './src/constants/csvFile'
 
 // Inline <head> script (src/themeBootScript.ts) + the theme-color meta it updates, emitted right
 // before it (System-dark headerBg as the no-JS value — no theme color is hand-typed in
@@ -18,9 +20,39 @@ function themeBoot(): Plugin {
   }
 }
 
+// Dev only: saving public/tv_series.csv (series-search.py, an editor) tells the open app to refresh
+// its data in the background (TvDataProvider listens for `tvdash:csv`) — no full page reload, URL
+// kept. Debounced client-side; nothing of this reaches a production build (`apply: 'serve'`, and
+// the client code sits behind `import.meta.hot`).
+function csvWatch(): Plugin {
+  let csvPath = ''
+  return {
+    name: 'tvdash-csv-watch',
+    apply: 'serve',
+    configResolved(config) {
+      csvPath = path.resolve(config.publicDir, CSV_FILE)
+    },
+    configureServer(server) {
+      server.watcher.add(csvPath)
+      // `add` too: series-search.py writes a temp file + os.replace, which can look like a new file
+      const notify = (file: string) => {
+        if (path.resolve(file) === csvPath) server.ws.send({ type: 'custom', event: 'tvdash:csv' })
+      }
+      server.watcher.on('change', notify)
+      server.watcher.on('add', notify)
+    },
+    // Vite would otherwise do its own full reload for a changed public file
+    handleHotUpdate({ file }) {
+      if (path.resolve(file) === csvPath) return []
+    },
+  }
+}
+
 // Installable + offline production build (service worker is build-only; dev is unchanged).
-// Precaches the app shell; the CSV is data (and gitignored) → runtime NetworkFirst with a 3s
-// timeout, falling back to the last copy. Posters (TMDB) are not cached. `prompt`: a new
+// Precaches the app shell. The CSV is data (and gitignored) and is NOT cached by the service
+// worker: the app keeps its own saved copy in IndexedDB (utils/csvCache.ts), which knows it
+// wasn't confirmed by the server — a SW cache answer would look like a fresh 200. Posters (TMDB)
+// are not cached. `prompt`: a new
 // version waits for the user's Reload (UpdatePrompt) instead of swapping code mid-session.
 const pwaTheme = THEMES[resolveThemeName(SYSTEM_THEME, true)]
 const pwa = VitePWA({
@@ -53,27 +85,11 @@ const pwa = VitePWA({
     // Relative (the plugin's default, resolved under the SW's base) — never '/index.html'
     navigateFallback: 'index.html',
     navigateFallbackDenylist: [/\.[a-z0-9]+$/i],
-    runtimeCaching: [
-      {
-        // Serialized into sw.js — must be self-contained (can't import CSV_FILE); endsWith so it
-        // matches under any base
-        urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.endsWith('/tv_series.csv'),
-        handler: 'NetworkFirst',
-        options: {
-          cacheName: 'tvdash-data',
-          // Long enough for a slow-but-working connection (a cached copy shows no notice while
-          // online), short of useTvData's own 10s timeout
-          networkTimeoutSeconds: 8,
-          expiration: { maxEntries: 1 },
-          cacheableResponse: { statuses: [200] },
-        },
-      },
-    ],
   },
 })
 
 export default defineConfig({
-  plugins: [react(), themeBoot(), pwa],
+  plugins: [react(), themeBoot(), csvWatch(), pwa],
   server: {
     host: true,
   },

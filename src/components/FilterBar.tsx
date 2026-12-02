@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { AutoComplete, Badge, Button, Card, Col, Drawer, Grid, Input, Row, Segmented, Select, Space, Tag, Typography } from 'antd'
-import { CloseCircleOutlined, DownloadOutlined, FilterOutlined, SortAscendingOutlined, SortDescendingOutlined } from '@ant-design/icons'
+import { AutoComplete, Badge, Button, Card, Col, Drawer, Dropdown, Grid, Input, Row, Segmented, Select, Space, Tag, Typography } from 'antd'
+import { CloseCircleOutlined, DownOutlined, DownloadOutlined, FilterOutlined, SortAscendingOutlined, SortDescendingOutlined } from '@ant-design/icons'
 import type { TvSeries } from '../types/series'
 import type { Filters } from '../types/filters'
 import { RangeFilter, YearRangeFilter, formatRange, isYearSpan } from './RangeFilter'
 import { languageName, showName, uniqueGenres, uniqueNetworks, yearBounds } from '../utils/derive'
-import { GENRE_MODE_OPTIONS, PROGRESS_LABELS, PROGRESS_OPTIONS, SECTION_GAP, SORT_OPTIONS, cardStyle, sortStatuses } from '../constants/ui'
+import { GENRE_MODE_OPTIONS, MINE_LABELS, MINE_OPTIONS, PROGRESS_LABELS, PROGRESS_OPTIONS, SECTION_GAP, SORT_OPTIONS, cardStyle, sortStatuses } from '../constants/ui'
 import { useTheme } from '../ThemeContext'
 import { useSuspendShortcuts } from '../hooks/useShortcutsSuspended'
 import { SHOWS_SEARCH_ID } from '../utils/searchFocus'
@@ -27,12 +27,17 @@ interface Props {
   onChange: (f: Filters, options?: FilterChangeOptions) => void
   resultCount: number
   // Downloads every matching show (all pages) as CSV; disabled at 0 results
-  onExport: () => void
+  // withNotes: add the user's own marks (personal data) as extra columns
+  onExport: (withNotes: boolean) => void
+  // Whether there are personal entries to export (else "with my notes" is disabled)
+  hasPersonal?: boolean
+  // Notes come from IndexedDB after the first paint: until then a notes export would have blank Notes cells
+  notesLoaded?: boolean
   // Extra buttons in the count / export row (ShowsPage: Save view)
   actions?: ReactNode
 }
 
-export function FilterBar({ data, filters, onChange, resultCount, onExport, actions }: Props) {
+export function FilterBar({ data, filters, onChange, resultCount, onExport, hasPersonal = false, notesLoaded = true, actions }: Props) {
   const genreOptions = useMemo(() => uniqueGenres(data).map(g => ({ label: g, value: g })), [data])
   // From the loaded data (like genres): no options that always give 0 results, and unknown
   // statuses stay selectable
@@ -97,6 +102,7 @@ export function FilterBar({ data, filters, onChange, resultCount, onExport, acti
     ...(filters.years ? [{ key: 'years', label: `Aired ${formatRange(filters.years, 0)}`, patch: { years: null } }] : []),
     ...filters.languages.map(l => ({ key: `lang:${l}`, label: languageName(l), patch: { languages: without(filters.languages, l) } })),
     ...filters.networks.map(n => ({ key: `network:${n}`, label: n, patch: { networks: without(filters.networks, n) } })),
+    ...(filters.mine ? [{ key: 'mine', label: MINE_LABELS[filters.mine], patch: { mine: null } }] : []),
   ]
 
   // Each control once; the layout (desktop row / panel, or the phone drawer) places them, and only
@@ -220,6 +226,18 @@ export function FilterBar({ data, filters, onChange, resultCount, onExport, acti
       allowClear
     />
   )
+  const mineEl = (
+    <Select
+      id="shows-mine-filter"
+      placeholder="Mine"
+      aria-label="Filter by your own marks"
+      style={{ width: '100%' }}
+      value={filters.mine ?? undefined}
+      onChange={mine => onChange({ ...filters, mine: mine ?? null })}
+      allowClear
+      options={MINE_OPTIONS}
+    />
+  )
   const genreModeEl = (
     <Segmented
       id="shows-genre-mode"
@@ -241,17 +259,34 @@ export function FilterBar({ data, filters, onChange, resultCount, onExport, acti
       <Text type="secondary" style={{ fontSize: 12 }}>{countText}</Text>
     </span>
   )
+  // Main action = the plain export; the menu adds the personal columns
   const exportEl = (
-    <Button
-      id="shows-export"
-      size="small"
-      icon={<DownloadOutlined />}
-      disabled={resultCount === 0}
-      aria-label={`Export ${resultCount} ${showsWord} as CSV`}
-      onClick={onExport}
-    >
-      Export CSV
-    </Button>
+    <Space.Compact size="small">
+      <Button
+        id="shows-export"
+        size="small"
+        icon={<DownloadOutlined />}
+        disabled={resultCount === 0}
+        aria-label={`Export ${resultCount} ${showsWord} as CSV`}
+        onClick={() => onExport(false)}
+      >
+        Export CSV
+      </Button>
+      <Dropdown
+        trigger={['click']}
+        disabled={resultCount === 0}
+        menu={{
+          items: [{
+            key: 'notes',
+            label: <span id="shows-export-notes">{notesLoaded ? 'Export CSV with my notes' : 'Loading notes…'}</span>,
+            disabled: !notesLoaded || !hasPersonal,
+          }],
+          onClick: () => onExport(true),
+        }}
+      >
+        <Button id="shows-export-more" size="small" icon={<DownOutlined />} disabled={resultCount === 0} aria-label="More export options" />
+      </Dropdown>
+    </Space.Compact>
   )
   const chipsEl = chips.map(c => (
     <Tag key={c.key} closable onClose={() => onChange({ ...filters, ...c.patch })} style={{ margin: 0 }}>
@@ -316,6 +351,7 @@ export function FilterBar({ data, filters, onChange, resultCount, onExport, acti
             {yearEl}
             {labelled('Language', languageEl)}
             {labelled('Network', networkEl)}
+            {labelled('Mine', mineEl)}
             <Button block type="primary" onClick={() => setDrawerOpen(false)}>Show {resultCount} {showsWord}</Button>
           </Space>
         </Drawer>
@@ -341,6 +377,7 @@ export function FilterBar({ data, filters, onChange, resultCount, onExport, acti
           {yearEl && <Col xs={24} md={12} xxl={6}>{yearEl}</Col>}
           <Col xs={24} sm={12} xl={8} xxl={4}>{languageEl}</Col>
           <Col xs={24} sm={12} xl={8} xxl={4}>{networkEl}</Col>
+          <Col xs={24} sm={12} xl={8} xxl={4}>{mineEl}</Col>
           <Col xs={24} xl={8} xxl={4}>{genreModeEl}</Col>
         </Row>
       )}

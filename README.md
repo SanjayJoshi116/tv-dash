@@ -39,7 +39,7 @@ A personal TV watch-history dashboard built with React, TypeScript, and Ant Desi
 - **Poster grid** — responsive card grid (2–8 columns) with TMDB poster images, rating badges, genre tags, and pagination
 - **Saved views & show all** — save the current Shows filters + sort as a named view (chips to re-apply / delete); page size **All** lists the whole library on one page (only nearby cards are rendered). On phones the filters live in a bottom drawer behind a "Filters (n)" button
 - **Export** — Shows: **Export CSV** downloads every show matching the current filters and sort (all pages) with the same columns as `tv_series.csv`, so it opens in a spreadsheet and works as the data file again (formula-like cells are guarded with a leading `'`). Statistics: **Export JSON** downloads the scope, summary numbers and every chart's data. Files are named `tv-shows-YYYY-MM-DD.csv` / `tv-stats-YYYY-MM-DD.json`
-- **Responsive layout** — icon-rail collapsible sidebar on desktop (collapse trigger at the bottom of the sidebar itself; labels as tooltips on hover / focus when collapsed); on phone, the sidebar is replaced entirely by a fixed bottom nav bar that auto-hides on scroll (tap the current page to scroll to the top; on a filtered list it goes back to the plain page); a header **Refresh data** button reloads the CSV in place (handy while `series-search.py` adds rows) and the theme selector previews every theme; capped/centered content column; prefetched route chunks
+- **Responsive layout** — icon-rail collapsible sidebar on desktop (collapse trigger at the bottom of the sidebar itself; labels as tooltips on hover / focus when collapsed); on phone, the sidebar is replaced entirely by a fixed bottom nav bar that auto-hides on scroll (tap the current page to scroll to the top; on a filtered list it goes back to the plain page); a header **Refresh data** button reloads the CSV in place (handy while `series-search.py` adds rows) — and coming back to the tab after 30 s or more does the same by itself; an unchanged file costs no download (304). With `npm run dev`, saving `public/tv_series.csv` updates the open dashboard within a second and the theme selector previews every theme; capped/centered content column; prefetched route chunks
 - **Show detail** — full page per show, its hero tinted with the poster's main color (contrast-safe): previous / next show in watch order with a "#n of N" badge, rating / watch-time / popularity rank in your library (+ a "Top 10%" highlight), "Open on TMDB", expandable overview, vote count, formatted air dates, cast, networks, creators, keywords, watch history with icon-annotated season tracker, time left (remaining episodes × runtime) and next unwatched season, "More like this" suggestions from your own library (shared genres / keywords / creators / networks), graceful fallback for missing/broken poster images, and a proper empty state for an invalid show ID; "Show more" appears only when the overview is actually truncated
 - **7 themes + System + Custom** — Default Dark, Default Light, Dracula, High Contrast (extra-strong contrast for low vision / bright rooms), OLED Black (true black for OLED phones), Nord, Solarized Light, System (follows the OS light/dark setting live; the default on first visit), or Custom: pick any accent color on a dark or light base and the chart palette is derived from it, every chart color kept readable (≥ 3:1) on the background; persists across sessions. Scrollbars and native controls match the theme, and the page paints in the right theme colors before the app loads (no flash)
 - **Accessibility** — labeled form fields (`aria-label`/`id` on all filters), keyboard-operable cards and list items across the Dashboard (`role="button"`, Enter/Space handlers), the Shows grid as one Tab stop with arrow-key / Home / End navigation, every show card / row a real link (open in a new tab, copy link) with a descriptive name ("Breaking Bad, 2008, rated 8.9, 62 of 62 episodes watched"), hover tooltips on the collapsed sidebar; keyboard shortcuts (Ctrl/⌘ K quick switcher — jump to any show, actor or creator, also from the header Search button; `g d` / `g s` / `g t` switch pages, `/` jumps to Shows search, `t` next theme, `[` / `]` previous / next show in watch order on Show Detail, `?` lists them — off while typing in a field); respects the OS reduce-motion setting (no chart / UI animations, bottom nav hides without sliding)
@@ -51,14 +51,16 @@ Single-page app, no backend. `tv_series.csv` is fetched at runtime, parsed once,
 
 ```mermaid
 flowchart LR
-    CSV["tv_series.csv"] --> Hook["useTvData (fetch) + parseSeriesCsv (PapaParse)"]
-    Hook --> Context["TvDataContext"]
+    CSV["tv_series.csv / saved copy / your own file"] --> Hook["useTvDataSource (load, refresh, sources) + parseSeriesCsv (PapaParse, worker for big files)"]
+    Hook --> Context["TvDataProvider: data context + meta context"]
+    Personal["Your notes (localStorage)"] --> PersonalCtx["PersonalProvider"]
     Context --> Pages["Pages (Dashboard / Shows / Statistics / Detail)"]
+    PersonalCtx --> Pages
     Pages --> Components["Components (props only)"]
     Components --> Charts["Recharts (ChartsSection)"]
 ```
 
-Pages read from `TvDataContext` via `useTvDataContext()`; components receive data as props and don't touch context directly. All aggregation (stats, chart data) lives in `src/utils/derive.ts` and is `useMemo`-ized against the raw CSV array.
+Pages read the data context via `useTvData()` (a typed `loading` / `error` / `ready` state, plus a shared per-data index) and personal notes via `usePersonal()`; the shell reads the meta context (warnings, data age, refresh, data source) via `useTvMeta()`. Components receive data as props and don't touch context directly. All aggregation (stats, chart data) lives in `src/utils/derive.ts` and is `useMemo`-ized against the raw CSV array.
 
 ## Getting Started
 
@@ -103,7 +105,9 @@ The production build is an installable Progressive Web App (`vite-plugin-pwa`); 
 - **Install:** Chrome / Edge show an install icon in the address bar; on Android / iOS use "Add to Home Screen". It opens in its own window, with the title bar in the active theme's color.
 - **Offline:** after one visit, the app opens and every page works without a network. `tv_series.csv` is fetched network-first (8s timeout) and falls back to the last copy, with an "Offline — showing saved data" notice while the browser is offline. Posters aren't cached — offline cards show the placeholder.
 - **Updates:** when a new build is deployed, an open app shows **New version available — Reload** instead of swapping code under you (an installed window checks hourly and whenever it comes back into view). Reloading in one tab updates the others too — they say so and wait for their own Reload.
-- **Privacy:** your CSV is cached in the browser's Cache Storage (same device / profile as the saved settings). `?reset` clears settings only — clear site data to remove the cached CSV.
+- **Your take** — on any show: mark it a favorite, give your own rating (½–5 stars, shown as 1–10 next to TMDB's), mark it dropped, and keep notes. Stored in this browser only (marks in localStorage, notes in IndexedDB), never in the CSV; favorites and dropped shows are marked on the Shows grid / table, **Mine** in More filters lists favorites / rated by me / dropped, dropped shows leave Continue Watching, Not Started and the picker, favorites get their own Dashboard section and count double in the picker (with a Favorites only toggle), Shows sorts by **My rating**, Statistics compares your ratings with TMDB's (and lists where you disagree most — equal ratings left out), and the Shows export can include your notes. The Data panel exports / imports them (JSON, the newer edit of each show wins) — browser storage can be cleared, so keep an export. `?reset` doesn't touch them.
+- **Use your own CSV** — the header **Data** button opens a `.csv` from your disk (or drop one anywhere on the window). It's read in the browser only — nothing is uploaded — parsed with the same rules and warnings, and remembered for your next visit until you choose **Use the site's data**. In Chrome / Edge the file is followed: come back to the tab after editing it and the dashboard updates (after a reload, one click on **Reconnect** in the Data panel). Files of 1 MB and more are parsed in a background worker so the page stays responsive. When the site has no `tv_series.csv`, the error screen offers the same. On the dev server, `?data=demo` shows a built-in demo library for that visit.
+- **Privacy:** your CSV is kept in the browser — the last loaded copy in IndexedDB (so the next visit opens instantly, then checks for a newer file) and, in the installed app, the service worker's Cache Storage (same device / profile as the saved settings). `?reset` deletes the IndexedDB copy; clear site data to remove the service worker's copy too.
 
 ## Data
 
@@ -190,9 +194,12 @@ python series-search.py
 
 ## Testing
 
-[Vitest](https://vitest.dev) + [Testing Library](https://testing-library.com). Tests run in a node environment by default; DOM tests opt into jsdom with a `// @vitest-environment jsdom` first line (see `useTvData.test.ts`). 37 suites, 843 tests:
+[Vitest](https://vitest.dev) + [Testing Library](https://testing-library.com). Tests run in a node environment by default; DOM tests opt into jsdom with a `// @vitest-environment jsdom` first line (see `useTvDataSource.test.ts`). 68 suites, 1125 tests:
 
-- `src/hooks/useTvData.test.ts` — fetch lifecycle (loading/success/error/retry, superseded response, timeout) and the background `refresh()` (keeps data on failure, one fetch for concurrent calls)
+- `src/hooks/useTvDataSource.test.ts` — fetch lifecycle (status + error kinds, retry, superseded response, timeout), background `refresh()` (keeps data on failure, one fetch for concurrent calls, 304 / validators), instant start from the saved copy, local files
+- `src/utils/csvCache.test.ts` / `src/utils/parseCsvAsync.test.ts` / `src/utils/dataError.test.ts` / `src/utils/tvIndex.test.ts` — saved CSV copy + local source store (IndexedDB, faked), worker parsing, error copy, shared index
+- `src/utils/personal.test.ts` / `src/context/PersonalProvider.test.tsx` — personal notes: validation, merge, export / import, debounced saves, cross-tab
+- `src/pages/<Page>.test.tsx` — one test file per page (Dashboard, Shows, Show Detail, Statistics, not found) on the `renderWithTvData` helper
 - `src/utils/parseSeriesCsv.test.ts` — CSV parsing rules (row mapping, skipped rows, fatal errors, numeric fallbacks); shared CSV fixtures in `parseSeriesCsv.fixture.ts`
 - `src/utils/derive.test.ts` — every aggregation function in `derive.ts`
 - `src/utils/color.test.ts` / `src/customTheme.test.ts` — color math + WCAG contrast, and the Custom palette staying readable and distinct for 1560 accent / base combinations
@@ -231,7 +238,7 @@ npm run test        # run once
 npm run test:watch  # watch mode
 ```
 
-**Browser e2e** — [Playwright](https://playwright.dev) suite in `e2e/` (dashboard, show detail, shows page, mobile bottom nav, theme / System / first paint, page titles, crash recovery / `?reset`, reduced motion, rating badge contrast, cross-tab settings sync, route prefetch, navigation progress bar / in-layout page errors / stale-chunk reload, keyboard shortcuts, quick switcher, Custom accent theme, time left, More like this, watch order, library ranks / TMDB link, chart table / expand views, stat tiles, saved views / show all, header refresh / sidebar) plus a separate `pwa` suite (`npm run e2e:pwa`) that builds the app and runs against `vite preview` with service workers on (manifest, offline reload of every page from the cache, offline notice, `theme-color`). It serves its own synthetic CSV (skipped rows, blank / `N/A` / fractional / huge values, broken posters) via route interception, so it never depends on your data; a separate smoke test checks the real `public/tv_series.csv` when present.
+**Browser e2e** — [Playwright](https://playwright.dev) suite in `e2e/` (dashboard, show detail, shows page, mobile bottom nav, theme / System / first paint, page titles, crash recovery / `?reset`, reduced motion, rating badge contrast, cross-tab settings sync, route prefetch, navigation progress bar / in-layout page errors / stale-chunk reload, keyboard shortcuts, quick switcher, Custom accent theme, time left, More like this, watch order, library ranks / TMDB link, chart table / expand views, stat tiles, saved views / show all, header refresh / sidebar, saved data copy / stale notice, opening and following your own CSV, personal favorites / ratings / notes) plus a separate `pwa` suite (`npm run e2e:pwa`) that builds the app and runs against `vite preview` with service workers on (manifest, offline reload of every page from the cache, offline notice, `theme-color`). It serves its own synthetic CSV (skipped rows, blank / `N/A` / fractional / huge values, broken posters) via route interception, so it never depends on your data; a separate smoke test checks the real `public/tv_series.csv` when present.
 
 ```bash
 npx playwright install chromium   # once per machine
@@ -257,14 +264,14 @@ npm run test:gen
 ## Troubleshooting
 
 - **Blank page or a "TV Dashboard couldn’t start" screen** — click **Reset saved settings** on that screen (clears the saved theme, Shows filters and sidebar state, then reloads). If even that screen doesn't appear, open any URL with `?reset` (e.g. `http://localhost:5173/?reset`): saved settings are cleared before the app starts (the page already paints in the default theme) and only that parameter is removed from the address bar.
-- **Stuck on an old version or old data in the installed / offline app** — accept the **Reload** prompt if one is showing; otherwise clear site data (DevTools → Application → Storage → *Clear site data*, or the browser's site settings). That removes the service worker and the cached CSV; `?reset` doesn't touch them.
+- **Stuck on an old version or old data in the installed / offline app** — accept the **Reload** prompt if one is showing; otherwise clear site data (DevTools → Application → Storage → *Clear site data*, or the browser's site settings). That removes the service worker and every cached copy of the CSV; `?reset` deletes only the IndexedDB copy. A "Showing saved data — it may be out of date" notice means the newer file couldn't be loaded; **Retry** tries again.
 - **A page shows "Something went wrong loading this page"** — that page crashed, or its code failed to load twice in a row (after a deploy the app first reloads itself once — not while offline, where a reload would only reach the browser's offline page); **Retry** reloads it, **Go to Dashboard** leaves it, **Copy details** copies the error for a bug report, and the rest of the app keeps working.
 - **"N rows in tv_series.csv skipped"** — those rows have a wrong field count or an invalid / duplicate TV ID; **Show all** lists them, **Copy** copies the list. Dismissing it hides it until the set of skipped rows changes (`?reset` shows it again).
 - **"You're offline"** instead of the data — the CSV couldn't be loaded without a connection; it loads by itself when you're back online.
 
 ## CI
 
-[GitHub Actions](.github/workflows/ci.yml) runs on every push/PR to `main`: `npm run lint`, `npm run test`, `npm run build` (type-check + production bundle), and a separate `e2e` job (`npm run e2e` on Chromium, then `npm run e2e:pwa` on a production build + `vite preview`; HTML report uploaded as an artifact on failure).
+[GitHub Actions](.github/workflows/ci.yml) runs on every push/PR to `main`: `npm run lint`, `npm run test`, `npm run build` (type-check + production bundle), and a separate `e2e` job (`npm run e2e` on Chromium, then `npm run e2e:pwa` on a production build + `vite preview`, then `npm run e2e:subpath` on a `--base=/sub/` build; HTML report uploaded as an artifact on failure).
 
 ## Project Structure
 
@@ -281,8 +288,11 @@ src/
 │   ├── shortcuts.ts          # SHORTCUTS (global) + PAGE_SHORTCUTS (per page): keyboard shortcut lists (handlers + cheat sheet)
 │   └── ui.ts                 # Shared colors, spacing, card style, status table + color helpers (tier colors read the theme)
 ├── context/
-│   ├── TvDataContext.tsx     # TvDataProvider (wraps useTvData)
-│   └── useTvDataContext.ts   # Context object + useTvDataContext() hook
+│   ├── TvDataProvider.tsx    # Splits useTvDataSource into the data + meta contexts; refresh on tab return, dev CSV reload
+│   ├── useTvDataContext.ts   # Contexts + useTvData() / useTvMeta() / useTvWarnings() / useShow()
+│   ├── tvData.fixture.tsx    # Test helper: renderWithTvData / makeTvDataValue
+│   ├── PersonalProvider.tsx  # Personal notes state (debounced saves, cross-tab)
+│   └── usePersonal.ts        # Personal context + usePersonal()
 ├── hooks/
 │   ├── useDocumentTitle.ts   # Sets the browser tab title
 │   ├── usePosterColor.ts     # Dominant color of a poster (CORS-safe, cached) for the Show Detail tint
@@ -293,18 +303,23 @@ src/
 │   ├── useMediaQuery.ts      # Live matchMedia (prefers-color-scheme)
 │   ├── useOnlineStatus.ts    # Live navigator.onLine (offline notice)
 │   ├── usePrefersReducedMotion.ts # OS reduce-motion preference
+│   ├── useRefreshOnVisible.ts   # Background refresh when the tab becomes visible again (≥ 30 s)
 │   ├── useScrollRestoration.ts  # Content scroll per history entry (restored on Back / Forward)
-│   └── useTvData.ts          # CSV fetch hook (loading/error/refetch + background refresh / loadedAt)
+│   └── useTvDataSource.ts    # Data loading: saved copy / site CSV / local file / demo, refresh (304), openFile
 ├── routes/
 │   ├── pages.ts               # The one page table (key, path, loader, nav label + icon) — a new page = one row
 │   └── pageLoaders.ts         # Route lazy loaders (lazyPage), prefetchPage(), idle prefetch policy (Data Saver / 2G)
 ├── types/
 │   ├── filters.ts             # Filters, SortKey (Shows page)
+│   ├── personal.ts            # PersonalEntry / PersonalData / MineFilter
 │   └── series.ts              # TvSeries interface (unknown = null), NameValue/NameCount
 ├── utils/
 │   ├── a11y.ts                # activateOnKey (Enter/Space for role="button")
 │   ├── chunkReload.ts         # Stale page-code detection + one-reload-per-30s guard
 │   ├── color.ts               # Hex / RGB / HSL conversion, withAlpha, WCAG contrast (Custom palette, theme contract)
+│   ├── csvCache.ts            # IndexedDB: saved copy of the CSV + the remembered local file
+│   ├── dataError.ts           # Load error kinds + the error screen's title / hint per cause
+│   ├── dataSourceEvents.ts    # "Open a CSV file" request, CSV file check, open-result toasts
 │   ├── dashboardLayout.ts     # Dashboard section order / visibility (parse, move, hide)
 │   ├── derive.ts              # Stats and chart data helpers
 │   ├── download.ts            # downloadBlob: save text as a file via a temporary Blob URL
@@ -326,12 +341,19 @@ src/
 │   ├── relativeTime.ts        # "just now" / "2 min ago" (header Refresh tooltip)
 │   ├── searchFocus.ts         # Shows search id + the `/` shortcut's one-shot focus request
 │   ├── serviceWorker.ts       # Activate a waiting service worker (crash screen Reload)
-│   ├── parseSeriesCsv.ts      # Pure CSV → TvSeries[] parsing + row validation
+│   ├── parseCsvAsync.ts       # parseSeriesCsv off the main thread for big files (worker, fallback)
+│   ├── parseSeriesCsv.ts      # Pure CSV → TvSeries[] parsing + row validation (structured warnings)
+│   ├── personal.ts            # Personal notes: validation, edits, merge, export / import, Mine filter
 │   ├── settings.ts            # localStorage persistence, subscribeSettings (cross-tab), resetSettings / ?reset
 │   ├── showFilters.ts         # Shows list: saved-filter validation, search index, filter + sort (pure)
 │   ├── showsLink.ts           # showsLink: safe link to Shows filtered by one data value (genre / status / search)
 │   ├── statsNav.ts            # Statistics tabs + chart drill-down targets (drillTo)
-│   └── suggestions.ts         # Show / actor / creator suggestions (quick switcher + Shows search)
+│   ├── suggestions.ts         # Show / actor / creator suggestions (quick switcher + Shows search)
+│   └── tvIndex.ts             # Per-data index: show by id, watch position, search text
+├── workers/
+│   └── parseCsv.worker.ts     # Parses a big CSV off the main thread
+├── demo/
+│   └── demoCsv.ts             # Dev-only `?data=demo` library
 ├── components/
 │   ├── AppLayout.tsx          # Sider + Header + Content shell (#app-content)
 │   ├── AppLogo.tsx            # Theme-colored SVG TV mark (sidebar)
@@ -340,7 +362,10 @@ src/
 │   │                          #   ChartTableView, ExpandedChart, AnimatedPie, tooltipProps
 │   ├── ChartsSection.tsx      # 14 Recharts charts in 4 tabs (rendered from the chart table)
 │   ├── CsvWarningBanner.tsx   # Skipped CSV rows: Show all, Copy, remembered dismissal
-│   ├── DataGate.tsx           # Loading (page skeleton) → error → data prelude for every data page
+│   ├── DataGate.tsx           # Loading (page skeleton) → error (cause-specific) → data prelude for every data page
+│   ├── DataSourceButton.tsx   # Header Data panel: current source, open a CSV, back to the site's data
+│   ├── FileDropOverlay.tsx    # Drop a CSV anywhere on the window
+│   ├── PersonalDataActions.tsx # Data panel: export / import / delete your notes
 │   ├── ErrorState.tsx         # Shared error alert with retry
 │   ├── FilterBar.tsx          # Search (+ suggestions), filters, sort; phone drawer, live result count
 │   ├── FilterPresets.tsx      # Saved Shows views (chips) + Save view dialog
@@ -354,6 +379,7 @@ src/
 │   ├── QuickSwitcher.tsx      # Ctrl/⌘ K dialog: jump to a show, actor or creator
 │   ├── QuickSwitcherButton.tsx # Header Search button
 │   ├── RefreshDataButton.tsx  # Header Refresh data (background reload, "Loaded … ago")
+│   ├── StaleDataNotice.tsx    # "Showing saved data — it may be out of date" + Retry
 │   ├── RootErrorBoundary.tsx  # Shell crash → plain recovery screen (Reload / Reset saved settings)
 │   ├── RouteErrors.tsx        # Route error elements: PageError (in-layout), RootRouteError (→ RootErrorBoundary)
 │   ├── ShortcutsHelp.tsx      # `?` keyboard shortcut cheat sheet (Modal)
@@ -370,6 +396,7 @@ src/
     │                          #   Milestones, CustomizeDrawer, sections.ts (the section table)
     ├── DashboardPage.tsx      # Overview: gate + memos + section layout
     ├── NotFoundPage.tsx       # Catch-all 404 route (page suggestion + SearchShowsForm)
+    ├── showDetail/            # WatchOrderNav, PersonalCard ("Your take")
     ├── ShowDetailPage.tsx     # Full show detail
     ├── ShowsPage.tsx          # Filtered, paginated show grid
     └── StatisticsPage.tsx     # StatsBar + ChartsSection
@@ -401,9 +428,7 @@ public/
 Ideas, not commitments — the full ranked list (P1 / P2 / P3 per module) is in [IDEAS.md](IDEAS.md), known bugs in [BUG_BACKLOG.md](BUG_BACKLOG.md). Highlights:
 
 - Watch-history timestamps (a `Last Watched` column — row order is currently the only signal for "recently watched")
-- Personal layer on top of the CSV: favorites, your own rating, notes
 - Generator: "Refresh all" for stale TMDB metadata, and re-watched shows moved to the end of the CSV
-- Load your own CSV in the browser (local only)
 
 ## License
 

@@ -1,9 +1,9 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button, Col, Empty, Row, Typography } from 'antd'
 import { CheckCircleOutlined, ClockCircleOutlined, PlayCircleOutlined, SettingOutlined, StarOutlined, VideoCameraOutlined } from '@ant-design/icons'
 import type { TvSeries } from '../types/series'
-import { useTvDataContext } from '../context/useTvDataContext'
+import { useTvData } from '../context/useTvDataContext'
 import { useTheme } from '../ThemeContext'
 import {
   compareDescNullsLast,
@@ -33,6 +33,9 @@ import { ContinueWatching } from './dashboard/ContinueWatching'
 import { RecentlyWatched } from './dashboard/RecentlyWatched'
 import { SidebarTabs } from './dashboard/SidebarTabs'
 import { NotStartedList } from './dashboard/NotStartedList'
+import { usePersonal } from '../context/usePersonal'
+import { isDropped, isFavorite } from '../utils/personal'
+import { FavoritesSection } from './dashboard/FavoritesSection'
 import { ExploreCards } from './dashboard/ExploreCards'
 import { WatchPickerLauncher } from './dashboard/WatchPicker'
 import { InsightsCard } from '../components/InsightsCard'
@@ -43,7 +46,7 @@ import { Milestones } from './dashboard/Milestones'
 const { Text } = Typography
 
 export function DashboardPage() {
-  const tvData = useTvDataContext()
+  const tvData = useTvData()
   return (
     <DataGate state={tvData} fallback={<DashboardSkeleton />}>
       {data => <DashboardContent data={data} refetch={tvData.refetch} />}
@@ -74,17 +77,38 @@ function DashboardContent({ data, refetch }: { data: TvSeries[]; refetch: () => 
     [data]
   )
 
+  // Marks only (favorite / rating / dropped) — the same object while notes change, so a note typed
+  // elsewhere recomputes nothing here
+  const { marks: personal } = usePersonal()
+  // Shows the user dropped leave the to-watch lists and the picker
+  const toWatch = useMemo(() => {
+    const kept = data.filter(s => !isDropped(personal, s))
+    return kept.length === data.length ? data : kept
+  }, [data, personal])
+
+  // Some unfinished show is dropped (the picker's "nothing left" message says so instead of "all finished")
+  const hasDroppedUnfinished = useMemo(
+    () => toWatch !== data && data.some(s => progressOf(s) !== 'completed' && isDropped(personal, s)),
+    [toWatch, data, personal]
+  )
+
+  // Favorites, most recently watched first
+  const favorites = useMemo(() => recentFirst(data).filter(s => isFavorite(personal, s)).slice(0, 6), [data, personal])
+
+  // Stable while the marks don't change (the picker's memos depend on it)
+  const isFavoriteShow = useCallback((s: TvSeries) => isFavorite(personal, s), [personal])
+
   // Per visit, not saved. Sorted before slicing so "least time left" picks the right six.
   const [continueOrder, setContinueOrder] = useState<ContinueOrder>('mostWatched')
-  const inProgress = useMemo(() => continueWatching(data, continueOrder, 6), [data, continueOrder])
+  const inProgress = useMemo(() => continueWatching(toWatch, continueOrder, 6), [toWatch, continueOrder])
 
   const notStarted = useMemo(
     () =>
-      data
+      toWatch
         .filter(s => progressOf(s) === 'notStarted')
         .sort((a, b) => compareDescNullsLast(a.voteAverage, b.voteAverage))
         .slice(0, 8),
-    [data]
+    [toWatch]
   )
 
   const insights = useMemo(() => buildInsights(data), [data])
@@ -142,7 +166,7 @@ function DashboardContent({ data, refetch }: { data: TvSeries[]; refetch: () => 
     ),
     picker: (
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <WatchPickerLauncher data={data} theme={theme} navigate={navigate} />
+        <WatchPickerLauncher data={toWatch} theme={theme} navigate={navigate} isFavorite={isFavoriteShow} hasDropped={hasDroppedUnfinished} />
       </div>
     ),
     milestones: <Milestones milestones={milestones} theme={theme} />,
@@ -151,6 +175,7 @@ function DashboardContent({ data, refetch }: { data: TvSeries[]; refetch: () => 
       ? <ContinueWatching shows={inProgress} order={continueOrder} onOrderChange={setContinueOrder} theme={theme} navigate={navigate} />
       : null,
     recent: <RecentlyWatched shows={recentlyWatched} theme={theme} />,
+    favorites: favorites.length > 0 ? <FavoritesSection shows={favorites} personal={personal} theme={theme} navigate={navigate} /> : null,
     insights: insights.length > 0 ? <InsightsCard insights={insights} theme={theme} /> : null,
     tabs: <SidebarTabs topGenres={topGenres} statuses={statuses} ratingDist={ratingDist} theme={theme} />,
     notStarted: <NotStartedList shows={notStarted} theme={theme} navigate={navigate} />,

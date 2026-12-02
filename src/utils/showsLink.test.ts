@@ -80,3 +80,10 @@ describe('showsLink inside a Statistics scope', () => {
   })
 })
 
+
+describe('showsLink mine', () => {
+  it('links to the favorites list only', () => {
+    expect(parts(showsLink({ mine: 'favorites' })).search).toBe('?mine=favorites')
+    expect(back(showsLink({ mine: 'favorites' }))).toEqual({ ...DEFAULT_FILTERS, mine: 'favorites' })
+  })
+})

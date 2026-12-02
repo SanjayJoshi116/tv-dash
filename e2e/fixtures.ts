@@ -337,3 +337,27 @@ export function descriptionValue(page: Page, label: string): Locator {
 export function statistic(page: Page, title: string): Locator {
   return page.locator('.ant-statistic', { has: page.locator('.ant-statistic-title', { hasText: title }) })
 }
+
+// Page visibility under test control: after controlVisibility (an init script — call before
+// page.goto), setVisibility(page, s) flips document.visibilityState and fires visibilitychange,
+// like switching tabs
+export async function controlVisibility(page: Page) {
+  await page.addInitScript(() => {
+    let state: DocumentVisibilityState = 'visible'
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
+    ;(window as unknown as { __setVisibility: (s: DocumentVisibilityState) => void }).__setVisibility = s => {
+      state = s
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+  })
+}
+export const setVisibility = (page: Page, s: 'hidden' | 'visible') =>
+  page.evaluate(v => (window as unknown as { __setVisibility: (s: string) => void }).__setVisibility(v), s)
+
+// Playwright can't drive Chromium's File System Access picker, which the app prefers: remove it
+// (this document and every later one) so "Open CSV file…" uses the hidden <input type=file>
+export async function disableFilePicker(page: Page) {
+  const remove = () => { delete (window as { showOpenFilePicker?: unknown }).showOpenFilePicker }
+  await page.addInitScript(remove)
+  await page.evaluate(remove)
+}

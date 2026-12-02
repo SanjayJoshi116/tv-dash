@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { makeSeries } from './series.fixture'
 import {
   FALLBACK_MEAN_RATING,
+  FAVORITE_WEIGHT,
   pickerCandidates,
   pickerGenres,
   pickerMean,
@@ -9,6 +10,8 @@ import {
   pickerWeight,
   pickWeighted,
   withPickerMode,
+  normalizePickerOptions,
+  pickerChipPool,
 } from './picker'
 
 // 10 episodes each: watched 0 = not started, 4 = in progress, 10 = completed
@@ -35,9 +38,9 @@ describe('picker pool', () => {
   })
 
   it('genres narrow to any of the chosen ones', () => {
-    expect(ids(pickerCandidates(data, { mode: 'continue', genres: ['Crime'] }))).toEqual([2])
-    expect(ids(pickerCandidates(data, { mode: 'either', genres: ['Comedy', 'Drama'] }))).toEqual([2, 4, 5])
-    expect(pickerCandidates(data, { mode: 'start', genres: ['Comedy'] })).toEqual([])
+    expect(ids(pickerCandidates(data, { mode: 'continue', genres: ['Crime'], favoritesOnly: false }))).toEqual([2])
+    expect(ids(pickerCandidates(data, { mode: 'either', genres: ['Comedy', 'Drama'], favoritesOnly: false }))).toEqual([2, 4, 5])
+    expect(pickerCandidates(data, { mode: 'start', genres: ['Comedy'], favoritesOnly: false })).toEqual([])
   })
 
   it('chip genres come from the pool, most shows first', () => {
@@ -46,8 +49,8 @@ describe('picker pool', () => {
   })
 
   it('switching mode drops selected genres the new pool lacks (their chips are gone)', () => {
-    expect(withPickerMode(data, { mode: 'either', genres: ['Comedy', 'Drama'] }, 'start')).toEqual({ mode: 'start', genres: ['Drama'] })
-    expect(withPickerMode(data, { mode: 'start', genres: ['Drama'] }, 'either')).toEqual({ mode: 'either', genres: ['Drama'] })
+    expect(withPickerMode(data, { mode: 'either', genres: ['Comedy', 'Drama'], favoritesOnly: false }, 'start')).toEqual({ mode: 'start', genres: ['Drama'], favoritesOnly: false })
+    expect(withPickerMode(data, { mode: 'start', genres: ['Drama'], favoritesOnly: false }, 'either')).toEqual({ mode: 'either', genres: ['Drama'], favoritesOnly: false })
   })
 })
 
@@ -90,5 +93,53 @@ describe('pickWeighted', () => {
 
   it('empty pool → null', () => {
     expect(pickWeighted([], 7, () => 0.5)).toBeNull()
+  })
+})
+
+describe('favorites', () => {
+  const isFav = (s: { tvId: number }) => s.tvId === 4
+  const opts = (mode: 'either' | 'continue' | 'start', favoritesOnly: boolean) => ({ mode, genres: [], favoritesOnly })
+
+  it('a favorite weighs FAVORITE_WEIGHT times as much', () => {
+    expect(FAVORITE_WEIGHT).toBe(2)
+    expect(pickerWeight(data[3], 7, true)).toBe(2 * pickerWeight(data[3], 7))
+  })
+
+  it('the weighted draw counts the favorite double (stub RNG on cumulative weights)', () => {
+    // Shows 2 and 4 (in progress), equal ratings: weights 5 and 10 → total 15
+    const pool = pickerCandidates(data, opts('continue', false))
+    expect(pickWeighted(pool, 7, () => 4.9 / 15, null, isFav)?.tvId).toBe(2)
+    expect(pickWeighted(pool, 7, () => 5.1 / 15, null, isFav)?.tvId).toBe(4)
+  })
+
+  it('favorites only narrows the pool; no predicate → no favorites', () => {
+    expect(ids(pickerCandidates(data, opts('either', true), isFav))).toEqual([4])
+    expect(pickerCandidates(data, opts('either', true))).toEqual([])
+  })
+
+  it('switching to a mode without favorites turns favorites only off', () => {
+    expect(withPickerMode(data, opts('either', true), 'start', isFav).favoritesOnly).toBe(false)
+    expect(withPickerMode(data, opts('either', true), 'continue', isFav).favoritesOnly).toBe(true)
+  })
+})
+
+describe('normalizePickerOptions', () => {
+  // Favorite: show 2 (in progress, Crime + Drama) only
+  const isFav = (s: { tvId: number }) => s.tvId === 2
+
+  it('same object when nothing is stale', () => {
+    const o = { mode: 'either' as const, genres: ['Crime'], favoritesOnly: true }
+    expect(normalizePickerOptions(data, o, isFav)).toBe(o)
+  })
+
+  it('Favorites only narrows the chip pool and drops genres no favorite has', () => {
+    expect(pickerChipPool(data, 'either', true, isFav).map(s => s.tvId)).toEqual([2])
+    expect(normalizePickerOptions(data, { mode: 'either', genres: ['Comedy', 'Drama'], favoritesOnly: true }, isFav))
+      .toEqual({ mode: 'either', genres: ['Drama'], favoritesOnly: true })
+  })
+
+  it('Favorites only is dropped once no favorite is left (e.g. un-favorited in another tab)', () => {
+    expect(normalizePickerOptions(data, { mode: 'either', genres: ['Comedy'], favoritesOnly: true }, () => false))
+      .toEqual({ mode: 'either', genres: ['Comedy'], favoritesOnly: false })
   })
 })

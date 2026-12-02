@@ -1,5 +1,190 @@
 # Changelog
 
+## [0.4.78] — 2026-12-02
+
+Code review of the 0.4.77 working tree. All checks pass: lint and build clean, 1125 unit tests (68 files), 314 e2e, 5 PWA and 9 sub-path e2e.
+
+### Fixed
+
+- A CSV still being read when the user chose the site's data (or opened another file) took over once its parse finished; a slower, older open no longer replaces a newer one
+- "Use the site's data" right after opening a file could be undone on the next visit (the file's save landed after the delete) — saves and deletes of the remembered file now run in order
+- "Where you disagree most" listed shows you rated the same as TMDB (as `−0.0`); it now leaves them out and says when every rating matches
+- What should I watch?: with Favorites only on, the mood chips offered genres no favorite has; the toggle could disappear while still on when the last favorite was removed in another tab
+- What should I watch? said "every show is finished" when the unfinished ones were all dropped
+- "Export CSV with my notes" could run before the notes loaded (blank Notes cells) — it's disabled with "Loading notes…" until then
+- The CSV copy older service workers kept in Cache Storage (`tvdash-data`) is deleted at startup
+
+### Changed
+
+- e2e `data-source` "an unusable file…" gets `test.slow()`: sending the 21 MB file through Playwright took ~29s of the 30s limit (timed out under a full run)
+- e2e `personal`: the disagreement list now expects 2 rows (Newbie agrees with TMDB)
+
+## [0.4.77] — 2026-12-01
+
+Verification pass of 0.4.72–0.4.76 (the five Context follow-ups), plus the fixes from its simplify + code review.
+
+### Changed
+
+- Data layer tidied (no behavior change): one load-state type for the data context, `DataGate` and the source hook; unused `fromCache`, context `index`, `useTvWarnings` and `useRefreshOnVisible`'s `minAgeMs` removed; the saved copy and the remembered file are read from IndexedDB in parallel at startup; shared storage helpers in `settings.ts`
+- Personal data / local files tidied (no behavior change): the provider also hands out `marks` (stable while notes change), so typing a note no longer re-renders Shows, Dashboard or Statistics; notes are migrated / imported in one IndexedDB transaction; IndexedDB plumbing shared by the CSV cache and the notes store; one "tab became visible" hook; shared Dashboard row, episode / show-count text and e2e helpers
+
+All checks pass: lint and build clean, 1109 unit tests (68 files), 314 e2e, 5 PWA and 9 sub-path e2e.
+
+OpenSpec changes `add-favorites-dashboard`, `add-page-tests`, `move-notes-to-indexeddb`, `use-personal-ratings` and `watch-local-file` archived; their requirements synced into the `dashboard-layout`, `watch-picker`, `personal-data` and `local-csv-source` specs.
+
+### Fixed
+
+- A CSV opened or dropped while the app was still starting could be replaced by the saved site copy (the header kept saying "local file")
+- Installed app: when the server couldn't be reached, the service worker's own copy of the CSV counted as fresh — the "may be out of date" notice never showed and "Loaded just now" was wrong. The service worker no longer caches the CSV; offline data comes from the app's saved copy
+- Coming back to the tab while switching to the site's data could flip the source back to the local file
+- After switching back to the site's data, the old file's skipped-row warnings stayed on screen during the reload
+- A very slow parse of a big CSV was reported as "The server didn't respond"
+- e2e `dashboard` customizable layout (Reset to default, corrupt saved layouts, `?reset`) expected the Favorites section, which renders nothing without favorites — the expected order now leaves it out
+- e2e `personal` "sort by My rating" read the card names before the cards rendered (`evaluateAll` doesn't retry) — it now waits for all six cards first
+
+## [0.4.76] — 2026-12-01
+
+Page tests (OpenSpec `add-page-tests`, last of five Context follow-ups). No user-visible change.
+
+### Changed
+
+- Per-page jsdom tests on `renderWithTvData`: Shows (saved-filter seeding with replace, URL beats saved filters, invalid / stale values corrected, page clamp only once loaded, Mine filter, My rating sort), Statistics (tab correction, scope narrowing, empty scope, personal rating charts), not-found suggestions (+ following the link), Dashboard (Favorites, dropped shows), Show Detail (found / not found / slug suggestions / loading, Your take, notes loading)
+- `renderWithTvData` options `personal`, `settings`, `routes`; returns `location()` / `pushes()`; shared `stubBrowser()` / `restoreBrowser()` (`src/pages/pageTest.fixture.ts`); `src/pages/pages.test.tsx` split into per-page files
+
+## [0.4.75] — 2026-12-01
+
+Follow the opened file (OpenSpec `watch-local-file`, fourth of five Context follow-ups).
+
+### Added
+
+- Chromium-based browsers: a CSV opened from the Data panel is followed — coming back to the tab re-reads it when it changed on disk ("Updated from mine.csv · N shows"), same rules as opening it
+- After a reload the remembered copy is shown and the Data panel offers **Reconnect to <name>** (the browser asks for permission only then); a moved / deleted file keeps the copy
+- The Data panel says whether the file is followed or a copy ("Copy — use Open again to update" in other browsers and for dropped files)
+
+## [0.4.74] — 2026-12-01
+
+Notes in IndexedDB (OpenSpec `move-notes-to-indexeddb`, third of five Context follow-ups).
+
+### Changed
+
+- Notes moved to their own IndexedDB database (`tvdash-notes`); favorites / your ratings / dropped stay in localStorage, so hearts and filters are there on the first paint. Existing notes move over automatically (nothing is removed until the move succeeded; it's retried next visit otherwise). Still not cleared by `?reset`
+- Notes sync across tabs over a `BroadcastChannel`; notes typed just before closing the tab go through a small pending key and are folded in on the next visit
+
+### Fixed
+
+- A note that couldn't be stored (storage full / blocked) was lost silently — "Couldn't save your note" now says so and the text stays on screen
+
+## [0.4.73] — 2026-12-01
+
+Favorites on the Dashboard (OpenSpec `add-favorites-dashboard`, second of five Context follow-ups).
+
+### Added
+
+- Dashboard **Favorites** section (main column, after Recently Watched): up to six favorites, most recently watched first, with progress and your rating; View all → Shows filtered to favorites. Only shown when you have favorites; part of the customizable layout (older saved layouts get it in place)
+- What should I watch?: favorites are twice as likely, **Favorites only** toggle (when the pool has one), heart on a favorite suggestion
+
+## [0.4.72] — 2026-12-01
+
+Your ratings in use (OpenSpec `use-personal-ratings`, first of five Context follow-ups).
+
+### Added
+
+- Shows: **My rating** sort (menu, table header, `?sort=myRating`; unrated shows last in both directions) and a My rating table column
+- Statistics → Ratings: **Your rating vs TMDB** (a dot per show you rated, click → the show, table view) and **Where you disagree most** (top five gaps, linked); both follow the scope
+- Shows export: **Export CSV with my notes** (▾ next to Export CSV) adds Favorite / My Rating / Dropped / Notes columns; notes are formula-guarded and the file still opens as the same shows
+
+## [0.4.71] — 2026-12-01
+
+Your take (OpenSpec `add-personal-overlay`, last of six Context changes).
+
+All six Context changes (0.4.66–0.4.71) verified together and archived: 1049 unit tests, 305 e2e, 5 PWA and 9 sub-path e2e pass; lint and build clean.
+
+### Added
+
+- Show Detail "Your take" card: favorite, your own rating (½–5 stars = 1–10, shown as "You 8 · TMDB 7.6"), dropped, notes (saved as you type, also when the tab closes right away)
+- Shows: hearts on favorite cards / rows, "Dropped" marks, link names include them; More filters **Mine** (Favorites / Rated by me / Dropped, `?mine=`, chip, saved views)
+- Dropped shows leave Continue Watching, Not Started and the watch picker (still counted everywhere else)
+- Data panel: Export my notes (JSON), Import (per show the newer edit wins; counts reported), Delete my notes… (confirmed)
+- Personal data syncs across open tabs; it's kept in its own browser key that `?reset` / Reset saved settings never clear
+
+### Fixed
+
+- Notes typed less than 500 ms before closing or reloading the tab were lost — pending notes are also saved on `pagehide`
+- Dev live reload's cleanup crashed under Vitest (its hot context has no `off`); the shared index built the search text eagerly — now only when the Shows search needs it
+
+## [0.4.70] — 2026-12-01
+
+Your own CSV (OpenSpec `add-local-csv-source`, fifth of six Context changes).
+
+### Added
+
+- Header **Data** button: shows what's displayed (the site's CSV, an opened file with size and age, or demo data); **Open CSV file…** / **Open again**, **Use the site's data**
+- Drop a `.csv` anywhere on the window to open it (drop target while dragging)
+- An opened file is read in the browser only, parsed with the same rules and warnings, replaces the data in place (URL kept) and is remembered (IndexedDB) until you switch back or reset; an unusable file (not a CSV, over 20 MB, fatal CSV error) keeps the current data and says why
+- "Data file not found" offers **Open a CSV file…**
+- Dev only: `?data=demo` shows a bundled demo library for the visit
+
+### Changed
+
+- CSV files of 1 MB and more are parsed in a Web Worker (`parseCsvAsync`); smaller ones on the main thread as before
+- While a local file is in use, Refresh data is disabled and automatic / dev refreshes don't apply
+
+## [0.4.69] — 2026-12-01
+
+Instant start (OpenSpec `add-csv-cache`, fourth of six Context changes).
+
+### Added
+
+- The last loaded CSV is kept in the browser (IndexedDB); the next visit shows it at once — no skeleton — and checks for a newer file in the background (conditional request with the saved `ETag` / `Last-Modified`)
+- If that check fails, the saved data stays with a "Showing saved data — it may be out of date (saved …)" notice and Retry
+- `?reset` / Reset saved settings also delete the saved copy; a saved copy that no longer parses is discarded
+
+### Changed
+
+- devDependency `fake-indexeddb` (unit tests of the cache)
+
+## [0.4.68] — 2026-12-01
+
+Data freshness (OpenSpec `auto-refresh-csv`, third of six Context changes).
+
+### Added
+
+- Coming back to the dashboard's tab after 30 s or more refreshes the data in the background (same rules as Refresh data; a failure stays silent; not while offline, loading or after an error)
+- Background refreshes send the server's `ETag` / `Last-Modified` back: an unchanged CSV answers 304 — no download, no parse, only "Loaded just now"
+- Dev server: saving `public/tv_series.csv` refreshes the open app in place (`tvdash-csv-watch` plugin + `tvdash:csv` HMR event; nothing in production builds)
+
+## [0.4.67] — 2026-12-01
+
+Data selectors (OpenSpec `add-tv-data-selectors`, second of six Context changes). No user-visible change.
+
+### Changed
+
+- The data context is split: pages subscribe to the data context (status / data / index / `refetch`), the shell to the meta context (warnings / `loadedAt` / `refreshing` / `refresh`) — a background refresh with an unchanged CSV re-renders no page
+- `getTvIndex(data)` (`utils/tvIndex.ts`): show by id, watch position and search text, computed once per data array; `findShow`, `watchOrderNeighbors` and the Shows search use it (no linear scans, no per-mount search index)
+- Hooks `useTvData()`, `useTvMeta()`, `useTvWarnings()`, `useShow(id)`; the fetch hook is now `useTvDataSource`
+- Test helper `renderWithTvData` / `makeTvDataValue` (`src/context/tvData.fixture.tsx`) and the first page unit tests (Show Detail found / not found / loading, Dashboard empty library)
+
+## [0.4.66] — 2026-12-01
+
+Typed data state (OpenSpec `type-tv-data-state`, first of six Context changes).
+
+### Added
+
+- Data errors name their cause: "Data file not found" (with how to add `tv_series.csv`), "Server error" (status line), "The server didn't respond" (10 s), "Couldn't reach the server", "The data file couldn't be read" (parser reason); Copy details includes the cause
+- CSV warning banner: summary by reason ("1 wrong field count · 2 duplicate TV IDs")
+
+### Fixed
+
+- HTTP errors with an empty status text (HTTP/2) ended in "HTTP 404: " — the standard reason phrase is used instead
+- A slow server was reported as "Request timed out. Check that tv_series.csv is in the public/ folder." — a missing file is a 404, not a timeout
+
+### Changed
+
+- The data context is a union on `status` (`loading` / `error` / `ready`); `data` exists only when ready (`readyData()` for code above a page's gate); `DataGate` switches on it
+- Errors are `TvDataError` objects (`kind` http / timeout / network / parse), classified by load stage; `describeDataError` is the one copy table (`utils/dataError.ts`)
+- CSV warnings are `CsvWarning` objects (`record`, `name`, `tvId`, `reason`, `message`); the message text is unchanged, so dismissed warning sets stay dismissed
+- `src/context/TvDataContext.tsx` renamed `TvDataProvider.tsx`
+
 ## [0.4.65] — 2026-12-01
 
 Simplify + code review of 0.4.61–0.4.63 (quick switcher, Shows controls, shell polish). 962 unit tests pass; the affected e2e specs (shows, shows-url, mobile-nav, shell, quick-switcher, shortcuts, theme, custom-theme, theme-override, settings-sync, navigation, dashboard, export) pass.

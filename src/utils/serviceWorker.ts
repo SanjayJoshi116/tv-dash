@@ -19,3 +19,17 @@ export async function activateWaitingServiceWorker(timeoutMs = 3000): Promise<vo
     // Registration lookup / messaging failed — reload anyway
   }
 }
+
+// Before 0.4.77 the service worker cached the CSV in this Cache Storage entry. The worker no longer
+// does, and Workbox only cleans its precaches, so the page deletes it (every start: an old worker
+// still controlling the tab may recreate it until the update is accepted). Never throws.
+export const LEGACY_DATA_CACHE = 'tvdash-data'
+
+export async function deleteLegacyDataCache(): Promise<void> {
+  try {
+    if (typeof caches === 'undefined') return
+    await caches.delete(LEGACY_DATA_CACHE)
+  } catch {
+    // Storage blocked — nothing to clean
+  }
+}

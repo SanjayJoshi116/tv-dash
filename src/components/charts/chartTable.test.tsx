@@ -7,8 +7,11 @@ import { CHART_TABS } from '../../utils/statsNav'
 import { THEMES } from '../../themes'
 import { makeSeries } from '../../utils/series.fixture'
 import type { TvSeries } from '../../types/series'
+import type { PersonalData } from '../../types/personal'
+import { parsePersonal } from '../../utils/personal'
+import { personalRatingRows } from '../../utils/personalStats'
 
-const ctxFor = (data: TvSeries[]): ChartContext => {
+const ctxFor = (data: TvSeries[], personal: PersonalData = parsePersonal({})): ChartContext => {
   const theme = THEMES['Default Dark']
   return {
     rows: chartRows(data),
@@ -17,6 +20,8 @@ const ctxFor = (data: TvSeries[]): ChartContext => {
     theme,
     tooltip: tooltipProps(theme),
     scatterTooltip: <span />,
+    personalRows: personalRatingRows(data, personal),
+    myRatingTooltip: <span />,
     reducedMotion: true,
     md: true,
     chartHeight: 280,
@@ -27,8 +32,8 @@ const ctxFor = (data: TvSeries[]): ChartContext => {
 }
 
 describe('chart table', () => {
-  it('has 14 charts, unique ids, in CHART_IDS order', () => {
-    expect(CHART_COUNT).toBe(14)
+  it('has 16 charts, unique ids, in CHART_IDS order', () => {
+    expect(CHART_COUNT).toBe(16)
     expect(CHARTS.map(c => c.id)).toEqual([...CHART_IDS])
     expect(new Set(CHARTS.map(c => c.id)).size).toBe(CHARTS.length)
   })
@@ -64,7 +69,8 @@ describe('chart tables', () => {
     makeSeries({ tvId: 2, name: 'B', genres: ['Drama'], networks: ['Netflix'], firstAirYear: 2012, voteAverage: 6.4, status: 'Returning Series' }),
     makeSeries({ tvId: 3, name: 'C', genres: ['Comedy'], networks: ['HBO'], firstAirYear: 2012, voteAverage: null, ageRating: 'TV-MA' }),
   ]
-  const ctx = ctxFor(data)
+  // Own ratings for A and B (C has no TMDB rating, so it isn't compared)
+  const ctx = ctxFor(data, parsePersonal({ '1': { myRating: 4, updatedAt: 1 }, '2': { myRating: 9, updatedAt: 1 }, '3': { myRating: 7, updatedAt: 1 } }))
   // The chart's own rows, per id, in chart order
   const chartRowsById = {
     genres: ctx.rows.genres,
@@ -78,6 +84,8 @@ describe('chart tables', () => {
     yearWatchTime: ctx.rows.yearWatch,
     ratingDistribution: ctx.rows.ratings,
     ratingPopularity: ctx.rows.scatter,
+    myRating: ctx.personalRows.points,
+    disagreement: ctx.personalRows.disagreements,
     genreCompletion: ctx.rows.genreCompletion,
     networks: ctx.rows.networks,
     people: [...ctx.rows.actors, ...ctx.rows.creators],

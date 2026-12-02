@@ -9,14 +9,53 @@ Found during the 0.4.14 ideas pass and the Entry / root OpenSpec proposals (not 
 - [ ] `series-search.py` `CsvStore.update` — updating an existing show rewrites the row in place, so a re-watched show never reaches "Recently Watched" / `recentFirst` (row order is the watch history) (IDEAS → Outside `src/` P1)
 - [ ] `utils/a11y.ts` `activateOnKey` — holding Enter fires the action repeatedly (no `e.repeat` check). Since 0.4.58 no show card uses it (they're `ShowLink`s), so the original card-navigation path is gone; the helper itself is unchanged (IDEAS → Utils P2)
 - [ ] `ShortcutsHelp` — Escape pressed within ~300ms of opening the `?` cheat sheet doesn't close it: antd moves focus into the Modal only after its open animation, and Escape is handled there (immediate under reduced motion). Fix: `Modal` `autoFocus` / focus the dialog on open, or close on Escape from `GlobalShortcuts` while open. Found 2026-11-25 writing `e2e/shortcuts.spec.ts` (which waits for focus to move in)
-- [ ] `useTvData` — `HTTP 404: ` with a trailing colon when `statusText` is empty (HTTP/2); timeout message blames a missing file, which actually fails fast (IDEAS → Hooks P2)
-- [ ] `useTvData` — **verify:** on SPA hosts (and possibly Vite dev) a missing `/tv_series.csv` returns `200` + `index.html`, reported as a confusing "missing columns" error (IDEAS → Hooks P1)
+- [ ] `useTvDataSource` — **verify:** on SPA hosts (and possibly Vite dev) a missing `/tv_series.csv` returns `200` + `index.html`, reported as a confusing "missing columns" error (IDEAS → Hooks P1)
 - [ ] CI — `node-version: 20` is past end-of-life (April 2026); the CLAUDE.md lock-file rule assumes it (IDEAS → Outside `src/` P1)
 - [ ] Build copies everything in `public/` into `dist/` — including the personal `tv_series.csv.bak` (and `tv_series.csv` itself), so deploying `dist/` as-is publishes them. Not in the service-worker precache, but downloadable. Exclude backups from the copy (or move them out of `public/`), and decide how the real CSV gets deployed. Found 2026-11-25 while checking the PWA build output
 - [ ] e2e `fixtures.ts` console-error guard — a host network blip (`Failed to load resource: net::ERR_NETWORK_CHANGED`, Windows adapter change) fails whichever test is running (seen 2026-11-25 in `theme` / `custom-theme`, 1–3 per full run, all passing on rerun). Ignore that one network error in the guard (it's never app-caused), or retry once in CI
 - [ ] High Contrast — unselected sidebar Menu items ("Dashboard", "Statistics") are nearly invisible (dark text on the black `Sider`); the selected item is fine. Found 2026-11-28 in the `add-shows-table-view` browser check. Add a sidebar Menu text check to the theme contract / `semantic-colors`
 - [ ] e2e theme colors — one `toHaveCSS('background-color', …)` check failed once in a full run on 2026-11-27 (126 / 127; the failing test wasn't captured); a second full run and `theme` / `custom-theme` / `theme-override` × 3 (81 / 81) all passed. Likely the same timing as above or a color read before the theme applied — capture the trace on the next occurrence
 - [ ] `ShowsSkeleton` / `StatisticsSkeleton` — on first load the skeleton grid can flash 1 column: the route's `HydrateFallback` skeleton is replaced by `DataGate`'s once the page code arrives, and `Grid.useBreakpoint()` is empty on that remount's first render (found 2026-12-01 via a flaky `skeletons` e2e, test fixed to keep the polled value)
+- [ ] e2e `skeletons` "Shows: the first poster cell appears where its placeholder was" — `boundingBox()` of the first card returned `null` right after `toBeVisible()` once in a full run (2026-12-01, 0.4.77 pass); passed on rerun. Likely the card re-rendered / detached between the two calls (same first-load remount as the item above). Read the box with a retrying `expect.poll`, or fix the remount (IDEAS → Outside `src/` P2 "e2e list reads that wait")
+
+## Fixed in 0.4.78
+
+Found in the code review of the 0.4.77 working tree.
+
+- [x] `useTvDataSource.openFile` — a file still being parsed when the user switched to the site's data (or opened a newer file) published anyway and took the source back
+- [x] `useTvDataSource` — the remembered file's save could land after "Use the site's data" deleted it, so the next visit showed the file again
+- [x] Statistics "Where you disagree most" — listed shows rated the same as TMDB, as `−0.0`
+- [x] `WatchPicker` — mood chips ignored Favorites only (a chip could match nothing); the toggle hid while still on after the last favorite was removed in another tab
+- [x] `WatchPicker` — "every show is finished" when the unfinished shows were all dropped
+- [x] Shows "Export CSV with my notes" — blank Notes cells before the notes finished loading
+- [x] PWA — the `tvdash-data` CSV cache from older service workers was never deleted
+- [x] e2e `data-source` "an unusable file…" — timed out under a full run (21 MB upload ~29s of 30s)
+
+## Fixed in 0.4.77
+
+Found in the 0.4.72–0.4.76 verification pass and its code review.
+
+- [x] `useTvDataSource` — a file opened / dropped during startup was overwritten by the saved site copy (boot didn't know the user had picked a source)
+- [x] PWA — the service worker's cached CSV answered when the server was unreachable and counted as a server confirmation (stale notice never shown, `savedAt` moved forward); the SW no longer caches the CSV
+- [x] `useTvDataSource.refreshLocal` / `reconnect` — a re-check that finished after "Use the site's data" switched the source back to the local file
+- [x] `useTvDataSource.switchToSiteData` — the local file's warnings stayed visible during the site reload (`warnings` is `[]` unless ready)
+- [x] `useTvDataSource` full load — the 10s timeout also covered the parse, so a slow failing parse read as a timeout
+- [x] e2e `dashboard` customizable layout — expected order included Favorites, which renders nothing without favorites (5 tests)
+- [x] e2e `personal` My rating sort — names read before the cards rendered
+
+## Fixed in 0.4.74
+
+- [x] Personal notes — a note that couldn't be stored (localStorage full / blocked) was dropped silently and gone after a reload; now reported ("Couldn't save your note") and notes live in IndexedDB
+
+## Fixed in 0.4.71
+
+Found while implementing the personal notes (never released).
+
+- [x] `PersonalProvider` — a note typed less than 500 ms before closing / reloading the tab was lost (the debounced save only flushed on React unmount, which an unload never runs) — now also flushed on `pagehide`
+
+## Fixed in 0.4.66
+
+- [x] `useTvData` — `HTTP 404: ` with a trailing colon when `statusText` is empty (HTTP/2); the timeout message blamed a missing file, which actually fails fast with a 404 — errors are now classified by cause with their own copy (`utils/dataError.ts`)
 
 ## Fixed in 0.4.65
 

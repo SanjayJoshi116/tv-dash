@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { createBrowserRouter, RouterProvider, type RouteObject } from 'react-router-dom'
 import { AppThemeProvider } from './ThemeContext'
-import { TvDataProvider } from './context/TvDataContext'
+import { TvDataProvider } from './context/TvDataProvider'
+import { PersonalProvider } from './context/PersonalProvider'
 import { AppLayout } from './components/AppLayout'
 import { PageError, PagesOutlet, RootRouteError } from './components/RouteErrors'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -55,7 +56,9 @@ export default function App() {
       <TvDataProvider>
         {/* One commit without the shell before the router exists; the boot script has already
             painted the theme background */}
-        {router && <RouterProvider router={router} />}
+        <PersonalProvider>
+          {router && <RouterProvider router={router} />}
+        </PersonalProvider>
       </TvDataProvider>
     </AppThemeProvider>
   )

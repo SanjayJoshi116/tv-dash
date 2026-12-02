@@ -13,7 +13,10 @@ import { ExpandedChart } from './charts/ExpandedChart'
 import type { Scope } from '../utils/showFilters'
 import { ChartCard } from './charts/ChartCard'
 import { chartRows } from './charts/chartRows'
-import { ScatterTooltipContent } from './charts/ScatterTooltip'
+import { MyRatingTooltipContent, ScatterTooltipContent } from './charts/ScatterTooltip'
+import type { PersonalData } from '../types/personal'
+import { personalRatingRows } from '../utils/personalStats'
+import { parsePersonal } from '../utils/personal'
 import { tooltipProps } from './charts/tooltipProps'
 
 interface Props {
@@ -26,7 +29,11 @@ interface Props {
   // Active Statistics scope (undefined = whole library) — only for the table views' link targets,
   // which must match where onDrill navigates
   scope?: Scope
+  // The user's personal entries (own ratings) — "Your rating vs TMDB" / "Where you disagree most"
+  personal?: PersonalData
 }
+
+const NO_PERSONAL = parsePersonal({})
 
 const TAB_LABELS: Record<ChartTab, { full: string; short: string }> = {
   overview: { full: 'Overview', short: 'Overview' },
@@ -37,7 +44,7 @@ const TAB_LABELS: Record<ChartTab, { full: string; short: string }> = {
 
 // Statistics charts: rows derived once per data set, rendered from the chart table (CHARTS) into
 // one ChartCard each, grouped into the four tabs
-export const ChartsSection = memo(function ChartsSection({ data, activeTab, onTabChange, onDrill, scope }: Props) {
+export const ChartsSection = memo(function ChartsSection({ data, activeTab, onTabChange, onDrill, scope, personal = NO_PERSONAL }: Props) {
   const theme = useTheme()
   // Every Recharts series gets isAnimationActive={!reducedMotion} (the table's renders included)
   const reducedMotion = usePrefersReducedMotion()
@@ -54,6 +61,8 @@ export const ChartsSection = memo(function ChartsSection({ data, activeTab, onTa
   )
   const tooltip = useMemo(() => tooltipProps(theme), [theme])
   const scatterTooltip = useMemo(() => <ScatterTooltipContent style={tooltip.contentStyle} />, [tooltip])
+  const myRatingTooltip = useMemo(() => <MyRatingTooltipContent style={tooltip.contentStyle} />, [tooltip])
+  const personalRows = useMemo(() => personalRatingRows(data, personal), [data, personal])
 
   const ctx = useMemo<ChartContext>(() => ({
     rows,
@@ -62,13 +71,15 @@ export const ChartsSection = memo(function ChartsSection({ data, activeTab, onTa
     theme,
     tooltip,
     scatterTooltip,
+    personalRows,
+    myRatingTooltip,
     reducedMotion,
     md,
     chartHeight: chartHeightFor(screens),
     barHeight: md ? 260 : 200,
     yAxisWidth: md ? 110 : 70,
     onDrill,
-  }), [rows, genreColors, statusColors, theme, tooltip, scatterTooltip, reducedMotion, md, screens, onDrill])
+  }), [rows, genreColors, statusColors, theme, tooltip, scatterTooltip, personalRows, myRatingTooltip, reducedMotion, md, screens, onDrill])
 
   // Per card, per visit (not saved, not in the URL): which cards show their table, which is expanded
   const [tableIds, setTableIds] = useState<ReadonlySet<ChartId>>(() => new Set())

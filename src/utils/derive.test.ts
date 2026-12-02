@@ -651,3 +651,11 @@ describe('avgEpisodeRuntime', () => {
     expect(avgEpisodeRuntime([])).toBeNull()
   })
 })
+
+describe('showAccessibleName with personal marks', () => {
+  it('appends favorite / dropped', () => {
+    const s = makeSeries({ name: 'Alpha', firstAirYear: null, voteAverage: null, totalEpisodes: 0 })
+    expect(showAccessibleName(s, { favorite: true, dropped: true })).toBe('Alpha, favorite, dropped')
+    expect(showAccessibleName(s, {})).toBe('Alpha')
+  })
+})

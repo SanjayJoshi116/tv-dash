@@ -11,9 +11,12 @@ import { AppLogo } from './AppLogo'
 import { SidebarMenu } from './SidebarMenu'
 import { CsvWarningBanner } from './CsvWarningBanner'
 import { OfflineNotice } from './OfflineNotice'
+import { StaleDataNotice } from './StaleDataNotice'
+import { DataSourceButton } from './DataSourceButton'
+import { FileDropOverlay } from './FileDropOverlay'
 import { UpdatePrompt } from './UpdatePrompt'
 import { BottomNav, BOTTOM_NAV_HEIGHT, type NavItem } from './BottomNav'
-import { useTvDataContext } from '../context/useTvDataContext'
+import { readyData, useTvData, useTvMeta } from '../context/useTvDataContext'
 import { useTheme } from '../ThemeContext'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useScrollRestoration } from '../hooks/useScrollRestoration'
@@ -43,7 +46,10 @@ export function AppLayout() {
   const theme = useTheme()
   // Shell-level, like the theme: skipped-row warnings apply to every page; data / loading
   // only feed the page title (show name on Show Detail)
-  const { warnings, data, loading, error, refresh, refreshing, loadedAt } = useTvDataContext()
+  const tvData = useTvData()
+  const { warnings, refresh, refreshing, loadedAt, revalidateFailed, source, opening, openFile, switchToSiteData, refreshLocal, reconnect } = useTvMeta()
+  const data = readyData(tvData)
+  const loading = tvData.status === 'loading'
   const location = useLocation()
   const navigate = useNavigate()
   const screens = Grid.useBreakpoint()
@@ -139,7 +145,14 @@ export function AppLayout() {
             {pageTitle}
           </Title>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: 8 }}>
-            <RefreshDataButton refresh={refresh} refreshing={refreshing} loadedAt={loadedAt} disabled={loading || error != null} />
+            <DataSourceButton source={source} opening={opening} openFile={openFile} switchToSiteData={switchToSiteData} refreshLocal={refreshLocal} reconnect={reconnect} />
+            <RefreshDataButton
+              refresh={refresh}
+              refreshing={refreshing}
+              loadedAt={loadedAt}
+              disabled={tvData.status !== 'ready'}
+              localData={source.kind !== 'site'}
+            />
             <QuickSwitcherButton />
             <ThemeToggle />
           </div>
@@ -165,7 +178,10 @@ export function AppLayout() {
         >
           <div style={{ maxWidth: 1600, margin: '0 auto' }}>
             <UpdatePrompt />
+            <FileDropOverlay openFile={openFile} />
             <OfflineNotice hasData={data.length > 0} />
+            {/* Keyed by the saved time, so its "saved … ago" is computed fresh for each copy */}
+            <StaleDataNotice key={loadedAt ?? 0} revalidateFailed={revalidateFailed} savedAt={loadedAt} refreshing={refreshing} refresh={refresh} />
             <CsvWarningBanner warnings={warnings} />
             {/* Page loading / errors are the router's: HydrateFallback (first load) and each
                 route's errorElement (App.tsx); later navigations keep this page + NavProgress */}

@@ -73,12 +73,27 @@ test.describe('failed CSV load', () => {
     const fail = (route: import('@playwright/test').Route) => route.fulfill({ status: 500, body: 'nope' })
     await page.route(CSV_GLOB, fail)
     await page.goto('/shows?genre=Crime&page=2&size=12')
-    await expect(content(page)).toContainText('Failed to load data')
+    await expect(content(page)).toContainText('Server error')
     await expect(page).toHaveURL(/page=2/)
     await page.unroute(CSV_GLOB, fail)
     await content(page).getByRole('button', { name: 'Retry' }).click()
     await expect(page.locator('.ant-pagination-item-active')).toHaveText('2')
     await expect(page).toHaveURL(/\?genre=Crime&page=2&size=12$/)
+  })
+
+  test('a missing CSV says so and how to add it', async ({ page }) => {
+    await page.route(CSV_GLOB, route => route.fulfill({ status: 404, body: '' }))
+    await page.goto('/shows')
+    await expect(content(page)).toContainText('Data file not found')
+    await expect(content(page)).toContainText('public/')
+    await expect(content(page)).not.toContainText('HTTP 404:')
+  })
+
+  test('an unreadable CSV names the missing columns', async ({ page }) => {
+    await page.route(CSV_GLOB, route => route.fulfill({ status: 200, contentType: 'text/csv', body: 'ID,Title\n1,Show A\n' }))
+    await page.goto('/shows')
+    await expect(content(page)).toContainText("The data file couldn't be read")
+    await expect(content(page)).toContainText('CSV missing required columns')
   })
 })
 

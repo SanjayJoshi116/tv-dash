@@ -1,5 +1,6 @@
 import type { To } from 'react-router-dom'
 import type { Filters, Progress, Range } from '../types/filters'
+import type { MineFilter } from '../types/personal'
 import { DEFAULT_FILTERS, DEFAULT_PAGE_SIZE, filtersToParams, scopeFilters, type Scope } from './showFilters'
 
 // A link to the Shows list filtered by exactly one value (genre, status, network, language, search
@@ -20,6 +21,8 @@ export type ShowsLinkInput = Partial<Pick<Filters, 'status'>> & {
   // ISO code (TvSeries.language)
   language?: string
   q?: string
+  // One of three literals (personal-data filter) — never CSV text
+  mine?: MineFilter
   progress?: Exclude<Progress, 'all'>
   // Numbers only (from the data's own years / rating bands); validated again when Shows reads them
   years?: Range
@@ -60,6 +63,7 @@ export function showsLink(filter: ShowsLinkInput, scope?: Scope): To {
     search: filter.q ?? base.search,
     status: filter.status ?? base.status,
     progress: filter.progress ?? base.progress,
+    mine: filter.mine ?? base.mine,
   }
   return { pathname: '/shows', search: `?${filtersToParams(filters, 1, DEFAULT_PAGE_SIZE).toString()}` }
 }

@@ -3,7 +3,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Button, Empty, Typography } from 'antd'
 import { CloseCircleOutlined, DownloadOutlined } from '@ant-design/icons'
 import type { TvSeries } from '../types/series'
-import { useTvDataContext } from '../context/useTvDataContext'
+import { useTvData } from '../context/useTvDataContext'
+import { usePersonal } from '../context/usePersonal'
 import { StatsBar } from '../components/StatsBar'
 import { ChartsSection } from '../components/ChartsSection'
 import { DataGate } from '../components/DataGate'
@@ -36,13 +37,15 @@ const { Text } = Typography
 const TAB_PARAM = 'tab'
 
 export function StatisticsPage() {
-  const tvData = useTvDataContext()
+  const tvData = useTvData()
   return <DataGate state={tvData} fallback={<StatisticsSkeleton />}>{data => <StatisticsContent data={data} />}</DataGate>
 }
 
 // Inside the gate: the scope needs the loaded library (sanitizing, subset)
 function StatisticsContent({ data }: { data: TvSeries[] }) {
   const navigate = useNavigate()
+  // Own ratings for the Ratings tab's personal charts
+  const { marks: personal } = usePersonal()
   const theme = useTheme()
   const [searchParams, setSearchParams] = useSearchParams()
 
@@ -137,7 +140,7 @@ function StatisticsContent({ data }: { data: TvSeries[] }) {
               <InsightsCard insights={insights} theme={theme} scope={linkScope} />
             </div>
           )}
-          <ChartsSection data={subset} activeTab={activeTab} onTabChange={onTabChange} onDrill={onDrill} scope={linkScope} />
+          <ChartsSection data={subset} activeTab={activeTab} onTabChange={onTabChange} onDrill={onDrill} scope={linkScope} personal={personal} />
         </>
       ) : (
         <Empty description="No shows in this scope">

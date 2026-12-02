@@ -22,6 +22,8 @@ export const DASHBOARD_SECTIONS = [
   { id: 'highlights', label: 'Highlights', column: 'main' },
   { id: 'continue', label: 'Continue Watching', column: 'main' },
   { id: 'recent', label: 'Recently Watched', column: 'main' },
+  // Shown only with favorites (personal data); older saved layouts get it here (parseDashboardLayout)
+  { id: 'favorites', label: 'Favorites', column: 'main' },
   { id: 'insights', label: 'Insights', column: 'side' },
   { id: 'tabs', label: 'Top Genres / Status / Ratings', column: 'side' },
   { id: 'notStarted', label: 'Not Started', column: 'side' },

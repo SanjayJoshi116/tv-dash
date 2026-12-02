@@ -1,3 +1,4 @@
+import type { MineFilter } from './personal'
 import type { TvSeries } from './series'
 
 // Shows-page filter state (FilterBar UI + ShowsPage filtering/persistence)
@@ -8,8 +9,9 @@ type AssertNumeric<K extends NumericField> = K
 
 // Sorted by the field's value, nulls last — a rename or a non-numeric field fails to compile
 export type NumericSortKey = AssertNumeric<'voteAverage' | 'popularity' | 'firstAirYear' | 'totalRuntimeWatched' | 'episodesWatched'>
-// progress = share of episodes watched (derived, so not a NumericSortKey)
-export type SortKey = 'recentFirst' | 'name' | 'progress' | NumericSortKey
+// progress = share of episodes watched (derived, so not a NumericSortKey); myRating = the user's own
+// rating (personal data, not a TvSeries field)
+export type SortKey = 'recentFirst' | 'name' | 'progress' | 'myRating' | NumericSortKey
 // null in Filters = the key's default direction (desc; asc for name) — keeps URLs / saves clean
 export type SortDir = 'asc' | 'desc'
 
@@ -38,4 +40,6 @@ export interface Filters {
   languages: string[]
   networks: string[]
   genreMode: GenreMode
+  // The user's own marks (personal data): favorites / rated by me / dropped; null = inactive
+  mine: MineFilter | null
 }

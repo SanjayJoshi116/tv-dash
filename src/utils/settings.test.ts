@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { SIDEBAR_KEY, consumeResetParam, getSettings, parseDismissedWarnings, resetSettings, saveSetting, subscribeSettings } from './settings'
+import { NOTES_PENDING_KEY, PERSONAL_KEY, SIDEBAR_KEY, readNotesPendingRaw, removeNotesPending, writeNotesPendingRaw, consumeResetParam, getSettings, parseDismissedWarnings, readPersonalRaw, resetSettings, saveSetting, subscribePersonal, subscribeSettings, writePersonalRaw } from './settings'
 
 beforeEach(() => localStorage.clear())
 afterEach(() => vi.restoreAllMocks())
@@ -145,5 +145,45 @@ describe('parseDismissedWarnings', () => {
   it('a non-empty string → itself; anything else → null', () => {
     expect(parseDismissedWarnings('a1b2c3d4')).toBe('a1b2c3d4')
     for (const bad of [undefined, null, '', 42, {}, ['x'], true]) expect(parseDismissedWarnings(bad)).toBeNull()
+  })
+})
+
+describe('personal storage', () => {
+  it('is its own key and survives resetSettings', () => {
+    writePersonalRaw({ '1': { favorite: true, updatedAt: 1 } })
+    resetSettings()
+    expect(readPersonalRaw()).toEqual({ '1': { favorite: true, updatedAt: 1 } })
+    expect(localStorage.getItem(PERSONAL_KEY)).not.toBeNull()
+  })
+
+  it('reads {} for nothing stored and undefined-free for corrupt JSON', () => {
+    expect(readPersonalRaw()).toEqual({})
+    localStorage.setItem(PERSONAL_KEY, '{oops')
+    expect(readPersonalRaw()).toEqual({})
+  })
+
+  it('subscribePersonal: other-tab writes and removal, corrupt ignored', () => {
+    const listener = vi.fn()
+    const off = subscribePersonal(listener)
+    const fire = (newValue: string | null, key: string | null = PERSONAL_KEY) =>
+      window.dispatchEvent(new StorageEvent('storage', { key, newValue, storageArea: localStorage }))
+    fire('{"2":{"dropped":true,"updatedAt":3}}')
+    fire('{oops')
+    fire(null)
+    fire('{}', 'tvdash-settings')
+    expect(listener.mock.calls).toEqual([[{ '2': { dropped: true, updatedAt: 3 } }], [{}]])
+    off()
+    fire('{}')
+    expect(listener).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('pending notes key', () => {
+  it('round-trips and survives resetSettings', () => {
+    writeNotesPendingRaw({ '1': { text: 'x', updatedAt: 1 } })
+    resetSettings()
+    expect(readNotesPendingRaw()).toEqual({ '1': { text: 'x', updatedAt: 1 } })
+    removeNotesPending()
+    expect(localStorage.getItem(NOTES_PENDING_KEY)).toBeNull()
   })
 })

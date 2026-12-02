@@ -221,7 +221,7 @@ test.describe('chart cards', () => {
 
   test('the Dashboard Explore card states the chart count', async ({ page }) => {
     await page.goto('/')
-    await expect(content(page)).toContainText('14 charts on genres, ratings, watch time, and more')
+    await expect(content(page)).toContainText('16 charts on genres, ratings, watch time, and more')
   })
 })
 

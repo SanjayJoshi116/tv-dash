@@ -61,7 +61,7 @@ describe('parseDashboardLayout', () => {
 describe('moveSection', () => {
   it('swaps with the neighbour in the same column', () => {
     const out = moveSection(DEFAULT_LAYOUT, 'recent', 'up')
-    expect(ids(columnEntries(out, 'main'))).toEqual(['highlights', 'recent', 'continue'])
+    expect(ids(columnEntries(out, 'main'))).toEqual(['highlights', 'recent', 'continue', 'favorites'])
   })
 
   it('skips sections of other columns', () => {
@@ -71,12 +71,13 @@ describe('moveSection', () => {
     const mixed = parseDashboardLayout(['stats', 'picker', 'milestones', 'highlights', 'insights', 'continue', 'tabs', 'recent', 'notStarted', 'explore'].map(id => ({ id, visible: true })))
     const out = moveSection(mixed, 'notStarted', 'up')
     expect(ids(columnEntries(out, 'side'))).toEqual(['insights', 'notStarted', 'tabs'])
-    expect(ids(columnEntries(out, 'main'))).toEqual(['highlights', 'continue', 'recent'])
+    // Favorites (missing from this list) is inserted after Recently Watched by the repair
+    expect(ids(columnEntries(out, 'main'))).toEqual(['highlights', 'continue', 'recent', 'favorites'])
   })
 
   it('ends of a column are a no-op (same layout)', () => {
     expect(moveSection(DEFAULT_LAYOUT, 'highlights', 'up')).toBe(DEFAULT_LAYOUT)
-    expect(moveSection(DEFAULT_LAYOUT, 'recent', 'down')).toBe(DEFAULT_LAYOUT)
+    expect(moveSection(DEFAULT_LAYOUT, 'favorites', 'down')).toBe(DEFAULT_LAYOUT)
     expect(moveSection(DEFAULT_LAYOUT, 'explore', 'down')).toBe(DEFAULT_LAYOUT)
   })
 
@@ -87,6 +88,7 @@ describe('moveSection', () => {
       { id: 'highlights', visible: true },
       { id: 'recent', visible: true },
       { id: 'continue', visible: false },
+      { id: 'favorites', visible: true },
     ])
   })
 
@@ -103,5 +105,16 @@ describe('setVisible', () => {
     const out = setVisible(DEFAULT_LAYOUT, 'milestones', false)
     expect(hiddenOf(out)).toEqual(['milestones'])
     expect(ids(out)).toEqual(defaultIds)
+  })
+})
+
+describe('Favorites section in older saved layouts', () => {
+  it('is inserted visible after Recently Watched, other choices kept', () => {
+    // A layout saved before Favorites existed, with Recently Watched hidden
+    const old = DASHBOARD_SECTIONS.filter(s => s.id !== 'favorites').map(s => ({ id: s.id, visible: s.id !== 'recent' }))
+    const parsed = parseDashboardLayout(old)
+    expect(ids(parsed).indexOf('favorites')).toBe(ids(parsed).indexOf('recent') + 1)
+    expect(parsed.find(e => e.id === 'favorites')?.visible).toBe(true)
+    expect(hiddenOf(parsed)).toEqual(['recent'])
   })
 })
