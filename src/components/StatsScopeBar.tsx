@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Badge, Button, Card, Col, Grid, Popover, Row, Segmented, Select } from 'antd'
+import { Badge, Button, Card, Col, Popover, Row, Segmented, Select } from 'antd'
 import { FilterOutlined } from '@ant-design/icons'
 import type { TvSeries } from '../types/series'
 import { uniqueGenres, yearBounds } from '../utils/derive'
@@ -7,6 +7,7 @@ import { GENRE_MODE_OPTIONS, PROGRESS_OPTIONS, SECTION_GAP, cardStyle, sortStatu
 import { useTheme } from '../ThemeContext'
 import { activeFilterCount, scopeFilters, type Scope } from '../utils/showFilters'
 import { YearRangeFilter, isYearSpan } from './RangeFilter'
+import { useBreakpoints } from '../hooks/useBreakpoints'
 
 interface Props {
   // The whole library — options come from it, not from the scoped subset, so a scope can widen
@@ -19,14 +20,14 @@ interface Props {
 // `md` up; below it, one "Scope" button opening the same controls in a Popover.
 export function StatsScopeBar({ data, scope, onChange }: Props) {
   const theme = useTheme()
-  const screens = Grid.useBreakpoint()
+  const screens = useBreakpoints()
   const genreOptions = useMemo(() => uniqueGenres(data).map(g => ({ label: g, value: g })), [data])
   const statusOptions = useMemo(
     () => sortStatuses(data.map(s => s.status).filter(Boolean)).map(s => ({ label: s, value: s })),
     [data]
   )
   const yearSpan = useMemo(() => yearBounds(data), [data])
-  const inline = !!screens.md
+  const inline = screens.md
 
   const controls = (
     <Row gutter={[16, 16]} align="bottom" style={inline ? undefined : { width: 'min(320px, 80vw)' }}>

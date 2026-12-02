@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useParams, useNavigate } from 'react-router-dom'
-import { Button, Card, Col, ConfigProvider, Descriptions, Empty, Grid, Progress, Row, Space, Tag, Typography, theme as antTheme } from 'antd'
+import { Button, Card, Col, ConfigProvider, Descriptions, Empty, Progress, Row, Space, Tag, Typography, theme as antTheme } from 'antd'
 import {
   ArrowLeftOutlined,
   CalendarOutlined,
@@ -25,6 +25,8 @@ import { ShowLink } from '../components/ShowLink'
 import { PosterThumb } from '../components/PosterThumb'
 import { WatchOrderNav } from './showDetail/WatchOrderNav'
 import { PersonalCard } from './showDetail/PersonalCard'
+import { heroLayout } from './showDetail/heroLayout'
+import { useBreakpoints } from '../hooks/useBreakpoints'
 import { usePersonal } from '../context/usePersonal'
 import { personalEntry } from '../utils/personal'
 import { SearchShowsForm } from '../components/SearchShowsForm'
@@ -65,7 +67,7 @@ export function ShowDetailPage() {
   const tvData = useTvData()
   const data = readyData(tvData)
   const personal = usePersonal()
-  const screens = Grid.useBreakpoint()
+  const hero = heroLayout(useBreakpoints())
   const theme = useTheme()
   const [overviewExpanded, setOverviewExpanded] = useState(false)
   // URL-keyed (like PosterThumb): a new show's poster gets a fresh attempt with no reset
@@ -210,7 +212,7 @@ export function ShowDetailPage() {
             display: 'flex',
             gap: SPACING.xl,
             marginBottom: SECTION_GAP,
-            flexDirection: screens.md ? 'row' : 'column',
+            flexDirection: hero.direction,
             alignItems: 'flex-start',
             padding: SPACING.md,
             borderRadius: 12,
@@ -224,7 +226,7 @@ export function ShowDetailPage() {
                 alt={showName(series)}
                 onError={() => setFailedPosterUrl(series.posterUrl)}
                 style={{
-                  width: screens.xl ? 260 : screens.md ? 200 : '100%',
+                  width: hero.posterWidth,
                   maxWidth: 280,
                   borderRadius: 12,
                   objectFit: 'cover',
@@ -234,7 +236,7 @@ export function ShowDetailPage() {
               />
             ) : (
               <div style={{
-                width: screens.md ? 200 : '100%',
+                width: hero.posterWidth,
                 maxWidth: 280,
                 aspectRatio: '2/3',
                 borderRadius: 12,

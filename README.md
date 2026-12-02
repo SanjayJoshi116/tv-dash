@@ -60,7 +60,7 @@ flowchart LR
     Components --> Charts["Recharts (ChartsSection)"]
 ```
 
-The data lives in a small external store (`src/data/tvDataStore.ts`) that starts loading in `main.tsx`, before the first render; the site CSV's fetch lifecycle (timeout, automatic retries of network / 5xx errors, background refresh with validators) is a reusable CSV resource (`src/utils/csvResource.ts`). Pages read the data context via `useTvData()` (a typed `loading` / `error` / `ready` state, plus a shared per-data index) and personal notes via `usePersonal()`; the shell reads the meta context (warnings, data age, refresh, data source) via `useTvMeta()`. Components receive data as props and don't touch context directly. All aggregation (stats, chart data) lives in `src/utils/derive.ts` and is `useMemo`-ized against the raw CSV array.
+The data lives in a small external store (`src/data/tvDataStore.ts`) that starts loading in `main.tsx`, before the first render; the site CSV's fetch lifecycle (timeout, automatic retries of network / 5xx errors, background refresh with validators) is a reusable CSV resource (`src/utils/csvResource.ts`). Pages select the data from the store via `useTvData()` (a typed `loading` / `error` / `ready` state, plus a shared per-data index) and personal notes via `usePersonal()`; the shell selects the meta (warnings, data age, refresh, data source) via `useTvMeta()` — two shallow-equal selectors over the one store, so each re-renders only when its own slice changes. The saved copy keeps the CSV text apart from a small confirmation record, so the routine "still the same" answer from the server doesn't rewrite the whole file; a local CSV goes to the background parser as the file itself. Components receive data as props and don't touch context directly. All aggregation (stats, chart data) lives in `src/utils/derive.ts` and is `useMemo`-ized against the raw CSV array.
 
 ## Getting Started
 
@@ -194,18 +194,18 @@ python series-search.py
 
 ## Testing
 
-[Vitest](https://vitest.dev) + [Testing Library](https://testing-library.com). Tests run in a node environment by default; DOM tests opt into jsdom with a `// @vitest-environment jsdom` first line (see `useTvDataSource.test.ts`). 85 suites, 1267 tests:
+[Vitest](https://vitest.dev) + [Testing Library](https://testing-library.com). Tests run in a node environment by default; DOM tests opt into jsdom with a `// @vitest-environment jsdom` first line (see `useBreakpoints.test.ts`). 88 suites, 1312 tests:
 
-- `src/hooks/useTvDataSource.test.ts` — the data store through a component-owned instance: status + error kinds (incl. a web page instead of the CSV), automatic retries, superseded response, timeout, background `refresh()` (keeps data on failure, one fetch for concurrent calls, 304 / validators), instant start from the saved copy, local files, load timing, big-file progress; `useTvDataSource.localQueue.test.ts` — remembered-file write order
+- `src/data/tvDataStore.test.ts` — the data store driven directly (`createTvDataStore()`, `start()` / `dispose()`, no React): status + error kinds (incl. a web page instead of the CSV), automatic retries, superseded response, timeout, background `refresh()` (keeps data on failure, one fetch for concurrent calls, 304 / validators), instant start from the saved copy, local files, load timing, big-file progress, source epochs (a choice supersedes older loads), meta-only confirmations of the saved copy, a remembered Blob; `tvDataStore.localQueue.test.ts` — remembered-file write order; `tvDataStore.demo.test.ts` — the dev demo source. Fakes: `csvFetch.fixture.ts` (`fakeResponse`, `deferred`, `stubFetch`), `parseWorker.fixture.ts` (`bigCsv`, `fakeParseWorker`)
 - `src/utils/csvResource.test.ts` / `src/utils/csvFetch.test.ts` / `src/utils/retry.test.ts` — the generic CSV fetch lifecycle, request layer, retry / timeout helpers
-- `src/utils/reuseRows.test.ts` / `src/hooks/useStoreSelector.test.ts` / `src/context/TvDataProvider.test.tsx` — unchanged rows keep their objects, selector re-renders only on its slice
+- `src/utils/reuseRows.test.ts` / `src/hooks/useStoreSelector.test.ts` / `src/utils/shallowEqual.test.ts` / `src/context/TvDataProvider.test.tsx` — unchanged rows keep their objects, selector re-renders only on its slice (a progress step re-renders neither data nor meta consumers)
 - `src/utils/debounce.test.ts` / `src/hooks/useDebouncedSave.test.ts` — delayed saves flushed on unmount and `pagehide`
-- `src/hooks/useBreakpoints.test.ts` / `useScrollDirection` / `useClampOverflow` / `useSidebarCollapsed` tests — first-render breakpoints, bottom-nav auto-hide, "Show more" check, sidebar state
-- `src/utils/loadTiming.test.ts` / `src/components/RefreshDataButton.test.tsx` / `src/utils/dataSourceEvents.test.ts` — performance measures, dev-only timing text, open-result toasts
-- `src/utils/csvCache.test.ts` / `src/utils/parseCsvAsync.test.ts` / `src/utils/dataError.test.ts` / `src/utils/tvIndex.test.ts` — saved CSV copy + local source store (IndexedDB, faked), worker parsing, error copy, shared index
+- `src/hooks/useBreakpoints.test.ts` / `useScrollDirection` / `useClampOverflow` / `useSidebarCollapsed` tests — first-render breakpoints from one shared store (+ `heroLayout.test.ts`, the Show Detail hero), bottom-nav auto-hide, "Show more" check, sidebar state
+- `src/utils/loadTiming.test.ts` / `src/hooks/useFirstChartMark.test.ts` / `src/components/RefreshDataButton.test.tsx` / `src/utils/dataSourceEvents.test.ts` — performance measures, dev-only timing text, open-result toasts
+- `src/utils/csvCache.test.ts` / `src/utils/parseCsvAsync.test.ts` / `src/utils/dataError.test.ts` / `src/utils/tvIndex.test.ts` — saved CSV copy (text + confirmation record, v2 → v3 upgrade, one-transaction boot read) + local source store (Blob or text; IndexedDB, faked), worker parsing (string or Blob input), error copy, shared index
 - `src/utils/personal.test.ts` / `src/context/PersonalProvider.test.tsx` — personal notes: validation, merge, export / import, debounced saves, cross-tab
 - `src/pages/<Page>.test.tsx` — one test file per page (Dashboard, Shows, Show Detail, Statistics, not found) on the `renderWithTvData` helper
-- `src/utils/parseSeriesCsv.test.ts` — CSV parsing rules (row mapping, skipped rows, fatal errors, numeric fallbacks); shared CSV fixtures in `parseSeriesCsv.fixture.ts`
+- `src/utils/parseSeriesCsv.test.ts` — CSV parsing rules (row mapping, skipped rows, fatal errors, numeric fallbacks; one step-mode driver, the former parity cases' outputs pinned); shared CSV fixtures in `parseSeriesCsv.fixture.ts`
 - `src/utils/derive.test.ts` — every aggregation function in `derive.ts`
 - `src/utils/color.test.ts` / `src/customTheme.test.ts` — color math + WCAG contrast, and the Custom palette staying readable and distinct for 1560 accent / base combinations
 - `src/ThemeContext.test.tsx` — Custom accent saving (debounced, flushed on unmount) and cross-tab sync that never reverts an unsaved change
@@ -313,15 +313,15 @@ src/
 │   ├── usePrefersReducedMotion.ts # OS reduce-motion preference
 │   ├── useRefreshOnVisible.ts   # Background refresh when the tab becomes visible again (≥ 30 s)
 │   ├── useScrollRestoration.ts  # Content scroll per history entry (restored on Back / Forward)
-│   ├── useBreakpoints.ts     # antd breakpoints correct on the first render + useResponsiveColumns
+│   ├── useBreakpoints.ts     # antd breakpoints correct on the first render (one shared store) + useResponsiveColumns
+│   ├── useFirstChartMark.ts  # Records the once-per-load `tvdash:first-chart` measure (ChartCard, Dashboard ratings)
 │   ├── useClampOverflow.ts   # Does a line-clamped element truncate? (Show Detail "Show more")
 │   ├── useDebouncedSave.ts   # Delayed saves flushed on unmount + pagehide (filters, Custom theme, notes)
 │   ├── useScrollDirection.ts # Bottom-nav auto-hide (scroll direction, anchoring guard)
 │   ├── useSidebarCollapsed.ts # tvdash-sidebar read / write
-│   ├── useStoreSelector.ts   # useSyncExternalStore with a selector (useShow)
-│   └── useTvDataSource.ts    # A component-owned data store (what the data-layer tests drive)
+│   └── useStoreSelector.ts   # useSyncExternalStore with a selector (useTvData / useTvMeta / useShow)
 ├── data/
-│   └── tvDataStore.ts        # The data store: saved copy / site CSV / local file / demo, refresh, openFile
+│   └── tvDataStore.ts        # The data store: saved copy / site CSV / local file / demo, refresh, openFile; one source epoch
 ├── routes/
 │   ├── pages.ts               # The one page table (key, path, loader, nav label + icon) — a new page = one row
 │   └── pageLoaders.ts         # Route lazy loaders (lazyPage), prefetchPage(), idle prefetch policy (Data Saver / 2G)
@@ -332,9 +332,11 @@ src/
 ├── utils/
 │   ├── a11y.ts                # activateOnKey (Enter/Space for role="button")
 │   ├── chunkReload.ts         # Stale page-code detection + one-reload-per-30s guard
+│   ├── breakpointStore.ts     # Shared matchMedia store behind useBreakpoints (one list per query)
 │   ├── color.ts               # Hex / RGB / HSL conversion, withAlpha, WCAG contrast (Custom palette, theme contract)
-│   ├── csvCache.ts            # IndexedDB: saved copy of the CSV + the remembered local file
+│   ├── csvCache.ts            # IndexedDB (v3): saved CSV text + confirmation record, remembered local file, readBoot
 │   ├── csvFetch.ts            # One CSV request: text + validators / 304, web-page detection
+│   ├── csvInput.ts            # CsvInput (string | Blob) + csvSize / csvText — the parse input (worker-safe)
 │   ├── csvResource.ts         # A CSV URL's fetch lifecycle: retries, timeout, refresh, staleness
 │   ├── dataError.ts           # Load error kinds + the error screen's title / hint per cause
 │   ├── dataSourceEvents.ts    # "Open a CSV file" request, CSV file check, open-result toasts
@@ -360,7 +362,7 @@ src/
 │   ├── quickSwitcherEvents.ts # "Open the quick switcher" request (header button → GlobalShortcuts)
 │   ├── relativeTime.ts        # "just now" / "2 min ago" (header Refresh tooltip)
 │   ├── responsiveColumns.ts   # Column count from breakpoint tiers (pure)
-│   ├── retry.ts               # Transient-failure rule, retry delays, timeout signal
+│   ├── retry.ts               # Transient-failure rule, retry delays, timeout signal, anySignal
 │   ├── reuseRows.ts           # Keep unchanged rows' objects across a reload
 │   ├── searchFocus.ts         # Shows search id + the `/` shortcut's one-shot focus request
 │   ├── serviceWorker.ts       # Activate a waiting service worker (crash screen Reload)
@@ -368,6 +370,7 @@ src/
 │   ├── parseSeriesCsv.ts      # Pure CSV → TvSeries[] parsing + row validation (structured warnings)
 │   ├── personal.ts            # Personal notes: validation, edits, merge, export / import, Mine filter
 │   ├── settings.ts            # localStorage persistence, subscribeSettings (cross-tab), resetSettings / ?reset
+│   ├── shallowEqual.ts        # Own-key shallow compare (the data / meta selectors)
 │   ├── showFilters.ts         # Shows list: saved-filter validation, search index, filter + sort (pure)
 │   ├── showsLink.ts           # showsLink: safe link to Shows filtered by one data value (genre / status / search)
 │   ├── statsNav.ts            # Statistics tabs + chart drill-down targets (drillTo)
@@ -420,7 +423,7 @@ src/
     │                          #   Milestones, CustomizeDrawer, sections.ts (the section table)
     ├── DashboardPage.tsx      # Overview: gate + memos + section layout
     ├── NotFoundPage.tsx       # Catch-all 404 route (page suggestion + SearchShowsForm)
-    ├── showDetail/            # WatchOrderNav, PersonalCard ("Your take")
+    ├── showDetail/            # WatchOrderNav, PersonalCard ("Your take"), heroLayout (hero + its skeleton)
     ├── ShowDetailPage.tsx     # Full show detail
     ├── ShowsPage.tsx          # Filtered, paginated show grid
     └── StatisticsPage.tsx     # StatsBar + ChartsSection
@@ -446,6 +449,16 @@ public/
 | `npm run test:gen` | Check `series-search.py` (Tk, local only) |
 | `npm run lint` | ESLint |
 | `npm run format` | Prettier |
+
+## Project Docs
+
+| File | Holds |
+|------|-------|
+| [CLAUDE.md](CLAUDE.md) | Lean working rules for AI agents / contributors (conventions, must-nevers, commands) |
+| [Claude_History.md](Claude_History.md) | The detailed reference behind those rules: per-subsystem notes, version history, rationale, past bugs, full test inventory |
+| [CHANGELOG.md](CHANGELOG.md) / [features.txt](features.txt) | Release notes / user-facing feature list |
+| [IDEAS.md](IDEAS.md) / [BUG_BACKLOG.md](BUG_BACKLOG.md) | Open ideas / known bugs |
+| `openspec/` | Behavior specs + change proposals |
 
 ## Future Improvements
 

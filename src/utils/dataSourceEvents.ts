@@ -34,13 +34,22 @@ export const isCsvFile = (file: { name: string; type: string }) =>
 
 // The outcome of opening a file, as a toast (Data panel picker and window drop)
 export function announceOpen(api: MessageInstance, res: OpenFileResult): void {
-  if (!res.ok) {
-    // Overtaken by the user's newer choice: nothing failed, so nothing to say
-    if ('superseded' in res) return
-    api.error(`Couldn't use ${res.name}: ${res.reason}`)
-    return
+  switch (res.status) {
+    case 'opened': {
+      const shows = showCount(res.shows)
+      if (res.remembered) api.success(`Loaded ${res.name} · ${shows}`)
+      else api.warning(`Loaded ${res.name} · ${shows} — it couldn't be saved for your next visit`)
+      return
+    }
+    case 'failed':
+      api.error(`Couldn't use ${res.name}: ${res.reason}`)
+      return
+    case 'superseded':
+      // Overtaken by the user's newer choice: nothing failed, so nothing to say
+      return
+    default: {
+      const unknown: never = res
+      return unknown
+    }
   }
-  const shows = showCount(res.shows)
-  if (res.remembered) api.success(`Loaded ${res.name} · ${shows}`)
-  else api.warning(`Loaded ${res.name} · ${shows} — it couldn't be saved for your next visit`)
 }

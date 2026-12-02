@@ -1,9 +1,10 @@
 import { useDeferredValue, useMemo } from 'react'
-import { Button, ColorPicker, Grid, Popover, Segmented, Select } from 'antd'
+import { Button, ColorPicker, Popover, Segmented, Select } from 'antd'
 import { BgColorsOutlined } from '@ant-design/icons'
 import { CUSTOM_THEME, THEMES, THEME_OPTIONS, isCustomBase, type CustomThemeSettings, type Theme, type ThemePreference } from '../themes'
 import { themeForPreference } from '../customTheme'
 import { useMediaQuery } from '../hooks/useMediaQuery'
+import { useBreakpoints } from '../hooks/useBreakpoints'
 import { useThemeSetting } from '../ThemeContext'
 import { SPACING } from '../constants/ui'
 
@@ -33,7 +34,7 @@ export function ThemeToggle() {
   const { preference, setPreference, custom, setCustom } = useThemeSetting()
   // Below md the header has no room for picker + switch + select inline (~300px at 320px wide):
   // the Custom controls move into a "Customize" popover
-  const compact = !Grid.useBreakpoint().md
+  const compact = !useBreakpoints().md
   const withAccent = (hex: string): CustomThemeSettings => ({ ...custom, accent: hex.toLowerCase() })
   // Option previews: System → what it resolves to now, Custom → the current custom theme
   const prefersDark = useMediaQuery('(prefers-color-scheme: dark)')

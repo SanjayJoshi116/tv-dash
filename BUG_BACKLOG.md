@@ -2,7 +2,9 @@
 
 ## Open
 
-Found during the 0.4.14 ideas pass and the Entry / root OpenSpec proposals (not fixed yet — each points to its `IDEAS.md` entry or planned OpenSpec change). Contrast ratios are WCAG relative-luminance values against the theme's `contentBg` unless stated.
+Found during the 0.4.14 ideas pass, the Entry / root OpenSpec proposals and later reviews (not fixed yet — each points to its `IDEAS.md` entry; no OpenSpec change is active as of 0.4.95). Contrast ratios are WCAG relative-luminance values against the theme's `contentBg` unless stated.
+
+_0.4.89–0.4.95 (seven OpenSpec refactors) verified 2026-12-02: unit 88 files / 1309 tests, e2e 323 / 324 (+ pwa 5, subpath 9). The four first-run failures were test-side; the code review found two app bugs (see Fixed in 0.4.95), now fixed — unit 1312 tests._
 
 - [ ] `ShowDetailPage` / `completionRate` — completion above 100% when `Episodes Watched` > `Total Episodes` (TMDB count changed after saving). **Confirmed in the real CSV:** Farming Life in Another World 24 / 13 → "185%", Spartacus: Gods of the Arena 6 / 1 → "600%". Decide the rule once (IDEAS → Utils `progressState`, soft data-quality warnings) and clamp the display. (0.4.36: the new "Time left" already clamps — `episodesLeft` never goes below 0, so these rows show no time left; the completion % is still unclamped)
 - [ ] `constants/ui.ts` `GENRE_COLORS` — Crime (26 shows) and Documentary / Family / Kids / War & Politics / Reality render as grey `default`; 6 entries are TMDB movie genres that never occur (IDEAS → Constants P1)
@@ -15,7 +17,19 @@ Found during the 0.4.14 ideas pass and the Entry / root OpenSpec proposals (not 
 - [ ] High Contrast — unselected sidebar Menu items ("Dashboard", "Statistics") are nearly invisible (dark text on the black `Sider`); the selected item is fine. Found 2026-11-28 in the `add-shows-table-view` browser check. Add a sidebar Menu text check to the theme contract / `semantic-colors`
 - [ ] e2e theme colors — one `toHaveCSS('background-color', …)` check failed once in a full run on 2026-11-27 (126 / 127; the failing test wasn't captured); a second full run and `theme` / `custom-theme` / `theme-override` × 3 (81 / 81) all passed. Likely the same timing as above or a color read before the theme applied — capture the trace on the next occurrence
 - [ ] Dashboard Continue Watching / Not Started — dropped shows are left out of the cards, but **View all** (`?progress=…`) still lists them, so the list can be longer than the card suggests. No "not dropped" filter exists yet (IDEAS → Open follow-ups). Found 2026-12-02 in the 0.4.77 code review
-- [ ] e2e `cross-navigation` — four tests (genre tag, Sci-Fi & Fantasy, actor, status) timed out at 30s in one full run on 2026-12-02 (0.4.87 verification); the page in the failure snapshot was already correct, and all 8 pass when the file runs alone. Likely cold dev-server compiles under parallel load; the next full run (2 workers) passed 321 / 321 — capture the trace if it repeats with the default workers
+- [ ] e2e `cross-navigation` — four tests (genre tag, Sci-Fi & Fantasy, actor, status) timed out at 30s in one full run on 2026-12-02 (0.4.87 verification); **repeated in the 0.4.95 run** (genre tag only, 8 / 8 when the file runs alone); the page in the failure snapshot was already correct, and all 8 pass when the file runs alone. Likely cold dev-server compiles under parallel load; the next full run (2 workers) passed 321 / 321 — capture the trace if it repeats with the default workers
+
+## Fixed in 0.4.95
+
+Found in the first test run of 0.4.89–0.4.95 (all in tests, none in the app), and in the code review that followed (the first two are app bugs introduced in 0.4.93).
+
+- [x] `csvCache.ts` `readBoot` — one transaction for the remembered file and the saved site copy meant a remembered record that can't be read back (Chrome: "Failed to read large IndexedDB value") failed the whole read: no saved copy at boot (offline: the error screen), and the bad record was never deleted, so every boot repeated it. Now `readBoot` reads the site copy on its own when the remembered record's read failed and reports `localUnreadable`; the store forgets that record
+- [x] `tvDataStore.ts` saved-copy confirmations — `savedTextAt` was set before the text write landed; a write that failed (quota, the open timeout, a reset in another tab) left later 304s confirming a text that wasn't stored, so the next visit painted the older copy. `writeCachedCsv` now returns success and only the newest successful text write sets `savedTextAt`; until then a confirmation rewrites the text
+- [x] e2e `skeletons` "Show Detail hero placeholder" — declared its own CSV; uses `TEST_CSV` rows 6 (poster) and 2 (none) as CLAUDE.md asks
+
+- [x] `csvCache.test.ts` Blob tests — `rawPut` opened a database that didn't exist yet (version 1, no stores) and timed out; it now creates the current database first
+- [x] `tvDataStore.test.ts` "a real File is remembered as its Blob" — the store tests run in jsdom, and Node's structured clone (inside fake-indexeddb) turns jsdom's `File` / `Blob` into a plain object, so the remembered entry read back as invalid. The test opens a Node `File` (`node:buffer`); browsers store a `File` as is
+- [x] `tvDataStore.test.ts` "a file still being read when the user switches back" — since a local file is read inside the parse (v0.4.94) the read starts a tick later; the test waits for it before switching
 
 ## Fixed in 0.4.87
 

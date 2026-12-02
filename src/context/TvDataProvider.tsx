@@ -1,22 +1,23 @@
-import { useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { useRefreshOnVisible } from '../hooks/useRefreshOnVisible'
+import { useStoreSelector } from '../hooks/useStoreSelector'
 import { getAppTvDataStore, type TvDataStore } from '../data/tvDataStore'
-import { TvDataContext, TvDataStoreContext, TvMetaContext, type TvDataValue, type TvMetaValue } from './useTvDataContext'
+import { TvDataStoreContext, type TvDataState } from './useTvDataContext'
+import { shallowEqual } from '../utils/shallowEqual'
 
-// Hands the TV data store down: the store itself (selector hooks such as useShow), and its state split
-// into the data context (pages) and the meta context (shell), each memoized on exactly its own fields.
-// `store` defaults to the page's store (main.tsx started it before React rendered); start() here is
-// idempotent, and it's never stopped — StrictMode's double effects can't restart the boot.
+// What the provider's own effects need (refresh on tab return, dev CSV reload)
+const selectRefresh = ({ refresh, status, loadedAt }: TvDataState) => ({ refresh, ready: status === 'ready', loadedAt })
+
+// Hands the TV data store down; useTvData / useTvMeta / useShow / useOpenProgress are selectors over
+// it (each consumer re-renders only on its own slice). `store` defaults to the page's store (main.tsx
+// started it before React rendered); start() here is idempotent, and it's never stopped —
+// StrictMode's double effects can't restart the boot.
 export function TvDataProvider({ children, store = getAppTvDataStore() }: { children: ReactNode; store?: TvDataStore }) {
   useEffect(() => { store.start() }, [store])
-  const source = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
-  const { status, refetch, warnings, loadedAt, refreshing, refresh, revalidateFailed, loadTiming, opening, openFile, switchToSiteData, refreshLocal, reconnect } = source
-  const dataSource = source.source
-  const error = source.status === 'error' ? source.error : null
-  const data = source.status === 'ready' ? source.data : null
+  const { refresh, ready, loadedAt } = useStoreSelector(store, selectRefresh, shallowEqual)
 
   // Back to the tab with data ≥ 30s old → background refresh (failures ignored)
-  useRefreshOnVisible({ refresh, enabled: status === 'ready', loadedAt })
+  useRefreshOnVisible({ refresh, enabled: ready, loadedAt })
 
   // Dev only (the tvdash-csv-watch plugin): a saved CSV refreshes the data in place. A save can
   // arrive as several file events (temp file + replace), so they're coalesced. `import.meta.hot` is
@@ -37,25 +38,5 @@ export function TvDataProvider({ children, store = getAppTvDataStore() }: { chil
     }
   }, [refresh])
 
-  const dataValue = useMemo((): TvDataValue => {
-    if (status === 'loading') return { status, refetch }
-    if (status === 'error') return { status, error: error!, refetch }
-    return { status, data: data!, refetch }
-  }, [status, error, data, refetch])
-
-  const metaValue = useMemo(
-    (): TvMetaValue => ({
-      warnings, loadedAt, refreshing, refresh, revalidateFailed, loadTiming,
-      source: dataSource, opening, openFile, switchToSiteData, refreshLocal, reconnect,
-    }),
-    [warnings, loadedAt, refreshing, refresh, revalidateFailed, loadTiming, dataSource, opening, openFile, switchToSiteData, refreshLocal, reconnect],
-  )
-
-  return (
-    <TvDataStoreContext.Provider value={store}>
-      <TvDataContext.Provider value={dataValue}>
-        <TvMetaContext.Provider value={metaValue}>{children}</TvMetaContext.Provider>
-      </TvDataContext.Provider>
-    </TvDataStoreContext.Provider>
-  )
+  return <TvDataStoreContext.Provider value={store}>{children}</TvDataStoreContext.Provider>
 }

@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { createCsvResource, type CsvLoaded, type CsvResourceOptions } from './csvResource'
 import type { TvDataError } from './dataError'
+import { deferred, fakeResponse, stubFetch, stubHangingFetch, type FakeResponse } from './csvFetch.fixture'
 
-// The fetch lifecycle on its own, with a trivial parser (lines → array). useTvDataSource.test.ts is
+// The fetch lifecycle on its own, with a trivial parser (lines → array). data/tvDataStore.test.ts is
 // the regression net for the TV data built on it.
 
 afterEach(() => {
@@ -10,14 +11,8 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-type Res = { ok: boolean; status: number; statusText: string; headers?: Headers; text: () => Promise<string> }
-const ok = (body: string, headers: Record<string, string> = {}): Res => ({ ok: true, status: 200, statusText: 'OK', headers: new Headers(headers), text: () => Promise.resolve(body) })
-const status = (code: number): Res => ({ ok: false, status: code, statusText: '', text: () => Promise.resolve('') })
-const deferred = () => {
-  let release!: (r: Res) => void
-  const promise = new Promise<Res>(r => { release = r })
-  return { promise, release }
-}
+const ok = (body: string, headers: Record<string, string> = {}) => fakeResponse(body, { headers })
+const status = (code: number) => fakeResponse('', { status: code })
 const flush = () => new Promise(r => setTimeout(r, 0))
 
 function setup(overrides: Partial<CsvResourceOptions<string[]>> = {}) {
@@ -53,24 +48,24 @@ describe('createCsvResource', () => {
   })
 
   it('a newer load makes the older answer stale', async () => {
-    const slow = deferred()
-    vi.stubGlobal('fetch', vi.fn().mockReturnValueOnce(slow.promise).mockResolvedValueOnce(ok('new')))
+    const slow = deferred<FakeResponse>()
+    stubFetch(slow.promise, ok('new'))
     const t = setup()
     t.resource.load()
     t.resource.load()
     await vi.waitFor(() => expect(t.loaded).toHaveLength(1))
-    slow.release(ok('old'))
+    slow.resolve(ok('old'))
     await flush()
     expect(t.loaded.map(l => l.text)).toEqual(['new'])
   })
 
   it('a load supersedes a running refresh', async () => {
-    const slow = deferred()
-    vi.stubGlobal('fetch', vi.fn().mockReturnValueOnce(slow.promise).mockResolvedValueOnce(ok('loaded')))
+    const slow = deferred<FakeResponse>()
+    stubFetch(slow.promise, ok('loaded'))
     const t = setup()
     const r = t.resource.refresh()
     t.resource.load()
-    slow.release(ok('refreshed'))
+    slow.resolve(ok('refreshed'))
     expect(await r).toBe(false)
     await vi.waitFor(() => expect(t.loaded).toHaveLength(1))
     expect(t.loaded[0].text).toBe('loaded')
@@ -90,10 +85,7 @@ describe('createCsvResource', () => {
   })
 
   it('a refresh sends the current validators; a 304 confirms the current text without parsing', async () => {
-    const fn = vi.fn()
-      .mockResolvedValueOnce(ok('a', { ETag: '"v1"' }))
-      .mockResolvedValueOnce(status(304))
-    vi.stubGlobal('fetch', fn)
+    const fn = stubFetch(ok('a', { ETag: '"v1"' }), status(304))
     const t = setup()
     t.resource.load()
     await vi.waitFor(() => expect(t.loaded).toHaveLength(1))
@@ -125,7 +117,7 @@ describe('createCsvResource', () => {
   })
 
   it('a failed load is classified and forgets the current text', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(ok('a')).mockResolvedValueOnce(ok('broken')).mockResolvedValueOnce(status(304)))
+    stubFetch(ok('a'), ok('broken'), status(304))
     const t = setup()
     t.resource.load()
     await vi.waitFor(() => expect(t.loaded).toHaveLength(1))
@@ -160,8 +152,7 @@ describe('createCsvResource', () => {
 
   it('times out', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    vi.stubGlobal('fetch', vi.fn((_u: string, { signal }: { signal: AbortSignal }) =>
-      new Promise((_, reject) => signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))))))
+    stubHangingFetch()
     const t = setup({ timeoutMs: 1000 })
     t.resource.load()
     await vi.advanceTimersByTimeAsync(1000)
@@ -181,13 +172,12 @@ describe('createCsvResource', () => {
   })
 
   it('after dispose: running answers are stale, load / refresh do nothing', async () => {
-    const slow = deferred()
-    const fn = vi.fn().mockReturnValueOnce(slow.promise)
-    vi.stubGlobal('fetch', fn)
+    const slow = deferred<FakeResponse>()
+    const fn = stubFetch(slow.promise)
     const t = setup()
     t.resource.load()
     t.resource.dispose()
-    slow.release(ok('late'))
+    slow.resolve(ok('late'))
     await flush()
     t.resource.load()
     expect(await t.resource.refresh()).toBe(false)

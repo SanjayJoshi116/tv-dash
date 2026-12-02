@@ -42,23 +42,25 @@ function openIdb({ name, version, stores }: IdbSpec): Promise<IDBDatabase | null
   })
 }
 
-// One transaction on one store; `op` may issue several requests. Resolves { ok, result } (the
-// returned request's result, null without one) once the transaction completed, or null when anything
-// failed. The database is closed afterwards — an open connection would block resetSettings'
-// deleteDatabase.
+export type TxResult<T> = { ok: true; result: T | null } | null
+
+// One transaction over one or several stores; `op` gets the transaction and may issue several
+// requests. Resolves { ok, result } (the returned request's result, null without one) once the
+// transaction completed, or null when anything failed. The database is closed afterwards — an open
+// connection would block resetSettings' deleteDatabase.
 export async function runTx<T>(
   spec: IdbSpec,
-  store: string,
+  stores: string | readonly string[],
   mode: IDBTransactionMode,
-  op: (store: IDBObjectStore) => IDBRequest<T> | void,
-): Promise<{ ok: true; result: T | null } | null> {
+  op: (tx: IDBTransaction) => IDBRequest<T> | void,
+): Promise<TxResult<T>> {
   const db = await openIdb(spec)
   if (!db) return null
   try {
     return await new Promise(resolve => {
       try {
-        const tx = db.transaction(store, mode)
-        const req = op(tx.objectStore(store))
+        const tx = db.transaction(typeof stores === 'string' ? stores : [...stores], mode)
+        const req = op(tx)
         tx.oncomplete = () => resolve({ ok: true, result: req ? (req.result ?? null) : null })
         tx.onerror = () => resolve(null)
         tx.onabort = () => resolve(null)

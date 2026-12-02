@@ -1,59 +1,61 @@
 // @vitest-environment jsdom
+// The TV data store driven directly (no React): start(), snapshot waits, actions from the snapshot,
+// dispose(). jsdom for window.location (?data=demo), navigator.onLine and the IndexedDB stub.
+import { File as NodeFile } from 'node:buffer'
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { act, renderHook, waitFor } from '@testing-library/react'
-import { useTvDataSource } from './useTvDataSource'
-import { createTvDataStore } from '../data/tvDataStore'
+import { createTvDataStore, type TvDataStore } from './tvDataStore'
 import { VALID_CSV, VALID_ROW, csv, withId } from '../utils/parseSeriesCsv.fixture'
-import { parseSeriesCsv } from '../utils/parseSeriesCsv'
 import { CSV_URL } from '../constants/paths'
 import type { TvDataState } from '../context/useTvDataContext'
-import { IDBFactory } from 'fake-indexeddb'
-import { readCachedCsv, readLocalSource, writeCachedCsv, writeLocalSource } from '../utils/csvCache'
+import { IDBFactory, IDBObjectStore as FakeObjectStore } from 'fake-indexeddb'
+import { confirmCachedCsv, readCachedCsv, readLocalSource, writeCachedCsv, writeLocalSource } from '../utils/csvCache'
+import { deferred, fakeResponse, notModified, requestInit, stubFetch, stubHangingFetch, type FakeResponse } from '../utils/csvFetch.fixture'
+import { bigCsv, fakeParseWorker } from '../utils/parseWorker.fixture'
 
 // A fresh in-memory IndexedDB per test (tests without it run with no cache)
 const withIdb = () => vi.stubGlobal('indexedDB', new IDBFactory())
 
-// Parsing rules live in parseSeriesCsv.test.ts — these cover the fetch lifecycle only.
+// Parsing rules live in parseSeriesCsv.test.ts — these cover the fetch lifecycle and the sources.
 
-function fakeResponse(body: string, status = 200, statusText = status >= 200 && status < 300 ? 'OK' : 'Error') {
-  const ok = status >= 200 && status < 300
-  return { ok, status, statusText, text: () => Promise.resolve(body) }
+// Every store a test started, disposed after it
+const started: TvDataStore[] = []
+
+// A started store; `result.current` is its snapshot now
+function startStore() {
+  const store = createTvDataStore()
+  started.push(store)
+  store.start()
+  return {
+    store,
+    result: { get current(): TvDataState { return store.getSnapshot() } },
+    dispose: () => store.dispose(),
+  }
 }
 
-function stubFetch(...responses: ReturnType<typeof fakeResponse>[]) {
-  const fn = vi.fn()
-  responses.forEach(r => fn.mockResolvedValueOnce(r))
-  vi.stubGlobal('fetch', fn)
-  return fn
-}
+// Run a step (awaited when async) — the store publishes synchronously, nothing to flush
+const act = async (step: () => unknown) => { await step() }
 
 // The rows of a ready state; [] otherwise (the old `data` field)
 const rowsOf = (s: TvDataState) => (s.status === 'ready' ? s.data : [])
 const errorOf = (s: TvDataState) => (s.status === 'error' ? s.error : null)
 
 async function renderLoaded() {
-  const hook = renderHook(() => useTvDataSource())
-  await waitFor(() => expect(hook.result.current.status).not.toBe('loading'))
-  return hook.result
-}
-
-// A fetch whose response is released manually — for racing a slow request against a newer one
-function deferredFetchResponse() {
-  let release!: (r: ReturnType<typeof fakeResponse>) => void
-  const promise = new Promise<ReturnType<typeof fakeResponse>>(r => { release = r })
-  return { promise, release }
+  const { result } = startStore()
+  await vi.waitFor(() => expect(result.current.status).not.toBe('loading'))
+  return result
 }
 
 afterEach(() => {
+  started.splice(0).forEach(s => s.dispose())
   vi.restoreAllMocks()
   vi.unstubAllGlobals() // restoreAllMocks doesn't undo stubGlobal
   vi.useRealTimers()
 })
 
-describe('useTvDataSource', () => {
+describe('createTvDataStore', () => {
   it('starts in loading state', () => {
     stubFetch(fakeResponse(VALID_CSV))
-    const { result } = renderHook(() => useTvDataSource())
+    const { result } = startStore()
     expect(result.current.status).toBe('loading')
     expect(result.current).not.toHaveProperty('data')
   })
@@ -69,7 +71,7 @@ describe('useTvDataSource', () => {
   })
 
   it('classifies a 404 with an empty status text as http, without a dangling colon', async () => {
-    stubFetch(fakeResponse('Not Found', 404, ''))
+    stubFetch(fakeResponse('Not Found', { status: 404, statusText: '' }))
     const result = await renderLoaded()
     expect(errorOf(result.current)).toEqual({ kind: 'http', status: 404, message: 'HTTP 404 Not Found' })
     expect(result.current).not.toHaveProperty('data')
@@ -77,20 +79,20 @@ describe('useTvDataSource', () => {
 
   it('classifies a server error as http with its status (after the automatic retries)', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    const boom = () => fakeResponse('boom', 500, 'Internal Server Error')
+    const boom = () => fakeResponse('boom', { status: 500, statusText: 'Internal Server Error' })
     stubFetch(boom(), boom(), boom())
-    const { result } = renderHook(() => useTvDataSource())
+    const { result } = startStore()
     await act(() => vi.advanceTimersByTimeAsync(4_000))
-    await waitFor(() => expect(result.current.status).toBe('error'))
+    await vi.waitFor(() => expect(result.current.status).toBe('error'))
     expect(errorOf(result.current)).toMatchObject({ kind: 'http', status: 500 })
   })
 
   it('classifies a rejected request as network (after the automatic retries)', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
-    const { result } = renderHook(() => useTvDataSource())
+    const { result } = startStore()
     await act(() => vi.advanceTimersByTimeAsync(4_000))
-    await waitFor(() => expect(result.current.status).toBe('error'))
+    await vi.waitFor(() => expect(result.current.status).toBe('error'))
     expect(errorOf(result.current)).toEqual({ kind: 'network', message: 'Failed to fetch' })
   })
 
@@ -112,56 +114,52 @@ describe('useTvDataSource', () => {
   })
 
   it('exposes refetch that resets error and retries', async () => {
-    stubFetch(fakeResponse('', 404), fakeResponse(VALID_CSV))
+    stubFetch(fakeResponse('', { status: 404 }), fakeResponse(VALID_CSV))
     const result = await renderLoaded()
     expect(result.current.status).toBe('error')
     act(() => result.current.refetch())
     expect(result.current.status).toBe('loading')
-    await waitFor(() => expect(rowsOf(result.current)).toHaveLength(1))
+    await vi.waitFor(() => expect(rowsOf(result.current)).toHaveLength(1))
     expect(result.current.status).toBe('ready')
   })
 
   it('clears previous data when a refetch fails', async () => {
-    stubFetch(fakeResponse(VALID_CSV), fakeResponse('', 404))
+    stubFetch(fakeResponse(VALID_CSV), fakeResponse('', { status: 404 }))
     const result = await renderLoaded()
     expect(rowsOf(result.current)).toHaveLength(1)
     act(() => result.current.refetch())
-    await waitFor(() => expect(errorOf(result.current)).toMatchObject({ kind: 'http', status: 404 }))
+    await vi.waitFor(() => expect(errorOf(result.current)).toMatchObject({ kind: 'http', status: 404 }))
     expect(result.current.warnings).toEqual([])
   })
 
   it('classifies a timeout', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    // Never resolves on its own — only rejects when the hook's timeout aborts the signal
-    vi.stubGlobal('fetch', vi.fn((_url: string, { signal }: { signal: AbortSignal }) =>
-      new Promise((_, reject) => signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))))))
-    const { result } = renderHook(() => useTvDataSource())
+    // Never resolves on its own — only rejects when the store's timeout aborts the signal
+    stubHangingFetch()
+    const { result } = startStore()
     await act(() => vi.advanceTimersByTimeAsync(10_000))
-    await waitFor(() => expect(result.current.status).toBe('error'))
+    await vi.waitFor(() => expect(result.current.status).toBe('error'))
     expect(errorOf(result.current)).toMatchObject({ kind: 'timeout' })
   })
 
   it('ignores a slow response superseded by a refetch', async () => {
-    const slow = deferredFetchResponse()
-    const fetchFn = vi.fn()
-      .mockReturnValueOnce(slow.promise)
-      .mockResolvedValueOnce(fakeResponse(VALID_CSV))
-    vi.stubGlobal('fetch', fetchFn)
-    const { result } = renderHook(() => useTvDataSource())
+    const slow = deferred<FakeResponse>()
+    stubFetch(slow.promise, fakeResponse(VALID_CSV))
+    const { result } = startStore()
     act(() => result.current.refetch())
-    await waitFor(() => expect(rowsOf(result.current)).toHaveLength(1))
+    await vi.waitFor(() => expect(rowsOf(result.current)).toHaveLength(1))
     // First request finally answers with 2 rows — must be discarded
-    await act(async () => { slow.release(fakeResponse(csv(VALID_ROW, withId('2')))) })
+    await act(async () => { slow.resolve(fakeResponse(csv(VALID_ROW, withId('2')))) })
     expect(rowsOf(result.current)).toHaveLength(1)
     expect(result.current.status).toBe('ready')
   })
 
-  it('does not fetch when refetch is called after unmount', async () => {
+  it('does not fetch when refetch is called after dispose()', async () => {
     const fetchFn = stubFetch(fakeResponse(VALID_CSV))
-    const { result, unmount } = renderHook(() => useTvDataSource())
-    await waitFor(() => expect(result.current.status).toBe('ready'))
+    const { result, dispose } = startStore()
+    await vi.waitFor(() => expect(result.current.status).toBe('ready'))
     const { refetch } = result.current
-    unmount()
+    dispose()
     refetch()
     expect(fetchFn).toHaveBeenCalledTimes(1)
   })
@@ -183,7 +181,7 @@ describe('refresh (background reload)', () => {
   })
 
   it('failure keeps the data and sets no error', async () => {
-    stubFetch(fakeResponse(VALID_CSV), fakeResponse('boom', 500))
+    stubFetch(fakeResponse(VALID_CSV), fakeResponse('boom', { status: 500 }))
     const result = await renderLoaded()
     let ok: boolean | undefined
     await act(async () => { ok = await result.current.refresh() })
@@ -195,32 +193,32 @@ describe('refresh (background reload)', () => {
   it('a second refresh while one runs shares it (one fetch)', async () => {
     const fetchFn = stubFetch(fakeResponse(VALID_CSV))
     const result = await renderLoaded()
-    const slow = deferredFetchResponse()
+    const slow = deferred<FakeResponse>()
     fetchFn.mockReturnValueOnce(slow.promise)
     let a!: Promise<boolean>
     let b!: Promise<boolean>
     act(() => { a = result.current.refresh(); b = result.current.refresh() })
     expect(a).toBe(b)
     expect(result.current.refreshing).toBe(true)
-    await act(async () => { slow.release(fakeResponse(VALID_CSV)); await a })
+    await act(async () => { slow.resolve(fakeResponse(VALID_CSV)); await a })
     expect(fetchFn).toHaveBeenCalledTimes(2)
   })
 
   it('refetch after a refresh still clears data on error', async () => {
-    stubFetch(fakeResponse(VALID_CSV), fakeResponse(VALID_CSV), fakeResponse('x', 404))
+    stubFetch(fakeResponse(VALID_CSV), fakeResponse(VALID_CSV), fakeResponse('x', { status: 404 }))
     const result = await renderLoaded()
     await act(async () => { await result.current.refresh() })
     act(() => result.current.refetch())
-    await waitFor(() => expect(result.current.status).toBe('error'))
+    await vi.waitFor(() => expect(result.current.status).toBe('error'))
     expect(result.current).not.toHaveProperty('data')
   })
 
-  it('refresh after unmount is a no-op', async () => {
+  it('refresh after dispose() is a no-op', async () => {
     const fetchFn = stubFetch(fakeResponse(VALID_CSV))
-    const hook = renderHook(() => useTvDataSource())
-    await waitFor(() => expect(hook.result.current.status).toBe('ready'))
+    const hook = startStore()
+    await vi.waitFor(() => expect(hook.result.current.status).toBe('ready'))
     const { refresh } = hook.result.current
-    hook.unmount()
+    hook.dispose()
     expect(await refresh()).toBe(false)
     expect(fetchFn).toHaveBeenCalledTimes(1)
   })
@@ -255,22 +253,15 @@ describe('refresh with a broken CSV', () => {
 })
 
 describe('conditional refresh', () => {
-  const withHeaders = (r: ReturnType<typeof fakeResponse>, headers: Record<string, string>) =>
-    ({ ...r, headers: new Headers(headers) })
-  const notModified = () => ({ ok: false, status: 304, statusText: 'Not Modified', text: () => Promise.resolve('') })
 
   it('sends the validators of the current data and treats 304 as unchanged', async () => {
-    const fetchFn = vi.fn()
-      .mockResolvedValueOnce(withHeaders(fakeResponse(VALID_CSV), { ETag: '"v1"', 'Last-Modified': 'Tue, 01 Dec 2026 10:00:00 GMT' }))
-      .mockResolvedValueOnce(notModified())
-    vi.stubGlobal('fetch', fetchFn)
+    const fetchFn = stubFetch(fakeResponse(VALID_CSV, { headers: { ETag: '"v1"', 'Last-Modified': 'Tue, 01 Dec 2026 10:00:00 GMT' } }), notModified())
     const result = await renderLoaded()
     const before = rowsOf(result.current)
     const firstLoaded = result.current.loadedAt!
     await new Promise(r => setTimeout(r, 5))
     await act(async () => { expect(await result.current.refresh()).toBe(true) })
-    const init = fetchFn.mock.calls[1][1] as RequestInit
-    expect(init.headers).toEqual({ 'If-None-Match': '"v1"', 'If-Modified-Since': 'Tue, 01 Dec 2026 10:00:00 GMT' })
+    expect(requestInit(fetchFn, 1).headers).toEqual({ 'If-None-Match': '"v1"', 'If-Modified-Since': 'Tue, 01 Dec 2026 10:00:00 GMT' })
     expect(rowsOf(result.current)).toBe(before)
     expect(result.current.loadedAt!).toBeGreaterThan(firstLoaded)
   })
@@ -279,17 +270,17 @@ describe('conditional refresh', () => {
     const fetchFn = stubFetch(fakeResponse(VALID_CSV), fakeResponse(VALID_CSV))
     const result = await renderLoaded()
     await act(async () => { await result.current.refresh() })
-    expect((fetchFn.mock.calls[1][1] as RequestInit).headers).toEqual({})
+    expect(requestInit(fetchFn, 1).headers).toEqual({})
   })
 
   it('the full load stays unconditional', async () => {
     const fetchFn = stubFetch(fakeResponse(VALID_CSV))
     await renderLoaded()
-    expect((fetchFn.mock.calls[0][1] as RequestInit).headers).toBeUndefined()
+    expect(requestInit(fetchFn, 0).headers).toBeUndefined()
   })
 
   it('a 304 with no data held is a failure', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(fakeResponse('', 404)).mockResolvedValueOnce(notModified()))
+    stubFetch(fakeResponse('', { status: 404 }), notModified())
     const result = await renderLoaded()
     expect(result.current.status).toBe('error')
     await act(async () => { expect(await result.current.refresh()).toBe(false) })
@@ -314,7 +305,7 @@ describe('web page instead of the CSV (SPA host fallback)', () => {
   })
 
   it('a real CSV labelled text/html still loads (content decides, not the header)', async () => {
-    stubFetch({ ...fakeResponse(VALID_CSV), headers: new Headers({ 'Content-Type': 'text/html' }) } as ReturnType<typeof fakeResponse>)
+    stubFetch(fakeResponse(VALID_CSV, { headers: { 'Content-Type': 'text/html' } }))
     const result = await renderLoaded()
     expect(result.current.status).toBe('ready')
   })
@@ -332,22 +323,22 @@ describe('web page instead of the CSV (SPA host fallback)', () => {
     withIdb()
     await writeCachedCsv(CSV_URL, { text: VALID_CSV, savedAt: 1, etag: null, lastModified: null })
     stubFetch(fakeResponse(PAGE))
-    const { result } = renderHook(() => useTvDataSource())
-    await waitFor(() => expect(result.current.revalidateFailed).toBe(true))
+    const { result } = startStore()
+    await vi.waitFor(() => expect(result.current.revalidateFailed).toBe(true))
     expect(result.current.status).toBe('ready')
   })
 })
 
 describe('HTTP cache mode', () => {
   it('the full load and Retry revalidate (no-cache); refresh bypasses the cache with its own validators (no-store)', async () => {
-    const fetchFn = stubFetch(fakeResponse('missing', 404), fakeResponse(VALID_CSV), fakeResponse(VALID_CSV))
+    const fetchFn = stubFetch(fakeResponse('missing', { status: 404 }), fakeResponse(VALID_CSV), fakeResponse(VALID_CSV))
     const result = await renderLoaded()
-    expect((fetchFn.mock.calls[0][1] as RequestInit).cache).toBe('no-cache')
+    expect(requestInit(fetchFn, 0).cache).toBe('no-cache')
     act(() => result.current.refetch())
-    await waitFor(() => expect(result.current.status).toBe('ready'))
-    expect((fetchFn.mock.calls[1][1] as RequestInit).cache).toBe('no-cache')
+    await vi.waitFor(() => expect(result.current.status).toBe('ready'))
+    expect(requestInit(fetchFn, 1).cache).toBe('no-cache')
     await act(async () => { await result.current.refresh() })
-    expect((fetchFn.mock.calls[2][1] as RequestInit).cache).toBe('no-store')
+    expect(requestInit(fetchFn, 2).cache).toBe('no-store')
   })
 })
 
@@ -372,10 +363,7 @@ describe('load timing', () => {
   })
 
   it('a 304 refresh records the request only', async () => {
-    const headers = new Headers({ ETag: '"v1"' })
-    vi.stubGlobal('fetch', vi.fn()
-      .mockResolvedValueOnce({ ...fakeResponse(VALID_CSV), headers })
-      .mockResolvedValueOnce({ ok: false, status: 304, statusText: 'Not Modified', text: () => Promise.resolve('') }))
+    stubFetch(fakeResponse(VALID_CSV, { headers: { ETag: '"v1"' } }), notModified())
     const result = await renderLoaded()
     const m = spyMeasures()
     await act(async () => { await result.current.refresh() })
@@ -386,14 +374,12 @@ describe('load timing', () => {
 
   it('a failed or superseded load records nothing', async () => {
     const m = spyMeasures()
-    const slow = deferredFetchResponse()
-    vi.stubGlobal('fetch', vi.fn()
-      .mockReturnValueOnce(slow.promise)
-      .mockResolvedValueOnce(fakeResponse('', 404)))
-    const { result } = renderHook(() => useTvDataSource())
+    const slow = deferred<FakeResponse>()
+    stubFetch(slow.promise, fakeResponse('', { status: 404 }))
+    const { result } = startStore()
     act(() => result.current.refetch())
-    await waitFor(() => expect(result.current.status).toBe('error'))
-    await act(async () => { slow.release(fakeResponse(VALID_CSV)) })
+    await vi.waitFor(() => expect(result.current.status).toBe('error'))
+    await act(async () => { slow.resolve(fakeResponse(VALID_CSV)) })
     expect(m.named('tvdash:fetch')).toHaveLength(0)
     expect(m.named('tvdash:parse')).toHaveLength(0)
     expect(result.current.loadTiming).toBeNull()
@@ -404,8 +390,8 @@ describe('load timing', () => {
     await writeCachedCsv(CSV_URL, { text: VALID_CSV, savedAt: 1, etag: null, lastModified: null })
     const m = spyMeasures()
     stubFetch(fakeResponse(VALID_CSV))
-    const { result } = renderHook(() => useTvDataSource())
-    await waitFor(() => expect(result.current.status).toBe('ready'))
+    const { result } = startStore()
+    await vi.waitFor(() => expect(result.current.status).toBe('ready'))
     expect(m.named('tvdash:fetch')[0].detail).toMatchObject({ origin: 'cache' })
     const text = csv(VALID_ROW, withId('2'))
     const file = { name: 'mine.csv', type: 'text/csv', size: text.length, text: () => Promise.resolve(text) } as unknown as File
@@ -423,16 +409,20 @@ describe('load timing', () => {
 })
 
 describe('automatic retries of the full load', () => {
-  const boom = (status = 503) => fakeResponse('boom', status)
-  // Every status the hook went through, in render order
+  const boom = (status = 503) => fakeResponse('boom', { status })
+  // Every status the store went through, in order
   function renderRecording() {
     const statuses: string[] = []
-    const hook = renderHook(() => {
-      const state = useTvDataSource()
-      statuses.push(state.status)
-      return state
-    })
-    return { ...hook, statuses }
+    const store = createTvDataStore()
+    started.push(store)
+    store.subscribe(() => statuses.push(store.getSnapshot().status))
+    statuses.push(store.getSnapshot().status)
+    store.start()
+    return {
+      result: { get current(): TvDataState { return store.getSnapshot() } },
+      dispose: () => store.dispose(),
+      statuses,
+    }
   }
 
   it('a network error then a success: the data appears and no error was ever shown', async () => {
@@ -443,7 +433,7 @@ describe('automatic retries of the full load', () => {
     vi.stubGlobal('fetch', fetchFn)
     const { result, statuses } = renderRecording()
     await act(() => vi.advanceTimersByTimeAsync(1_000))
-    await waitFor(() => expect(result.current.status).toBe('ready'))
+    await vi.waitFor(() => expect(result.current.status).toBe('ready'))
     expect(fetchFn).toHaveBeenCalledTimes(2)
     expect(statuses).not.toContain('error')
   })
@@ -460,33 +450,31 @@ describe('automatic retries of the full load', () => {
     expect(fetchFn).toHaveBeenCalledTimes(2)
     expect(result.current.status).toBe('loading')
     await act(() => vi.advanceTimersByTimeAsync(3_000))
-    await waitFor(() => expect(result.current.status).toBe('error'))
+    await vi.waitFor(() => expect(result.current.status).toBe('error'))
     expect(fetchFn).toHaveBeenCalledTimes(3)
     expect(errorOf(result.current)).toMatchObject({ kind: 'http', status: 503 })
   })
 
   it.each([
-    ['not found', () => fakeResponse('', 404)],
-    ['another 4xx', () => fakeResponse('', 403)],
+    ['not found', () => fakeResponse('', { status: 404 })],
+    ['another 4xx', () => fakeResponse('', { status: 403 })],
     ['a web page', () => fakeResponse('<!doctype html><html></html>')],
     ['a file that cannot be read', () => fakeResponse('ID,Title\n1,A')],
   ])('%s fails after a single request', async (_label, response) => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const fetchFn = stubFetch(response(), fakeResponse(VALID_CSV))
     const { result } = renderRecording()
-    await waitFor(() => expect(result.current.status).toBe('error'))
+    await vi.waitFor(() => expect(result.current.status).toBe('error'))
     await act(() => vi.advanceTimersByTimeAsync(5_000))
     expect(fetchFn).toHaveBeenCalledTimes(1)
   })
 
   it('a timeout is not retried', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    const fetchFn = vi.fn((_url: string, { signal }: { signal: AbortSignal }) =>
-      new Promise((_, reject) => signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))))
-    vi.stubGlobal('fetch', fetchFn)
+    const fetchFn = stubHangingFetch()
     const { result } = renderRecording()
     await act(() => vi.advanceTimersByTimeAsync(10_000))
-    await waitFor(() => expect(result.current.status).toBe('error'))
+    await vi.waitFor(() => expect(result.current.status).toBe('error'))
     await act(() => vi.advanceTimersByTimeAsync(5_000))
     expect(errorOf(result.current)).toMatchObject({ kind: 'timeout' })
     expect(fetchFn).toHaveBeenCalledTimes(1)
@@ -498,7 +486,7 @@ describe('automatic retries of the full load', () => {
     const fetchFn = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
     vi.stubGlobal('fetch', fetchFn)
     const { result } = renderRecording()
-    await waitFor(() => expect(result.current.status).toBe('error'))
+    await vi.waitFor(() => expect(result.current.status).toBe('error'))
     await act(() => vi.advanceTimersByTimeAsync(5_000))
     expect(fetchFn).toHaveBeenCalledTimes(1)
   })
@@ -509,18 +497,18 @@ describe('automatic retries of the full load', () => {
     const { result } = renderRecording()
     await act(() => vi.advanceTimersByTimeAsync(0))
     act(() => result.current.refetch())
-    await waitFor(() => expect(result.current.status).toBe('ready'))
+    await vi.waitFor(() => expect(result.current.status).toBe('ready'))
     await act(() => vi.advanceTimersByTimeAsync(5_000))
     expect(fetchFn).toHaveBeenCalledTimes(2)
     expect(result.current.status).toBe('ready')
   })
 
-  it('unmounting during the wait cancels the retry', async () => {
+  it('dispose() during the wait cancels the retry', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const fetchFn = stubFetch(boom(), fakeResponse(VALID_CSV))
-    const { unmount } = renderRecording()
+    const { dispose } = renderRecording()
     await act(() => vi.advanceTimersByTimeAsync(0))
-    unmount()
+    dispose()
     await act(() => vi.advanceTimersByTimeAsync(5_000))
     expect(fetchFn).toHaveBeenCalledTimes(1)
   })
@@ -548,39 +536,36 @@ describe('instant start from the saved copy', () => {
   it('shows the saved data at once, then replaces it with the network copy', async () => {
     withIdb()
     await save(VALID_CSV)
-    const slow = deferredFetchResponse()
-    vi.stubGlobal('fetch', vi.fn().mockReturnValueOnce(slow.promise))
-    const { result } = renderHook(() => useTvDataSource())
-    await waitFor(() => expect(result.current.status).toBe('ready'))
+    const slow = deferred<FakeResponse>()
+    stubFetch(slow.promise)
+    const { result } = startStore()
+    await vi.waitFor(() => expect(result.current.status).toBe('ready'))
     expect(rowsOf(result.current)).toHaveLength(1)
     expect(result.current).toMatchObject({ revalidateFailed: false, loadedAt: SAVED_AT })
-    await act(async () => { slow.release(fakeResponse(csv(VALID_ROW, withId('2')))) })
-    await waitFor(() => expect(rowsOf(result.current)).toHaveLength(2))
+    await act(async () => { slow.resolve(fakeResponse(csv(VALID_ROW, withId('2')))) })
+    await vi.waitFor(() => expect(rowsOf(result.current)).toHaveLength(2))
     expect(result.current.loadedAt!).toBeGreaterThan(SAVED_AT)
-    await waitFor(async () => expect((await readCachedCsv(CSV_URL))?.text).toBe(csv(VALID_ROW, withId('2'))))
+    await vi.waitFor(async () => expect((await readCachedCsv(CSV_URL))?.text).toBe(csv(VALID_ROW, withId('2'))))
   })
 
   it('revalidates with the saved validators; 304 confirms the same rows', async () => {
     withIdb()
     await save(VALID_CSV, '"v1"')
-    const fetchFn = vi.fn().mockResolvedValueOnce({ ok: false, status: 304, statusText: 'Not Modified', text: () => Promise.resolve('') })
-    vi.stubGlobal('fetch', fetchFn)
-    const { result } = renderHook(() => useTvDataSource())
-    await waitFor(() => expect(result.current.status).toBe('ready'))
+    const fetchFn = stubFetch(notModified())
+    const { result } = startStore()
+    await vi.waitFor(() => expect(result.current.status).toBe('ready'))
     const rows = rowsOf(result.current)
-    await waitFor(() => expect(result.current.loadedAt!).toBeGreaterThan(SAVED_AT))
-    expect((fetchFn.mock.calls[0][1] as RequestInit).headers).toEqual({ 'If-None-Match': '"v1"' })
+    await vi.waitFor(() => expect(result.current.loadedAt!).toBeGreaterThan(SAVED_AT))
+    expect(requestInit(fetchFn, 0).headers).toEqual({ 'If-None-Match': '"v1"' })
     expect(rowsOf(result.current)).toBe(rows)
   })
 
   it('a failed check keeps the saved data and flags it; a later success clears the flag', async () => {
     withIdb()
     await save(VALID_CSV)
-    vi.stubGlobal('fetch', vi.fn()
-      .mockResolvedValueOnce(fakeResponse('boom', 500))
-      .mockResolvedValueOnce(fakeResponse(VALID_CSV)))
-    const { result } = renderHook(() => useTvDataSource())
-    await waitFor(() => expect(result.current.revalidateFailed).toBe(true))
+    stubFetch(fakeResponse('boom', { status: 500 }), fakeResponse(VALID_CSV))
+    const { result } = startStore()
+    await vi.waitFor(() => expect(result.current.revalidateFailed).toBe(true))
     expect(result.current.status).toBe('ready')
     expect(rowsOf(result.current)).toHaveLength(1)
     await act(async () => { expect(await result.current.refresh()).toBe(true) })
@@ -590,19 +575,84 @@ describe('instant start from the saved copy', () => {
   it('a saved copy that no longer parses is ignored: the normal load runs', async () => {
     withIdb()
     await save('TV ID,Name\n1,"unclosed')
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(fakeResponse(VALID_CSV)))
-    const { result } = renderHook(() => useTvDataSource())
+    stubFetch(fakeResponse(VALID_CSV))
+    const { result } = startStore()
     expect(result.current.status).toBe('loading')
-    await waitFor(() => expect(result.current.status).toBe('ready'))
+    await vi.waitFor(() => expect(result.current.status).toBe('ready'))
     expect(result.current.loadedAt).not.toBe(SAVED_AT)
-    await waitFor(async () => expect((await readCachedCsv(CSV_URL))?.text).toBe(VALID_CSV))
+    await vi.waitFor(async () => expect((await readCachedCsv(CSV_URL))?.text).toBe(VALID_CSV))
+  })
+
+  it('a 304 only writes a confirmation: the saved text keeps its own time', async () => {
+    withIdb()
+    await save(VALID_CSV, '"v1"')
+    stubFetch(notModified())
+    const { result } = startStore()
+    await vi.waitFor(() => expect(result.current.loadedAt!).toBeGreaterThan(SAVED_AT))
+    await vi.waitFor(async () => expect((await readCachedCsv(CSV_URL))?.savedAt).toBe(result.current.loadedAt))
+    expect(await readCachedCsv(CSV_URL)).toMatchObject({ text: VALID_CSV, textSavedAt: SAVED_AT, etag: '"v1"' })
+  })
+
+  it('the same text in a 200 only writes a confirmation too', async () => {
+    withIdb()
+    await save(VALID_CSV)
+    stubFetch(fakeResponse(VALID_CSV, { headers: { ETag: '"v2"' } }))
+    const { result } = startStore()
+    await vi.waitFor(() => expect(result.current.loadedAt!).toBeGreaterThan(SAVED_AT))
+    await vi.waitFor(async () => expect((await readCachedCsv(CSV_URL))?.etag).toBe('"v2"'))
+    expect(await readCachedCsv(CSV_URL)).toMatchObject({ textSavedAt: SAVED_AT, savedAt: result.current.loadedAt })
+  })
+
+  it('a changed text is written whole', async () => {
+    withIdb()
+    await save(VALID_CSV)
+    const two = csv(VALID_ROW, withId('2'))
+    stubFetch(fakeResponse(two))
+    const { result } = startStore()
+    await vi.waitFor(() => expect(rowsOf(result.current)).toHaveLength(2))
+    await vi.waitFor(async () => expect((await readCachedCsv(CSV_URL))?.text).toBe(two))
+    const saved = await readCachedCsv(CSV_URL)
+    expect(saved!.textSavedAt).toBe(saved!.savedAt)
+    expect(saved!.textSavedAt).toBeGreaterThan(SAVED_AT)
+  })
+
+  it('a text write that failed is redone by the next confirmation (not confirmed as stored)', async () => {
+    withIdb()
+    await save(VALID_CSV)
+    const two = csv(VALID_ROW, withId('2'))
+    stubFetch(fakeResponse(two), notModified())
+    // The new text's write fails (quota / a reset in another tab…)
+    const put = vi.spyOn(FakeObjectStore.prototype, 'put').mockImplementationOnce(() => {
+      throw new DOMException('The quota has been exceeded.', 'QuotaExceededError')
+    })
+    const { result } = startStore()
+    await vi.waitFor(() => expect(rowsOf(result.current)).toHaveLength(2))
+    await vi.waitFor(() => expect(put).toHaveBeenCalled())
+    expect((await readCachedCsv(CSV_URL))?.text).toBe(VALID_CSV)
+    // A 304: the text it confirms isn't stored — so it's written whole now
+    await act(async () => { await result.current.refresh() })
+    await vi.waitFor(async () => expect((await readCachedCsv(CSV_URL))?.text).toBe(two))
+  })
+
+  it('the instant start shows the time of the newest confirmation', async () => {
+    withIdb()
+    await save(VALID_CSV)
+    await confirmCachedCsv(CSV_URL, { textSavedAt: SAVED_AT, savedAt: SAVED_AT + 60_000, etag: '"v9"', lastModified: null })
+    const slow = deferred<FakeResponse>()
+    const fetchFn = stubFetch(slow.promise)
+    const { result } = startStore()
+    await vi.waitFor(() => expect(result.current.status).toBe('ready'))
+    expect(result.current.loadedAt).toBe(SAVED_AT + 60_000)
+    // …and revalidates with the confirmation's validators
+    await vi.waitFor(() => expect(fetchFn).toHaveBeenCalled())
+    expect(requestInit(fetchFn, 0).headers).toEqual({ 'If-None-Match': '"v9"' })
   })
 
   it('a successful full load saves the copy', async () => {
     withIdb()
     stubFetch(fakeResponse(VALID_CSV))
     await renderLoaded()
-    await waitFor(async () => expect((await readCachedCsv(CSV_URL))?.text).toBe(VALID_CSV))
+    await vi.waitFor(async () => expect((await readCachedCsv(CSV_URL))?.text).toBe(VALID_CSV))
   })
 })
 
@@ -617,13 +667,47 @@ describe('local CSV source', () => {
     const result = await renderLoaded()
     let res: Awaited<ReturnType<typeof result.current.openFile>> | undefined
     await act(async () => { res = await result.current.openFile(file(TWO)) })
-    expect(res).toEqual({ ok: true, name: 'mine.csv', shows: 2, remembered: true })
+    expect(res).toEqual({ status: 'opened', name: 'mine.csv', shows: 2, remembered: true })
     expect(result.current.status).toBe('ready')
     expect(rowsOf(result.current)).toHaveLength(2)
     expect(result.current.source).toMatchObject({ kind: 'local', name: 'mine.csv', size: TWO.length })
     expect((await readLocalSource())?.text).toBe(TWO)
     await act(async () => { expect(await result.current.refresh()).toBe(false) })
     expect(fetchFn).toHaveBeenCalledTimes(1)
+  })
+
+  it('a real File is remembered as its Blob, and boot parses it from there', async () => {
+    withIdb()
+    stubFetch(fakeResponse(VALID_CSV))
+    const first = await renderLoaded()
+    // Node's File: jsdom's File / Blob can't be structured-cloned into fake-indexeddb
+    const real = new NodeFile([TWO], 'mine.csv', { type: 'text/csv' }) as unknown as File
+    await act(async () => { await first.current.openFile(real) })
+    const saved = await readLocalSource()
+    expect(saved?.text).toBeUndefined()
+    expect(await saved?.blob?.text()).toBe(TWO)
+    const fetchFn = stubFetch(fakeResponse(VALID_CSV))
+    const second = await renderLoaded()
+    expect(rowsOf(second.current)).toHaveLength(2)
+    expect(second.current.source).toMatchObject({ kind: 'local', name: 'mine.csv' })
+    expect(fetchFn).not.toHaveBeenCalled()
+  })
+
+  it("a remembered file that can't be read back is forgotten; the saved site copy still starts at once", async () => {
+    withIdb()
+    await writeCachedCsv(CSV_URL, { text: VALID_CSV, savedAt: 1, etag: null, lastModified: null })
+    await writeLocalSource({ name: 'big.csv', size: 3, openedAt: 1, text: 'abc' })
+    // Boot's first get is the remembered file's — as Chrome fails a value too large to read back
+    vi.spyOn(FakeObjectStore.prototype, 'get').mockImplementationOnce(() => {
+      throw new DOMException('Failed to read large IndexedDB value', 'UnknownError')
+    })
+    const slow = deferred<FakeResponse>()
+    stubFetch(slow.promise)
+    const { result } = startStore()
+    await vi.waitFor(() => expect(result.current.status).toBe('ready'))
+    expect(result.current.loadedAt).toBe(1)
+    expect(result.current.source).toEqual({ kind: 'site' })
+    await vi.waitFor(async () => expect(await readLocalSource()).toBeNull())
   })
 
   it('a remembered file is used at boot without requesting the site CSV', async () => {
@@ -644,7 +728,7 @@ describe('local CSV source', () => {
     const result = await renderLoaded()
     expect(result.current.source).toEqual({ kind: 'site' })
     expect(rowsOf(result.current)).toHaveLength(1)
-    await waitFor(async () => expect(await readLocalSource()).toBeNull())
+    await vi.waitFor(async () => expect(await readLocalSource()).toBeNull())
   })
 
   it('an unusable file keeps the data and the source', async () => {
@@ -657,17 +741,17 @@ describe('local CSV source', () => {
       await act(async () => { r = await result.current.openFile(f) })
       return r!
     }
-    expect(await tryOpen(file('ID,Title\n1,A'))).toMatchObject({ ok: false, reason: expect.stringContaining('missing required columns') })
-    expect(await tryOpen(file(VALID_CSV, 'notes.txt', 'text/plain'))).toMatchObject({ ok: false, reason: 'it is not a CSV file' })
+    expect(await tryOpen(file('ID,Title\n1,A'))).toMatchObject({ status: 'failed', reason: expect.stringContaining('missing required columns') })
+    expect(await tryOpen(file(VALID_CSV, 'notes.txt', 'text/plain'))).toMatchObject({ status: 'failed', reason: 'it is not a CSV file' })
     const huge = { ...file(VALID_CSV), size: 21 * 1024 * 1024 } as File
-    expect(await tryOpen(huge)).toMatchObject({ ok: false, reason: 'it is larger than 20 MB' })
+    expect(await tryOpen(huge)).toMatchObject({ status: 'failed', reason: 'it is larger than 20 MB' })
     expect(rowsOf(result.current)).toBe(before)
     expect(result.current.source).toEqual({ kind: 'site' })
   })
 
   it('a file opened from the error screen shows its data', async () => {
     withIdb()
-    stubFetch(fakeResponse('', 404, ''))
+    stubFetch(fakeResponse('', { status: 404, statusText: '' }))
     const result = await renderLoaded()
     expect(result.current.status).toBe('error')
     await act(async () => { await result.current.openFile(file(VALID_CSV)) })
@@ -680,24 +764,24 @@ describe('local CSV source', () => {
     const result = await renderLoaded()
     await act(async () => { await result.current.openFile(file(TWO)) })
     act(() => result.current.switchToSiteData())
-    await waitFor(() => expect(result.current.source).toEqual({ kind: 'site' }))
-    await waitFor(() => expect(rowsOf(result.current)).toHaveLength(1))
+    await vi.waitFor(() => expect(result.current.source).toEqual({ kind: 'site' }))
+    await vi.waitFor(() => expect(rowsOf(result.current)).toHaveLength(1))
     expect(await readLocalSource()).toBeNull()
   })
 
   it("switching back clears the file's skipped-row warnings while the site CSV loads", async () => {
     withIdb()
-    const slow = deferredFetchResponse()
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(fakeResponse(VALID_CSV)).mockReturnValueOnce(slow.promise))
+    const slow = deferred<FakeResponse>()
+    stubFetch(fakeResponse(VALID_CSV), slow.promise)
     const result = await renderLoaded()
     // A duplicate TV ID → one skipped-row warning
     await act(async () => { await result.current.openFile(file(csv(VALID_ROW, VALID_ROW))) })
     expect(result.current.warnings).toHaveLength(1)
     act(() => result.current.switchToSiteData())
-    await waitFor(() => expect(result.current.status).toBe('loading'))
+    await vi.waitFor(() => expect(result.current.status).toBe('loading'))
     expect(result.current.warnings).toEqual([])
-    await act(async () => { slow.release(fakeResponse(VALID_CSV)) })
-    await waitFor(() => expect(result.current.status).toBe('ready'))
+    await act(async () => { slow.resolve(fakeResponse(VALID_CSV)) })
+    await vi.waitFor(() => expect(result.current.status).toBe('ready'))
   })
 
   it('a file still being read when the user switches back to the site is not used', async () => {
@@ -709,11 +793,13 @@ describe('local CSV source', () => {
     const slow = { ...file(TWO), name: 'slow.csv', text: () => new Promise<string>(r => { release = r }) } as File
     let pending!: ReturnType<typeof result.current.openFile>
     act(() => { pending = result.current.openFile(slow) })
+    // The file is read inside the parse (v0.4.94): wait until that read is under way
+    await vi.waitFor(() => expect(release).toBeTypeOf('function'))
     act(() => result.current.switchToSiteData())
     let res: Awaited<typeof pending> | undefined
     await act(async () => { release(TWO); res = await pending })
-    expect(res).toMatchObject({ ok: false, name: 'slow.csv', superseded: true })
-    await waitFor(() => expect(rowsOf(result.current)).toHaveLength(1))
+    expect(res).toMatchObject({ status: 'superseded', name: 'slow.csv' })
+    await vi.waitFor(() => expect(rowsOf(result.current)).toHaveLength(1))
     expect(result.current.source).toEqual({ kind: 'site' })
     expect(await readLocalSource()).toBeNull()
   })
@@ -729,7 +815,7 @@ describe('local CSV source', () => {
     await act(async () => { await result.current.openFile(file(TWO, 'new.csv')) })
     let res: Awaited<typeof pending> | undefined
     await act(async () => { release(VALID_CSV); res = await pending })
-    expect(res).toMatchObject({ ok: false, name: 'old.csv', superseded: true })
+    expect(res).toMatchObject({ status: 'superseded', name: 'old.csv' })
     expect(result.current.source).toMatchObject({ kind: 'local', name: 'new.csv' })
     expect(rowsOf(result.current)).toHaveLength(2)
     expect((await readLocalSource())?.name).toBe('new.csv')
@@ -741,7 +827,7 @@ describe('local CSV source', () => {
     const result = await renderLoaded()
     let pending!: ReturnType<typeof result.current.openFile>
     act(() => { pending = result.current.openFile(file(TWO)) })
-    await waitFor(() => expect(result.current.source).toMatchObject({ kind: 'local' }), { interval: 1 })
+    await vi.waitFor(() => expect(result.current.source).toMatchObject({ kind: 'local' }), { interval: 1 })
     act(() => result.current.switchToSiteData())
     await act(async () => { await pending })
     await act(async () => { await new Promise(r => setTimeout(r, 50)) })
@@ -752,7 +838,7 @@ describe('local CSV source', () => {
     withIdb()
     await writeCachedCsv(CSV_URL, { text: VALID_CSV, savedAt: 1, etag: null, lastModified: null })
     const fetchFn = stubFetch(fakeResponse(VALID_CSV))
-    const { result } = renderHook(() => useTvDataSource())
+    const { result } = startStore()
     // Before the IndexedDB reads resolve
     await act(async () => { await result.current.openFile(file(TWO)) })
     // Let the boot's reads finish (they're superseded and must not publish)
@@ -760,6 +846,28 @@ describe('local CSV source', () => {
     expect(result.current.source).toMatchObject({ kind: 'local' })
     expect(rowsOf(result.current)).toHaveLength(2)
     expect(result.current.revalidateFailed).toBe(false)
+    expect(fetchFn).not.toHaveBeenCalled()
+  })
+})
+
+describe('boot overtaken by a file open', () => {
+  it('a file opened while the saved copy is still parsing wins over the boot', async () => {
+    withIdb()
+    // A big saved copy: parsed by the held (fake) worker, so the boot waits on it
+    await writeCachedCsv(CSV_URL, { text: bigCsv(), savedAt: 1, etag: null, lastModified: null })
+    const w = fakeParseWorker({ progress: [], hold: true })
+    vi.stubGlobal('Worker', w.Worker)
+    const fetchFn = stubFetch(fakeResponse(VALID_CSV))
+    const { result } = startStore()
+    await vi.waitFor(() => expect(w.created).toHaveLength(1))
+    const two = csv(VALID_ROW, withId('2'))
+    const res = await result.current.openFile({ name: 'mine.csv', type: 'text/csv', size: two.length, text: () => Promise.resolve(two) } as unknown as File)
+    expect(res).toMatchObject({ status: 'opened', shows: 2 })
+    // The boot's parse finishes now: superseded, it must not publish
+    w.release()
+    await new Promise(r => setTimeout(r, 20))
+    expect(result.current.source).toMatchObject({ kind: 'local', name: 'mine.csv' })
+    expect(rowsOf(result.current)).toHaveLength(2)
     expect(fetchFn).not.toHaveBeenCalled()
   })
 })
@@ -805,7 +913,7 @@ describe('followed local file (File System Access handle)', () => {
     h.state.text = THREE
     h.state.lastModified = 2
     await act(async () => { r = await result.current.refreshLocal() })
-    expect(r).toMatchObject({ kind: 'opened', result: { ok: true, shows: 3 } })
+    expect(r).toMatchObject({ kind: 'opened', result: { status: 'opened', shows: 3 } })
     expect(rowsOf(result.current)).toHaveLength(3)
   })
 
@@ -871,6 +979,22 @@ describe('followed local file (File System Access handle)', () => {
     expect(result.current.source).toEqual({ kind: 'site' })
   })
 
+  it('a re-read waiting on permission is not skipped when reconnect() only changes `follow`', async () => {
+    const { result, h } = await openFollowed()
+    let grant!: (s: PermissionState) => void
+    const gate = new Promise<PermissionState>(r => { grant = r })
+    const query = h.handle.queryPermission!.bind(h.handle)
+    ;(h.handle as unknown as { queryPermission: () => Promise<PermissionState> }).queryPermission = () => gate
+    // A tab-return re-read, held on the permission check
+    const pending = result.current.refreshLocal()
+    // Meanwhile the user clicks Reconnect: same file, `follow` rewritten — not a source choice
+    ;(h.handle as unknown as { queryPermission: typeof query }).queryPermission = query
+    expect(await result.current.reconnect()).toEqual({ kind: 'unchanged' })
+    grant('granted')
+    expect(await pending).toEqual({ kind: 'unchanged' })
+    expect(result.current.source).toMatchObject({ kind: 'local', follow: 'active' })
+  })
+
   it('a file opened without a handle is a copy (nothing to re-read)', async () => {
     withIdb()
     stubFetch(fakeResponse(VALID_CSV))
@@ -886,51 +1010,31 @@ describe('followed local file (File System Access handle)', () => {
 })
 
 describe('progress while a big local file is parsed', () => {
-  // Past WORKER_MIN_CHARS (1M characters): parsed by the (fake) worker
-  const bigCsv = () => {
-    const rows: string[] = []
-    for (let i = 1, length = 0; length < 1_000_000; i++) {
-      const r = withId(String(i))
-      rows.push(r)
-      length += r.length + 1
-    }
-    return csv(...rows)
+  // A worker whose result is held until the test releases it (one per worker, in creation order);
+  // progress 0 / 30 / 70 arrives first
+  let worker = fakeParseWorker({ progress: [0, 30, 70], hold: true })
+  const useHeldWorker = () => {
+    worker = fakeParseWorker({ progress: [0, 30, 70], hold: true })
+    vi.stubGlobal('Worker', worker.Worker)
   }
-  // Same protocol as src/workers/parseCsv.worker.ts: progress messages, then the result — held back
-  // until the test releases it (updates inside one async act would otherwise all land in one render)
-  // One releaser per worker, in creation order
-  let releasers: (() => void)[] = []
-  const releaseResult = () => releasers.shift()?.()
-  class ProgressWorker {
-    onmessage: ((e: MessageEvent) => void) | null = null
-    onerror: ((e: ErrorEvent) => void) | null = null
-    postMessage(text: string) {
-      setTimeout(() => {
-        for (const progress of [0, 30, 70]) this.onmessage?.({ data: { progress } } as MessageEvent)
-      }, 0)
-      releasers.push(() => this.onmessage?.({ data: { ok: true, result: parseSeriesCsv(text) } } as MessageEvent))
-    }
-    terminate() {}
-  }
+  const releaseResult = () => worker.release()
 
   it('openProgress names the file and the percent while parsing, then clears when the data is in', async () => {
-    releasers = []
-    vi.stubGlobal('Worker', ProgressWorker)
+    useHeldWorker()
     stubFetch(fakeResponse(VALID_CSV))
     const result = await renderLoaded()
     const text = bigCsv()
     const file = { name: 'export.csv', type: 'text/csv', size: text.length, text: () => Promise.resolve(text) } as unknown as File
     let pending!: ReturnType<typeof result.current.openFile>
     act(() => { pending = result.current.openFile(file) })
-    await waitFor(() => expect(result.current.openProgress).toEqual({ name: 'export.csv', percent: 70 }))
+    await vi.waitFor(() => expect(result.current.openProgress).toEqual({ name: 'export.csv', percent: 70 }))
     await act(async () => { releaseResult(); await pending })
     expect(result.current.openProgress).toBeNull()
     expect(result.current.source).toMatchObject({ kind: 'local', name: 'export.csv' })
   })
 
   it('a second big open owns the progress: the older one never overwrites or clears it', async () => {
-    releasers = []
-    vi.stubGlobal('Worker', ProgressWorker)
+    useHeldWorker()
     stubFetch(fakeResponse(VALID_CSV))
     const result = await renderLoaded()
     const text = bigCsv()
@@ -938,12 +1042,12 @@ describe('progress while a big local file is parsed', () => {
     let first!: ReturnType<typeof result.current.openFile>
     let second!: ReturnType<typeof result.current.openFile>
     act(() => { first = result.current.openFile(big('a.csv')) })
-    await waitFor(() => expect(result.current.openProgress?.name).toBe('a.csv'))
+    await vi.waitFor(() => expect(result.current.openProgress?.name).toBe('a.csv'))
     act(() => { second = result.current.openFile(big('b.csv')) })
-    await waitFor(() => expect(result.current.openProgress).toEqual({ name: 'b.csv', percent: 70 }))
+    await vi.waitFor(() => expect(result.current.openProgress).toEqual({ name: 'b.csv', percent: 70 }))
     // The overtaken first open finishes: progress and "opening" stay with b.csv
     await act(async () => { releaseResult(); await first })
-    expect(await first).toMatchObject({ ok: false, superseded: true })
+    expect(await first).toMatchObject({ status: 'superseded' })
     expect(result.current.opening).toBe(true)
     expect(result.current.openProgress?.name).toBe('b.csv')
     await act(async () => { releaseResult(); await second })
@@ -953,22 +1057,18 @@ describe('progress while a big local file is parsed', () => {
   })
 
   it('stopping the store mid-open clears "opening" and the progress', async () => {
-    releasers = []
-    vi.stubGlobal('Worker', ProgressWorker)
+    useHeldWorker()
     stubFetch(fakeResponse(VALID_CSV))
     const store = createTvDataStore()
     store.start()
-    await waitFor(() => expect(store.getSnapshot().status).toBe('ready'))
+    await vi.waitFor(() => expect(store.getSnapshot().status).toBe('ready'))
     const text = bigCsv()
     const pending = store.getSnapshot().openFile(({ name: 'x.csv', type: 'text/csv', size: text.length, text: () => Promise.resolve(text) }) as unknown as File)
-    await waitFor(() => expect(store.getSnapshot().openProgress).not.toBeNull())
-    store.stop()
+    await vi.waitFor(() => expect(store.getSnapshot().openProgress).not.toBeNull())
+    store.dispose()
     expect(store.getSnapshot()).toMatchObject({ opening: false, openProgress: null })
     releaseResult()
-    expect(await pending).toMatchObject({ ok: false, superseded: true })
-    store.start()
-    expect(store.getSnapshot()).toMatchObject({ opening: false, openProgress: null })
-    store.dispose()
+    expect(await pending).toMatchObject({ status: 'superseded' })
   })
 
   it('a small file reports no progress', async () => {

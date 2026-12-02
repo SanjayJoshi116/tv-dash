@@ -3,7 +3,7 @@ import { useOnVisible } from './useOnVisible'
 export const REFRESH_ON_VISIBLE_MIN_AGE_MS = 30_000
 
 interface Options {
-  // Background reload (useTvDataSource's refresh — dedupes a running one itself)
+  // Background reload (the data store's refresh — dedupes a running one itself)
   refresh: () => Promise<boolean>
   // Only once data is shown: never during the first load or on the error screen
   enabled: boolean

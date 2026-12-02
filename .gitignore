@@ -33,6 +33,8 @@ __pycache__/
 *.pyo
 scratch_*.png
 .claude/settings.local.json
+# personal agent notes (CLAUDE.md / Claude_History.md are shared)
+CLAUDE.local.md
 
 # vite-plugin-pwa dev output (devOptions) — never committed
 dev-dist/

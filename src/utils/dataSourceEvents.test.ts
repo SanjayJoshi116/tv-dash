@@ -10,7 +10,7 @@ const asApi = (api: ReturnType<typeof fakeApi>) => api as unknown as MessageInst
 describe('announceOpen', () => {
   it('an open overtaken by a newer choice says nothing', () => {
     const api = fakeApi()
-    announceOpen(asApi(api), { ok: false, name: 'old.csv', superseded: true })
+    announceOpen(asApi(api), { status: 'superseded', name: 'old.csv' })
     expect(api.success).not.toHaveBeenCalled()
     expect(api.warning).not.toHaveBeenCalled()
     expect(api.error).not.toHaveBeenCalled()
@@ -18,15 +18,15 @@ describe('announceOpen', () => {
 
   it('a real failure still says why', () => {
     const api = fakeApi()
-    announceOpen(asApi(api), { ok: false, name: 'big.csv', reason: 'it is larger than 20 MB' })
+    announceOpen(asApi(api), { status: 'failed', name: 'big.csv', reason: 'it is larger than 20 MB' })
     expect(api.error).toHaveBeenCalledWith("Couldn't use big.csv: it is larger than 20 MB")
   })
 
   it('a success names the file and the show count; not remembered → a warning', () => {
     const api = fakeApi()
-    announceOpen(asApi(api), { ok: true, name: 'mine.csv', shows: 3, remembered: true })
+    announceOpen(asApi(api), { status: 'opened', name: 'mine.csv', shows: 3, remembered: true })
     expect(api.success).toHaveBeenCalledWith('Loaded mine.csv · 3 shows')
-    announceOpen(asApi(api), { ok: true, name: 'mine.csv', shows: 1, remembered: false })
+    announceOpen(asApi(api), { status: 'opened', name: 'mine.csv', shows: 1, remembered: false })
     expect(api.warning).toHaveBeenCalledWith("Loaded mine.csv · 1 show — it couldn't be saved for your next visit")
   })
 })

@@ -1,8 +1,9 @@
-import { Button, Drawer, Grid, Switch, Typography } from 'antd'
+import { Button, Drawer, Switch, Typography } from 'antd'
 import { ArrowDownOutlined, ArrowUpOutlined } from '@ant-design/icons'
 import type { Theme } from '../../themes'
 import { SPACING } from '../../constants/ui'
 import { useSuspendShortcuts } from '../../hooks/useShortcutsSuspended'
+import { useBreakpoints } from '../../hooks/useBreakpoints'
 import { columnEntries } from '../../utils/dashboardLayout'
 import { COLUMN_LABELS, DASHBOARD_COLUMNS, sectionDef, type DashboardLayout, type SectionId } from './sections'
 
@@ -22,7 +23,7 @@ const moveId = (id: SectionId, dir: 'up' | 'down') => `dash-move-${id}-${dir}`
 
 // Per section: show / hide switch + move up / down within its column; grouped by column
 export function CustomizeDrawer({ open, onClose, layout, onToggle, onMove, onReset, theme }: Props) {
-  const screens = Grid.useBreakpoint()
+  const screens = useBreakpoints()
   // The drawer owns the keyboard while open (like the cheat sheet / picker)
   useSuspendShortcuts(open)
 

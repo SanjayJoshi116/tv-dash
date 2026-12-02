@@ -16,7 +16,7 @@ interface Props {
   localData?: boolean
 }
 
-// Header "Refresh data": reloads the CSV in the background (useTvDataSource's refresh) — the page stays,
+// Header "Refresh data": reloads the CSV in the background (the data store's refresh) — the page stays,
 // new data replaces it on success, a failure keeps it and says so. The tooltip's age is computed
 // when it opens (no ticking timer).
 export function RefreshDataButton({ refresh, refreshing, loadedAt, loadTiming = null, disabled, localData = false }: Props) {

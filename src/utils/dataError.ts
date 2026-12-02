@@ -1,7 +1,7 @@
 import { CSV_FILE } from '../constants/csvFile'
 import { lookup } from './lookup'
 
-// Why the data couldn't be loaded — classified by stage in useTvDataSource, not by message text
+// Why the data couldn't be loaded — classified by stage in the CSV resource (utils/csvResource.ts), not by message text
 export type TvDataError =
   | { kind: 'http'; status: number; message: string; webPage?: true }
   | { kind: 'timeout' | 'network' | 'parse'; message: string }

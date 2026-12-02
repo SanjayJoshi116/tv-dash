@@ -61,8 +61,20 @@ export function DataSourceButton({ source, opening, openFile, switchToSiteData, 
   const fileName = source.kind === 'local' ? source.name : ''
   const announceRefresh = (r: LocalRefreshResult) => {
     if (r.kind === 'opened') {
-      if (r.result.ok) messageApi.success(`Updated from ${r.result.name} · ${showCount(r.result.shows)}`)
-      else announceOpen(messageApi, r.result)
+      const res = r.result
+      switch (res.status) {
+        case 'opened':
+          messageApi.success(`Updated from ${res.name} · ${showCount(res.shows)}`)
+          break
+        case 'failed':
+        case 'superseded':
+          announceOpen(messageApi, res)
+          break
+        default: {
+          const unknown: never = res
+          return unknown
+        }
+      }
     } else if (r.kind === 'unavailable') {
       messageApi.error(`Couldn't read ${fileName}: ${r.reason}`)
     }

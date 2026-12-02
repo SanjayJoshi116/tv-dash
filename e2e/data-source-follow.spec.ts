@@ -58,7 +58,7 @@ test('a followed file is re-read on tab return when it changed; URL kept', async
 
 // After a reload the browser asks again; a stubbed handle can't be stored in IndexedDB (it holds
 // functions), so this runs within one page: permission withdrawn → Reconnect → re-read.
-// (The remembered-handle boot path is covered by useTvDataSource.test.ts.)
+// (The remembered-handle boot path is covered by src/data/tvDataStore.test.ts.)
 test('permission withdrawn: the copy stays, Reconnect asks again, then the current file is read', async ({ page }) => {
   await openFollowed(page)
   await page.evaluate(() => { (window as unknown as { __file: { permission: string } }).__file.permission = 'prompt' })

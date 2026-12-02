@@ -25,21 +25,44 @@ export interface TimeoutSignal {
 // (Not AbortSignal.timeout / .any — a native timeout can't be cleared once the download is done, and
 // fake timers don't drive it; this works on every supported browser.)
 export function timeoutSignal(signal: AbortSignal, ms: number): TimeoutSignal {
-  const child = new AbortController()
+  const timer = new AbortController()
+  const linked = anySignal(signal, timer.signal)
   let timedOut = false
-  const onAbort = () => child.abort(signal.reason)
-  if (signal.aborted) child.abort(signal.reason)
-  else signal.addEventListener('abort', onAbort, { once: true })
   const id = setTimeout(() => {
     timedOut = true
-    child.abort(new DOMException('The operation timed out.', 'TimeoutError'))
+    timer.abort(new DOMException('The operation timed out.', 'TimeoutError'))
   }, ms)
   return {
-    signal: child.signal,
+    signal: linked.signal,
     timedOut: () => timedOut,
     clear: () => {
       clearTimeout(id)
-      signal.removeEventListener('abort', onAbort)
+      linked.dispose()
     },
   }
+}
+
+export interface LinkedSignal {
+  signal: AbortSignal
+  // Detach from both parents (the operation is done; nothing should keep it alive)
+  dispose: () => void
+}
+
+// One signal aborted when either `a` or `b` aborts (with that one's reason). Not AbortSignal.any —
+// same reasons as timeoutSignal: older engines, and its listeners can't be detached when done.
+export function anySignal(a: AbortSignal, b: AbortSignal): LinkedSignal {
+  const child = new AbortController()
+  const detach = () => {
+    a.removeEventListener('abort', fromA)
+    b.removeEventListener('abort', fromB)
+  }
+  function fromA() { detach(); child.abort(a.reason) }
+  function fromB() { detach(); child.abort(b.reason) }
+  if (a.aborted) child.abort(a.reason)
+  else if (b.aborted) child.abort(b.reason)
+  else {
+    a.addEventListener('abort', fromA, { once: true })
+    b.addEventListener('abort', fromB, { once: true })
+  }
+  return { signal: child.signal, dispose: detach }
 }

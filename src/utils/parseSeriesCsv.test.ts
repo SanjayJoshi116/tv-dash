@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { CSV_COLUMNS, parseSeriesCsv, parseSeriesCsvSteps, summarizeWarnings, unguardCell } from './parseSeriesCsv'
+import { CSV_COLUMNS, parseSeriesCsv, summarizeWarnings, unguardCell } from './parseSeriesCsv'
 import { VALID_CSV, VALID_ROW, csv, withId } from './parseSeriesCsv.fixture'
 
 describe('parseSeriesCsv', () => {
@@ -178,38 +178,63 @@ describe('BOM and guarded cells', () => {
   })
 })
 
-describe('parseSeriesCsvSteps (row by row, with progress) = parseSeriesCsv', () => {
-  // Either the same result or the same error message
-  const outcome = (parse: (t: string) => unknown, text: string) => {
-    try {
-      return { ok: true, value: parse(text) }
-    } catch (err) {
-      return { ok: false, message: (err as Error).message }
-    }
-  }
+// One driver (v0.4.94): parseSeriesCsv is Papa's step mode. These pin the outputs the former one-shot
+// driver had on the old parity cases — rows, warnings (order included) and fatal messages.
+describe('pinned outputs (former parity cases)', () => {
+  const ids = (text: string) => parseSeriesCsv(text).rows.map(s => s.tvId)
+  const warned = (text: string) => parseSeriesCsv(text).warnings.map(w => [w.record, w.reason])
   const header = VALID_CSV.split('\n')[0]
-  const quoted = withId('3', VALID_ROW.replace('A chemistry teacher', '"A chemistry\nteacher, with ""quotes"""'))
-  const cases: [string, string][] = [
-    ['one valid row', VALID_CSV],
-    ['field-count, invalid and duplicate rows mixed (warning order)', csv(VALID_ROW, '2,Too short', withId('x'), VALID_ROW, withId('4'), '5,also,short')],
-    ['quoted newlines and quotes', csv(VALID_ROW, quoted)],
-    ['a BOM', '\uFEFF' + csv(VALID_ROW, withId('2'))],
-    ['blank lines', csv(VALID_ROW, '', withId('2'), '')],
-    ['a broken quote is fatal', csv(VALID_ROW, withId('2', VALID_ROW.replace('Bryan Cranston', '"Bryan Cranston')), withId('3'))],
-    ['an empty file', ''],
-    ['a header only', header],
-    ['every row skipped', csv(withId('x'), withId('0'))],
-    ['missing required columns', 'ID,Title\n1,A'],
-    ['many rows', csv(...Array.from({ length: 300 }, (_, i) => withId(String(i + 1))))],
-  ]
 
-  it.each(cases)('%s', (_label, text) => {
-    expect(outcome(t => parseSeriesCsvSteps(t), text)).toEqual(outcome(parseSeriesCsv, text))
+  it('one valid row', () => {
+    expect(ids(VALID_CSV)).toEqual([1])
+    expect(warned(VALID_CSV)).toEqual([])
+  })
+
+  it('field-count, invalid and duplicate rows mixed: field-count warnings first, then row warnings', () => {
+    const text = csv(VALID_ROW, '2,Too short', withId('x'), VALID_ROW, withId('4'), '5,also,short')
+    expect(ids(text)).toEqual([1, 4])
+    expect(warned(text)).toEqual([[2, 'field-count'], [6, 'field-count'], [3, 'invalid-id'], [4, 'duplicate-id']])
+  })
+
+  it('quoted newlines and quotes', () => {
+    const quoted = withId('3', VALID_ROW.replace('A chemistry teacher', '"A chemistry\nteacher, with ""quotes"""'))
+    const { rows, warnings } = parseSeriesCsv(csv(VALID_ROW, quoted))
+    expect(rows.map(s => s.tvId)).toEqual([1, 3])
+    expect(rows[1].overview).toBe('A chemistry\nteacher, with "quotes"')
+    expect(warnings).toEqual([])
+  })
+
+  it('a BOM; blank lines', () => {
+    expect(ids('\uFEFF' + csv(VALID_ROW, withId('2')))).toEqual([1, 2])
+    expect(ids(csv(VALID_ROW, '', withId('2'), ''))).toEqual([1, 2])
+  })
+
+  it('a broken quote is fatal (the quote error, not a later check)', () => {
+    const text = csv(VALID_ROW, withId('2', VALID_ROW.replace('Bryan Cranston', '"Bryan Cranston')), withId('3'))
+    expect(() => parseSeriesCsv(text)).toThrow(/^CSV parse error: /)
+  })
+
+  it('an empty file / a header only → no rows, no warnings', () => {
+    expect(parseSeriesCsv('')).toEqual({ rows: [], warnings: [] })
+    expect(parseSeriesCsv(header)).toEqual({ rows: [], warnings: [] })
+  })
+
+  it('every row skipped → the "no valid rows" error naming the first warning', () => {
+    expect(() => parseSeriesCsv(csv(withId('x'), withId('0'))))
+      .toThrow('CSV has no valid rows — all 2 skipped. First: tv_series.csv: skipped record 1 (Breaking Bad) — invalid TV ID')
+  })
+
+  it('missing required columns', () => {
+    expect(() => parseSeriesCsv('ID,Title\n1,A')).toThrow(/^CSV missing required columns: /)
+  })
+
+  it('many rows', () => {
+    expect(ids(csv(...Array.from({ length: 300 }, (_, i) => withId(String(i + 1)))))).toEqual(Array.from({ length: 300 }, (_, i) => i + 1))
   })
 
   it('reports progress from 0 to 1, never decreasing', () => {
     const seen: number[] = []
-    parseSeriesCsvSteps(csv(...Array.from({ length: 50 }, (_, i) => withId(String(i + 1)))), f => seen.push(f))
+    parseSeriesCsv(csv(...Array.from({ length: 50 }, (_, i) => withId(String(i + 1)))), f => seen.push(f))
     expect(seen.length).toBeGreaterThan(10)
     expect(seen[seen.length - 1]).toBe(1)
     expect(seen.every((f, i) => f >= 0 && f <= 1 && (i === 0 || f >= seen[i - 1]))).toBe(true)

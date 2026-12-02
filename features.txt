@@ -1,5 +1,5 @@
 TV Dashboard — Feature List
-Version 0.4.87
+Version 0.4.95
 
 ═══════════════════════════════════════
 DASHBOARD PAGE
@@ -394,10 +394,14 @@ HEADER
 - Instant start: the last loaded CSV is kept in the browser and shown
   at once on the next visit, then checked for a newer file in the
   background; if that check fails, a notice says the data may be out of
-  date (with when it was saved) and offers Retry. ?reset deletes it
+  date (with when it was saved) and offers Retry. ?reset deletes it.
+  A check that finds the file unchanged only updates a small record (the
+  CSV isn't rewritten); a remembered local file that can't be read back
+  is forgotten without losing the saved site copy
 - Data button: open your own CSV from disk (or drop it on the window) —
   read in the browser only, same parsing and warnings, data replaced in
-  place and remembered until "Use the site's data"; a file that can't be
+  place and remembered (as the file itself, not a text copy) until "Use
+  the site's data"; a file that can't be
   used keeps the current data and says why (opening another file before
   the first finished just uses the newer one, with no error). "Data file not found" offers
   the same. Big files (1 MB+) are parsed in a background worker, with a
@@ -467,8 +471,9 @@ Mobile (viewport < lg breakpoint):
 TECHNICAL
 ═══════════════════════════════════════
 - Loading placeholders shaped like each page (stat tiles, cards, the poster
-  grid with its real column count from the first frame, chart areas)
-  instead of a spinner —
+  grid with its real column count from the first frame, chart areas, the
+  Show Detail hero with the loaded poster's size and position at every
+  width) instead of a spinner —
   while the CSV loads and while a page's code loads on first visit.
   Announced as "Loading…" to screen readers; static under reduced motion
 - Tests: Vitest unit tests (npm test), Playwright browser e2e with a

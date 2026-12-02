@@ -1,12 +1,13 @@
-import { Button, Grid } from 'antd'
+import { Button } from 'antd'
 import { SearchOutlined } from '@ant-design/icons'
 import { formatKeys, isMac } from '../utils/platform'
 import { requestQuickSwitcher } from '../utils/quickSwitcherEvents'
+import { useBreakpoints } from '../hooks/useBreakpoints'
 
 // Header search button: opens the quick switcher (GlobalShortcuts owns it). "Search" + the
 // shortcut hint from md, icon only below.
 export function QuickSwitcherButton() {
-  const screens = Grid.useBreakpoint()
+  const screens = useBreakpoints()
   const hint = formatKeys('Mod+k')
   return (
     <Button

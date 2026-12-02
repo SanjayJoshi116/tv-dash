@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Card, Empty, Typography } from 'antd'
 import { cardStyle } from '../../constants/ui'
-import { FirstChartMark } from './FirstChartMark'
+import { useFirstChartMark } from '../../hooks/useFirstChartMark'
 
 const { Text } = Typography
 
@@ -30,6 +30,8 @@ interface Props {
 
 // One Statistics chart card: title, optional subtitle / actions, the chart or its empty state
 export function ChartCard({ title, isDark, subtitle, extra, empty, emptyText, height, children }: Props) {
+  // Only a card showing its chart counts as the first chart
+  useFirstChartMark(!empty)
   const header = subtitle || extra
     ? (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
@@ -40,7 +42,7 @@ export function ChartCard({ title, isDark, subtitle, extra, empty, emptyText, he
     : undefined
   return (
     <Card title={title} size="small" style={cardStyle(isDark)} extra={header}>
-      {empty ? <ChartEmpty text={emptyText} height={height} /> : <>{children}<FirstChartMark /></>}
+      {empty ? <ChartEmpty text={emptyText} height={height} /> : children}
     </Card>
   )
 }

@@ -160,3 +160,49 @@ test('first load with the page code held back: the skeleton shows inside the lay
   await expect(page.getByText('Top Genres').first()).toBeVisible()
   await expect(skeleton(page)).toHaveCount(0)
 })
+
+// Show Detail's hero: the placeholder poster and the loaded poster (or its no-poster placeholder) share
+// one layout helper (heroLayout) — same width / left edge, beside the text from md up, above it below
+test.describe('Show Detail hero placeholder', () => {
+  // TEST_CSV: show 6 has a (working) poster, show 2 none
+  type Box = NonNullable<Awaited<ReturnType<ReturnType<Page['locator']>['boundingBox']>>>
+  // Retrying read: the route's placeholder is replaced by DataGate's (a remount)
+  const box = async (locate: () => ReturnType<Page['locator']>): Promise<Box> => {
+    let found: Box | null = null
+    await expect.poll(async () => (found = await locate().boundingBox()) !== null).toBe(true)
+    return found!
+  }
+  const placeholderPoster = (page: Page) => page.locator('#show-skeleton-poster')
+  const heroPoster = (page: Page) => page.locator('#show-hero > :first-child')
+  const heroText = (page: Page) => page.locator('#show-hero > :nth-child(2)')
+
+  async function boxes(page: Page, width: number, id: number) {
+    await page.setViewportSize({ width, height: 900 })
+    const release = await holdRoute(page, CSV_GLOB)
+    await page.goto(`/shows/${id}`)
+    const placeholder = await box(() => placeholderPoster(page))
+    release()
+    await expect(page.locator('#show-hero')).toBeVisible()
+    await expect(placeholderPoster(page)).toHaveCount(0)
+    return { placeholder, loaded: await box(() => heroPoster(page)), text: await box(() => heroText(page)) }
+  }
+
+  test('1280px: same width and left edge, beside the title', async ({ page }) => {
+    const { placeholder, loaded, text } = await boxes(page, 1280, 6)
+    expect(Math.abs(loaded.width - placeholder.width)).toBeLessThanOrEqual(8)
+    expect(Math.abs(loaded.x - placeholder.x)).toBeLessThanOrEqual(8)
+    expect(text.x).toBeGreaterThanOrEqual(loaded.x + loaded.width)
+  })
+
+  test('375px: poster above the title at full width, like its placeholder', async ({ page }) => {
+    const { placeholder, loaded, text } = await boxes(page, 375, 6)
+    expect(Math.abs(loaded.width - placeholder.width)).toBeLessThanOrEqual(8)
+    expect(Math.abs(loaded.x - placeholder.x)).toBeLessThanOrEqual(8)
+    expect(text.y).toBeGreaterThanOrEqual(loaded.y + loaded.height)
+  })
+
+  test('1280px, no poster: the fallback is as wide as a poster', async ({ page }) => {
+    const { placeholder, loaded } = await boxes(page, 1280, 2)
+    expect(Math.abs(loaded.width - placeholder.width)).toBeLessThanOrEqual(8)
+  })
+})

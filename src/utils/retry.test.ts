@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { HttpError, webPageError } from './dataError'
-import { RETRY_DELAYS_MS, isTransient, timeoutSignal } from './retry'
+import { RETRY_DELAYS_MS, anySignal, isTransient, timeoutSignal } from './retry'
 
 describe('isTransient', () => {
   it('network errors and 5xx are worth another attempt', () => {
@@ -67,4 +67,50 @@ it('clear() really stops the timer', async () => {
   t.clear()
   await sleep(40)
   expect(t.signal.aborted).toBe(false)
+})
+
+describe('anySignal', () => {
+  it('aborts when either side aborts, with that reason', () => {
+    const a = new AbortController()
+    const b = new AbortController()
+    const linked = anySignal(a.signal, b.signal)
+    expect(linked.signal.aborted).toBe(false)
+    b.abort('b went')
+    expect(linked.signal.aborted).toBe(true)
+    expect(linked.signal.reason).toBe('b went')
+
+    const c = new AbortController()
+    const first = anySignal(c.signal, new AbortController().signal)
+    c.abort('c went')
+    expect(first.signal.reason).toBe('c went')
+  })
+
+  it('an already aborted side gives an aborted signal', () => {
+    const a = new AbortController()
+    a.abort('early')
+    const linked = anySignal(a.signal, new AbortController().signal)
+    expect(linked.signal.aborted).toBe(true)
+    expect(linked.signal.reason).toBe('early')
+  })
+
+  it('dispose() detaches: a later abort of a side no longer reaches it', () => {
+    const a = new AbortController()
+    const b = new AbortController()
+    const linked = anySignal(a.signal, b.signal)
+    linked.dispose()
+    a.abort()
+    b.abort()
+    expect(linked.signal.aborted).toBe(false)
+  })
+
+  it('after one side aborts, it no longer listens to the other', () => {
+    const a = new AbortController()
+    const b = new AbortController()
+    let removed = 0
+    const remove = b.signal.removeEventListener.bind(b.signal)
+    b.signal.removeEventListener = ((...args: Parameters<typeof remove>) => { removed++; remove(...args) }) as typeof remove
+    anySignal(a.signal, b.signal)
+    a.abort()
+    expect(removed).toBe(1)
+  })
 })

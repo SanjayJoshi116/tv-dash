@@ -162,27 +162,11 @@ export function summarizeWarnings(warnings: readonly CsvWarning[]): { reason: Wa
  * or duplicate TV ID) only drop that row and are reported in `warnings`, so one malformed line
  * doesn't take down every page. Warnings say "record N" (Nth data row), not a file line number:
  * quoted newlines in Overview and skipped blank lines make line numbers unreliable.
+ *
+ * One driver (v0.4.94): Papa's step mode, row by row, optionally reporting how much of the text has
+ * been consumed (`onProgress(fraction)`, 0–1, never decreasing — the worker's progress indication).
  */
-export function parseSeriesCsv(text: string): { rows: TvSeries[]; warnings: CsvWarning[] } {
-  const result = Papa.parse<RawRow>(stripBom(text), PAPA_OPTIONS)
-  const acc = createAccumulator()
-  // All errors first: a fatal one throws before any row is looked at
-  const badRows = new Set<number>()
-  for (const e of result.errors) {
-    acc.error(e)
-    if (e.row != null) badRows.add(e.row)
-  }
-  result.data.forEach((raw, i) => acc.row(raw, i, badRows.has(i)))
-  return acc.finish(result.meta.fields ?? [])
-}
-
-/**
- * The same parse, row by row (Papa's step mode), reporting how much of the text has been consumed
- * (`onProgress(fraction)`, 0–1, never decreasing) — the background worker uses it for a progress
- * indication on big files. Same rows, same warnings in the same order, same errors as
- * parseSeriesCsv (parseSeriesCsv.test.ts pins the parity): the accumulator below is shared.
- */
-export function parseSeriesCsvSteps(text: string, onProgress?: (fraction: number) => void): { rows: TvSeries[]; warnings: CsvWarning[] } {
+export function parseSeriesCsv(text: string, onProgress?: (fraction: number) => void): { rows: TvSeries[]; warnings: CsvWarning[] } {
   const input = stripBom(text)
   const acc = createAccumulator()
   let fields: string[] = []
@@ -202,7 +186,7 @@ export function parseSeriesCsvSteps(text: string, onProgress?: (fraction: number
         acc.row(results.data, index++, bad)
         if (input.length > 0) onProgress?.(Math.min(1, results.meta.cursor / input.length))
       } catch (err) {
-        // A fatal error stops the parse; it's rethrown below with the one-shot parse's message
+        // A fatal error stops the parse; it's rethrown below
         fatal = err
         parser.abort()
       }
@@ -220,9 +204,9 @@ const PAPA_OPTIONS = { header: true, skipEmptyLines: true, delimiter: ',' } as c
 // A UTF-8 BOM (Excel, our own export) would otherwise stick to the first header ('TV ID')
 const stripBom = (text: string) => (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text)
 
-// The row / warning rules, shared by both parses. Field-count warnings and row warnings are kept in
-// two lists and joined field-count first — the order the warnings have always had (they're listed,
-// copied and hashed for saved dismissals, so the order must not depend on the parse mode).
+// The row / warning rules. Field-count warnings and row warnings are kept in two lists and joined
+// field-count first — the order the warnings have always had (they're listed, copied and hashed for
+// saved dismissals, so the order must not change).
 function createAccumulator() {
   const fieldWarnings: CsvWarning[] = []
   const rowWarnings: CsvWarning[] = []

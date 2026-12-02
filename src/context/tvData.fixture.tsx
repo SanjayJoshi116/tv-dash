@@ -9,7 +9,7 @@ import type { TvSeries } from '../types/series'
 import type { TvDataError } from '../utils/dataError'
 import { parseSeriesCsv } from '../utils/parseSeriesCsv'
 import { VALID_CSV } from '../utils/parseSeriesCsv.fixture'
-import { TvDataContext, TvDataStoreContext, TvMetaContext, type TvDataState, type TvDataValue, type TvMetaValue } from './useTvDataContext'
+import { TvDataStoreContext, type TvDataState, type TvDataValue, type TvMetaValue } from './useTvDataContext'
 import type { ExternalStore } from '../hooks/useStoreSelector'
 import { PERSONAL_KEY, SETTINGS_KEY } from '../utils/settings'
 
@@ -30,13 +30,13 @@ export function makeTvDataValue(spec: TvDataSpec = {}, refetch: () => void = noo
 
 export function makeTvMeta(partial: Partial<TvMetaValue> = {}): TvMetaValue {
   return { warnings: [], loadedAt: null, refreshing: false, refresh: () => Promise.resolve(true), revalidateFailed: false, loadTiming: null,
-    source: { kind: 'site' }, opening: false, openFile: () => Promise.resolve({ ok: false, name: '', reason: 'test' }), switchToSiteData: noop,
+    source: { kind: 'site' }, opening: false, openFile: () => Promise.resolve({ status: 'failed', name: '', reason: 'test' }), switchToSiteData: noop,
     refreshLocal: () => Promise.resolve({ kind: 'skipped' }), reconnect: () => Promise.resolve({ kind: 'skipped' }),
     ...partial }
 }
 
-// A store whose snapshot never changes: the given data + meta values combined (selector hooks such
-// as useShow read it; the contexts carry the same values)
+// A store whose snapshot never changes: the given data + meta values combined (useTvData / useTvMeta
+// / useShow select from it)
 export function createFixedStore(value: TvDataValue, meta: TvMetaValue): ExternalStore<TvDataState> {
   const snapshot = { ...meta, ...value } as TvDataState
   return { subscribe: () => noop, getSnapshot: () => snapshot }
@@ -45,13 +45,7 @@ export function createFixedStore(value: TvDataValue, meta: TvMetaValue): Externa
 export function TvDataTestProvider({ value, meta = makeTvMeta(), children }: { value: TvDataValue; meta?: TvMetaValue; children: ReactNode }) {
   // One store per value pair, so a re-render with the same values keeps the same store
   const store = useMemo(() => createFixedStore(value, meta), [value, meta])
-  return (
-    <TvDataStoreContext.Provider value={store}>
-      <TvDataContext.Provider value={value}>
-        <TvMetaContext.Provider value={meta}>{children}</TvMetaContext.Provider>
-      </TvDataContext.Provider>
-    </TvDataStoreContext.Provider>
-  )
+  return <TvDataStoreContext.Provider value={store}>{children}</TvDataStoreContext.Provider>
 }
 
 interface RenderOptions {
@@ -75,7 +69,7 @@ export interface NavRecord {
   location: Location
 }
 
-// Theme provider + both data contexts + a memory router. jsdom tests still need the usual stubs
+// Theme provider + the fixed data store + a memory router. jsdom tests still need the usual stubs
 // (matchMedia — `stubMatchMedia`, ResizeObserver) for antd's breakpoints.
 export function renderWithTvData(
   ui: ReactElement,

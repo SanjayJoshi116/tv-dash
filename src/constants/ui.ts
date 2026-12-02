@@ -41,7 +41,7 @@ export const STATS_TILE_INFO = {
 } as const
 
 // Statistics chart height (ChartsSection and StatisticsSkeleton)
-export const chartHeight = (screens: Screens): number => (screens.md ? 280 : 220)
+export const chartHeight = (screens: Partial<Screens>): number => (screens.md ? 280 : 220)
 
 
 

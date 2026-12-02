@@ -1,10 +1,13 @@
 import { parseSeriesCsv } from './parseSeriesCsv'
+import { csvSize, csvText, type CsvInput } from './csvInput'
 import type { ParseWorkerMessage } from '../workers/parseCsv.worker'
 
 export type ParseResult = ReturnType<typeof parseSeriesCsv>
 
-// Below this many characters (~1 MB) the main thread is faster than starting a worker
+// Below this many characters (~1 MB; for a Blob, bytes) the main thread is faster than starting a worker
 export const WORKER_MIN_CHARS = 1_000_000
+
+export type { CsvInput }
 
 // The worker module; overridable in tests
 type WorkerFactory = () => Worker
@@ -24,12 +27,13 @@ export interface ParseCsvOptions {
 // stays responsive (the worker parses row by row with the same rules and reports progress). Small
 // files, no Worker support, or a worker that fails to start → main thread, no progress.
 // One short-lived worker per parse (a rare operation): terminated as soon as it answers.
-export function parseCsvAsync(text: string, { createWorker = defaultFactory, onStrategy, onProgress }: ParseCsvOptions = {}): Promise<ParseResult> {
-  const onMainThread = () => {
+export function parseCsvAsync(input: CsvInput, { createWorker = defaultFactory, onStrategy, onProgress }: ParseCsvOptions = {}): Promise<ParseResult> {
+  const onMainThread = async () => {
+    const text = await csvText(input)
     onStrategy?.(false)
     return parseSeriesCsv(text)
   }
-  if (text.length < WORKER_MIN_CHARS || typeof Worker === 'undefined') {
+  if (csvSize(input) < WORKER_MIN_CHARS || typeof Worker === 'undefined') {
     return Promise.resolve().then(onMainThread)
   }
   return new Promise<ParseResult>((resolve, reject) => {
@@ -37,7 +41,7 @@ export function parseCsvAsync(text: string, { createWorker = defaultFactory, onS
     try {
       worker = createWorker()
     } catch {
-      resolve(onMainThread())
+      onMainThread().then(resolve, reject)
       return
     }
     worker.onmessage = (e: MessageEvent<ParseWorkerMessage>) => {
@@ -51,16 +55,13 @@ export function parseCsvAsync(text: string, { createWorker = defaultFactory, onS
       if (msg.ok) resolve(msg.result)
       else reject(new Error(msg.message))
     }
-    // The worker script itself failed (load / syntax error) — parse here instead
+    // The worker script itself failed (load / syntax error) — parse here instead (a Blob is still
+    // readable: it's posted by reference — no copy of its bytes here — not transferred)
     worker.onerror = ev => {
       ev.preventDefault()
       worker.terminate()
-      try {
-        resolve(onMainThread())
-      } catch (err) {
-        reject(err)
-      }
+      onMainThread().then(resolve, reject)
     }
-    worker.postMessage(text)
+    worker.postMessage(input)
   })
 }

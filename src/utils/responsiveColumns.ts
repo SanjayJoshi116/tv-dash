@@ -1,7 +1,9 @@
-import type { Grid } from 'antd'
+// antd's grid breakpoints, narrowest first
+export const BREAKPOINTS = ['xs', 'sm', 'md', 'lg', 'xl', 'xxl'] as const
+export type Breakpoint = (typeof BREAKPOINTS)[number]
 
-// antd's breakpoint map ({ xs, sm, md, lg, xl, xxl } → matches)
-export type Screens = ReturnType<typeof Grid.useBreakpoint>
+// Breakpoint → matches (what useBreakpoints() returns; every key present)
+export type Screens = Record<Breakpoint, boolean>
 
 // Column-count tiers by breakpoint (the named tables live in constants/ui.ts: SHOW_GRID_COLUMNS, STATS_BAR_COLUMNS)
 export interface ColumnTiers {
@@ -14,7 +16,7 @@ export interface ColumnTiers {
 }
 
 // The count of the widest matching breakpoint that has a tier, else `base`
-export function responsiveColumns(screens: Screens, tiers: ColumnTiers): number {
+export function responsiveColumns(screens: Partial<Screens>, tiers: ColumnTiers): number {
   if (screens.xxl && tiers.xxl !== undefined) return tiers.xxl
   if (screens.xl && tiers.xl !== undefined) return tiers.xl
   if (screens.lg && tiers.lg !== undefined) return tiers.lg

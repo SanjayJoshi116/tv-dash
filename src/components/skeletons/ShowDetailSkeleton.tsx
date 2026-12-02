@@ -3,13 +3,13 @@ import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { SECTION_GAP, SPACING } from '../../constants/ui'
 import { SkeletonBox, SkeletonCard, SkeletonFrame, SkeletonLine, StatTileSkeleton } from './SkeletonFrame'
 import { useBreakpoints } from '../../hooks/useBreakpoints'
+import { heroLayout } from '../../pages/showDetail/heroLayout'
 
 // Back / Open on TMDB row, hero (poster + title, tags, overview, 4 stat tiles), Show Details /
 // Watch History cards
 export function ShowDetailSkeleton() {
   const active = !usePrefersReducedMotion()
-  const screens = useBreakpoints()
-  const posterWidth = screens.xl ? 260 : screens.md ? 200 : '100%'
+  const { direction, posterWidth } = heroLayout(useBreakpoints())
   return (
     <SkeletonFrame label="Loading show…">
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: SPACING.sm, marginBottom: SECTION_GAP / 2 }}>
@@ -21,7 +21,7 @@ export function ShowDetailSkeleton() {
           display: 'flex',
           gap: SPACING.xl,
           marginBottom: SECTION_GAP,
-          flexDirection: screens.md ? 'row' : 'column',
+          flexDirection: direction,
           alignItems: 'flex-start',
           // Same box as the (possibly poster-tinted) hero
           padding: SPACING.md,
@@ -29,7 +29,7 @@ export function ShowDetailSkeleton() {
           border: '1px solid transparent',
         }}
       >
-        <div style={{ width: posterWidth, maxWidth: 280, flexShrink: 0 }}>
+        <div id="show-skeleton-poster" style={{ width: posterWidth, maxWidth: 280, flexShrink: 0 }}>
           <SkeletonBox active={active} height="auto" radius={12} style={{ aspectRatio: '2 / 3' }} />
         </div>
         <div style={{ flex: 1, minWidth: 0, width: '100%', display: 'flex', flexDirection: 'column', gap: SPACING.md }}>

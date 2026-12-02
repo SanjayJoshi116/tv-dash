@@ -1,5 +1,110 @@
 # Changelog
 
+## [0.4.95] — 2026-12-02
+
+Last of seven changes from IDEAS → Hooks (`first-chart-mark-hook`). No visible behavior change. All seven (0.4.89–0.4.95) are verified and archived under `openspec/changes/archive/2026-12-02-*`; the one delta spec is synced into `openspec/specs/loading-skeletons` (new requirement "Show Detail placeholder matches the hero"). No active OpenSpec changes remain.
+
+### Changed
+
+- The "first chart shown" timing mark is a hook (`useFirstChartMark`) instead of an invisible component: chart cards and the Dashboard's Ratings chart call it directly. The mark is recorded at the same moment as before
+
+### Docs
+
+- README brought up to date for 0.4.89–0.4.95 (data flow, test inventory, project tree: new `breakpointStore`, `shallowEqual`, `heroLayout`, `useFirstChartMark`, store tests and fixtures; removed `useTvDataSource`, `FirstChartMark`); `Claude_History.md` header and `BUG_BACKLOG.md` updated after the verification run
+
+### Fixed (code review)
+
+- The saved site copy is no longer lost at startup when a remembered local file's record can't be read back (very large values in Chrome): the site copy is read on its own, the unreadable record is forgotten instead of failing every visit
+- A saved copy whose new text couldn't be stored (storage full, a reset in another tab) is rewritten on the next server confirmation instead of being "confirmed" while the old text stays stored
+- The Show Detail placeholder e2e test uses the shared test CSV
+
+### Simplified (cleanup pass)
+
+- `runTx` has one signature (`op` gets the transaction; no overloads or casts); the saved copy's two reads share one helper; `CsvInput` + `csvSize` / `csvText` live in `utils/csvInput.ts` (store, parser, worker and test fake no longer repeat them); `timeoutSignal` is built on `anySignal`; the breakpoint store compares with `shallowEqual`; the data store drops a redundant `Origin` alias, double `cancel()` and `disposed` re-checks, and decides "newest open" by its own signal instead of an identity check
+- Left for later (now in IDEAS → Hooks, 3 P2 + 3 P3): the store lifecycle on the epoch alone, `writeLocalSource` owning its fallbacks, deterministic waits for queued writes in the store tests, `publish` without input-type checks, the breakpoint cache without the `matchMedia` WeakMap, meta as its own object in the store
+- Tests: fetch stubs go through `stubFetch` / `fakeResponse({ headers })` / `requestInit` (no hand-rolled `vi.fn()` chains), csvCache raw-record helpers use `runTx`
+
+### Tests
+
+- 0.4.89–0.4.95 verified: unit 88 files / 1309 tests, e2e 323 / 324 (the known `cross-navigation` flake; 8 / 8 alone), `e2e:pwa` 5, `e2e:subpath` 9. Three test-side fixes: `csvCache` Blob tests create the database before raw writes, the store's remembered-Blob test uses a Node `File` (jsdom's can't be cloned into fake-indexeddb), and the switch-while-reading test waits for the read to start. One parse driver parity re-checked against the old driver on `TEST_CSV` and the real CSV (identical); 5 MB timing equal (~200 ms each)
+
+## [0.4.94] — 2026-12-02
+
+Sixth of seven changes from IDEAS → Hooks (`one-parse-driver`). No visible behavior change.
+
+### Changed
+
+- One CSV parser: the row-by-row parse (which was already the faster one) now does every parse; the second, one-shot parser and the test keeping the two identical are gone. Results, warnings and error messages are unchanged
+- Opening a big local CSV no longer copies it into memory as text first: the file goes to the background parser as is and is read there. The remembered file is stored as the file itself instead of a text copy (older remembered files still load; where the browser can't store the file, its text is stored as before)
+- Load timing: a local file's read time now counts as parse time
+
+## [0.4.93] — 2026-12-02
+
+Fifth of seven changes from IDEAS → Hooks (`slim-saved-copy-writes`). No visible behavior change.
+
+### Changed
+
+- Faster confirmations of the saved CSV copy: when the server confirms the data is unchanged (on every visit and every return to the tab after 30s), only a small record (time + validators) is written to IndexedDB instead of the whole CSV text again. The text is written only when it changed
+- Startup reads the remembered local file and the saved site copy in one IndexedDB transaction, and doesn't read (or copy) the site's saved text at all when a remembered local file is used
+- IndexedDB `tvdash` is version 3 (new `csvMeta` store); saved copies from older versions keep working and are split on their next change. `runTx` can run one transaction over several stores
+
+## [0.4.92] — 2026-12-02
+
+Fourth of seven changes from IDEAS → Hooks (`select-tv-data-from-store`). No behavior change.
+
+### Changed
+
+- `useTvData()` and `useTvMeta()` are selectors over the data store (shallow-equal, `utils/shallowEqual.ts`) instead of two hand-memoized contexts: same values and the same re-render rules (a refresh's spinner or an unchanged CSV's new load time still re-renders no page; a big file's progress re-renders neither). `TvDataProvider` provides only the store; the meta value is "every store field but the load state", so a new field needs no extra list
+- Test fixture: `TvDataTestProvider` / `renderWithTvData` provide one fixed-snapshot store (same signatures)
+
+## [0.4.91] — 2026-12-02
+
+Third of seven changes from IDEAS → Hooks (`one-store-epoch`).
+
+### Fixed
+
+- A followed local file: a tab-return re-read still waiting on the permission check was dropped as "overtaken" when the user clicked Reconnect for the same file meanwhile (only its follow state changed); it now finishes normally
+
+### Changed
+
+- The data store decides "is this result still wanted?" one way: an epoch `AbortController` per source choice (a published file open, "Use the site's data", dispose). Boot, the saved-copy start, re-reads, reconnects and the remembered-file write capture its signal; each file open has its own controller linked to the epoch (`anySignal`), aborted by the next open. Replaces the `active` flag, the `generation` / `openSeq` counters and the source-identity checks
+- `OpenFileResult` has a `status` (`opened` / `failed` / `superseded`) instead of `ok` + an optional `superseded` flag; `announceOpen` and the Data panel's re-read toast switch on it exhaustively
+
+## [0.4.90] — 2026-12-02
+
+Second of seven changes from IDEAS → Hooks (`test-data-store-directly`). No behavior change.
+
+### Changed
+
+- The data-layer tests drive the TV data store directly (`src/data/tvDataStore.test.ts`, `.demo.test.ts`, `.localQueue.test.ts`: start, wait for a snapshot, act, dispose) instead of going through a React hook. All 71 tests ported; "after unmount" cases are now "after `dispose()`"
+- Removed the test-only `useTvDataSource()` hook and, with it, the store's restartable `stop()` and its `run` counter — the app's store is started once and never stopped; `dispose()` keeps the "everything after this does nothing" contract
+- Shared test fakes: `src/utils/csvFetch.fixture.ts` (`fakeResponse`, `notModified`, `deferred`, `stubFetch`, `requestInit`, `stubHangingFetch`) and `src/utils/parseWorker.fixture.ts` (`bigCsv`, `fakeParseWorker({ progress, hold })`), used by the store, `csvFetch`, `csvResource` and `parseCsvAsync` tests instead of four local copies
+
+## [0.4.89] — 2026-12-02
+
+First of seven changes from IDEAS → Hooks (`share-breakpoint-store`).
+
+### Fixed
+
+- Show Detail: the hero (poster beside or above the text, poster width) now follows the screen width from the first frame, like its loading placeholder — before, the page started in the phone layout for a frame at desktop widths. A show without a poster gets a placeholder as wide as a poster at every width (it was 200px instead of 260px on wide screens)
+- Statistics scope bar, Dashboard Customize drawer, the quick-switcher button and the theme selector show their desktop layout at once on wide screens instead of flashing the compact one
+
+### Changed
+
+- `useBreakpoints()` reads one shared breakpoint store: one `MediaQueryList` per query for the whole app, one frozen object per breakpoint flip, no `matchMedia` call per render. Only `AppLayout` and `FilterBar` keep antd's `Grid.useBreakpoint()`
+- Show Detail's hero layout is one helper (`heroLayout`) used by the page and its placeholder
+
+## [0.4.88] — 2026-12-02
+
+Docs only — no app change.
+
+### Changed
+
+- `CLAUDE.md` slimmed from ~161 KB to ~10 KB: only the working rules (conventions, must-nevers, one-place helpers, commands). The full previous text — how each subsystem works, version notes, rationale, past bugs, the per-file test inventory — moved verbatim to the new `Claude_History.md`, which stays the detailed reference (a shipped change updates its section there, and `CLAUDE.md` only when a rule changes)
+- README: new "Project Docs" table (CLAUDE.md, Claude_History.md, CHANGELOG / features, IDEAS / BUG_BACKLOG, openspec)
+- IDEAS → Hooks: the findings left out of the 0.4.87 /simplify and code-review passes recorded as ideas (P1 breakpoints + `OpenFileResult`, P2 store staleness / store tests / selectors / saved-copy writes, P3 parse driver / worker transfer / IndexedDB reads / test fixtures / `FirstChartMark` hook; Outside `src/`: e2e DOM-change recorder); seven OpenSpec proposals drafted for them (`share-breakpoint-store`, `test-data-store-directly`, `one-store-epoch`, `select-tv-data-from-store`, `slim-saved-copy-writes`, `one-parse-driver`, `first-chart-mark-hook` — planned 0.4.89–0.4.95; their doc tasks now point at `Claude_History.md`)
+- `.gitignore`: `CLAUDE.local.md` (personal agent notes)
+
 ## [0.4.87] — 2026-12-02
 
 Last of nine changes from IDEAS → Hooks (`stream-parse-progress`). The Hooks section of IDEAS has no open ideas left. All nine (0.4.79–0.4.87) are verified and archived under `openspec/changes/archive/2026-12-02-*`; their delta specs are synced into `openspec/specs/` (`error-feedback`, `data-freshness`, `local-csv-source`, `settings-sync`, `loading-skeletons`, and the new `load-timing`).
