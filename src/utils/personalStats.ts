@@ -1,6 +1,7 @@
 import type { TvSeries } from '../types/series'
 import type { PersonalData } from '../types/personal'
-import { displayedRating, showName } from './derive'
+import { showName } from './derive'
+import { displayedRating } from './format'
 import { personalEntry } from './personal'
 
 export interface RatingPoint {

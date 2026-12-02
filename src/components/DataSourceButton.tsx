@@ -5,7 +5,7 @@ import { Badge, Button, Divider, Popover, Space, Typography, message } from 'ant
 import { DatabaseOutlined, FolderOpenOutlined, CloudServerOutlined, LinkOutlined } from '@ant-design/icons'
 import type { DataSource, LocalRefreshResult, OpenFileResult } from '../context/useTvDataContext'
 import { announceOpen, canFollowFiles, formatBytes, onOpenFileRequest } from '../utils/dataSourceEvents'
-import { relativeTime } from '../utils/relativeTime'
+import { relativeTime } from '../utils/format'
 import { CSV_FILE } from '../constants/csvFile'
 import { PersonalDataActions } from './PersonalDataActions'
 
@@ -26,7 +26,7 @@ interface Props {
 export function DataSourceButton({ source, opening, openFile, switchToSiteData, refreshLocal, reconnect }: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState(false)
-  // When the panel opened — the "opened 5 min ago" age (no ticking timer)
+  // When the panel opened — the "loaded 5 minutes ago" age (no ticking timer)
   const [now, setNow] = useState(() => Date.now())
   const [messageApi, holder] = message.useMessage()
 

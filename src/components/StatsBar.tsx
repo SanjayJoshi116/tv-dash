@@ -14,21 +14,8 @@ import {
   WifiOutlined,
 } from '@ant-design/icons'
 import type { TvSeries } from '../types/series'
-import {
-  avgEpisodeRuntime,
-  avgRating,
-  completionRate,
-  formatRating,
-  maxBy,
-  networkDistribution,
-  showName,
-  topGenreByWatchTime,
-  totalEpisodesWatched,
-  totalHoursWatched,
-  totalMinutesWatched,
-  totalYearsWatched,
-  uniqueGenres,
-} from '../utils/derive'
+import { avgEpisodeRuntime, avgRating, completionRate, maxBy, networkDistribution, showName, topGenreByWatchTime, totalEpisodesWatched, totalHoursWatched, totalMinutesWatched, totalYearsWatched, uniqueGenres } from '../utils/derive'
+import { formatCount, formatRating } from '../utils/format'
 import { progressOf, type Scope } from '../utils/showFilters'
 import { showsLink } from '../utils/showsLink'
 import { SECTION_GAP, SPACING, STATS_BAR_COLUMNS, STATS_TILE_INFO, cardShadow, ratingColor, completionColor } from '../constants/ui'
@@ -101,7 +88,7 @@ export const StatsBar = memo(function StatsBar({ data, scope }: Props) {
     },
     {
       key: 'hours-watched', title: 'Hours Watched', value: stats.hours, prefix: <ClockCircleOutlined />, suffix: 'h', color: chartColors[5], info: STATS_TILE_INFO.hours,
-      hover: `${stats.hours.toLocaleString()} h · ${stats.minutes.toLocaleString()} min · ${stats.years.toFixed(2)} years`,
+      hover: `${formatCount(stats.hours)} h · ${formatCount(stats.minutes)} min · ${stats.years.toFixed(2)} years`,
     },
     {
       key: 'completed', title: 'Completed Shows', value: stats.completed, prefix: <CheckCircleOutlined />, color: chartColors[6],

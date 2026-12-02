@@ -1,5 +1,6 @@
 import type { TvSeries } from '../types/series'
 import { sumMinutesWatched, totalEpisodesWatched } from './derive'
+import { formatCount } from './format'
 import { progressOf } from './showFilters'
 
 // Dashboard milestones: one row of tracks, each a value from the library and ascending thresholds.
@@ -79,7 +80,7 @@ export function milestoneProgress(data: TvSeries[]): MilestoneProgress[] {
 
 // "1,000 hours", "1 genre explored"
 export const formatMilestone = (n: number, unit: MilestoneTrack['unit']): string =>
-  `${n.toLocaleString('en-US')} ${n === 1 ? unit[0] : unit[1]}`
+  `${formatCount(n)} ${n === 1 ? unit[0] : unit[1]}`
 
 // Whole % toward the next threshold, floored so it never reads 100 before the badge is earned
 export const milestonePercent = (value: number, next: number): number =>

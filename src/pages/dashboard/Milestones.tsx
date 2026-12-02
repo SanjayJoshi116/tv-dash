@@ -12,6 +12,7 @@ import {
 import type { Theme } from '../../themes'
 import { SPACING, cardStyle } from '../../constants/ui'
 import { formatMilestone, milestonePercent, type MilestoneProgress, type MilestoneTrackId } from '../../utils/milestones'
+import { formatCount } from '../../utils/format'
 
 const { Text } = Typography
 
@@ -67,14 +68,14 @@ export function Milestones({ milestones, theme }: Props) {
             {next != null && (
               <div className="milestone-next">
                 <Text style={{ fontSize: 12 }}>
-                  {value.toLocaleString('en-US')} / {formatMilestone(next, track.unit)}
+                  {formatCount(value)} / {formatMilestone(next, track.unit)}
                 </Text>
                 <Progress
                   percent={milestonePercent(value, next)}
                   showInfo={false}
                   size="small"
                   strokeColor={theme.token.colorPrimary}
-                  aria-label={`${track.label}: ${value.toLocaleString('en-US')} of ${next.toLocaleString('en-US')} toward the next milestone`}
+                  aria-label={`${track.label}: ${formatCount(value)} of ${formatCount(next)} toward the next milestone`}
                   style={{ margin: 0 }}
                 />
               </div>

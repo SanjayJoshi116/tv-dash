@@ -12,8 +12,48 @@ export const NOTES_DB_NAME = 'tvdash-notes'
 
 type Settings = Record<string, unknown>
 
-// Raw stored value → settings: null (nothing saved) → {}; unparseable / not a plain object → null
-function parseSettings(raw: string | null): Settings | null {
+// Versioned settings (v0.4.108): the stored object carries `v`. MIGRATIONS[i] turns a version-i
+// object into version i + 1 (pure, on the raw object without `v`); SETTINGS_VERSION is their count.
+// A renamed / reshaped setting = a new step here, so users keep what they saved instead of the
+// parser silently falling back to the default. 0 → 1 is the identity: today's shape is version 1.
+type Migration = (settings: Settings) => Settings
+const MIGRATIONS: readonly Migration[] = [settings => settings]
+export const SETTINGS_VERSION = MIGRATIONS.length
+
+// The stored object's version: a non-negative integer `v`, anything else (missing, '1', -1) → 0
+function storedVersion(raw: Settings): number {
+  const v = raw.v
+  return typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : 0
+}
+
+/**
+ * Stored object → current settings, without `v` (it isn't a setting). Older → each later step in
+ * order; newer (an older build reading a newer build's settings) → as stored, never "migrated down".
+ * A step that throws → the unmigrated object: the per-key parsers then default whatever is unusable.
+ * Pure — reads never write; the next saveSetting persists the migrated form.
+ */
+export function migrateSettings(raw: Settings, migrations: readonly Migration[] = MIGRATIONS): Settings {
+  return migrateStored(raw, migrations).settings
+}
+
+// migrateSettings plus the version the result is at: the newest one after a full run (or the
+// stored one when newer), the stored one when a step threw — so saveSetting never labels an
+// unmigrated object as current, and the migration runs again on the next read
+export function migrateStored(raw: Settings, migrations: readonly Migration[] = MIGRATIONS): { settings: Settings; version: number } {
+  const from = storedVersion(raw)
+  const rest: Settings = { ...raw }
+  delete rest.v
+  let settings = rest
+  try {
+    for (let i = from; i < migrations.length; i++) settings = migrations[i]({ ...settings })
+  } catch {
+    return { settings: rest, version: from }
+  }
+  return { settings, version: Math.max(from, migrations.length) }
+}
+
+// Raw stored value → stored object: null (nothing saved) → {}; unparseable / not a plain object → null
+function parseStored(raw: string | null): Settings | null {
   if (raw == null) return {}
   try {
     const parsed: unknown = JSON.parse(raw)
@@ -23,9 +63,18 @@ function parseSettings(raw: string | null): Settings | null {
   }
 }
 
+// Raw stored value → current settings (migrated, no `v`); null as parseStored
+function parseSettings(raw: string | null): Settings | null {
+  const stored = parseStored(raw)
+  return stored && migrateSettings(stored)
+}
+
+// The stored object as is ({} when nothing usable is stored; throws when storage is blocked)
+const readStored = (): Settings => parseStored(localStorage.getItem(SETTINGS_KEY)) ?? {}
+
 export function getSettings(): Settings {
   try {
-    return parseSettings(localStorage.getItem(SETTINGS_KEY)) ?? {}
+    return migrateSettings(readStored())
   } catch {
     return {} // storage blocked
   }
@@ -56,9 +105,13 @@ function subscribeKey<T>(key: string, parse: (raw: string | null) => T | undefin
   return () => window.removeEventListener('storage', onStorage)
 }
 
+// Written with the version the settings are at (migrateStored): the current one — or the stored one when
+// it's newer (an older build never relabels a newer build's settings; their unknown keys are kept
+// by the spread too) or when a migration step failed
 export function saveSetting(key: string, value: unknown): void {
   try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...getSettings(), [key]: value }))
+    const { settings, version } = migrateStored(readStored())
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...settings, [key]: value, v: version }))
   } catch {
     // Storage blocked or full — setting just won't persist.
   }

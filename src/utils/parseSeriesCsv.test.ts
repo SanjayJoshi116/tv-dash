@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { CSV_COLUMNS, parseSeriesCsv, summarizeWarnings, unguardCell } from './parseSeriesCsv'
+import { CANONICAL_HEADER, CSV_COLUMNS, checkRow, headerKey, parseSeriesCsv, summarizeWarnings, unguardCell, warningLevel } from './parseSeriesCsv'
+import { makeSeries } from './series.fixture'
 import { VALID_CSV, VALID_ROW, csv, withId } from './parseSeriesCsv.fixture'
 
 describe('parseSeriesCsv', () => {
@@ -125,6 +126,124 @@ describe('parseSeriesCsv', () => {
     expect(rows[0].totalRuntimeWatched).toBe(125.5)
     expect(rows[1].episodeRuntime).toBeNull()
     expect(rows[1].totalRuntimeWatched).toBe(0)
+  })
+})
+
+// VALID_ROW: 62 of 62 episodes, 5 seasons, season 1 watched, First Air Date 2008-01-20
+const field = (row: string, from: string, to: string) => {
+  expect(row).toContain(from)
+  return row.replace(from, to)
+}
+
+describe('notices (kept rows that look inconsistent)', () => {
+  it('checkRow flags each contradiction once, and nothing for a consistent row', () => {
+    expect(checkRow(makeSeries({ totalEpisodes: 10, episodesWatched: 10, seasons: 2, seasonsWatched: [1, 2], firstAirDate: '2020-02-29' }))).toEqual([])
+    expect(checkRow(makeSeries({ totalEpisodes: 100, episodesWatched: 110 }))).toEqual([
+      { reason: 'episodes-over-total', why: 'episodes watched exceed total episodes', detail: '110 watched, 100 total' },
+    ])
+    expect(checkRow(makeSeries({ seasons: 5, seasonsWatched: [1, 6, 7] }))).toEqual([
+      { reason: 'season-over-count', why: 'a watched season is beyond the season count', detail: 'season 6 of 5' },
+    ])
+    expect(checkRow(makeSeries({ popularity: -3, voteCount: -1 }))).toEqual([
+      { reason: 'negative-value', why: 'negative Popularity', detail: '-3' },
+    ])
+    expect(checkRow(makeSeries({ firstAirDate: '2021-02-30' }))).toEqual([
+      { reason: 'bad-date', why: 'unreadable First Air Date', detail: '2021-02-30' },
+    ])
+  })
+
+  it('checkRow ignores what is unknown: total 0, seasons null, blank or N/A date', () => {
+    expect(checkRow(makeSeries({ totalEpisodes: 0, episodesWatched: 12 }))).toEqual([])
+    expect(checkRow(makeSeries({ seasons: null, seasonsWatched: [9] }))).toEqual([])
+    expect(checkRow(makeSeries({ firstAirDate: '' }))).toEqual([])
+    expect(checkRow(makeSeries({ firstAirDate: 'N/A' }))).toEqual([])
+  })
+
+  it('keeps the row unchanged and adds a notice that does not say "skipped"', () => {
+    const { rows, warnings } = parseSeriesCsv(csv(field(VALID_ROW, ',62,2013-09-29', ',100,2013-09-29').replace(',1,62,2914', ',1,110,2914')))
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ episodesWatched: 110, totalEpisodes: 100 })
+    expect(warnings).toEqual([{
+      record: 1, name: 'Breaking Bad', tvId: 1, reason: 'episodes-over-total',
+      message: 'tv_series.csv: record 1 (Breaking Bad) — episodes watched exceed total episodes',
+      detail: '110 watched, 100 total',
+    }])
+  })
+
+  it('lists notices after every skip warning, leaving the skip warnings exactly as before', () => {
+    const badDate = withId('2', field(VALID_ROW, '2008-01-20', '20/01/2008'))
+    const { warnings } = parseSeriesCsv(csv(badDate, '3,Broken Row,en', VALID_ROW, withId('x')))
+    const messages = warnings.map(w => w.message)
+    expect(messages[0]).toMatch(/^tv_series\.csv: skipped record 2 — /)
+    expect(messages.slice(1)).toEqual([
+      'tv_series.csv: skipped record 4 (Breaking Bad) — invalid TV ID',
+      'tv_series.csv: record 1 (Breaking Bad) — unreadable First Air Date',
+    ])
+    expect(warnings.map(w => warningLevel(w.reason))).toEqual(['skipped', 'skipped', 'notice'])
+    expect(summarizeWarnings(warnings).map(r => r.reason)).toEqual(['field-count', 'invalid-id', 'bad-date'])
+  })
+
+  it('notices never make a file fail, even when every row has one', () => {
+    const { rows, warnings } = parseSeriesCsv(csv(field(VALID_ROW, '2008-01-20', 'soon')))
+    expect(rows).toHaveLength(1)
+    expect(warnings.map(w => w.reason)).toEqual(['bad-date'])
+  })
+})
+
+// VALID_CSV with its header line rewritten by `edit` (one header string per column, in order)
+const withHeaders = (edit: (headers: string[]) => string[], ...rows: string[]) => {
+  const [head] = VALID_CSV.split('\n')
+  return [edit(head.split(',')).join(','), ...(rows.length ? rows : [VALID_ROW])].join('\n')
+}
+const rename = (from: string, to: string) => (h: string[]) => h.map(x => (x === from ? to : x))
+
+describe('forgiving headers', () => {
+  it('ignores surrounding / repeated spaces and case', () => {
+    const text = withHeaders(h => h.map((x, i) => (i % 3 === 0 ? `  ${x.toUpperCase()} ` : i % 3 === 1 ? x.toLowerCase().replace(' ', '   ') : x)))
+    const { rows, warnings } = parseSeriesCsv(text)
+    expect(warnings).toEqual([])
+    expect(rows).toEqual(parseSeriesCsv(VALID_CSV).rows)
+  })
+
+  it('accepts each alias for its column', () => {
+    const cases: [string, string, (s: ReturnType<typeof parseSeriesCsv>['rows'][number]) => unknown, unknown][] = [
+      ['Actors/Actresses', 'Actors', s => s.actors, ['Bryan Cranston']],
+      ['Actors/Actresses', 'cast', s => s.actors, ['Bryan Cranston']],
+      ['Keywords/Tags', 'Tags', s => s.keywords, []],
+      ['Keywords/Tags', 'KEYWORDS', s => s.keywords, []],
+      ['Total Runtime Watched (min)', 'Runtime Watched', s => s.totalRuntimeWatched, 2914],
+      ['Total Runtime Watched (min)', 'total runtime watched', s => s.totalRuntimeWatched, 2914],
+    ]
+    for (const [from, to, pick, want] of cases) {
+      const { rows } = parseSeriesCsv(withHeaders(rename(from, to)))
+      expect(pick(rows[0]), `${from} as ${to}`).toEqual(want)
+    }
+  })
+
+  it('two headers for one column: the first wins, the later one is ignored', () => {
+    // Actors/Actresses first, then an extra "Actors" column with other names
+    const text = withHeaders(h => [...h, 'Actors'], VALID_ROW + ',Somebody Else')
+    expect(parseSeriesCsv(text).rows[0].actors).toEqual(['Bryan Cranston'])
+  })
+
+  it('a BOM before padded headers is still stripped', () => {
+    const text = '\uFEFF' + withHeaders(h => h.map(x => ` ${x} `))
+    expect(parseSeriesCsv(text).rows[0].tvId).toBe(1)
+  })
+
+  it('a missing required column is still named by its standard header', () => {
+    expect(() => parseSeriesCsv(withHeaders(rename('Genres', 'Genre List')))).toThrow('CSV missing required columns: Genres')
+  })
+
+  it('"ID" is not an alias: a row-number "ID" column never stands in for TV ID', () => {
+    const text = withHeaders(h => ['ID', ...h], '7,' + VALID_ROW)
+    expect(parseSeriesCsv(text).rows[0].tvId).toBe(1)
+  })
+
+  it('no header or alias resolves to two columns', () => {
+    const keys = CSV_COLUMNS.flatMap(c => [c.header, ...('aliases' in c ? c.aliases : [])].map(headerKey))
+    expect(new Set(keys).size).toBe(keys.length)
+    expect(CANONICAL_HEADER.size).toBe(keys.length)
   })
 })
 

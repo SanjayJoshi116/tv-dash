@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { NOTES_PENDING_KEY, PERSONAL_KEY, SIDEBAR_KEY, readNotesPendingRaw, removeNotesPending, writeNotesPendingRaw, consumeResetParam, getSettings, parseDismissedWarnings, readPersonalRaw, resetSettings, saveSetting, subscribePersonal, subscribeSettings, writePersonalRaw } from './settings'
+import { NOTES_PENDING_KEY, PERSONAL_KEY, SIDEBAR_KEY, readNotesPendingRaw, removeNotesPending, writeNotesPendingRaw, consumeResetParam, getSettings, migrateSettings, migrateStored, SETTINGS_VERSION, parseDismissedWarnings, readPersonalRaw, resetSettings, saveSetting, subscribePersonal, subscribeSettings, writePersonalRaw } from './settings'
 
 beforeEach(() => localStorage.clear())
 afterEach(() => vi.restoreAllMocks())
@@ -9,6 +9,11 @@ function seed() {
   localStorage.setItem('tvdash-settings', JSON.stringify({ themeName: 'Dracula' }))
   localStorage.setItem(SIDEBAR_KEY, 'true')
   localStorage.setItem('other-app', 'keep')
+}
+
+// What another tab's write looks like here (jsdom never fires `storage` for its own writes)
+function fire(init: StorageEventInit) {
+  window.dispatchEvent(new StorageEvent('storage', { storageArea: localStorage, ...init }))
 }
 
 describe('resetSettings', () => {
@@ -83,10 +88,6 @@ describe('consumeResetParam', () => {
 })
 
 describe('subscribeSettings', () => {
-  // What another tab's write looks like here (jsdom never fires `storage` for its own writes)
-  function fire(init: StorageEventInit) {
-    window.dispatchEvent(new StorageEvent('storage', { storageArea: localStorage, ...init }))
-  }
 
   it('passes the new settings on a tvdash-settings change', () => {
     const listener = vi.fn()
@@ -185,5 +186,63 @@ describe('pending notes key', () => {
     expect(readNotesPendingRaw()).toEqual({ '1': { text: 'x', updatedAt: 1 } })
     removeNotesPending()
     expect(localStorage.getItem(NOTES_PENDING_KEY)).toBeNull()
+  })
+})
+
+describe('versioned settings', () => {
+  const raw = () => JSON.parse(localStorage.getItem('tvdash-settings') ?? 'null') as Record<string, unknown>
+
+  it('unversioned → read as version 1 with the same keys; `v` is never a setting', () => {
+    localStorage.setItem('tvdash-settings', JSON.stringify({ themeName: 'Dracula' }))
+    expect(getSettings()).toEqual({ themeName: 'Dracula' })
+    expect(raw()).toEqual({ themeName: 'Dracula' }) // reading never writes
+    saveSetting('showsView', 'table')
+    expect(raw()).toEqual({ themeName: 'Dracula', showsView: 'table', v: SETTINGS_VERSION })
+    expect(getSettings()).toEqual({ themeName: 'Dracula', showsView: 'table' })
+  })
+
+  it('applies later steps in order, from the stored version', () => {
+    const steps = [
+      (s: Record<string, unknown>) => s,
+      ({ theme, ...rest }: Record<string, unknown>) => ({ ...rest, themeName: theme }), // 1 → 2: rename
+      (s: Record<string, unknown>) => ({ ...s, themeName: `${String(s.themeName)}!` }), // 2 → 3
+    ]
+    expect(migrateSettings({ theme: 'Nord', v: 1 }, steps)).toEqual({ themeName: 'Nord!' })
+    expect(migrateSettings({ themeName: 'Nord', v: 2 }, steps)).toEqual({ themeName: 'Nord!' })
+    expect(migrateSettings({ theme: 'Nord' }, steps)).toEqual({ themeName: 'Nord!' }) // no v = 0
+  })
+
+  it('a bad `v` counts as 0', () => {
+    const steps = [(s: Record<string, unknown>) => ({ ...s, stamped: true })]
+    for (const v of [-1, '1', 1.5, null]) expect(migrateSettings({ v }, steps)).toEqual({ stamped: true })
+  })
+
+  it('a newer version is read as stored and keeps its version and keys on save', () => {
+    localStorage.setItem('tvdash-settings', JSON.stringify({ futureKey: 1, themeName: 'Nord', v: SETTINGS_VERSION + 1 }))
+    expect(getSettings()).toEqual({ futureKey: 1, themeName: 'Nord' })
+    saveSetting('showsView', 'table')
+    expect(raw()).toEqual({ futureKey: 1, themeName: 'Nord', showsView: 'table', v: SETTINGS_VERSION + 1 })
+  })
+
+  it('the version: newest after a full run, stored when newer, stored when a step threw', () => {
+    const steps = [(x: Record<string, unknown>) => x, (x: Record<string, unknown>) => ({ ...x, renamed: true })]
+    expect(migrateStored({ v: 0 }, steps)).toEqual({ settings: { renamed: true }, version: 2 })
+    expect(migrateStored({ v: 5, a: 1 }, steps)).toEqual({ settings: { a: 1 }, version: 5 })
+    const throwing = [(x: Record<string, unknown>) => x, () => { throw new Error('bad step') }]
+    // Never labelled as migrated: the step runs again next time
+    expect(migrateStored({ v: 1, a: 1 }, throwing)).toEqual({ settings: { a: 1 }, version: 1 })
+  })
+
+  it('a throwing step → the unmigrated object', () => {
+    const steps = [() => { throw new Error('bad step') }]
+    expect(migrateSettings({ themeName: 'Nord' }, steps)).toEqual({ themeName: 'Nord' })
+  })
+
+  it('subscribers get migrated settings without `v`', () => {
+    const listener = vi.fn()
+    const off = subscribeSettings(listener)
+    fire({ key: 'tvdash-settings', newValue: JSON.stringify({ themeName: 'Nord', v: 1 }) })
+    expect(listener).toHaveBeenCalledWith({ themeName: 'Nord' })
+    off()
   })
 })

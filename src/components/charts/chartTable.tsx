@@ -15,7 +15,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { formatRating, formatRuntime, truncate } from '../../utils/derive'
+import { formatAxisValue, formatCount, formatDuration, formatRating, truncate } from '../../utils/format'
 import { completionColor } from '../../constants/ui'
 import type { Theme } from '../../themes'
 import type { ChartTab, DrillTarget } from '../../utils/statsNav'
@@ -101,8 +101,8 @@ const HALF = { xs: 24, md: 12 }
 const FULL = { xs: 24, md: 24 }
 
 const axisTick = (ctx: ChartContext) => ({ fill: ctx.theme.chartText, fontSize: 11 })
-const countLabel = (v: number) => [`${v} shows`, 'Count']
-const hoursLabel = (v: number) => [`${v}h`, 'Hours watched']
+const countLabel = (v: number) => [`${formatCount(v)} shows`, 'Count']
+const hoursLabel = (v: number) => [`${formatCount(v)}h`, 'Hours watched']
 
 // No positive value to plot (an all-zero bucket list draws only axes)
 const noValues = <T,>(rows: readonly T[], pick: (r: T) => number) => rows.every(r => !(pick(r) > 0))
@@ -133,7 +133,7 @@ function countBarChart<T extends { name: string }>(
         style={toTarget ? pointer : undefined}
       >
         <CartesianGrid strokeDasharray="3 3" stroke={ctx.theme.chartGrid} />
-        <XAxis type="number" tick={tick} allowDecimals={false} />
+        <XAxis type="number" tick={tick} allowDecimals={false} tickFormatter={formatAxisValue} />
         <YAxis type="category" dataKey="name" width={ctx.yAxisWidth} tick={tick} tickFormatter={TICK_NAME} />
         <Tooltip {...ctx.tooltip} formatter={countLabel} labelFormatter={toTarget ? listLabel : undefined} />
         <Bar isAnimationActive={!ctx.reducedMotion} dataKey={dataKey} name="Shows" fill={color} radius={[0, 3, 3, 0]} />
@@ -168,14 +168,15 @@ function columnBarChart<T>(ctx: ChartContext, rows: T[], o: ColumnChart<T>) {
       >
         <CartesianGrid strokeDasharray="3 3" stroke={ctx.theme.chartGrid} />
         <XAxis dataKey={o.xKey} tick={tick} interval={o.interval} />
-        <YAxis tick={tick} allowDecimals={o.yTick ? undefined : false} tickFormatter={o.yTick} />
+        <YAxis tick={tick} allowDecimals={o.yTick ? undefined : false} tickFormatter={o.yTick ?? formatAxisValue} />
         <Tooltip {...ctx.tooltip} formatter={o.formatter} labelFormatter={o.target ? listLabel : undefined} />
         <Bar isAnimationActive={!ctx.reducedMotion} dataKey={o.valueKey} name={o.name} fill={o.color} radius={[3, 3, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>
   )
 }
-const hoursTick = (v: number) => `${v}h`
+// Value axes: compact from 10,000 ("12.3K"); tooltips / tables keep the full number
+const hoursTick = (v: number) => `${formatAxisValue(v)}h`
 
 const genrePieLabel = ({ name, percent }: { name: string; percent: number }) => `${name} ${(percent * 100).toFixed(0)}%`
 const statusPieLabel = ({ percent }: { percent: number }) => `${(percent * 100).toFixed(0)}%`
@@ -208,9 +209,9 @@ function valueTable<T>(
 }
 // "N shows per label" / "N h per label"
 const countTable = <T,>(labelTitle: string, rows: readonly T[], label: (r: T) => string, count: (r: T) => number, target: (r: T) => DrillTarget | null) =>
-  valueTable(labelTitle, SHOWS_COL, rows, label, r => String(count(r)), target)
+  valueTable(labelTitle, SHOWS_COL, rows, label, r => formatCount(count(r)), target)
 const hoursTable = <T extends { hours: number }>(labelTitle: string, rows: readonly T[], label: (r: T) => string, target: (r: T) => DrillTarget | null) =>
-  valueTable(labelTitle, HOURS_COL, rows, label, r => `${r.hours}h`, target)
+  valueTable(labelTitle, HOURS_COL, rows, label, r => `${formatCount(r.hours)}h`, target)
 
 // The Statistics charts in page order (= CHART_IDS), grouped into tabs by `tab`. A new chart = a
 // row here + its id in chartCount.ts + its rows in chartRows.ts.
@@ -311,7 +312,7 @@ export const CHARTS: readonly ChartDef[] = [
   },
   {
     id: 'topWatchTime',
-    table: ctx => valueTable('Show', { key: 'time', title: 'Watch time' }, ctx.rows.topShows, r => r.name, r => formatRuntime(r.mins), showTarget),
+    table: ctx => valueTable('Show', { key: 'time', title: 'Watch time' }, ctx.rows.topShows, r => r.name, r => formatDuration(r.mins), showTarget),
     tab: 'watchtime',
     title: 'Top 10 by Watch Time',
     span: HALF,
@@ -333,9 +334,9 @@ export const CHARTS: readonly ChartDef[] = [
                 style={pointer}
               >
                 <CartesianGrid strokeDasharray="3 3" stroke={ctx.theme.chartGrid} />
-                <XAxis type="number" tick={tick} tickFormatter={v => `${Math.round(v / 60)}h`} />
+                <XAxis type="number" tick={tick} tickFormatter={v => `${formatAxisValue(Math.round(v / 60))}h`} />
                 <YAxis type="category" dataKey="name" width={ctx.yAxisWidth} tick={tick} tickFormatter={TICK_NAME_18} />
-                <Tooltip {...ctx.tooltip} formatter={(v: number) => [formatRuntime(v), 'Watch time']} labelFormatter={showLabel} />
+                <Tooltip {...ctx.tooltip} formatter={(v: number) => [formatDuration(v), 'Watch time']} labelFormatter={showLabel} />
                 <Bar isAnimationActive={!ctx.reducedMotion} dataKey="mins" name="Watch time" fill={ctx.theme.chartColors[4]} radius={[0, 3, 3, 0]} />
               </BarChart>
             </ResponsiveContainer>
@@ -454,7 +455,7 @@ export const CHARTS: readonly ChartDef[] = [
       labelTitle: 'Show',
       columns: [{ key: 'rating', title: 'Rating' }, { key: 'popularity', title: 'Popularity' }],
       rows: ctx.rows.scatter.map((r, i) => ({
-        key: `${i}`, label: r.name, values: { rating: formatRating(r.x), popularity: String(Math.round(r.y)) }, target: showTarget(r),
+        key: `${i}`, label: r.name, values: { rating: formatRating(r.x), popularity: formatCount(Math.round(r.y)) }, target: showTarget(r),
       })),
     }),
     tab: 'ratings',
@@ -485,7 +486,7 @@ export const CHARTS: readonly ChartDef[] = [
                 dataKey="y"
                 name="Popularity"
                 tick={tick}
-                tickFormatter={v => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(v))}
+                tickFormatter={formatAxisValue}
               />
               <Tooltip content={ctx.scatterTooltip} cursor={{ stroke: ctx.theme.chartGrid }} />
               <Scatter

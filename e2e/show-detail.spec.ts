@@ -38,7 +38,7 @@ test.describe('Show Detail unknown values', () => {
 test('stat tiles never overflow or clip their value at in-between widths', async ({ page }) => {
   for (const width of [600, 900, 1100, 1250]) {
     await page.setViewportSize({ width, height: 900 })
-    await page.goto('/shows/5') // Newbie: "20 / 40", "50h 0m"
+    await page.goto('/shows/5') // Newbie: "20 / 40", "2d 2h" (3000 min)
     await expect(page.getByText('Newbie').first()).toBeVisible()
     const issues = await content(page).locator('.ant-statistic').evaluateAll(stats => stats.slice(0, 4).flatMap(s => {
       const card = s.closest('.ant-card')!.getBoundingClientRect()

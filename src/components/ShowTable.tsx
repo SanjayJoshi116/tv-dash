@@ -4,7 +4,8 @@ import { Empty, Table, Tag, type TableColumnsType } from 'antd'
 import type { TvSeries } from '../types/series'
 import type { SortDir, SortKey } from '../types/filters'
 import { VISUALLY_HIDDEN, genreTagColor, statusTagColor } from '../constants/ui'
-import { formatRuntime, showName } from '../utils/derive'
+import { showName } from '../utils/derive'
+import { formatDuration } from '../utils/format'
 import { SORT_VALUE, defaultSortDir, effectiveSortDir } from '../utils/showFilters'
 import { prefetchShowDetail } from '../routes/pageLoaders'
 import { useTheme } from '../ThemeContext'
@@ -109,7 +110,7 @@ export const ShowTable = memo(function ShowTable({ data, sortBy, sortDir, onSort
         ...sortable('totalRuntimeWatched'),
         title: 'Watch time',
         align: 'right',
-        render: (_, s) => <span style={{ whiteSpace: 'nowrap' }}>{formatRuntime(s.totalRuntimeWatched)}</span>,
+        render: (_, s) => <span style={{ whiteSpace: 'nowrap' }}>{formatDuration(s.totalRuntimeWatched)}</span>,
       },
       {
         key: 'status',

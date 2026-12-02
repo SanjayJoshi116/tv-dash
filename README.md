@@ -115,7 +115,7 @@ Place your `tv_series.csv` in the `public/` directory. The app fetches it at run
 
 > **Note:** The last rows in the CSV are treated as most recently watched (no timestamp field).
 
-Required columns: `TV ID`, `Name`, `Vote Average`, `Genres`, `Status` — a file missing any of them fails to load. A row with the wrong number of fields or a blank/invalid/duplicate `TV ID` is skipped rather than failing the whole file — a warning banner above every page lists skipped rows (full list in the console). A broken quote fails the load (it would otherwise swallow every following row), and so does every row being skipped. An empty file shows the Dashboard empty state. CSV values are only ever rendered as text or image sources (never raw HTML or links).
+Required columns: `TV ID`, `Name`, `Vote Average`, `Genres`, `Status` — a file missing any of them fails to load. A row with the wrong number of fields or a blank/invalid/duplicate `TV ID` is skipped rather than failing the whole file — a warning banner above every page lists skipped rows (full list in the console). Kept rows whose values contradict each other (episodes watched over the total, a watched season beyond the season count, a negative count, an unreadable First Air Date) are listed in the same banner as notices and shown unchanged; a notice-only banner is informational. Column headers match regardless of extra spaces and letter case, and a few short names work too (`Actors` / `Cast`, `Keywords` / `Tags`, `Runtime Watched`). A broken quote fails the load (it would otherwise swallow every following row), and so does every row being skipped. An empty file shows the Dashboard empty state. CSV values are only ever rendered as text or image sources (never raw HTML or links).
 
 ### Expected columns
 
@@ -194,7 +194,7 @@ python series-search.py
 
 ## Testing
 
-[Vitest](https://vitest.dev) + [Testing Library](https://testing-library.com). Tests run in a node environment by default; DOM tests opt into jsdom with a `// @vitest-environment jsdom` first line (see `useBreakpoints.test.ts`). 88 suites, 1324 tests:
+[Vitest](https://vitest.dev) + [Testing Library](https://testing-library.com). Tests run in a node environment by default; DOM tests opt into jsdom with a `// @vitest-environment jsdom` first line (see `useBreakpoints.test.ts`). 89 suites, 1374 tests:
 
 - `src/data/tvDataStore.test.ts` — the data store driven directly (`createTvDataStore()`, `start()` / `dispose()`, no React): status + error kinds (incl. a web page instead of the CSV), automatic retries, superseded response, timeout, background `refresh()` (keeps data on failure, one fetch for concurrent calls, 304 / validators), instant start from the saved copy, local files, load timing, big-file progress, source epochs (a choice supersedes older loads), meta-only confirmations of the saved copy, a remembered Blob, the lifecycle (no boot after `dispose()`), the meta object's identity; waits for the store's background work use the test-only `whenIdle()` (on `TestableTvDataStore`, what `createTvDataStore()` returns), and a later `loadedAt` is set with `vi.setSystemTime`, never a sleep; `tvDataStore.localQueue.test.ts` — remembered-file write order; `tvDataStore.demo.test.ts` — the dev demo source. Fakes: `csvFetch.fixture.ts` (`fakeResponse`, `deferred`, `stubFetch`), `parseWorker.fixture.ts` (`bigCsv`, `fakeParseWorker`)
 - `src/utils/csvResource.test.ts` / `src/utils/csvFetch.test.ts` / `src/utils/retry.test.ts` — the generic CSV fetch lifecycle, request layer, retry / timeout helpers
@@ -228,9 +228,9 @@ python series-search.py
 - `src/components/charts/chartTable.test.tsx` — the chart table (14 unique ids in page order, every tab used, empty states, each chart's table rows / drill targets match its chart)
 - `src/utils/statsNav.test.ts` — chart drill-down URLs (shows / lists, scope kept)
 - `src/utils/posterUrl.test.ts` / `src/utils/suggestions.test.ts` / `src/utils/platform.test.ts` — TMDB poster renditions + `srcset`; quick-switcher / search suggestions (accents, ranking, recent shows); `Ctrl` vs `⌘` shortcut labels
-- `src/utils/chunkReload.test.ts` / `src/utils/hash.test.ts` / `src/utils/relativeTime.test.ts` / `src/utils/filterPresets.test.ts` — stale-chunk detection + one-reload guard; warning-set fingerprint; "Loaded … ago"; saved Shows views (validation, limit, replace by name)
+- `src/utils/chunkReload.test.ts` / `src/utils/hash.test.ts` / `src/utils/format.test.ts` / `src/utils/filterPresets.test.ts` — stale-chunk detection + one-reload guard; warning-set fingerprint; display formatters (pinned en-US numbers and strict UTC dates, durations, compact axis values, "Loaded … ago"); saved Shows views (validation, limit, replace by name)
 - `src/hooks/useCountUp.test.ts` — stat count-up (lands exactly, off under reduced motion, no replay)
-- Component tests (jsdom): `CsvWarningBanner` (Show all, Copy, remembered dismissal), `PageError` (one automatic reload, Go to Dashboard), `LoadingState` (200ms delay), `StatCard` (hover text, info, links, tint), `FilterBar` (chip removal, live count, phone layout), `NavProgress` (delay, hidden when done)
+- Component tests (jsdom): `CsvWarningBanner` (Show all, Copy, remembered dismissal, rows vs notices, notice values not hashed), `PageError` (one automatic reload, Go to Dashboard), `LoadingState` (200ms delay), `StatCard` (hover text, info, links, tint), `FilterBar` (chip removal, live count, phone layout), `NavProgress` (delay, hidden when done)
 - `src/utils/insights.test.ts` / `src/utils/picker.test.ts` / `src/utils/milestones.test.ts` — Dashboard insights, "What should I watch?" pool + weighting, milestone thresholds
 - `src/utils/dashboardLayout.test.ts` — saved Dashboard layout repair, move / hide sections
 - `src/utils/fuzzy.test.ts` — not-found suggestions: name matching, path typos, malformed URL encoding
@@ -343,6 +343,7 @@ src/
 │   ├── debounce.ts            # Keyed debouncer (pure, injectable timers)
 │   ├── dashboardLayout.ts     # Dashboard section order / visibility (parse, move, hide)
 │   ├── derive.ts              # Stats and chart data helpers
+│   ├── format.ts              # Display formatters (en-US numbers / dates, durations, "2 minutes ago")
 │   ├── download.ts            # downloadBlob: save text as a file via a temporary Blob URL
 │   ├── errorMessage.ts        # Error → readable message (never throws)
 │   ├── exportData.ts          # Shows CSV / Statistics JSON export (pure)
@@ -360,7 +361,6 @@ src/
 │   ├── posterColor.ts         # Poster dominant color + contrast-safe hero tint
 │   ├── posterUrl.ts           # TMDB poster renditions + srcset
 │   ├── quickSwitcherEvents.ts # "Open the quick switcher" request (header button → GlobalShortcuts)
-│   ├── relativeTime.ts        # "just now" / "2 min ago" (header Refresh tooltip)
 │   ├── responsiveColumns.ts   # Column count from breakpoint tiers (pure)
 │   ├── retry.ts               # Transient-failure rule, retry delays, timeout signal, anySignal
 │   ├── reuseRows.ts           # Keep unchanged rows' objects across a reload
@@ -369,7 +369,8 @@ src/
 │   ├── parseCsvAsync.ts       # parseSeriesCsv off the main thread for big files (worker, fallback)
 │   ├── parseSeriesCsv.ts      # Pure CSV → TvSeries[] parsing + row validation (structured warnings)
 │   ├── personal.ts            # Personal notes: validation, edits, merge, export / import, Mine filter
-│   ├── settings.ts            # localStorage persistence, subscribeSettings (cross-tab), resetSettings / ?reset
+│   ├── settings.ts            # localStorage persistence, versioned migrations, subscribeSettings (cross-tab), resetSettings / ?reset
+│   ├── settingsSchema.ts      # The persisted-settings table: readSetting / writeSetting (typed, validated)
 │   ├── shallowEqual.ts        # Own-key shallow compare (the data / meta selectors)
 │   ├── showFilters.ts         # Shows list: saved-filter validation, search index, filter + sort (pure)
 │   ├── showsLink.ts           # showsLink: safe link to Shows filtered by one data value (genre / status / search)

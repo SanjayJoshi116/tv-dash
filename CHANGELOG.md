@@ -1,5 +1,93 @@
 # Changelog
 
+## [0.4.111] — 2026-12-02
+
+Eighth of sixteen changes from IDEAS → Utils (`forgiving-csv-headers`). 0.4.104–0.4.111 verified: unit 89 files / 1374 tests (after the review fixes below), e2e 320 / 324 with the 4 timing failures (Show Detail chunk / a 30 s test limit under load) passing on rerun, generator 38 / 38, lint / typecheck green (PWA / sub-path suites not run). The first unit run caught this change breaking every CSV load — Papa calls `transformHeader` more than once per header, so a per-parse "first wins" set flagged every column; the transform is now stateless and Papa's own `Name_1` renaming keeps the first column. All eight archived under `openspec/changes/archive/2026-12-02-*`; delta specs synced (`shows-filters`, `csv-warnings`; new `number-formatting`, `csv-headers`).
+
+### Changed
+
+- CSV column headers match loosely: surrounding / repeated spaces and letter case are ignored, so a file saved from Excel or Sheets with padded headers no longer fails with "missing required columns"
+- A few alternative header names are accepted: "Actors" / "Cast", "Keywords" / "Tags", "Total Runtime Watched" / "Runtime Watched". When two columns name the same field, the first one is used. Exports and the generator keep writing the standard headers
+
+### Fixed (review of 0.4.104–0.4.111)
+
+- The warning banner counts rows, not problems: one row with three inconsistencies is "1 row … looks inconsistent"
+- A notice's values ("24 watched, 13 total") are listed and copied after its message but not hashed, so a dismissed banner stays dismissed when a regenerated CSV changes only the numbers. Notice messages no longer contain values
+- "ID" is no longer a header alias: a spreadsheet's row-number "ID" column could have replaced the real TV IDs
+- A settings migration step that fails no longer gets the settings saved as migrated; the step runs again next time
+- Languages with equal counts are ordered by their displayed name (before the top-10 cut), not by code
+- "Loaded …" ages say "1 day ago", never "yesterday" (they're elapsed time, not calendar days)
+- A search that normalizes to nothing ("&", "!!") no longer shows a Search chip or counts as an active filter
+- Dates show only when they are real YYYY-MM-DD dates; a loose value such as "2021-5-3" shows "–" instead of a day that could be shifted by the time zone
+- `series-search.py` refreshes Seasons, Total Episodes, Status and Last Episode Air Date from TMDB when it adds seasons to a saved show, so a show that grew no longer reads "episodes watched exceed total episodes" (the shipped CSV's Farming Life in Another World clears the next time a season is added; Spartacus: Gods of the Arena is TMDB's own count)
+
+## [0.4.110] — 2026-12-02
+
+Seventh of sixteen changes from IDEAS → Utils (`format-module`).
+
+### Changed
+
+- Numbers and dates use one locale (US English) everywhere — vote counts, stat tiles and milestones no longer follow the browser's number format while dates stayed English
+- A show's watch time and time left of a day or more read as days + hours ("13d 0h" instead of "312h 0m"): Show Detail, Continue Watching, the watch picker, Highlights, the Shows table and the Top 10 by Watch Time chart. "Hours Watched" tiles stay in hours
+- Chart value axes switch to compact numbers from 10,000 ("12.3K"); tooltips and chart tables show the full, grouped number
+- "Loaded …" ages read naturally: "5 minutes ago", "2 hours ago", "1 day ago", "3 days ago" (still "just now" under 45 seconds)
+- All display formatters live in `utils/format.ts` (`relativeTime.ts` merged into it)
+
+## [0.4.109] — 2026-12-02
+
+Sixth of sixteen changes from IDEAS → Utils (`count-by-helper`).
+
+### Changed
+
+- Chart bars / pie slices with equal counts are in name order instead of CSV row order, so charts don't reshuffle when rows move (genres, statuses, networks, languages, age ratings, top actors / creators)
+- One counting helper (`countBy` in `derive.ts`) replaces seven copies of the same counting code; `showsByYear` checks for an unknown year explicitly and dead `|| 0` guards are gone
+
+## [0.4.108] — 2026-12-02
+
+Fifth of sixteen changes from IDEAS → Utils (`settings-versioning`). No visible behavior change.
+
+### Changed
+
+- Saved settings carry a version (`v`). Future renames or reshapes of a setting go through migration steps (`MIGRATIONS` in `utils/settings.ts`) instead of silently resetting it to the default. Reading never writes; the next save stores the current version. An older build keeps a newer build's version and keys
+
+## [0.4.107] — 2026-12-02
+
+Fourth of sixteen changes from IDEAS → Utils (`typed-settings-schema`). No visible behavior change.
+
+### Changed
+
+- Saved settings are read and written through one typed table (`SETTINGS_SCHEMA` in `utils/settingsSchema.ts`: key → its validator) with `readSetting` / `writeSetting`; ESLint stops app code from using the raw `getSettings` / `saveSetting`. The stored format is unchanged
+
+## [0.4.106] — 2026-12-02
+
+Third of sixteen changes from IDEAS → Utils (`accent-insensitive-search`).
+
+### Fixed
+
+- The Shows search ignores accents and punctuation like its suggestions do: "pokemon" finds Pokémon, "café" finds Cafe Society, "spider man" finds Spider-Man. Before, a suggestion could filter to nothing
+
+## [0.4.105] — 2026-12-02
+
+Second of sixteen changes from IDEAS → Utils (`soft-data-warnings`).
+
+### Added
+
+- Rows that are kept but contradict themselves are flagged in the CSV banner as notices: episodes watched above the total, a watched season beyond the season count, a negative count / popularity / runtime, an unreadable First Air Date. The rows are shown unchanged
+- The banner title counts both kinds ("2 rows in tv_series.csv skipped · 3 rows look inconsistent"); the reason summary lists notice reasons after the skip reasons; a notice-only banner is informational (blue), not a warning
+
+### Notes
+
+- Skip warnings keep their exact text and order, so a dismissed banner stays dismissed for a CSV without inconsistent rows; one that now has notices shows the banner once more
+
+## [0.4.104] — 2026-12-02
+
+First of sixteen changes from IDEAS → Utils (`intl-language-names`).
+
+### Changed
+
+- Languages are named for every ISO code (`Intl.DisplayNames`), not just ten: the Statistics language chart, the Shows language filter and its chips, and preset labels show "Turkish" instead of "TR". A code with no name still shows uppercase
+- Show Detail shows the language name instead of the bare code (the code on hover)
+
 ## [0.4.103] — 2026-12-02
 
 Second of two changes from IDEAS → Hooks (`store-tests-set-clock`); the Hooks section has no open ideas now. No visible behavior change. 0.4.102–0.4.103 verified: unit 88 files / 1324 tests, lint / typecheck / build green; the lint fence checked with a temporary violating import (both relative spellings caught, `rememberLocalFile` still allowed). No e2e run — neither change touches runtime code. Both archived under `openspec/changes/archive/2026-12-02-*` (no delta specs); no active OpenSpec changes remain.

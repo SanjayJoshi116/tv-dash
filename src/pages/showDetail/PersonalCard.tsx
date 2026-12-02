@@ -4,7 +4,7 @@ import { HeartFilled, HeartOutlined } from '@ant-design/icons'
 import type { TvSeries } from '../../types/series'
 import type { Theme } from '../../themes'
 import { PERSONAL_NOTES_MAX, type PersonalEntry, type PersonalPatch } from '../../types/personal'
-import { formatRating } from '../../utils/derive'
+import { formatRating } from '../../utils/format'
 
 const { Text } = Typography
 

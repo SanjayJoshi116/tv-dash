@@ -1,7 +1,7 @@
 import { StarFilled } from '@ant-design/icons'
 import type { Theme } from '../themes'
 import { ratingTierColors } from '../constants/ui'
-import { formatRating } from '../utils/derive'
+import { formatRating } from '../utils/format'
 
 // The tier-colored rating badge (Show cards, Shows table, watch picker): the tier's fill as
 // background, its onFill as text. Known ratings only — each caller picks its own unknown fallback.

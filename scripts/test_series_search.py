@@ -265,10 +265,14 @@ def scenario():
     check("C Seasons / Runtime from TMDB details", r and r[0]["Seasons"] == "3" and r[0]["Episode Runtime"] == "45", r)
     check("C Success dialog", any(d[1] == "Success" for d in dialogs), dialogs)
 
-    # D: add season 3 to that existing show
+    # D: add season 3 to that existing show — saved back when TMDB still had fewer seasons / episodes
+    stale = dict(row(1030)[0], **{"Seasons": "2", "Total Episodes": "18", "Status": "Returning Series"})
+    app.store.update("1030", stale)
     dialogs.clear()
     yield from save_show(1030, {3}, out)
     r = row(1030)
+    check("D catalog counts refreshed from TMDB: 3 seasons / 24 episodes / Ended",
+          r and r[0]["Seasons"] == "3" and r[0]["Total Episodes"] == "24" and r[0]["Status"] == "Ended", r)
     check("D saved seasons shown checked + disabled", out["seen"] == {1: (True, True), 2: (True, True), 3: (False, False)}, out["seen"])
     check("D row updated in place: 1,2,3 / 24 eps / 1080 min",
           len(r) == 1 and r[0]["Seasons Watched"] == "1,2,3" and r[0]["Episodes Watched"] == "24"

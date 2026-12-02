@@ -3,7 +3,8 @@ import { Button, Col, Progress, Row, Segmented, Tag, Typography } from 'antd'
 import { PlayCircleOutlined } from '@ant-design/icons'
 import type { TvSeries } from '../../types/series'
 import type { Theme } from '../../themes'
-import { completionRate, formatRuntime, minutesLeft, showName } from '../../utils/derive'
+import { completionRate, minutesLeft, showName } from '../../utils/derive'
+import { formatDuration } from '../../utils/format'
 import type { ContinueOrder } from '../../utils/showFilters'
 import { showsLink } from '../../utils/showsLink'
 import { STATUSES } from '../../constants/ui'
@@ -49,7 +50,7 @@ export function ContinueWatching({ shows, order, onOrderChange, theme, navigate 
                   )}
                 </div>
                 <Progress percent={pct} size="small" strokeColor={theme.token.colorPrimary} showInfo={false} style={{ marginBottom: 3 }} />
-                <Text type="secondary" ellipsis style={{ display: 'block', fontSize: 11 }}>{series.episodesWatched}/{series.totalEpisodes} eps · {pct}%{left != null && ` · ${formatRuntime(left)} left`}</Text>
+                <Text type="secondary" ellipsis style={{ display: 'block', fontSize: 11 }}>{series.episodesWatched}/{series.totalEpisodes} eps · {pct}%{left != null && ` · ${formatDuration(left)} left`}</Text>
               </ShowRowCard>
             </Col>
           )

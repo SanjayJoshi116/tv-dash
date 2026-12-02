@@ -21,9 +21,11 @@ describe('getTvIndex', () => {
     expect(position.get(3)).toBe(1)
   })
 
-  it('search text is lowercase, newline-joined fields', () => {
+  it('search text is normalized per field (case, accents, punctuation) and newline-joined', () => {
     const { search } = getTvIndex(data)
     expect(search.get(data[0])).toContain('alpha\nann actor')
+    const accented = makeSeries({ name: 'Pokémon: The Série', actors: ['Zoë  Doe-Smith'], keywords: [], genres: [], creators: [], networks: [] })
+    expect(getTvIndex([accented]).search.get(accented)).toBe('pokemon the serie\nzoe doe smith')
     expect(search.get(data[0])).toContain('heist')
     expect(search.get(data[1])).toContain('crime')
     expect(search.get(data[1])).toContain('hbo')

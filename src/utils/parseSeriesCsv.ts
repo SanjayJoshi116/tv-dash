@@ -1,5 +1,6 @@
 import Papa from 'papaparse'
 import type { TvSeries } from '../types/series'
+import { isIsoDate } from './format'
 
 // Pure CSV → TvSeries[] logic, kept out of the fetch hook so it's testable without fetch mocks.
 
@@ -17,7 +18,8 @@ export type ColumnKind =
 // The one column table: header ↔ field ↔ kind, in the file's column order. It must match
 // series-search.py's FIELDNAMES (the generator writes the file) — parseSeriesCsv.test.ts pins it.
 // Parsing reads headers from here and toSeriesCsv (exportData.ts) writes them, so a rename
-// happens in one place.
+// happens in one place. `aliases` (v0.4.111) = other names a hand-made / spreadsheet file may use
+// for the column; only `header` is ever written.
 export const CSV_COLUMNS = [
   { header: 'TV ID', field: 'tvId', kind: 'id' },
   { header: 'Name', field: 'name', kind: 'string' },
@@ -34,8 +36,8 @@ export const CSV_COLUMNS = [
   { header: 'Popularity', field: 'popularity', kind: 'number' },
   { header: 'Vote Count', field: 'voteCount', kind: 'number' },
   { header: 'Vote Average', field: 'voteAverage', kind: 'optNumber' },
-  { header: 'Actors/Actresses', field: 'actors', kind: 'list' },
-  { header: 'Keywords/Tags', field: 'keywords', kind: 'list' },
+  { header: 'Actors/Actresses', field: 'actors', kind: 'list', aliases: ['Actors', 'Cast'] },
+  { header: 'Keywords/Tags', field: 'keywords', kind: 'list', aliases: ['Keywords', 'Tags'] },
   { header: 'First Air Date', field: 'firstAirDate', kind: 'string' },
   { header: 'Overview', field: 'overview', kind: 'string' },
   { header: 'Tagline', field: 'tagline', kind: 'string' },
@@ -43,8 +45,8 @@ export const CSV_COLUMNS = [
   { header: 'Age Rating', field: 'ageRating', kind: 'optString' },
   { header: 'Seasons Watched', field: 'seasonsWatched', kind: 'numberList' },
   { header: 'Episodes Watched', field: 'episodesWatched', kind: 'number' },
-  { header: 'Total Runtime Watched (min)', field: 'totalRuntimeWatched', kind: 'number' },
-] as const satisfies readonly { header: string; field: keyof TvSeries; kind: ColumnKind }[]
+  { header: 'Total Runtime Watched (min)', field: 'totalRuntimeWatched', kind: 'number', aliases: ['Total Runtime Watched', 'Runtime Watched'] },
+] as const satisfies readonly { header: string; field: keyof TvSeries; kind: ColumnKind; aliases?: readonly string[] }[]
 
 // Compile-time: every TvSeries field has a column (a new field without one fails here)
 type UncoveredField = Exclude<keyof TvSeries, (typeof CSV_COLUMNS)[number]['field']>
@@ -53,6 +55,19 @@ void EVERY_FIELD_HAS_A_COLUMN
 
 // Field → header, built once (complete: every field has a column, checked above)
 const HEADER = Object.fromEntries(CSV_COLUMNS.map(c => [c.field, c.header])) as Record<keyof TvSeries, string>
+
+// Loose header matching: trimmed, inner whitespace collapsed, case ignored ("  tv  id " = "TV ID")
+export const headerKey = (h: string): string => h.trim().replace(/\s+/g, ' ').toLowerCase()
+
+// headerKey of every header and alias → its canonical header (CSV_COLUMNS is the one source)
+export const CANONICAL_HEADER: ReadonlyMap<string, string> = new Map(
+  CSV_COLUMNS.flatMap(c => [c.header, ...('aliases' in c ? c.aliases : [])].map(name => [headerKey(name), c.header] as const)),
+)
+
+// Papa's transformHeader: a recognized header → its canonical name, anything else → trimmed.
+// Stateless and idempotent — Papa may call it more than once per header. When two columns resolve
+// to the same name, Papa itself renames the later one (`Name_1`), so the first column wins.
+const canonicalHeader = (header: string): string => CANONICAL_HEADER.get(headerKey(header)) ?? header.trim()
 
 // TV ID is required: it's the React key and the /shows/:id route param
 const REQUIRED_COLUMNS = (['tvId', 'name', 'voteAverage', 'genres', 'status'] as const).map(f => HEADER[f])
@@ -130,9 +145,20 @@ function toSeries(row: RawRow): TvSeries | null {
   return out as unknown as TvSeries
 }
 
-// Why a row was skipped — fixed order (WARNING_REASONS) for the banner's summary
-export const WARNING_REASONS = ['field-count', 'invalid-id', 'duplicate-id'] as const
+// Why a row was skipped (the first three), or why a kept row looks inconsistent (notices) — fixed
+// order (WARNING_REASONS) for the banner's summary: skips first, then notices
+const SKIP_REASONS = ['field-count', 'invalid-id', 'duplicate-id'] as const
+const NOTICE_REASONS = ['episodes-over-total', 'season-over-count', 'negative-value', 'bad-date'] as const
+export const WARNING_REASONS = [...SKIP_REASONS, ...NOTICE_REASONS] as const
 export type WarningReason = (typeof WARNING_REASONS)[number]
+type SkipReason = (typeof SKIP_REASONS)[number]
+type NoticeReason = (typeof NOTICE_REASONS)[number]
+
+// 'skipped' = the row was dropped; 'notice' = the row was kept as is, but its values contradict.
+// Derived from the reason, never stored beside it
+export type WarningLevel = 'skipped' | 'notice'
+export const warningLevel = (reason: WarningReason): WarningLevel =>
+  (SKIP_REASONS as readonly string[]).includes(reason) ? 'skipped' : 'notice'
 
 export interface CsvWarning {
   record: number // 1-based data row
@@ -140,13 +166,49 @@ export interface CsvWarning {
   tvId: number | null // the parsed TV ID, for duplicates
   reason: WarningReason
   // The human-readable line: listed, copied and hashed (saved dismissals) — keep its wording stable
+  // (notice messages too, since v0.4.105)
   message: string
+  // A notice's values ("24 watched, 13 total"): listed and copied after the message, never hashed —
+  // they change in normal use, and a dismissal must survive that
+  detail?: string
 }
 
 function formatWarning(record: number, name: string | null, why: string): string {
   return name === null
     ? `tv_series.csv: skipped record ${record} — ${why}`
     : `tv_series.csv: skipped record ${record} (${name || 'unnamed'}) — ${why}`
+}
+
+// A kept row: no "skipped" in the line
+function formatNotice(record: number, name: string, why: string): string {
+  return `tv_series.csv: record ${record} (${name || 'unnamed'}) — ${why}`
+}
+
+// Counts that can't be negative, by field (popularity / vote count too: TMDB never sends one)
+const NON_NEGATIVE = ['totalEpisodes', 'episodesWatched', 'totalRuntimeWatched', 'popularity', 'voteCount'] as const
+
+/**
+ * Soft checks on a row that was kept (v0.4.105): values that contradict each other or can't be
+ * right. The row is never changed — these only become `notice` warnings. At most one per reason.
+ * A blank or 'N/A' First Air Date is unknown, not unreadable (older generator rows wrote 'N/A').
+ */
+export function checkRow(s: TvSeries): { reason: NoticeReason; why: string; detail: string }[] {
+  const out: { reason: NoticeReason; why: string; detail: string }[] = []
+  if (s.totalEpisodes > 0 && s.episodesWatched > s.totalEpisodes) {
+    out.push({ reason: 'episodes-over-total', why: 'episodes watched exceed total episodes', detail: `${s.episodesWatched} watched, ${s.totalEpisodes} total` })
+  }
+  const seasons = s.seasons
+  if (seasons != null) {
+    const beyond = s.seasonsWatched.find(n => n > seasons)
+    if (beyond != null) out.push({ reason: 'season-over-count', why: 'a watched season is beyond the season count', detail: `season ${beyond} of ${seasons}` })
+  }
+  const negative = NON_NEGATIVE.find(f => s[f] < 0)
+  if (negative) out.push({ reason: 'negative-value', why: `negative ${HEADER[negative]}`, detail: String(s[negative]) })
+  const date = optStr(s.firstAirDate)
+  if (date != null && !isIsoDate(date)) {
+    out.push({ reason: 'bad-date', why: `unreadable ${HEADER.firstAirDate}`, detail: date })
+  }
+  return out
 }
 
 // Count per reason that occurs, in WARNING_REASONS order
@@ -159,7 +221,8 @@ export function summarizeWarnings(warnings: readonly CsvWarning[]): { reason: Wa
 /**
  * Parses tv_series.csv text. Throws on file-level problems: quote/delimiter errors, missing
  * required columns, or every data row skipped. Row-level problems (wrong field count, invalid
- * or duplicate TV ID) only drop that row and are reported in `warnings`, so one malformed line
+ * or duplicate TV ID) only drop that row and are reported in `warnings` (kept rows that look
+ * inconsistent add `notice` warnings — see checkRow), so one malformed line
  * doesn't take down every page. Warnings say "record N" (Nth data row), not a file line number:
  * quoted newlines in Overview and skipped blank lines make line numbers unreliable.
  *
@@ -174,6 +237,7 @@ export function parseSeriesCsv(text: string, onProgress?: (fraction: number) => 
   let fatal: unknown = null
   Papa.parse<RawRow>(input, {
     ...PAPA_OPTIONS,
+    transformHeader: canonicalHeader,
     step: (results, parser) => {
       if (fatal) return
       try {
@@ -206,10 +270,12 @@ const stripBom = (text: string) => (text.charCodeAt(0) === 0xfeff ? text.slice(1
 
 // The row / warning rules. Field-count warnings and row warnings are kept in two lists and joined
 // field-count first — the order the warnings have always had (they're listed, copied and hashed for
-// saved dismissals, so the order must not change).
+// saved dismissals, so the order must not change). Notices (v0.4.105) come after both, so a file
+// without any keeps the exact warning list — and hash — it had before.
 function createAccumulator() {
   const fieldWarnings: CsvWarning[] = []
   const rowWarnings: CsvWarning[] = []
+  const noticeWarnings: CsvWarning[] = []
   const rows: TvSeries[] = []
   // Duplicate IDs → duplicate React keys, an unreachable second /shows/:id, double-counted stats
   const seenIds = new Set<number>()
@@ -227,7 +293,7 @@ function createAccumulator() {
       total++
       if (bad) return
       const name = raw[HEADER.name] ?? ''
-      const skip = (reason: WarningReason, why: string, tvId: number | null = null) => {
+      const skip = (reason: SkipReason, why: string, tvId: number | null = null) => {
         rowWarnings.push({ record: i + 1, name: name || null, tvId, reason, message: formatWarning(i + 1, name, why) })
       }
       const series = toSeries(raw)
@@ -235,13 +301,16 @@ function createAccumulator() {
       if (seenIds.has(series.tvId)) return skip('duplicate-id', `duplicate TV ID ${series.tvId}`, series.tvId)
       seenIds.add(series.tvId)
       rows.push(series)
+      for (const { reason, why, detail } of checkRow(series)) {
+        noticeWarnings.push({ record: i + 1, name: name || null, tvId: series.tvId, reason, message: formatNotice(i + 1, name, why), detail })
+      }
     },
     finish(cols: string[]): { rows: TvSeries[]; warnings: CsvWarning[] } {
       const missing = REQUIRED_COLUMNS.filter(c => !cols.includes(c))
       if (total > 0 && missing.length > 0) {
         throw new Error(`CSV missing required columns: ${missing.join(', ')}`)
       }
-      const warnings = [...fieldWarnings, ...rowWarnings]
+      const warnings = [...fieldWarnings, ...rowWarnings, ...noticeWarnings]
       // Every row skipped is a file-level problem (e.g. header/column-count drift), not row noise —
       // fail visibly instead of rendering the "no data" empty state
       if (total > 0 && rows.length === 0) {

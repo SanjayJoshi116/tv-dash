@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Alert, Button } from 'antd'
 import { SECTION_GAP } from '../constants/ui'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
-import { relativeTime } from '../utils/relativeTime'
+import { relativeTime } from '../utils/format'
 
 interface Props {
   // The background check after an instant start (saved copy) failed

@@ -21,6 +21,13 @@ describe('parseCsvAsync', () => {
     expect(factory).not.toHaveBeenCalled()
   })
 
+  it('the worker path matches headers as loosely as the main thread', async () => {
+    const text = big().replace(/^[^\n]*/, head => head.split(',').map(h => ` ${h.toLowerCase()} `).join(','))
+    const result = await parseCsvAsync(text, { createWorker: workerOf(fakeParseWorker()) })
+    expect(result.rows[0].tvId).toBe(1)
+    expect(result.warnings).toEqual([])
+  })
+
   it('small text rejects with the parser error', async () => {
     await expect(parseCsvAsync('ID,Title\n1,A')).rejects.toThrow('CSV missing required columns')
   })

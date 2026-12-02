@@ -1,43 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import {
-  showAccessibleName,
-  avgEpisodeRuntime,
-  ageRatingDistribution,
-  avgRating,
-  compareAscNullsLast,
-  compareDescNullsLast,
-  episodesLeft,
-  minutesLeft,
-  nextSeason,
-  completionByGenre,
-  completionRate,
-  findShow,
-  formatRating,
-  formatRuntime,
-  truncate,
-  genreDistribution,
-  languageDistribution,
-  languageName,
-  uniqueNetworks,
-  yearBounds,
-  networkDistribution,
-  ratingBuckets,
-  seasonsWatchedDepth,
-  showsByYear,
-  isTopTenth,
-  libraryRank,
-  similarShows,
-  watchOrderNeighbors,
-  statusDistribution,
-  topActors,
-  topByWatchTime,
-  topCreators,
-  topGenreByWatchTime,
-  totalHoursWatched,
-  uniqueGenres,
-  watchTimeByDecade,
-  watchTimeByYear,
-} from './derive'
+import { showAccessibleName, avgEpisodeRuntime, ageRatingDistribution, avgRating, compareAscNullsLast, compareDescNullsLast, episodesLeft, minutesLeft, nextSeason, completionByGenre, completionRate, countBy, findShow, genreDistribution, languageDistribution, languageName, uniqueNetworks, yearBounds, networkDistribution, ratingBuckets, seasonsWatchedDepth, showsByYear, isTopTenth, libraryRank, similarShows, watchOrderNeighbors, statusDistribution, topActors, topByWatchTime, topCreators, topGenreByWatchTime, totalHoursWatched, uniqueGenres, watchTimeByDecade, watchTimeByYear } from './derive'
 import { buildSearchIndex, DEFAULT_FILTERS, filterAndSortShows } from './showFilters'
 import { makeSeries } from './series.fixture'
 
@@ -96,6 +58,45 @@ describe('uniqueGenres', () => {
 
   it('returns empty for empty data', () => {
     expect(uniqueGenres([])).toEqual([])
+  })
+})
+
+describe('countBy', () => {
+  it('counts per key, most first, ties by name (not CSV order)', () => {
+    const data = [
+      makeSeries({ genres: ['Zeta', 'Drama'] }),
+      makeSeries({ genres: ['Alpha', 'Drama'] }),
+    ]
+    expect(countBy(data, s => s.genres)).toEqual([
+      { name: 'Drama', value: 2 },
+      { name: 'Alpha', value: 1 },
+      { name: 'Zeta', value: 1 },
+    ])
+    expect(countBy([...data].reverse(), s => s.genres)).toEqual(countBy(data, s => s.genres))
+  })
+
+  it('counts a key once per show, skips null, takes a single string', () => {
+    const data = [
+      makeSeries({ status: 'Ended', genres: ['Drama', 'Drama'] }),
+      makeSeries({ status: '', genres: [] }),
+    ]
+    expect(countBy(data, s => s.genres)).toEqual([{ name: 'Drama', value: 1 }])
+    expect(countBy(data, s => s.status || null)).toEqual([{ name: 'Ended', value: 1 }])
+  })
+
+  it('is safe for prototype-like keys', () => {
+    const data = [makeSeries({ genres: ['constructor', '__proto__', 'toString'] }), makeSeries({ genres: ['__proto__'] })]
+    expect(countBy(data, s => s.genres)).toEqual([
+      { name: '__proto__', value: 2 },
+      { name: 'constructor', value: 1 },
+      { name: 'toString', value: 1 },
+    ])
+  })
+
+  it('n keeps the top n', () => {
+    const data = [makeSeries({ genres: ['A', 'B', 'C'] }), makeSeries({ genres: ['C'] })]
+    expect(countBy(data, s => s.genres, 2)).toEqual([{ name: 'C', value: 2 }, { name: 'A', value: 1 }])
+    expect(countBy(data, s => s.genres, 0)).toEqual([])
   })
 })
 
@@ -162,6 +163,10 @@ describe('showsByYear', () => {
     expect(result.find(r => r.year === 2021)?.count).toBe(1)
   })
 
+  it('skips unknown (null) years', () => {
+    expect(showsByYear([makeSeries({ firstAirYear: null }), makeSeries({ firstAirYear: 2020 })])).toEqual([{ year: 2020, count: 1 }])
+  })
+
   it('sorts by year ascending', () => {
     const data = [makeSeries({ firstAirYear: 2022 }), makeSeries({ firstAirYear: 2018 })]
     const result = showsByYear(data)
@@ -204,6 +209,11 @@ describe('statusDistribution', () => {
     ]
     const result = statusDistribution(data)
     expect(result[0]).toEqual({ name: 'Ended', value: 2 })
+  })
+
+  it('skips a blank status; equal counts in name order', () => {
+    const data = [makeSeries({ status: 'Returning Series' }), makeSeries({ status: '' }), makeSeries({ status: 'Ended' })]
+    expect(statusDistribution(data)).toEqual([{ name: 'Ended', value: 1 }, { name: 'Returning Series', value: 1 }])
   })
 })
 
@@ -306,6 +316,12 @@ describe('languageDistribution', () => {
     expect(result.find(r => r.name === 'Japanese')?.code).toBe('ja')
   })
 
+  it('breaks ties by the displayed name, before the top-n cut', () => {
+    const data = [makeSeries({ language: 'zh' }), makeSeries({ language: 'en' })]
+    expect(languageDistribution(data).map(r => r.name)).toEqual(['Chinese', 'English'])
+    expect(languageDistribution(data, 1).map(r => r.code)).toEqual(['zh'])
+  })
+
   it('uppercases unknown codes', () => {
     const data = [makeSeries({ language: 'xx' })]
     expect(languageDistribution(data)).toEqual([{ name: 'XX', value: 1, code: 'xx' }])
@@ -358,54 +374,6 @@ describe('seasonsWatchedDepth', () => {
     const data = [makeSeries({ seasonsWatched: [1, 2, 3, 4] }), makeSeries({ seasonsWatched: [1] })]
     const result = seasonsWatchedDepth(data)
     expect(result.map(b => b.depth)).toEqual(['1 season', '2 seasons', '3 seasons', '4+ seasons'])
-  })
-})
-
-describe('formatRating', () => {
-  it('formats one decimal, or a dash when unknown', () => {
-    expect([formatRating(8), formatRating(7.25), formatRating(null)]).toEqual(['8.0', '7.3', '–'])
-  })
-})
-
-describe('formatRuntime', () => {
-  it('formats hours and minutes', () => {
-    expect(formatRuntime(90)).toBe('1h 30m')
-  })
-
-  it('formats hours only', () => {
-    expect(formatRuntime(120)).toBe('2h')
-  })
-
-  it('formats minutes only', () => {
-    expect(formatRuntime(45)).toBe('45m')
-  })
-
-  it('formats zero', () => {
-    expect(formatRuntime(0)).toBe('0m')
-  })
-
-  it('rounds fractional minutes', () => {
-    expect(formatRuntime(125.5)).toBe('2h 6m')
-    expect(formatRuntime(119.6)).toBe('2h')
-  })
-})
-
-describe('truncate', () => {
-  it('leaves strings at or under max unchanged', () => {
-    expect(truncate('Netflix', 20)).toBe('Netflix')
-    expect(truncate('a'.repeat(20), 20)).toBe('a'.repeat(20))
-  })
-  it('cuts long strings to max-2 chars plus ellipsis', () => {
-    expect(truncate('a'.repeat(25), 20)).toBe('a'.repeat(18) + '…')
-    expect(truncate('a'.repeat(19), 18)).toBe('a'.repeat(16) + '…')
-  })
-  it('counts emoji as one character and never splits a surrogate pair', () => {
-    expect(truncate('🤖'.repeat(5), 5)).toBe('🤖'.repeat(5))
-    expect(truncate('ab🤖🤖cd', 5)).toBe('ab🤖…')
-  })
-  it('clamps max below 2 so the result is never longer than the input', () => {
-    expect(truncate('abcdef', 1)).toBe('…')
-    expect(truncate('abcdef', 0)).toBe('…')
   })
 })
 
@@ -598,9 +566,16 @@ describe('libraryRank', () => {
 })
 
 describe('languageName', () => {
-  it('maps known codes, uppercases unknown and inherited keys', () => {
+  it('names any ISO code, not just a fixed list', () => {
     expect(languageName('ko')).toBe('Korean')
-    expect(languageName('xx')).toBe('XX')
+    expect(languageName('en')).toBe('English')
+    expect(languageName('tr')).toBe('Turkish')
+    expect(languageName('da')).toBe('Danish')
+  })
+
+  it('uppercases unknown, malformed and inherited-key codes', () => {
+    expect(languageName('qq')).toBe('QQ') // well-formed, no name → echoed by Intl
+    expect(languageName('x!')).toBe('X!') // RangeError
     expect(languageName('constructor')).toBe('CONSTRUCTOR')
   })
 })

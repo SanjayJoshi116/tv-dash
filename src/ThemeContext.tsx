@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ConfigProvider } from 'antd'
 import type { CustomThemeSettings, Theme, ThemePreference } from './themes'
-import { DEFAULT_THEME_NAME, SYSTEM_THEME, THEMES, isThemePreference, parseCustomTheme, parseThemePreference, readThemeOverride } from './themes'
+import { DEFAULT_THEME_NAME, SYSTEM_THEME, THEMES, isThemePreference, readThemeOverride } from './themes'
 import { themeForPreference } from './customTheme'
 import { antdThemeConfig } from './antdTheme'
-import { getSettings, saveSetting, subscribeSettings } from './utils/settings'
+import { subscribeSettings } from './utils/settings'
+import { readSetting, readSettingFrom, writeSetting } from './utils/settingsSchema'
 import { useMediaQuery } from './hooks/useMediaQuery'
 import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion'
 import { useDebouncedSave } from './hooks/useDebouncedSave'
@@ -34,9 +35,9 @@ export function useThemeSetting(): ThemeSetting {
 }
 
 // Saved theme preference ('System' or a theme name); missing / invalid → 'System'
-const loadThemePreference = () => parseThemePreference(getSettings().themeName)
+const loadThemePreference = () => readSetting('themeName')
 // Saved Custom accent + base; field-by-field fallback (parseCustomTheme)
-const loadCustomTheme = () => parseCustomTheme(getSettings().customTheme)
+const loadCustomTheme = () => readSetting('customTheme')
 
 // Owns the theme: preference state + persistence, System → OS color scheme resolution,
 // document color-scheme / background sync, and antd's ConfigProvider theme.
@@ -73,7 +74,7 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
 
   // Debounced like ShowsPage's filters (useDebouncedSave: the latest value saved after the delay,
   // flushed on unmount and pagehide). Synced values from other tabs use setCustomState — never re-saved.
-  const customSave = useDebouncedSave<CustomThemeSettings>(next => saveSetting('customTheme', next), CUSTOM_SAVE_DELAY_MS)
+  const customSave = useDebouncedSave<CustomThemeSettings>(next => writeSetting('customTheme', next), CUSTOM_SAVE_DELAY_MS)
   const setCustom = useCallback((next: CustomThemeSettings) => {
     setCustomState(next)
     customSave.schedule(next)
@@ -94,7 +95,7 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
     // tab saving its filters) carries the old accent, and our pending save is about to win anyway
     if (customSave.isPending()) return
     setCustomState(prev => {
-      const next = parseCustomTheme(settings.customTheme)
+      const next = readSettingFrom(settings, 'customTheme')
       return next.accent === prev.accent && next.base === prev.base ? prev : next
     })
   }), [customSave])
@@ -102,7 +103,7 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
   const setPreference = useCallback((pref: ThemePreference) => {
     fromUrl.current = false // a chosen theme ends the URL override
     setPreferenceState(pref)
-    saveSetting('themeName', pref)
+    writeSetting('themeName', pref)
   }, [])
 
   const setting = useMemo(

@@ -8,6 +8,8 @@ import type { CsvWarning } from '../utils/parseSeriesCsv'
 
 const warning = (record: number, reason: CsvWarning['reason'] = 'field-count'): CsvWarning =>
   ({ record, name: null, tvId: null, reason, message: `Skipped record ${record}: wrong number of fields` })
+const notice = (record: number, reason: CsvWarning['reason'] = 'episodes-over-total'): CsvWarning =>
+  ({ record, name: 'Show', tvId: record, reason, message: `tv_series.csv: record ${record} (Show) — inconsistent` })
 const TWELVE = Array.from({ length: 12 }, (_, i) => warning(i + 1))
 const TWELVE_TEXT = TWELVE.map(w => w.message)
 
@@ -62,4 +64,34 @@ it('dismiss saves the set hash: same set stays hidden after a remount, a differe
 it('summarizes the warnings by reason', () => {
   render(<CsvWarningBanner warnings={[warning(1), warning(2, 'duplicate-id'), warning(3, 'duplicate-id')]} />)
   expect(screen.getByText('1 wrong field count · 2 duplicate TV IDs')).toBeTruthy()
+})
+
+it('counts skipped and inconsistent rows separately; notices are summarized after skips', () => {
+  render(<CsvWarningBanner warnings={[warning(1), warning(2, 'duplicate-id'), notice(3), notice(4, 'bad-date'), notice(5, 'bad-date')]} />)
+  expect(screen.getByText('2 rows in tv_series.csv skipped · 3 rows look inconsistent')).toBeTruthy()
+  expect(screen.getByText('1 wrong field count · 1 duplicate TV ID · 1 episodes watched over total · 2 unreadable first air dates')).toBeTruthy()
+  expect(document.querySelector('.ant-alert-warning')).toBeTruthy()
+})
+
+it('counts rows, not warnings: several notices on one row are one inconsistent row', () => {
+  render(<CsvWarningBanner warnings={[notice(4), notice(4, 'bad-date'), notice(4, 'negative-value'), notice(6)]} />)
+  expect(screen.getByText('2 rows in tv_series.csv look inconsistent')).toBeTruthy()
+})
+
+it("lists and copies a notice's values, but dismissal ignores them", () => {
+  const withValues = (detail: string) => [{ ...notice(1), detail }]
+  const { unmount } = render(<CsvWarningBanner warnings={withValues('24 watched, 13 total')} />)
+  expect(screen.getByText('tv_series.csv: record 1 (Show) — inconsistent (24 watched, 13 total)')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: /close/i }))
+  unmount()
+  // The values changed (a season was added), the problem didn't: still dismissed
+  render(<CsvWarningBanner warnings={withValues('36 watched, 25 total')} />)
+  expect(document.querySelector('#csv-warnings')).toBeNull()
+})
+
+it('a notice-only banner is informational', () => {
+  render(<CsvWarningBanner warnings={[notice(1, 'bad-date')]} />)
+  expect(screen.getByText('1 row in tv_series.csv looks inconsistent')).toBeTruthy()
+  expect(document.querySelector('.ant-alert-info')).toBeTruthy()
+  expect(document.querySelector('.ant-alert-warning')).toBeNull()
 })

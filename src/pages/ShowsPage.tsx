@@ -10,8 +10,8 @@ import { ShowTable } from '../components/ShowTable'
 import { DataGate } from '../components/DataGate'
 import { ShowsSkeleton } from '../components/skeletons/ShowsSkeleton'
 import { FilterPresets, SaveViewButton } from '../components/FilterPresets'
-import { addPreset, parsePresets, removePreset, type FilterPreset } from '../utils/filterPresets'
-import { getSettings, saveSetting } from '../utils/settings'
+import { addPreset, removePreset, type FilterPreset } from '../utils/filterPresets'
+import { readSetting, writeSetting } from '../utils/settingsSchema'
 import { useDebouncedSave } from '../hooks/useDebouncedSave'
 import { SHOWS_SEARCH_ID, takeSearchFocusRequest } from '../utils/searchFocus'
 import {
@@ -24,12 +24,10 @@ import {
   filtersToParams,
   hasActiveFilters,
   normalizeSortDir,
-  parseShowsView,
   type ShowsView,
   PAGE_SIZE_ALL,
   PAGE_SIZE_OPTIONS,
   type PageSize,
-  parseFilters,
   parsePage,
   parsePageSize,
   sanitizeFilters,
@@ -58,8 +56,8 @@ const VIEW_OPTIONS = [
 // Saved filters only seed a URL without filter params, once per mount; they're read on mount and
 // deliberately not subscribed to other tabs (subscribeSettings): a live update would overwrite
 // what the user is typing here. Another tab's saved filters apply the next time this page mounts
-// at a URL without filters; saveSetting merges, so our saves don't revert its other settings.
-const loadFilters = (): Filters => parseFilters(getSettings().filters)
+// at a URL without filters; writeSetting merges, so our saves don't revert its other settings.
+const loadFilters = (): Filters => readSetting('filters')
 
 function readUrl(paramString: string) {
   const p = new URLSearchParams(paramString)
@@ -97,21 +95,21 @@ export function ShowsPage() {
   }, [loading])
 
   // Grid / Table: a saved preference (read once, saved at once — a single click, no debounce)
-  const [view, setView] = useState<ShowsView>(() => parseShowsView(getSettings().showsView))
+  const [view, setView] = useState<ShowsView>(() => readSetting('showsView'))
   const changeView = (v: ShowsView) => {
     setView(v)
-    saveSetting('showsView', v)
+    writeSetting('showsView', v)
   }
 
   // Saved views: read once per mount, saved at once on every change (not synced across tabs)
-  const [presets, setPresets] = useState<FilterPreset[]>(() => parsePresets(getSettings().filterPresets))
+  const [presets, setPresets] = useState<FilterPreset[]>(() => readSetting('filterPresets'))
   const updatePresets = (next: FilterPreset[]) => {
     setPresets(next)
-    saveSetting('filterPresets', next)
+    writeSetting('filterPresets', next)
   }
 
   // Filters are saved 300ms after the last change; a pending save is flushed on unmount and pagehide
-  const filtersSave = useDebouncedSave<Filters>(f => saveSetting('filters', f), FILTERS_SAVE_DELAY_MS)
+  const filtersSave = useDebouncedSave<Filters>(f => writeSetting('filters', f), FILTERS_SAVE_DELAY_MS)
 
   // Search typing replaces the history entry (FilterBar passes replace); every other change pushes,
   // so Back undoes it. Any filter change goes back to page 1; page / size are never saved.

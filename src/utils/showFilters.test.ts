@@ -18,6 +18,7 @@ import {
   filtersToParams,
   extraFilterCount,
   hasActiveFilters,
+  searchActive,
   parseFilters,
   progressOf,
   parsePage,
@@ -28,6 +29,7 @@ import {
 } from './showFilters'
 import type { TvSeries } from '../types/series'
 import { makeSeries as baseSeries } from './series.fixture'
+import { buildSuggestionIndex, suggest } from './suggestions'
 import { parsePersonal } from './personal'
 import type { Filters, NumericSortKey, SortKey } from '../types/filters'
 
@@ -94,6 +96,36 @@ describe('search', () => {
     // name 'Beta' + actor 'Jane Actor' joined would be 'beta\njane actor'
     expect(run(data, { search: 'betajane' })).toEqual([])
     expect(run(data, { search: 'beta jane' })).toEqual([])
+  })
+
+  const accented = [
+    makeSeries({ tvId: 11, name: 'Pokémon' }),
+    makeSeries({ tvId: 12, name: 'Cafe Society' }),
+    makeSeries({ tvId: 13, name: 'Spider-Man', actors: ['Zoë Kravitz'] }),
+    makeSeries({ tvId: 14, name: 'Breaking Bad' }),
+  ]
+
+  it('ignores accents both ways, punctuation and repeated spaces (like the suggestions)', () => {
+    expect(names(run(accented, { search: 'pokemon' }))).toEqual(['Pokémon'])
+    expect(names(run(accented, { search: 'POKÉMON' }))).toEqual(['Pokémon'])
+    expect(names(run(accented, { search: 'café' }))).toEqual(['Cafe Society'])
+    expect(names(run(accented, { search: 'spider man' }))).toEqual(['Spider-Man'])
+    expect(names(run(accented, { search: 'zoe' }))).toEqual(['Spider-Man'])
+    expect(names(run(accented, { search: '  breaking   bad ' }))).toEqual(['Breaking Bad'])
+  })
+
+  it('a query of punctuation only filters nothing, like a blank one', () => {
+    expect(run(accented, { search: '-- !' })).toHaveLength(accented.length)
+  })
+
+  it('every suggestion offered for a query lists at least its show', () => {
+    const index = buildSuggestionIndex(accented)
+    for (const text of ['pokemon', 'cafe', 'zoe', 'spider']) {
+      const { shows, actors, creators } = suggest(index, text)
+      for (const pick of [...shows.map(s => s.name), ...actors, ...creators]) {
+        expect(run(accented, { search: pick }).length, `${text} → ${pick}`).toBeGreaterThan(0)
+      }
+    }
   })
 })
 
@@ -567,5 +599,16 @@ describe('myRating sort (personal data)', () => {
     expect(p.has('dir')).toBe(false)
     expect(filtersFromParams(p)?.sortBy).toBe('myRating')
     expect(defaultSortDir('myRating')).toBe('desc')
+  })
+})
+
+describe('searchActive', () => {
+  it('a query that normalizes to nothing is not an active filter (it filters nothing)', () => {
+    for (const search of ['&', '!!', '  ', '—']) {
+      const f = { ...DEFAULT_FILTERS, search }
+      expect(searchActive(f), search).toBe(false)
+      expect(hasActiveFilters(f), search).toBe(false)
+    }
+    expect(searchActive({ ...DEFAULT_FILTERS, search: 'pokémon' })).toBe(true)
   })
 })

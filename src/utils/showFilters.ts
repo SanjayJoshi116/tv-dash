@@ -1,8 +1,10 @@
 import type { TvSeries } from '../types/series'
 import type { Filters, GenreMode, Progress, Range, SortDir, SortKey } from '../types/filters'
 import { PROGRESS_LABELS, SORT_OPTIONS } from '../constants/ui'
-import { compareAscNullsLast, compareDescNullsLast, displayedRating, minutesLeft, recentFirst, showName, uniqueGenres, yearBounds } from './derive'
+import { compareAscNullsLast, compareDescNullsLast, minutesLeft, recentFirst, showName, uniqueGenres, yearBounds } from './derive'
+import { displayedRating } from './format'
 import { getTvIndex } from './tvIndex'
+import { normalizeText } from './fuzzy'
 import { isMineFilter, matchesMine, personalEntry } from './personal'
 import type { PersonalData } from '../types/personal'
 
@@ -24,8 +26,12 @@ export function extraFilterCount(f: Filters): number {
 }
 
 // Every active filter (the sort isn't one: Reset / Clear keep it) — the Statistics scope badge
+// A search filters only when something is left after normalizing ("&" or "!!" filters nothing),
+// so the chip, the count and filterShows agree
+export const searchActive = (f: Filters): boolean => normalizeText(f.search) !== ''
+
 export function activeFilterCount(f: Filters): number {
-  return (f.search ? 1 : 0) + (f.genres.length ? 1 : 0) + (f.status ? 1 : 0)
+  return (searchActive(f) ? 1 : 0) + (f.genres.length ? 1 : 0) + (f.status ? 1 : 0)
     + (f.progress !== DEFAULT_FILTERS.progress ? 1 : 0) + extraFilterCount(f)
 }
 
@@ -251,8 +257,8 @@ export function isScopeActive(scope: Scope): boolean {
   return hasActiveFilters(scopeFilters(scope))
 }
 
-// Per-row lowercase search text — the shared per-data index (tvIndex.ts), so a keystroke doesn't
-// re-lowercase every row and Shows doesn't rebuild it on every mount
+// Per-row normalized search text — the shared per-data index (tvIndex.ts), so a keystroke doesn't
+// re-normalize every row and Shows doesn't rebuild it on every mount
 export function buildSearchIndex(data: TvSeries[]): ReadonlyMap<TvSeries, string> {
   return getTvIndex(data).search
 }
@@ -313,8 +319,10 @@ export function sanitizeFilters(filters: Filters, sets: FilterSets): Filters {
 export function filterShows(data: TvSeries[], filters: Filters, index?: ReadonlyMap<TvSeries, string>, personal?: PersonalData): TvSeries[] {
   let result = data
 
-  if (filters.search) {
-    const q = filters.search.toLowerCase()
+  // Same normalizeText as the index (and the suggestions): "pokemon" finds Pokémon. A query that
+  // normalizes to nothing (only punctuation) filters nothing, like a blank one
+  const q = normalizeText(filters.search)
+  if (q) {
     const idx = index ?? buildSearchIndex(data)
     result = result.filter(s => idx.get(s)?.includes(q))
   }

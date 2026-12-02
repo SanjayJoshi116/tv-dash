@@ -5,23 +5,11 @@ import { CheckCircleOutlined, ClockCircleOutlined, PlayCircleOutlined, SettingOu
 import type { TvSeries } from '../types/series'
 import { useTvData } from '../context/useTvDataContext'
 import { useTheme } from '../ThemeContext'
-import {
-  compareDescNullsLast,
-  avgRating,
-  maxBy,
-  completionRate,
-  formatRating,
-  genreDistribution,
-  ratingBuckets,
-  recentFirst,
-  statusDistribution,
-  topByWatchTime,
-  totalEpisodesWatched,
-  totalHoursWatched,
-} from '../utils/derive'
+import { compareDescNullsLast, avgRating, maxBy, completionRate, genreDistribution, ratingBuckets, recentFirst, statusDistribution, topByWatchTime, totalEpisodesWatched, totalHoursWatched } from '../utils/derive'
+import { formatRating } from '../utils/format'
 import { SECTION_GAP, SECTION_STACK as STACK, SPACING, STATS_TILE_INFO, cardShadow, completionColor, ratingColor } from '../constants/ui'
-import { getSettings, saveSetting } from '../utils/settings'
-import { columnEntries, moveSection, parseDashboardLayout, setVisible } from '../utils/dashboardLayout'
+import { readSetting, writeSetting } from '../utils/settingsSchema'
+import { columnEntries, moveSection, setVisible } from '../utils/dashboardLayout'
 import { DEFAULT_LAYOUT, type DashboardColumn, type DashboardLayout, type LayoutEntry, type SectionId } from './dashboard/sections'
 import { CustomizeDrawer } from './dashboard/CustomizeDrawer'
 import { continueWatching, progressOf, type ContinueOrder } from '../utils/showFilters'
@@ -116,11 +104,11 @@ function DashboardContent({ data, refetch }: { data: TvSeries[]; refetch: () => 
 
   // Read once per mount (another tab's change applies on the next visit, like Shows filters);
   // every change saves at once — discrete clicks, no debounce
-  const [layout, setLayout] = useState<DashboardLayout>(() => parseDashboardLayout(getSettings().dashboardLayout))
+  const [layout, setLayout] = useState<DashboardLayout>(() => readSetting('dashboardLayout'))
   const [customizeOpen, setCustomizeOpen] = useState(false)
   const updateLayout = (next: DashboardLayout) => {
     setLayout(next)
-    saveSetting('dashboardLayout', next)
+    writeSetting('dashboardLayout', next)
   }
   const topGenres = useMemo(() => genreDistribution(data).slice(0, 6), [data])
   const statuses = useMemo(() => statusDistribution(data), [data])

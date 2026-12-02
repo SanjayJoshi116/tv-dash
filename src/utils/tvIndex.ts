@@ -1,4 +1,5 @@
 import type { TvSeries } from '../types/series'
+import { normalizeText } from './fuzzy'
 
 // Lookups derived once per loaded data array, shared by every page and the page title.
 export interface TvIndex {
@@ -6,8 +7,10 @@ export interface TvIndex {
   byId: ReadonlyMap<number, TvSeries>
   // TV ID → 0-based CSV position (= watch order)
   position: ReadonlyMap<number, number>
-  // Show → lowercase search text: '\n'-joined name / actors / keywords / genres / creators /
-  // networks, so a query (no newline) can't match across two fields
+  // Show → search text: name / actors / keywords / genres / creators / networks, each run through
+  // normalizeText (case, accents, punctuation folded — like the suggestions) and joined with '\n'.
+  // Per field, then joined: normalizeText turns '\n' into a space, and a normalized query never
+  // contains '\n', so it can't match across two fields
   search: ReadonlyMap<TvSeries, string>
 }
 
@@ -24,7 +27,7 @@ export function getTvIndex(data: TvSeries[]): TvIndex {
       byId: new Map(data.map(s => [s.tvId, s])),
       position: new Map(data.map((s, i) => [s.tvId, i])),
       get search() {
-        search ??= new Map(data.map(s => [s, [s.name, ...s.actors, ...s.keywords, ...s.genres, ...s.creators, ...s.networks].join('\n').toLowerCase()]))
+        search ??= new Map(data.map(s => [s, [s.name, ...s.actors, ...s.keywords, ...s.genres, ...s.creators, ...s.networks].map(normalizeText).join('\n')]))
         return search
       },
     }

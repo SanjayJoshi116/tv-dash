@@ -13,7 +13,8 @@ import {
   VideoCameraOutlined,
 } from '@ant-design/icons'
 import { readyData, useShow, useTvData } from '../context/useTvDataContext'
-import { completionRate, episodesLeft, formatRating, formatRuntime, isTopTenth, libraryRank, minutesLeft, nextSeason, showAccessibleName, showName, similarShows, watchOrderNeighbors, type LibraryRank } from '../utils/derive'
+import { completionRate, episodesLeft, isTopTenth, languageName, libraryRank, minutesLeft, nextSeason, showAccessibleName, showName, similarShows, watchOrderNeighbors, type LibraryRank } from '../utils/derive'
+import { formatCount, formatDate, formatDuration, formatRating } from '../utils/format'
 import { useTheme } from '../ThemeContext'
 import { SECTION_GAP, SPACING, cardStyle as baseCardStyle, completionColor, genreTagColor, ratingTierColors, statusTagColor } from '../constants/ui'
 import { StatCard } from '../components/StatCard'
@@ -50,15 +51,7 @@ function SearchTagLink({ value, fontSize }: { value: string; fontSize?: number }
   )
 }
 
-// 'YYYY-MM-DD' parses as UTC midnight — format in UTC too, or it shows a day early west of UTC
 const formatRank = (r: LibraryRank) => `#${r.rank} of ${r.of}`
-
-const formatDate = (iso: string) => {
-  const d = iso ? new Date(iso) : null
-  return d && !isNaN(d.getTime())
-    ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
-    : '–'
-}
 
 export function ShowDetailPage() {
   const { id } = useParams()
@@ -295,9 +288,9 @@ export function ShowDetailPage() {
                 )}
                 {series.firstAirYear != null && <Text type="secondary">{series.firstAirYear}</Text>}
                 {series.ageRating && <Tag>{series.ageRating}</Tag>}
-                {series.language && (
-                  <Text type="secondary" style={{ fontSize: 12, textTransform: 'uppercase' }}>
-                    {series.language}
+                {series.language != null && (
+                  <Text type="secondary" style={{ fontSize: 12 }} title={series.language}>
+                    {languageName(series.language)}
                   </Text>
                 )}
               </div>
@@ -349,7 +342,7 @@ export function ShowDetailPage() {
               <Row gutter={[16, 16]}>
                 {[
                   { title: 'Episodes Watched', value: series.episodesWatched, suffix: `/ ${series.totalEpisodes}`, prefix: <PlayCircleOutlined />, color: theme.chartColors[0] },
-                  { title: 'Watch Time', value: formatRuntime(series.totalRuntimeWatched), prefix: <ClockCircleOutlined />, color: theme.chartColors[3] },
+                  { title: 'Watch Time', value: formatDuration(series.totalRuntimeWatched), prefix: <ClockCircleOutlined />, color: theme.chartColors[3] },
                   { title: 'Seasons Watched', value: series.seasonsWatched.length, suffix: `/ ${series.seasons ?? '–'}`, prefix: <TrophyOutlined />, color: theme.chartColors[5] },
                   // formatter: no thousands separator, and no count-up for a year
                   { title: 'First Aired', value: series.firstAirYear ?? '–', prefix: <CalendarOutlined />, color: theme.chartColors[2], formatter: String },
@@ -383,7 +376,7 @@ export function ShowDetailPage() {
                 </Descriptions.Item>
                 {series.voteCount > 0 && (
                   <Descriptions.Item label="Vote Count">
-                    {series.voteCount.toLocaleString()}
+                    {formatCount(series.voteCount)}
                   </Descriptions.Item>
                 )}
                 <Descriptions.Item label="First Air Date">{formatDate(series.firstAirDate)}</Descriptions.Item>
@@ -427,7 +420,7 @@ export function ShowDetailPage() {
                 </Text>
                 {leftMins != null && leftEps > 0 && (
                   <Text type="secondary" style={{ display: 'block', fontSize: 13 }}>
-                    Time left · <Text strong>{formatRuntime(leftMins)}</Text> · {leftEps} episode{leftEps === 1 ? '' : 's'}
+                    Time left · <Text strong>{formatDuration(leftMins)}</Text> · {leftEps} episode{leftEps === 1 ? '' : 's'}
                   </Text>
                 )}
                 {next != null && (

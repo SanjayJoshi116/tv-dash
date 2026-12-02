@@ -65,7 +65,7 @@ interface Fields {
   error: TvDataError | null
   // Skipped-row warnings from the last successful parse — surfaced as a banner by AppLayout
   warnings: CsvWarning[]
-  // When the current data was loaded (ms since epoch) — the header's "Loaded 2 min ago"
+  // When the current data was loaded (ms since epoch) — the header's "Loaded 2 minutes ago"
   loadedAt: number | null
   // A background refresh is running (the header's spinning Refresh button)
   refreshing: boolean

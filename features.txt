@@ -1,5 +1,5 @@
 TV Dashboard — Feature List
-Version 0.4.103
+Version 0.4.111
 
 ═══════════════════════════════════════
 DASHBOARD PAGE
@@ -45,7 +45,7 @@ DASHBOARD PAGE
 - Continue Watching: shows with partial completion (< 100%); "New eps"
   tag on cards whose show status is "Returning Series"; "View all" opens
   every in-progress show on Shows; time left per row ("· 3h 20m left",
-  hidden when the runtime is unknown); Most watched / Least time left
+  "· 2d 4h left" from a day up; hidden when the runtime is unknown); Most watched / Least time left
   order toggle (per visit) — unknown runtime last
 - Recently Watched: last 3 entries from CSV (row-order based)
 - Sidebar tabs: Top Genres / Watch Status / Ratings (rating-distribution
@@ -99,7 +99,8 @@ SHOWS PAGE
   a formula (=, +, -, @) get a leading apostrophe, which the dashboard
   drops again on import. Disabled when nothing matches
 - Search: matches title, actor/actress, keyword, genre, creator, network
-  (search text lowercased once per data load, not per keystroke)
+  ignoring case, accents and punctuation ("pokemon" finds Pokémon, "spider
+  man" finds Spider-Man) — the search text is built once per data load
 - Filter by genre (multi-select) and status — both option lists built from
   the loaded CSV (no options that always give 0 results); statuses in a
   fixed order (Returning Series, Ended, Canceled, …), unknown ones last
@@ -147,12 +148,16 @@ SHOW DETAIL PAGE
   CSV), synced across open tabs, not cleared by ?reset. Notes are kept in
   IndexedDB (no size squeeze); a note that can't be saved says so
 - Hero section: poster, title, status tag, rating badge, year, age rating, language
+  (English name for any ISO code, code on hover)
 - Tagline display
 - Overview with 4-line clamp + expand/collapse toggle — toggle shown only
   when text actually overflows (ResizeObserver); resets on show change
 - Genre tags
 - Stat cards (shared StatCard tiles, same look as Dashboard): episodes
   watched, total watch time, seasons watched, first air year
+- Numbers and dates always use US English formatting ("1,234", "Jan 5,
+  2020") whatever the browser language; a show's watch time / time left
+  of a day or more reads "13d 0h"
 - Show Details card: seasons, total episodes, episode runtime, popularity,
   vote count, first air date, last air date (formatted in UTC — no off-by-one-day
   west of UTC; invalid dates show –),
@@ -234,6 +239,8 @@ Stats Bar (12 cards, 6 across on very wide screens, 5 on desktop):
   bar). Long labels are shortened on the axis, links use the full name.
   Every clickable count equals its list: rating bands count by the
   displayed rating, and a genre clicked while scoped to genres joins them
+- Bars / slices with equal counts are in name order, so a chart doesn't
+  reshuffle when CSV rows move
 
 Overview tab:
 1. Top Genres — pie chart
@@ -385,7 +392,7 @@ HEADER
 ═══════════════════════════════════════
 - Refresh data: reloads tv_series.csv in the background (the page and
   its URL stay; new rows appear; a failure keeps the current data and
-  says "Couldn't refresh the data"); tooltip "Loaded 2 min ago"
+  says "Couldn't refresh the data"); tooltip "Loaded 2 minutes ago"
 - Coming back to the tab after 30 s or more refreshes the data the same
   way by itself (silently on failure); an unchanged file is a 304 — no
   download, no re-parse
@@ -487,7 +494,10 @@ TECHNICAL
 - CSV fetched at runtime via fetch() + PapaParse
 - 100% React inline styles (no CSS files in src/)
 - All Ant Design styling via ConfigProvider tokens
-- All localStorage via settings.ts (tvdash-settings key)
+- All localStorage via settings.ts (tvdash-settings key); every saved setting
+  is read through one typed table of validators (settingsSchema.ts); the
+  stored settings carry a version, so a later rename migrates saved values
+  instead of resetting them
 - Filters, sort, theme persist across sessions (page / page size are URL-only)
 - settings.ts tolerates corrupt JSON / blocked storage (never throws)
 - Unknown values (blank / 0 / N/A year, rating, seasons, language, age
@@ -500,11 +510,22 @@ TECHNICAL
   blank/invalid/duplicate TV ID is skipped instead of failing the whole
   file; broken quotes and missing required columns are fatal (a bad quote
   would swallow later rows), and so is every row being skipped
+- Column headers match loosely: extra spaces and letter case are ignored
+  (a spreadsheet round trip still loads), and a few short names work too —
+  "Actors" / "Cast", "Keywords" / "Tags", "Runtime Watched". Two
+  columns for the same field: the first one is used
 - Skipped rows show a warning banner above every page: first 3 listed,
   "Show all N" lists every one in a scroll box, Copy copies the list for
   a bug report. Dismissing it is remembered until the set of skipped rows
   changes (a reset shows it again). A summary line counts the skipped
   rows by reason ("1 wrong field count · 2 duplicate TV IDs")
+- Kept rows that contradict themselves (episodes watched over the total, a
+  watched season beyond the season count, a negative count, an unreadable
+  First Air Date) are listed in the same banner as notices — "2 rows in
+  tv_series.csv skipped · 3 rows look inconsistent" (rows, not problems);
+  a notice-only banner is informational. The rows themselves are shown
+  unchanged. Each notice lists its values ("24 watched, 13 total"); a
+  dismissed banner stays dismissed when only those values change
 - Data load errors: offline → "You're offline" and the data loads by
   itself when the connection returns; otherwise Retry + Copy details,
   and the message names the cause: data file not found (with how to add

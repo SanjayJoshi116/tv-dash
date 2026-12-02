@@ -162,6 +162,12 @@ def new_row(tv_id, details):
     }
 
 
+# Catalog columns that change while a show runs (a new season adds episodes). Refreshed from TMDB
+# whenever seasons are added to a saved row, or the dashboard flags "episodes watched exceed total
+# episodes" once the new season's episodes are counted against the old total.
+REFRESHED_ON_UPDATE = ("Seasons", "Total Episodes", "Status", "Last Episode Air Date")
+
+
 def saved_seasons(row):
     """Season numbers already recorded in a CSV row (None → empty)."""
     raw = (row or {}).get("Seasons Watched", "")
@@ -537,6 +543,10 @@ class App:
             seasons_watched = ",".join(str(s) for s in sorted(already | set(fetched)))
             if existing:
                 updated = dict(existing)
+                fresh = new_row(tv_id, details)
+                for col in REFRESHED_ON_UPDATE:
+                    if col in updated and fresh[col] != "":  # TMDB sent nothing -> keep what's saved
+                        updated[col] = fresh[col]
                 updated["Episodes Watched"] = int(existing.get("Episodes Watched") or 0) + episodes_watched
                 updated["Total Runtime Watched (min)"] = int(existing.get("Total Runtime Watched (min)") or 0) + runtime_min
                 updated["Seasons Watched"] = seasons_watched

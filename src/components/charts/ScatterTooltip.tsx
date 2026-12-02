@@ -1,6 +1,6 @@
 import { memo, type CSSProperties } from 'react'
 import { SHOW_HINT, hintStyle } from './chartHints'
-import { formatRating } from '../../utils/derive'
+import { formatRating } from '../../utils/format'
 
 // Custom content for the Rating vs Popularity tooltip. A module-level component so Recharts always
 // gets the same component type — no remount (and tooltip flicker) on every render.

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Button, Tooltip, message } from 'antd'
 import { ReloadOutlined } from '@ant-design/icons'
-import { relativeTime } from '../utils/relativeTime'
+import { relativeTime } from '../utils/format'
 import { formatLoadTiming, type LoadTiming } from '../utils/loadTiming'
 
 interface Props {

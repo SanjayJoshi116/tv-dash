@@ -10,7 +10,7 @@ import { useTheme } from '../ThemeContext'
 import { useSuspendShortcuts } from '../hooks/useShortcutsSuspended'
 import { SHOWS_SEARCH_ID } from '../utils/searchFocus'
 import { buildSuggestionIndex, suggest } from '../utils/suggestions'
-import { RATING_SPAN, activeFilterCount, clearFilters, effectiveSortDir, extraFilterCount, hasActiveFilters, normalizeSortDir } from '../utils/showFilters'
+import { RATING_SPAN, activeFilterCount, clearFilters, effectiveSortDir, extraFilterCount, hasActiveFilters, normalizeSortDir, searchActive } from '../utils/showFilters'
 
 const { Text } = Typography
 
@@ -87,13 +87,13 @@ export function FilterBar({ data, filters, onChange, resultCount, onExport, hasP
     if (!phone) setDrawerOpen(false)
   }, [phone])
   // The Filters button's count: every active filter but the search (the field is right there)
-  const drawerCount = activeFilterCount(filters) - (filters.search ? 1 : 0)
+  const drawerCount = activeFilterCount(filters) - (searchActive(filters) ? 1 : 0)
 
   // One removable chip per active filter value; closing one applies its patch. Keys: fixed names
   // have no ':', per-value keys are `<field>:<value>` — a CSV value can't collide with either
   const without = (list: string[], v: string) => list.filter(x => x !== v)
   const chips: { key: string; label: ReactNode; patch: Partial<Filters> }[] = [
-    ...(filters.search ? [{ key: 'search', label: <>Search: &quot;{filters.search}&quot;</>, patch: { search: '' } }] : []),
+    ...(searchActive(filters) ? [{ key: 'search', label: <>Search: &quot;{filters.search}&quot;</>, patch: { search: '' } }] : []),
     ...filters.genres.map(g => ({ key: `genre:${g}`, label: g, patch: { genres: without(filters.genres, g) } })),
     ...(filters.status ? [{ key: 'status', label: filters.status, patch: { status: '' } }] : []),
     ...(filters.progress !== 'all' ? [{ key: 'progress', label: PROGRESS_LABELS[filters.progress], patch: { progress: 'all' as const } }] : []),

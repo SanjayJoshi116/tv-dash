@@ -2,7 +2,8 @@ import { Col, Row, Typography } from 'antd'
 import { HistoryOutlined, StarFilled } from '@ant-design/icons'
 import type { TvSeries } from '../../types/series'
 import type { Theme } from '../../themes'
-import { formatRating, showName } from '../../utils/derive'
+import { showName } from '../../utils/derive'
+import { formatRating } from '../../utils/format'
 import { ShowRowCard } from './ShowRowCard'
 
 const { Title, Text } = Typography

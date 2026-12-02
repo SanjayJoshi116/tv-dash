@@ -3,7 +3,8 @@ import { Card, Col, Row, Typography } from 'antd'
 import { CalendarOutlined, ClockCircleOutlined, PlayCircleOutlined, StarFilled, TrophyOutlined } from '@ant-design/icons'
 import type { TvSeries } from '../../types/series'
 import type { Theme } from '../../themes'
-import { formatRating, formatRuntime, showAccessibleName, showName } from '../../utils/derive'
+import { showAccessibleName, showName } from '../../utils/derive'
+import { formatDuration, formatRating } from '../../utils/format'
 import { cardStyle, ratingColor } from '../../constants/ui'
 import { HIGHLIGHT_THUMB, ShowRowCard } from './ShowRowCard'
 
@@ -22,7 +23,7 @@ export function Highlights({ topShow, topRated, newestShow, theme }: Props) {
       label: 'Most Watched',
       icon: <PlayCircleOutlined />,
       series: topShow && topShow.totalRuntimeWatched > 0 ? topShow : undefined,
-      detail: s => <Text type="secondary" style={{ fontSize: 12 }}><ClockCircleOutlined /> {formatRuntime(s.totalRuntimeWatched)} watched</Text>,
+      detail: s => <Text type="secondary" style={{ fontSize: 12 }}><ClockCircleOutlined /> {formatDuration(s.totalRuntimeWatched)} watched</Text>,
     },
     {
       label: 'Top Rated',

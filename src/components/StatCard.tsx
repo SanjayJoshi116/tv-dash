@@ -6,6 +6,7 @@ import { PLAIN_LINK, VISUALLY_HIDDEN } from '../constants/ui'
 import { withAlpha } from '../utils/color'
 import { useCountUp } from '../hooks/useCountUp'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
+import { formatCount } from '../utils/format'
 
 interface Props {
   title: string
@@ -33,7 +34,7 @@ interface Props {
 // Hover text matching what the tile renders (precision + suffix), not the raw float
 function hoverText(value: string | number, precision?: number, suffix?: string, formatted = false): string {
   const v = typeof value === 'number' && !formatted
-    ? (precision != null ? value.toFixed(precision) : value.toLocaleString())
+    ? (precision != null ? value.toFixed(precision) : formatCount(value))
     : String(value)
   return suffix ? `${v} ${suffix}` : v
 }

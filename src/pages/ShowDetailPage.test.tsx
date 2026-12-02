@@ -6,6 +6,7 @@ import { renderWithTvData } from '../context/tvData.fixture'
 import { restoreBrowser, stubBrowser } from './pageTest.fixture'
 import { ShowDetailPage } from './ShowDetailPage'
 import { readPersonalRaw } from '../utils/settings'
+import { makeSeries } from '../utils/series.fixture'
 
 beforeEach(stubBrowser)
 afterEach(restoreBrowser)
@@ -18,6 +19,12 @@ it('a known id renders the show with its TMDB link', async () => {
   at('/shows/1')
   expect(await screen.findByRole('heading', { name: 'Breaking Bad' })).toBeTruthy()
   expect(document.getElementById('open-on-tmdb')?.getAttribute('href')).toBe('https://www.themoviedb.org/tv/1')
+})
+
+it('the language shows by name, with the code on hover', async () => {
+  at('/shows/7', { rows: [makeSeries({ tvId: 7, name: 'Shogun', language: 'ja' })] })
+  const lang = await screen.findByText('Japanese')
+  expect(lang.getAttribute('title')).toBe('ja')
 })
 
 it('an unknown numeric id renders Show not found with Browse all shows', async () => {
