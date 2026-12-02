@@ -59,19 +59,25 @@ export function createBreakpointStore(queries: BreakpointQueries, matchMedia: Ma
   }
 }
 
-// One store per matchMedia function (tests re-stub it) and query set
-const stores = new WeakMap<MatchMedia, Map<string, BreakpointStore>>()
+// One store per query set (the queries come from antd's token, so in practice one)
+const stores = new Map<string, BreakpointStore>()
+
+const hasMatchMedia = () => typeof window !== 'undefined' && typeof (window.matchMedia as MatchMedia | undefined) === 'function'
 
 export function getBreakpointStore(queries: BreakpointQueries): BreakpointStore {
-  const mm = typeof window !== 'undefined' ? (window.matchMedia as MatchMedia | undefined) : undefined
-  if (typeof mm !== 'function') return NO_MATCH_MEDIA_STORE
-  let byQueries = stores.get(mm)
-  if (!byQueries) stores.set(mm, (byQueries = new Map()))
+  if (!hasMatchMedia()) return NO_MATCH_MEDIA_STORE
   const key = BREAKPOINTS.map(bp => queries[bp]).join('|')
-  let store = byQueries.get(key)
+  let store = stores.get(key)
   if (!store) {
-    store = createBreakpointStore(queries, q => mm.call(window, q))
-    byQueries.set(key, store)
+    // window.matchMedia read when the lists are built (lazily), not captured here
+    store = createBreakpointStore(queries, q => window.matchMedia(q))
+    stores.set(key, store)
   }
   return store
+}
+
+// Tests only (lint-fenced, see eslint.config.js): forget every store, so the next consumer builds
+// its lists from the current matchMedia stub (stubMatchMedia calls it; a hand-rolled stub calls it too)
+export function resetBreakpointStores(): void {
+  stores.clear()
 }

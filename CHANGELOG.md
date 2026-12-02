@@ -1,5 +1,77 @@
 # Changelog
 
+## [0.4.103] — 2026-12-02
+
+Second of two changes from IDEAS → Hooks (`store-tests-set-clock`); the Hooks section has no open ideas now. No visible behavior change. 0.4.102–0.4.103 verified: unit 88 files / 1324 tests, lint / typecheck / build green; the lint fence checked with a temporary violating import (both relative spellings caught, `rememberLocalFile` still allowed). No e2e run — neither change touches runtime code. Both archived under `openspec/changes/archive/2026-12-02-*` (no delta specs); no active OpenSpec changes remain.
+
+### Tests
+
+- The two store tests that need a later "loaded at" time set the clock with `vi.setSystemTime` instead of sleeping 5 ms, and check the exact value
+
+## [0.4.102] — 2026-12-02
+
+First of two changes from IDEAS → Hooks (`fence-test-only-helpers`) — the two ideas left over from applying 0.4.96–0.4.101. No visible behavior change.
+
+### Changed
+
+- Test-only helpers are kept out of app code: the store the app sees has no `whenIdle` (only `createTvDataStore()`'s `TestableTvDataStore` does), and ESLint forbids app files from importing `createTvDataStore`, `resetBreakpointStores` or `writeLocalSource`
+
+### Docs
+
+- README (CI lint note, store-test inventory), `CLAUDE.md` (Tests: test-only helpers lint-fenced, `whenIdle` only on `TestableTvDataStore`), `Claude_History.md`, `IDEAS.md` (Hooks has no open ideas), `BUG_BACKLOG.md`, `features.txt` brought up to date for 0.4.102–0.4.103
+
+## [0.4.101] — 2026-12-02
+
+Sixth of six changes from IDEAS → Hooks (`store-meta-object`). No visible behavior change. 0.4.96–0.4.101 verified: unit 88 files / 1324 tests, e2e 324 / 324, `e2e:pwa` 5, `e2e:subpath` 9, lint / typecheck / build green (one test-side fix: the hand-driven store in `TvDataProvider.test.tsx` gained `whenIdle`). All six are archived under `openspec/changes/archive/2026-12-02-*` (no delta specs); no active OpenSpec changes remain.
+
+### Changed
+
+- The data store keeps the shell's meta value as one object, replaced only when one of its fields changes; `useTvMeta` takes it as is (identity compare) instead of rebuilding and shallow-comparing it on every store change — big-file progress ticks no longer allocate for it
+
+### Docs
+
+- README (data flow, test inventory, project tree), `CLAUDE.md` rules (meta selected by identity, lifecycle on the epoch, `rememberLocalFile`, `whenIdle()` in store tests, `resetBreakpointStores()`), `Claude_History.md`, `IDEAS.md` (the six Hooks ideas removed; 2 new Hooks P3 ideas left over from applying them: test-only members out of production modules, an injectable clock for the store), `BUG_BACKLOG.md`, `features.txt` brought up to date for 0.4.96–0.4.101
+
+## [0.4.100] — 2026-12-02
+
+Fifth of six changes from IDEAS → Hooks (`breakpoint-cache-by-key`). No visible behavior change.
+
+### Changed
+
+- The shared breakpoint store is cached by its queries only (no `WeakMap` keyed by `matchMedia` — a test workaround in production code); tests reset it with `resetBreakpointStores()`, which `stubMatchMedia()` calls
+
+## [0.4.99] — 2026-12-02
+
+Fourth of six changes from IDEAS → Hooks (`publish-without-input-checks`). No visible behavior change.
+
+### Changed
+
+- The store's `publish` no longer looks at the raw input: the load size comes with the timing from each caller, and the saved-copy write / confirmation runs in one `saveSiteCopy` step where the site's text arrives
+
+## [0.4.98] — 2026-12-02
+
+Third of six changes from IDEAS → Hooks (`store-when-idle`). No visible behavior change.
+
+### Tests
+
+- The data store's tests wait for its background work (queued file writes, superseded boots, saved-copy writes) with a test-only `whenIdle()` instead of fixed 5–50 ms sleeps
+
+## [0.4.97] — 2026-12-02
+
+Second of six changes from IDEAS → Hooks (`remember-local-file`). No visible behavior change.
+
+### Changed
+
+- Remembering an opened file is one call, `rememberLocalFile`, which owns the storage fallbacks (file + handle → file → text + handle → text); reading it back gives the content ready to parse, so startup no longer picks between the stored file and its text
+
+## [0.4.96] — 2026-12-02
+
+First of six changes from IDEAS → Hooks (`store-lifecycle-on-epoch`) — the ideas left over from the 0.4.95 cleanup pass. No visible behavior change.
+
+### Changed
+
+- The data store's lifecycle runs on its epoch signal: aborted before `start()` and after `dispose()`, live in between (`started` and the derived running check removed; one `disposed` flag remains so a disposed store can't be started)
+
 ## [0.4.95] — 2026-12-02
 
 Last of seven changes from IDEAS → Hooks (`first-chart-mark-hook`). No visible behavior change. All seven (0.4.89–0.4.95) are verified and archived under `openspec/changes/archive/2026-12-02-*`; the one delta spec is synced into `openspec/specs/loading-skeletons` (new requirement "Show Detail placeholder matches the hero"). No active OpenSpec changes remain.

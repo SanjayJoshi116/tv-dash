@@ -8,11 +8,11 @@ Lean rules only. Details, version notes, rationale, past bugs and the full test 
 - **Base path:** the app must work at the domain root or under a sub-path (`--base=/tv-dash/`). Use `BASE_PATH` / `CSV_URL` from `src/constants/paths.ts`. **Never hardcode an absolute app URL** (`'/tv_series.csv'`, `'/index.html'`). Router paths are basename-relative, so they're fine.
 - **Provider stack:** `RootErrorBoundary` → `AppThemeProvider` → `TvDataProvider` → `PersonalProvider` → `RouterProvider` → `AppLayout` [`RootRouteError`] → pathless `PagesOutlet` [`PageError`] → lazy page routes.
 - **Data store:** `src/data/tvDataStore.ts` (`createTvDataStore()`; the page's store is `getAppTvDataStore()`, started in `main.tsx`). The fetch lifecycle (retries, timeout, 304 / validators, staleness) is in `utils/csvResource.ts` + `utils/csvFetch.ts`. Sources: saved IndexedDB copy, site, local file, demo (dev only).
-- **Two selectors over one store:** `useTvData()` / `useShow(id)` are for pages; `useTvMeta()` (warnings, `loadedAt`, refreshing, source) is for the shell. Both are shallow-equal `useStoreSelector`s; the only context is `TvDataStoreContext`. Hooks live in `src/context/useTvDataContext.ts` and throw outside the provider. Never add a second published copy of store state.
+- **Two selectors over one store:** `useTvData()` / `useShow(id)` are for pages; `useTvMeta()` (warnings, `loadedAt`, refreshing, source) is for the shell. `useTvData()` is a shallow-equal `useStoreSelector`; `useTvMeta()` selects the snapshot's `meta` object by identity (a new meta field goes in `META_FIELD`). The only context is `TvDataStoreContext`. Hooks live in `src/context/useTvDataContext.ts` and throw outside the provider. Never add a second published copy of store state.
 - **`refetch`** = full reload (skeletons, data cleared on error). **`refresh()`** = background reload: touches nothing until it succeeds, and on failure keeps the data and resolves `false`.
 - **Lookups:** use `getTvIndex(data)` / `findShow` (WeakMap per data array). Never mutate a data array.
 - **Errors:** `TvDataError` is classified by stage, never by message text. All copy comes from `describeDataError`.
-- **Staleness in the store:** one idiom, the epoch `AbortController`. Capture `epoch.signal` at the start of every async step and check `aborted` after each await. Source choices go through `chooseSource()`. Never add a new counter or identity check. `OpenFileResult` is switched on `status` exhaustively.
+- **Staleness in the store:** one idiom, the epoch `AbortController`. Capture `epoch.signal` at the start of every async step and check `aborted` after each await. Source choices go through `chooseSource()`. Never add a new counter or identity check. Lifecycle too: `running()` = live epoch. `OpenFileResult` is switched on `status` exhaustively.
 
 ## CSV parsing (`src/utils/parseSeriesCsv.ts`, pure)
 
@@ -50,7 +50,7 @@ Lean rules only. Details, version notes, rationale, past bugs and the full test 
 - A new storage key must be added to `resetSettings()`. **Exception:** personal data (`tvdash-personal` + IndexedDB `tvdash-notes`) survives a reset.
 - Cross-tab sync: `subscribeSettings`. Shows filters are intentionally not live.
 - Delayed saves: `useDebouncedSave` / `useKeyedDebouncedSave` only. They flush on unmount **and** `pagehide`. Never hand-roll `setTimeout`.
-- IndexedDB `tvdash` (v3) holds the saved CSV copy (text in `csv`, confirmation record in `csvMeta`) and the local file source, through `utils/idb.ts`. Plumbing never throws. A confirmation (304 / same text) writes only the record (`confirmCachedCsv`); never rewrite the text to move `savedAt`, and never treat a text as stored before `writeCachedCsv` resolved `true`. All IndexedDB goes through `runTx` (`op` gets the transaction).
+- IndexedDB `tvdash` (v3) holds the saved CSV copy (text in `csv`, confirmation record in `csvMeta`) and the local file source, through `utils/idb.ts`. Plumbing never throws. A confirmation (304 / same text) writes only the record (`confirmCachedCsv`); never rewrite the text to move `savedAt`, and never treat a text as stored before `writeCachedCsv` resolved `true`. A local file is remembered only through `rememberLocalFile` (it owns the fallbacks). All IndexedDB goes through `runTx` (`op` gets the transaction).
 
 ## Components & data flow
 
@@ -95,7 +95,8 @@ A Tkinter + TMDB script that writes `public/tv_series.csv`. TMDB calls run in wo
 ## Tests
 
 - Unit: Vitest. The default env is **node**; DOM tests need `// @vitest-environment jsdom`. There is no setup file. Fixtures: `parseSeriesCsv.fixture.ts` (`csv`, `row`, `withId`), `series.fixture.ts` (`makeSeries`), `tvData.fixture.tsx` (`renderWithTvData`), `pageTest.fixture.ts`, `csvFetch.fixture.ts` (`fakeResponse`, `deferred`, `stubFetch`), `parseWorker.fixture.ts` (`bigCsv`, `fakeParseWorker`). Never re-declare these fakes in a test.
-- Data-layer tests drive `createTvDataStore()` directly (`src/data/tvDataStore*.test.ts`: `start()`, snapshot waits, `dispose()`). No React wrapper.
+- Data-layer tests drive `createTvDataStore()` directly (`src/data/tvDataStore*.test.ts`: `start()`, snapshot waits, `dispose()`). No React wrapper. Wait with `store.whenIdle()`, never a fixed sleep.
+- A hand-rolled `matchMedia` stub calls `resetBreakpointStores()` (`stubMatchMedia` does). Test-only helpers are lint-fenced from app code (`eslint.config.js`); `whenIdle` is only on `TestableTvDataStore`.
 - `App.test.tsx` is slow (20–40 s). Run it around root refactors, and don't add more full-`<App />` renders.
 - E2E: Playwright. Import `test` / `expect` from `e2e/fixtures.ts` (it serves `TEST_CSV` and fails on console errors). Reuse its helpers; use `newTab()` for a second tab. Add cases to `TEST_CSV` instead of new CSV strings.
 - Separate configs: `e2e:pwa` (build + preview), `e2e:subpath` (`--base=/sub/`).

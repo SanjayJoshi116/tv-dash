@@ -1,5 +1,6 @@
 import { CSV_DB_NAME } from './settings'
 import { runTx, type IdbSpec } from './idb'
+import type { CsvInput } from './csvInput'
 
 // The last successfully loaded CSV, kept in IndexedDB (this origin only) so the next visit can show it
 // at once and revalidate in the background. Every call degrades to "no cache" — blocked, missing or
@@ -132,15 +133,53 @@ function isLocalSource(v: unknown): v is LocalSource {
     && (e.handle === undefined || (typeof e.handle === 'object' && e.handle !== null && typeof (e.handle as { getFile?: unknown }).getFile === 'function'))
 }
 
-export async function readLocalSource(): Promise<LocalSource | null> {
-  const value = await run<unknown>(SOURCE_STORE, 'readonly', store => store.get(LOCAL_KEY))
-  return isLocalSource(value) ? value : null
+// The remembered file as read: whichever content the record holds, as the parser's input — callers
+// never unpack `blob` / `text` themselves
+export interface RememberedFile extends LocalSourceBase {
+  content: CsvInput
 }
 
-// false when it couldn't be stored (the file still works for this visit)
+function toRemembered(e: LocalSource): RememberedFile {
+  const { name, size, openedAt, handle, lastModified } = e
+  const content: CsvInput = e.blob !== undefined ? e.blob : e.text
+  return {
+    name, size, openedAt, content,
+    ...(handle !== undefined && { handle }),
+    ...(lastModified !== undefined && { lastModified }),
+  }
+}
+
+export async function readLocalSource(): Promise<RememberedFile | null> {
+  const value = await run<unknown>(SOURCE_STORE, 'readonly', store => store.get(LOCAL_KEY))
+  return isLocalSource(value) ? toRemembered(value) : null
+}
+
+// One write of the record; false when it couldn't be stored. Tests only (they seed exact records with
+// it; lint-fenced, see eslint.config.js) — the app remembers a file through rememberLocalFile.
 export async function writeLocalSource(entry: LocalSource): Promise<boolean> {
   const key = await run(SOURCE_STORE, 'readwrite', store => store.put(entry, LOCAL_KEY))
   return key !== null
+}
+
+// Remember a file the user opened, as well as this browser can store it: the File itself (a Blob —
+// no string clone) with its handle, then without the handle (one that can't be cloned — some private
+// modes), then the same two with its text (where the Blob can't be stored). Resolves whether it was
+// remembered (the file still works for this visit either way). Stops once `signal` aborts (another
+// source was chosen); a write already started still lands — IndexedDB can't cancel it.
+export async function rememberLocalFile(
+  file: File, meta: { openedAt: number }, opts: { handle?: FileSystemFileHandle; signal?: AbortSignal } = {},
+): Promise<boolean> {
+  const { handle, signal } = opts
+  const base = { name: file.name, size: file.size, openedAt: meta.openedAt, lastModified: file.lastModified }
+  const write = async (content: { blob: Blob } | { text: string }): Promise<boolean> => {
+    if (signal?.aborted) return false
+    if (handle && await writeLocalSource({ ...base, ...content, handle })) return true
+    return !signal?.aborted && await writeLocalSource({ ...base, ...content })
+  }
+  if (await write({ blob: file })) return true
+  if (signal?.aborted) return false
+  const text = await file.text().catch(() => null)
+  return text !== null && await write({ text })
 }
 
 export async function deleteLocalSource(): Promise<void> {
@@ -148,7 +187,7 @@ export async function deleteLocalSource(): Promise<void> {
 }
 
 export interface BootRead {
-  local: LocalSource | null
+  local: RememberedFile | null
   site: SavedCsv | null
   // The remembered file's record exists but couldn't be read (e.g. a value too large to read back):
   // the caller forgets it, or every boot would fail on it again
@@ -173,7 +212,10 @@ export async function readBoot(key: string): Promise<BootRead> {
       else saved = requestSaved(tx, key)
     }
   })
-  if (res) return { local, site: saved ? saved() : null, localUnreadable: false }
-  if (!opened || sourceRead) return { local, site: null, localUnreadable: false }
+  // (assigned in the request callback — TypeScript can't see that)
+  const found = local as LocalSource | null
+  const remembered = found ? toRemembered(found) : null
+  if (res) return { local: remembered, site: saved ? saved() : null, localUnreadable: false }
+  if (!opened || sourceRead) return { local: remembered, site: null, localUnreadable: false }
   return { local: null, site: await readCachedCsv(key), localUnreadable: true }
 }

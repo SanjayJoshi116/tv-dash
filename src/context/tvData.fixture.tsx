@@ -38,7 +38,7 @@ export function makeTvMeta(partial: Partial<TvMetaValue> = {}): TvMetaValue {
 // A store whose snapshot never changes: the given data + meta values combined (useTvData / useTvMeta
 // / useShow select from it)
 export function createFixedStore(value: TvDataValue, meta: TvMetaValue): ExternalStore<TvDataState> {
-  const snapshot = { ...meta, ...value } as TvDataState
+  const snapshot = { ...meta, ...value, meta } as TvDataState
   return { subscribe: () => noop, getSnapshot: () => snapshot }
 }
 

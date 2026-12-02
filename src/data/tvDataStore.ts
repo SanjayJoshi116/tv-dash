@@ -10,21 +10,21 @@ import { parseCsvAsync, type ParseResult } from '../utils/parseCsvAsync'
 import { csvSize, type CsvInput } from '../utils/csvInput'
 import { CSV_URL } from '../constants/paths'
 import type { TvDataError } from '../utils/dataError'
-import type { DataSource, LocalFollow, LocalRefreshResult, OpenFileResult, OpenProgress, TvDataState } from '../context/useTvDataContext'
+import type { DataSource, LocalFollow, LocalRefreshResult, OpenFileResult, OpenProgress, TvDataState, TvMetaValue } from '../context/useTvDataContext'
 import {
   confirmCachedCsv,
   deleteCachedCsv,
   deleteLocalSource,
   readBoot,
   readCachedCsv,
+  rememberLocalFile,
   writeCachedCsv,
-  writeLocalSource,
   type SavedCsv,
 } from '../utils/csvCache'
 import { isCsvFile } from '../utils/dataSourceEvents'
 import { errorMessage } from '../utils/errorMessage'
 import { fetchTimer, markDataShown, now, recordLoad, timedParse, type FetchTiming, type LoadOrigin, type LoadTiming } from '../utils/loadTiming'
-import { NO_VALIDATORS, type Validators } from '../utils/csvFetch'
+import type { Validators } from '../utils/csvFetch'
 import { createCsvResource } from '../utils/csvResource'
 import { reuseRows } from '../utils/reuseRows'
 import { anySignal } from '../utils/retry'
@@ -47,6 +47,15 @@ export interface TvDataStore {
   // Stop for good (tests): running loads become stale, an open in flight resolves as overtaken, and
   // every action does nothing
   dispose: () => void
+}
+
+// What createTvDataStore() returns — tests only (the app gets its store from getAppTvDataStore(),
+// typed TvDataStore; importing createTvDataStore outside tests is lint-fenced, see eslint.config.js)
+export interface TestableTvDataStore extends TvDataStore {
+  // Resolves once every step the store started and nobody awaits has settled — the boot, a switch
+  // back's site start, the remembered-file writes / deletes, the saved-copy writes. (The site CSV's
+  // fetches are the resource's: await refresh() / a snapshot change for those.) Never rejects.
+  whenIdle: () => Promise<void>
 }
 
 // The published fields (everything in TvDataState that isn't an action)
@@ -72,16 +81,33 @@ interface Fields {
   openProgress: OpenProgress | null
 }
 
-export function createTvDataStore(): TvDataStore {
+// How long a load's text and parse took, and its size (characters for a text, bytes for a file) —
+// recorded only by publish, so failed / superseded loads record nothing
+interface PublishTiming {
+  fetch: FetchTiming
+  parseMs: number | null
+  worker: boolean
+  bytes: number
+}
+
+// The published fields that are part of the meta value (useTvMeta). A Record, so a field added to both
+// Fields and TvMetaValue must be listed here (else the build fails) — a change to one of these, and
+// only to these, replaces the meta object.
+const META_FIELD: Record<keyof Fields & keyof TvMetaValue, true> = {
+  warnings: true, refreshing: true, loadedAt: true, revalidateFailed: true, loadTiming: true, source: true, opening: true,
+}
+const META_KEYS: ReadonlySet<string> = new Set(Object.keys(META_FIELD))
+
+export function createTvDataStore(): TestableTvDataStore {
   let fields: Fields = {
     data: [], loading: true, error: null, warnings: [], loadedAt: null, refreshing: false,
     loadTiming: null, revalidateFailed: false, source: SITE, opening: false, openProgress: null,
   }
   const listeners = new Set<() => void>()
-  // Lifecycle: actions do nothing before start() and after dispose()
-  let started = false
+  // Lifecycle on the epoch: aborted before start() and after dispose(), live in between — so actions
+  // ask only running(). `disposed` tells the two aborted states apart, for start() (no boot after
+  // dispose) and set() (no notify after dispose).
   let disposed = false
-  const running = () => started && !disposed
   // The data on screen is the saved copy from a previous visit, not yet confirmed by the server
   // (internal — only decides whether a failed check sets revalidateFailed)
   let fromCache = false
@@ -97,8 +123,11 @@ export function createTvDataStore(): TvDataStore {
   // The one staleness idiom: every async step captures the current epoch's signal and checks
   // `aborted` after each await. A source choice (a file published, back to the site's data) and
   // dispose() abort it and start a new epoch — so a boot, a site start, a re-read or a remembered-file
-  // write begun under the old one never publishes over that choice.
+  // write begun under the old one never publishes over that choice. Created aborted: start() makes
+  // the first live one; dispose() aborts it for good.
   let epoch = new AbortController()
+  epoch.abort()
+  const running = () => !epoch.signal.aborted
   // A source choice: the old epoch's work (and the site CSV's loads / refresh) is superseded
   const chooseSource = (): AbortSignal => {
     epoch.abort()
@@ -111,41 +140,45 @@ export function createTvDataStore(): TvDataStore {
   let openController: AbortController | null = null
   // Every write / delete of the remembered local file runs in order, so "Use the site's data" right
   // after opening a file can't be undone by the file's put landing after the delete
+  // Work started without a caller awaiting it (whenIdle waits for it)
+  const pending = new Set<Promise<unknown>>()
+  const track = <T,>(p: Promise<T>): Promise<T> => {
+    pending.add(p)
+    const done = () => { pending.delete(p) }
+    p.then(done, done)
+    return p
+  }
   let localQueue: Promise<unknown> = Promise.resolve()
   const queueLocal = <T,>(op: () => Promise<T>): Promise<T> => {
     const next = localQueue.then(op, op)
     localQueue = next.catch(() => undefined)
-    return next
+    return track(next)
   }
 
   const set = (patch: Partial<Fields>) => {
     if (disposed) return
     let changed = false
+    let metaChanged = false
     for (const key of Object.keys(patch) as (keyof Fields)[]) {
-      if (!Object.is(fields[key], patch[key])) { changed = true; break }
+      if (Object.is(fields[key], patch[key])) continue
+      changed = true
+      if (META_KEYS.has(key)) { metaChanged = true; break }
     }
     if (!changed) return
     fields = { ...fields, ...patch }
     snapshot = null
+    if (metaChanged) meta = null
     listeners.forEach(l => l())
   }
 
   // Publish parsed data (data, warnings and loadedAt together); `parsed` null = the text is unchanged
   // (same data array). Rows equal to the current ones keep their objects (reuseRows), so per-show
-  // consumers skip unchanged shows. Only the server's file (always a string) is written to the saved
-  // copy; a local file arrives as its Blob (never read into a string here). `timing`: how long the text
-  // and the parse took — recorded only here, so failed / superseded loads record nothing.
-  const publish = (
-    input: CsvInput, parsed: ParseResult | null, validators: Validators, origin: LoadOrigin, at: number,
-    timing?: { fetch: FetchTiming; parseMs: number | null; worker: boolean },
-  ) => {
+  // consumers skip unchanged shows.
+  const publish = (parsed: ParseResult | null, origin: LoadOrigin, at: number, timing: PublishTiming) => {
     // Any successful publish clears "may be out of date"
-    const patch: Partial<Fields> = { loadedAt: at, revalidateFailed: false }
-    if (timing) {
-      const t: LoadTiming = { origin, fetchMs: timing.fetch.ms, parseMs: timing.parseMs, worker: timing.worker }
-      recordLoad(t, timing.fetch.start, csvSize(input))
-      patch.loadTiming = t
-    }
+    const t: LoadTiming = { origin, fetchMs: timing.fetch.ms, parseMs: timing.parseMs, worker: timing.worker }
+    recordLoad(t, timing.fetch.start, timing.bytes)
+    const patch: Partial<Fields> = { loadedAt: at, revalidateFailed: false, loadTiming: t }
     markDataShown()
     if (parsed) {
       parsed.warnings.forEach(w => console.warn(w.message))
@@ -155,21 +188,22 @@ export function createTvDataStore(): TvDataStore {
     // Unconfirmed while showing the saved copy (only then does a failed check flag it)
     fromCache = origin === 'cache'
     set(patch)
-    // The server confirmed the text (a 200 or a 304), fire-and-forget: a new text is written whole;
-    // the same text (a 304 / an unchanged 200) only gets a new confirmation record
-    if (origin === 'network' && typeof input === 'string') {
-      const text = input
-      if (parsed || savedTextAt === null) {
-        // Unknown until stored: a write that fails (quota, a reset in another tab…) leaves it null, so
-        // a later confirmation rewrites the text instead of confirming one that isn't stored
-        savedTextAt = null
-        textWriteAt = at
-        void writeCachedCsv(CSV_URL, { text, savedAt: at, ...validators }).then(ok => {
-          if (ok && textWriteAt === at) savedTextAt = at
-        })
-      } else {
-        void confirmCachedCsv(CSV_URL, { textSavedAt: savedTextAt, savedAt: at, ...validators })
-      }
+  }
+
+  // The server confirmed its text (a 200 or a 304), fire-and-forget: a new text (`changed`) is written
+  // whole; the same text (a 304 / an unchanged 200) only gets a new confirmation record. Only the
+  // site's file is saved — a local file / the demo set never reach here.
+  const saveSiteCopy = (text: string, changed: boolean, validators: Validators, at: number) => {
+    if (changed || savedTextAt === null) {
+      // Unknown until stored: a write that fails (quota, a reset in another tab…) leaves it null, so
+      // a later confirmation rewrites the text instead of confirming one that isn't stored
+      savedTextAt = null
+      textWriteAt = at
+      void track(writeCachedCsv(CSV_URL, { text, savedAt: at, ...validators }).then(ok => {
+        if (ok && textWriteAt === at) savedTextAt = at
+      }))
+    } else {
+      void track(confirmCachedCsv(CSV_URL, { textSavedAt: savedTextAt, savedAt: at, ...validators }))
     }
   }
 
@@ -179,7 +213,8 @@ export function createTvDataStore(): TvDataStore {
     url: CSV_URL,
     parse: (text, onStrategy) => parseCsvAsync(text, { onStrategy }),
     onLoaded: ({ via, text, parsed, validators, at, fetch, parseMs, worker }) => {
-      publish(text, parsed, validators, 'network', at, { fetch, parseMs, worker })
+      publish(parsed, 'network', at, { fetch, parseMs, worker, bytes: text.length })
+      saveSiteCopy(text, parsed !== null, validators, at)
       if (via === 'load') set({ loading: false })
     },
     // One contract for every page: on error there is no data (no stale rows from a prior load)
@@ -200,11 +235,11 @@ export function createTvDataStore(): TvDataStore {
   // saved copy, a remembered local file, the demo set. A parse error throws before anything is
   // recorded. Resolves false when the result arrived for a superseded load.
   const apply = async (
-    input: CsvInput, validators: Validators, origin: Exclude<LoadOrigin, 'network'>, at: number, isStale: () => boolean, fetch: FetchTiming,
+    input: CsvInput, origin: Exclude<LoadOrigin, 'network'>, at: number, isStale: () => boolean, fetch: FetchTiming,
   ) => {
     const { result: parsed, parseMs, worker } = await timedParse(onStrategy => parseCsvAsync(input, { onStrategy }))
     if (isStale()) return false
-    publish(input, parsed, validators, origin, at, { fetch, parseMs, worker })
+    publish(parsed, origin, at, { fetch, parseMs, worker, bytes: csvSize(input) })
     return true
   }
 
@@ -236,7 +271,7 @@ export function createTvDataStore(): TvDataStore {
       savedTextAt = entry.textSavedAt
       try {
         const validators = { etag: entry.etag, lastModified: entry.lastModified }
-        if (await apply(entry.text, validators, 'cache', entry.savedAt, () => !isActive(), read)) {
+        if (await apply(entry.text, 'cache', entry.savedAt, () => !isActive(), read)) {
           // The saved text is now the current one: the check below revalidates it (a 304 / the same
           // text keeps the data as it is)
           resource.seed(entry.text, validators)
@@ -245,7 +280,7 @@ export function createTvDataStore(): TvDataStore {
         }
         return
       } catch {
-        void deleteCachedCsv(CSV_URL)
+        void track(deleteCachedCsv(CSV_URL))
       }
     }
     if (isActive()) refetch()
@@ -253,19 +288,19 @@ export function createTvDataStore(): TvDataStore {
 
   // Boot: demo data (dev, `?data=demo`) → a remembered local file → the site's CSV
   const start = () => {
-    if (started || disposed) return
-    started = true
+    if (running() || disposed) return
+    epoch = new AbortController()
     // Superseded once the user opens a file / switches source during boot, and on dispose
     const signal = epoch.signal
     const isActive = () => !signal.aborted
-    void (async () => {
+    void track((async () => {
       if (demoRequested()) {
         const imported = fetchTimer()
         const { DEMO_CSV } = await import('../demo/demoCsv')
         if (!isActive()) return
         changeSource({ kind: 'demo' })
         try {
-          if (await apply(DEMO_CSV, NO_VALIDATORS, 'demo', Date.now(), () => !isActive(), imported())) set({ loading: false })
+          if (await apply(DEMO_CSV, 'demo', Date.now(), () => !isActive(), imported())) set({ loading: false })
         } catch (err) {
           // The demo set no longer parses (e.g. a stricter parser): say so instead of loading forever
           if (isActive()) set({ data: [], warnings: [], error: { kind: 'parse', message: errorMessage(err) }, loading: false })
@@ -282,8 +317,7 @@ export function createTvDataStore(): TvDataStore {
       if (local) {
         try {
           // A remembered Blob (v0.4.94) is read only where it's parsed; older entries hold the text
-          const content = local.blob !== undefined ? local.blob : local.text
-          if (await apply(content, NO_VALIDATORS, 'local', local.openedAt, () => !isActive(), reads())) {
+          if (await apply(local.content, 'local', local.openedAt, () => !isActive(), reads())) {
             handle = local.handle ?? null
             lastModified = local.lastModified ?? null
             // Read access to a remembered handle usually has to be granted again after a reload
@@ -304,7 +338,7 @@ export function createTvDataStore(): TvDataStore {
       }
       // (A remembered file that no longer parses: the site copy wasn't read with it — read it now)
       await startSite(isActive, local ? readCachedCsv(CSV_URL) : Promise.resolve(boot.site), reads)
-    })()
+    })())
   }
 
   // Open a CSV from disk: read in the browser only, same parser + warnings. On success the data is
@@ -347,23 +381,13 @@ export function createTvDataStore(): TvDataStore {
       // The site's text isn't current any more (and needn't stay in memory while the file is in use)
       resource.forget()
       const openedAt = Date.now()
-      publish(file, parsed, NO_VALIDATORS, 'local', openedAt, { fetch: textTime, parseMs, worker })
+      publish(parsed, 'local', openedAt, { fetch: textTime, parseMs, worker, bytes: file.size })
       set({ error: null, loading: false })
       handle = fileHandle ?? null
       lastModified = file.lastModified
       changeSource({ kind: 'local', name: file.name, size: file.size, openedAt, follow: fileHandle ? 'active' : 'none' })
-      const base = { name: file.name, size: file.size, openedAt, lastModified: file.lastModified }
-      // A handle that can't be stored (some private modes) still works for this visit
-      const write = async (content: { blob: Blob } | { text: string }) =>
-        (fileHandle && await writeLocalSource({ ...base, ...content, handle: fileHandle })) || await writeLocalSource({ ...base, ...content })
-      // The File itself (a Blob — no string clone); where the browser can't store it, its text.
       // Skipped once another source was chosen (its own write / delete is queued after this one)
-      const remembered = await queueLocal(async () => {
-        if (chosen.aborted) return false
-        if (await write({ blob: file })) return true
-        const text = await file.text().catch(() => null)
-        return text !== null && !chosen.aborted && await write({ text })
-      })
+      const remembered = await queueLocal(() => rememberLocalFile(file, { openedAt }, { handle: fileHandle, signal: chosen }))
       return { status: 'opened', name: file.name, shows: parsed.rows.length, remembered }
     } catch (err) {
       return fail(errorMessage(err))
@@ -388,7 +412,7 @@ export function createTvDataStore(): TvDataStore {
     resource.forget()
     // The local file's skipped rows aren't this data's
     set({ warnings: [], error: null, loading: true })
-    void startSite(() => !signal.aborted)
+    void track(startSite(() => !signal.aborted))
   }
 
   // Re-read the followed file when it changed on disk (by modification time) — the same rules as
@@ -437,12 +461,23 @@ export function createTvDataStore(): TvDataStore {
 
   // The snapshot: rebuilt only after a change (stable identity in between). Loading wins over a stale
   // error (a Retry in flight); data only once loaded without error.
-  const actions = { refetch, refresh, openFile, switchToSiteData, refreshLocal, reconnect }
+  const metaActions = { refresh, openFile, switchToSiteData, refreshLocal, reconnect }
+  const actions = { refetch, ...metaActions }
+  // The meta value: the same object until a meta field changes (set() clears it) — so useTvMeta
+  // compares by identity, and a progress tick / new data allocates nothing for it. Typed as
+  // TvMetaValue: a missing field fails the build.
+  let meta: TvMetaValue | null = null
+  const getMeta = (): TvMetaValue => {
+    if (meta) return meta
+    const { warnings, refreshing, loadedAt, revalidateFailed, loadTiming, source, opening } = fields
+    meta = { warnings, refreshing, loadedAt, revalidateFailed, loadTiming, source, opening, ...metaActions }
+    return meta
+  }
   let snapshot: TvDataState | null = null
   const getSnapshot = (): TvDataState => {
     if (snapshot) return snapshot
     const { data, loading, error, warnings, loadedAt, refreshing, loadTiming, revalidateFailed, source, opening, openProgress } = fields
-    const common = { warnings, refreshing, loadedAt, revalidateFailed, loadTiming, source, opening, openProgress, ...actions }
+    const common = { warnings, refreshing, loadedAt, revalidateFailed, loadTiming, source, opening, openProgress, ...actions, meta: getMeta() }
     snapshot = loading ? { ...common, status: 'loading' }
       : error ? { ...common, status: 'error', error }
         : { ...common, status: 'ready', data }
@@ -456,9 +491,13 @@ export function createTvDataStore(): TvDataStore {
     },
     getSnapshot,
     start,
+    whenIdle: async () => {
+      // A settled step may have started another (boot → its saved-copy write)
+      while (pending.size) await Promise.allSettled([...pending])
+    },
     dispose: () => {
-      // The boot, the site loads and the re-reads in flight are superseded; an open in flight
-      // resolves as overtaken…
+      // The boot, the site loads and the re-reads in flight are superseded (no new epoch: every
+      // action does nothing from now on); an open in flight resolves as overtaken…
       epoch.abort()
       openController?.abort()
       // …and its "opening" state must not outlive it

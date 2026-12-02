@@ -15,9 +15,9 @@ vi.mock('../utils/csvCache', async importOriginal => {
   const actual = await importOriginal<typeof import('../utils/csvCache')>()
   return {
     ...actual,
-    writeLocalSource: vi.fn(async (entry: Parameters<typeof actual.writeLocalSource>[0]) => {
+    rememberLocalFile: vi.fn(async (...args: Parameters<typeof actual.rememberLocalFile>) => {
       await new Promise<void>(r => { held.release = r })
-      return actual.writeLocalSource(entry)
+      return actual.rememberLocalFile(...args)
     }),
   }
 })
@@ -25,6 +25,7 @@ vi.mock('../utils/csvCache', async importOriginal => {
 import { createTvDataStore } from './tvDataStore'
 import { readLocalSource } from '../utils/csvCache'
 
+// Gives an unqueued delete every chance to overtake the held put (deliberately a real wait)
 const pause = (ms: number) => new Promise(r => setTimeout(r, ms))
 
 afterEach(() => {
@@ -53,7 +54,7 @@ describe('remembered local file write order', () => {
     await pause(20)
     held.release!()
     await pending
-    await pause(20)
+    await store.whenIdle()
 
     expect(await readLocalSource()).toBeNull()
     store.dispose()

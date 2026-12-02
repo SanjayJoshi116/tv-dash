@@ -78,7 +78,8 @@ type LoadState =
   | { status: 'error'; error: TvDataError }
   | { status: 'ready'; data: TvSeries[] }
 
-export type TvDataState = TvDataCommon & LoadState
+// `meta`: the meta value as one object, replaced only when one of its fields changes (useTvMeta)
+export type TvDataState = TvDataCommon & LoadState & { meta: TvMetaValue }
 
 // The data value — what pages read (useTvData). Changes only with status / data / error, so a
 // background refresh's spinner or an unchanged CSV's new `loadedAt` re-renders no page. The
@@ -109,21 +110,18 @@ function selectData(s: TvDataState): TvDataValue {
   }
 }
 
-// Everything in the snapshot except the load state, refetch and the fast-changing openProgress — so a
-// new store field reaches the shell without another list here
-const NOT_META: ReadonlySet<string> = new Set(['status', 'data', 'error', 'refetch', 'openProgress'] satisfies (keyof TvDataState | 'data' | 'error')[])
-function selectMeta(s: TvDataState): TvMetaValue {
-  return Object.fromEntries(Object.entries(s).filter(([key]) => !NOT_META.has(key))) as TvMetaValue
-}
+// The store keeps the meta value as one object (the snapshot's `meta`), replaced only when one of its
+// fields changes — selected as is and compared by identity
+const selectMeta = (s: TvDataState): TvMetaValue => s.meta
 
-// Shallow-equal selections: the snapshot's actions are stable and unchanged arrays keep their identity,
-// so a value changes exactly when one of its own fields does
+// The data value: a shallow-equal selection — the snapshot's actions are stable and unchanged arrays
+// keep their identity, so it changes exactly when one of its own fields does
 export function useTvData(): TvDataValue {
   return useStoreSelector(useTvStore('useTvData'), selectData, shallowEqual)
 }
 
 export function useTvMeta(): TvMetaValue {
-  return useStoreSelector(useTvStore('useTvMeta'), selectMeta, shallowEqual)
+  return useStoreSelector(useTvStore('useTvMeta'), selectMeta)
 }
 
 export type ShowLookup =

@@ -1,9 +1,12 @@
 import { vi } from 'vitest'
+import { resetBreakpointStores } from '../utils/breakpointStore'
 
 // jsdom has no matchMedia — a controllable fake (one shared state for every query), stubbed
 // as a global. Includes the legacy addListener / removeListener that antd's Grid.useBreakpoint
-// still calls. Undo with vi.unstubAllGlobals().
+// still calls. Undo with vi.unstubAllGlobals(). The shared breakpoint stores are reset, so
+// useBreakpoints reads this stub.
 export function stubMatchMedia(initial = false) {
+  resetBreakpointStores()
   let matches = initial
   const listeners = new Set<() => void>()
   const add = (_: string, cb: () => void) => { listeners.add(cb) }

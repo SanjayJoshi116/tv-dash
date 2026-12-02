@@ -2,7 +2,7 @@
 
 ## Open
 
-Found during the 0.4.14 ideas pass, the Entry / root OpenSpec proposals and later reviews (not fixed yet — each points to its `IDEAS.md` entry; no OpenSpec change is active as of 0.4.95). Contrast ratios are WCAG relative-luminance values against the theme's `contentBg` unless stated.
+Found during the 0.4.14 ideas pass, the Entry / root OpenSpec proposals and later reviews (not fixed yet — each points to its `IDEAS.md` entry; no OpenSpec change is active as of 0.4.103). Contrast ratios are WCAG relative-luminance values against the theme's `contentBg` unless stated.
 
 _0.4.89–0.4.95 (seven OpenSpec refactors) verified 2026-12-02: unit 88 files / 1309 tests, e2e 323 / 324 (+ pwa 5, subpath 9). The four first-run failures were test-side; the code review found two app bugs (see Fixed in 0.4.95), now fixed — unit 1312 tests._
 

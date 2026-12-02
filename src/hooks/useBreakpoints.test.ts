@@ -5,6 +5,7 @@ import { theme } from 'antd'
 import { useBreakpoints, useResponsiveColumns } from './useBreakpoints'
 import { stubMatchMedia } from './matchMedia.fixture'
 import { responsiveColumns } from '../utils/responsiveColumns'
+import { getBreakpointStore, resetBreakpointStores, type BreakpointQueries } from '../utils/breakpointStore'
 import { SHOW_GRID_COLUMNS, STATS_BAR_COLUMNS } from '../constants/ui'
 
 afterEach(() => { vi.unstubAllGlobals() })
@@ -13,6 +14,7 @@ afterEach(() => { vi.unstubAllGlobals() })
 function stubWidth(initial: number) {
   let width = initial
   const listeners = new Set<() => void>()
+  resetBreakpointStores()
   const answer = (query: string) => {
     const min = /min-width:\s*(\d+)px/.exec(query)
     const max = /max-width:\s*(\d+)px/.exec(query)
@@ -109,6 +111,15 @@ describe('useBreakpoints', () => {
     const renders: unknown[] = []
     renderHook(() => { const s = useBreakpoints(); renders.push(s); return s })
     expect(renders[0]).toMatchObject({ xs: true, md: false })
+  })
+
+  it('the same queries share one store until a reset', () => {
+    stubMatchMedia(false)
+    const queries = { xs: 'a', sm: 'b', md: 'c', lg: 'd', xl: 'e', xxl: 'f' } as BreakpointQueries
+    const first = getBreakpointStore(queries)
+    expect(getBreakpointStore({ ...queries })).toBe(first)
+    resetBreakpointStores()
+    expect(getBreakpointStore(queries)).not.toBe(first)
   })
 
   it('without matchMedia nothing matches', () => {
