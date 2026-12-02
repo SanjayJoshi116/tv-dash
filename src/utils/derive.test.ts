@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { showAccessibleName, avgEpisodeRuntime, ageRatingDistribution, avgRating, compareAscNullsLast, compareDescNullsLast, episodesLeft, minutesLeft, nextSeason, completionByGenre, completionRate, countBy, findShow, genreDistribution, languageDistribution, languageName, uniqueNetworks, yearBounds, networkDistribution, ratingBuckets, seasonsWatchedDepth, showsByYear, isTopTenth, libraryRank, similarShows, watchOrderNeighbors, statusDistribution, topActors, topByWatchTime, topCreators, topGenreByWatchTime, totalHoursWatched, uniqueGenres, watchTimeByDecade, watchTimeByYear } from './derive'
+import { showAccessibleName, avgEpisodeRuntime, ageRatingDistribution, avgRating, compareAscNullsLast, compareDescNullsLast, episodesLeft, minutesLeft, nextSeason, completionByGenre, completionRate, countBy, sumBy, findShow, genreDistribution, languageDistribution, languageName, uniqueNetworks, yearBounds, networkDistribution, ratingBuckets, seasonsWatchedDepth, showsByYear, isTopTenth, libraryRank, similarShows, watchOrderNeighbors, statusDistribution, topActors, topByWatchTime, topCreators, topGenreByWatchTime, totalHoursWatched, uniqueGenres, watchTimeByDecade, watchTimeByYear } from './derive'
 import { buildSearchIndex, DEFAULT_FILTERS, filterAndSortShows } from './showFilters'
 import { makeSeries } from './series.fixture'
 
@@ -58,6 +58,33 @@ describe('uniqueGenres', () => {
 
   it('returns empty for empty data', () => {
     expect(uniqueGenres([])).toEqual([])
+  })
+})
+
+describe('sumBy', () => {
+  it('sums weights per key, most first, ties by name; a show once per distinct key', () => {
+    const data = [
+      makeSeries({ genres: ['Drama', 'Drama', 'Crime'], totalRuntimeWatched: 100 }),
+      makeSeries({ genres: ['Comedy'], totalRuntimeWatched: 150 }),
+      makeSeries({ genres: ['Animation'], totalRuntimeWatched: 100 }),
+    ]
+    expect(sumBy(data, s => s.genres, s => s.totalRuntimeWatched)).toEqual([
+      { name: 'Comedy', value: 150 },
+      { name: 'Animation', value: 100 },
+      { name: 'Crime', value: 100 },
+      { name: 'Drama', value: 100 },
+    ])
+    expect(sumBy(data, s => s.genres, s => s.totalRuntimeWatched, 2).map(r => r.name)).toEqual(['Comedy', 'Animation'])
+  })
+
+  it('skips zero / negative weights and null keys', () => {
+    const data = [
+      makeSeries({ status: 'Ended', totalRuntimeWatched: 0 }),
+      makeSeries({ status: 'Ended', totalRuntimeWatched: -5 }),
+      makeSeries({ status: '', totalRuntimeWatched: 30 }),
+      makeSeries({ status: 'Canceled', totalRuntimeWatched: 30 }),
+    ]
+    expect(sumBy(data, s => s.status || null, s => s.totalRuntimeWatched)).toEqual([{ name: 'Canceled', value: 30 }])
   })
 })
 
@@ -242,6 +269,15 @@ describe('topGenreByWatchTime', () => {
 
   it('returns dash for empty data', () => {
     expect(topGenreByWatchTime([])).toBe('–')
+  })
+
+  it('a tie → alphabetical, whatever the row order', () => {
+    const data = [
+      makeSeries({ genres: ['Drama'], totalRuntimeWatched: 6000 }),
+      makeSeries({ genres: ['Comedy'], totalRuntimeWatched: 6000 }),
+    ]
+    expect(topGenreByWatchTime(data)).toBe('Comedy')
+    expect(topGenreByWatchTime([...data].reverse())).toBe('Comedy')
   })
 
   it('prototype-like genre names are plain keys (a Map)', () => {

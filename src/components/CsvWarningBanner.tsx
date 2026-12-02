@@ -3,6 +3,8 @@ import { Alert, Button } from 'antd'
 import { SECTION_GAP } from '../constants/ui'
 import { readSetting, writeSetting } from '../utils/settingsSchema'
 import { hashWarnings } from '../utils/hash'
+import { countLabel, formatCount } from '../utils/format'
+import { capNotices } from '../utils/warningList'
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard'
 import { summarizeWarnings, warningLevel, type CsvWarning, type WarningReason } from '../utils/parseSeriesCsv'
 
@@ -19,7 +21,7 @@ const REASON_LABELS: Record<WarningReason, [one: string, many: string]> = {
   'unsafe-poster': ['poster URL not allowed', 'poster URLs not allowed'],
 }
 
-const rows = (n: number) => `${n} ${n === 1 ? 'row' : 'rows'}`
+const rows = (n: number) => countLabel(n, ['row', 'rows'])
 
 // "2 rows in tv_series.csv skipped · 3 rows look inconsistent" — only the parts that occur. The
 // skipped-only wording is unchanged from before notices existed.
@@ -33,8 +35,14 @@ function bannerTitle(skipped: number, notices: number): string {
 // "1 wrong field count · 2 duplicate TV IDs"
 function warningSummary(warnings: readonly CsvWarning[]): string {
   return summarizeWarnings(warnings)
-    .map(({ reason, count }) => `${count} ${REASON_LABELS[reason][count === 1 ? 0 : 1]}`)
+    .map(({ reason, count }) => countLabel(count, REASON_LABELS[reason]))
     .join(' · ')
+}
+
+// "+ 1,234 more unreadable first air dates" — the notices of one reason past the cap
+const moreLine = (reason: WarningReason, count: number) => {
+  const [one, many] = REASON_LABELS[reason]
+  return `+ ${countLabel(count, [`more ${one}`, `more ${many}`])}`
 }
 
 interface Props {
@@ -43,7 +51,8 @@ interface Props {
 
 // Skipped CSV rows used to be console-only, so shows could silently vanish (e.g. series-search.py
 // appending rows with a different column count). Collapsed: the first three + "Show all N";
-// expanded: every warning in a capped scroll box. Copy puts them all on the clipboard.
+// expanded: every warning in a capped scroll box. Copy puts them all on the clipboard. Notices are
+// capped per reason (v0.4.124, capNotices): the first 50, then one "+ N more …" line — listed and copied.
 // Dismissal is saved as the warning set's hash (`dismissedWarnings`): the same set stays hidden
 // across reloads, a different set (new / removed / changed warning) shows the banner again, and
 // resetSettings() clears it. Kept-but-inconsistent rows (notices, v0.4.105) are listed the same
@@ -59,8 +68,17 @@ export function CsvWarningBanner({ warnings }: Props) {
     for (const w of warnings) records[warningLevel(w.reason)].add(w.record)
     return [records.skipped.size, records.notice.size]
   }, [warnings])
-  // What's listed and copied: the message plus a notice's values (not hashed)
-  const lines = useMemo(() => warnings.map(w => (w.detail ? `${w.message} (${w.detail})` : w.message)), [warnings])
+  // What's listed and copied: the message plus a notice's values (not hashed); notices capped per reason
+  const lines = useMemo(() => {
+    const { shown, more } = capNotices(warnings)
+    return [
+      ...shown.map(w => (w.detail ? `${w.message} (${w.detail})` : w.message)),
+      ...more.map(({ reason, count }) => moreLine(reason, count)),
+    ]
+  }, [warnings])
+  // Computed once per warning list, not on every AppLayout render
+  const title = useMemo(() => bannerTitle(skipped, notices), [skipped, notices])
+  const summary = useMemo(() => warningSummary(warnings), [warnings])
   // Read once per mount (AppLayout lives for the whole visit); the click updates it at once
   const [dismissed, setDismissed] = useState(() => readSetting('dismissedWarnings'))
   const [expanded, setExpanded] = useState(false)
@@ -84,17 +102,17 @@ export function CsvWarningBanner({ warnings }: Props) {
         closable
         onClose={dismiss}
         style={{ marginBottom: SECTION_GAP }}
-        message={bannerTitle(skipped, notices)}
+        message={title}
         action={<Button size="small" onClick={() => copy(lines.join('\n'))}>Copy</Button>}
         description={
           <>
-            <div id="csv-warnings-summary" style={{ marginBottom: 4 }}>{warningSummary(warnings)}</div>
+            <div id="csv-warnings-summary" style={{ marginBottom: 4 }}>{summary}</div>
             <div role="list" style={expanded ? { maxHeight: 200, overflowY: 'auto' } : undefined}>
               {listed.map((w, i) => <div role="listitem" key={i}>{w}</div>)}
             </div>
             {hidden > 0 && (
               <Button type="link" size="small" style={{ padding: 0 }} onClick={() => setExpanded(true)}>
-                Show all {warnings.length}
+                Show all {formatCount(warnings.length)}
               </Button>
             )}
           </>

@@ -15,7 +15,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { formatAxisValue, formatCount, formatDuration, formatRating, truncate } from '../../utils/format'
+import { countLabel, formatAxisValue, formatCount, formatDuration, formatDurationAxis, formatRating, truncate } from '../../utils/format'
 import { completionColor } from '../../constants/ui'
 import type { Theme } from '../../themes'
 import type { ChartTab, DrillTarget } from '../../utils/statsNav'
@@ -101,7 +101,7 @@ const HALF = { xs: 24, md: 12 }
 const FULL = { xs: 24, md: 24 }
 
 const axisTick = (ctx: ChartContext) => ({ fill: ctx.theme.chartText, fontSize: 11 })
-const countLabel = (v: number) => [`${formatCount(v)} shows`, 'Count']
+const showsTip = (v: number) => [countLabel(v, ['show', 'shows']), 'Count']
 const hoursLabel = (v: number) => [`${formatCount(v)}h`, 'Hours watched']
 
 // No positive value to plot (an all-zero bucket list draws only axes)
@@ -135,7 +135,7 @@ function countBarChart<T extends { name: string }>(
         <CartesianGrid strokeDasharray="3 3" stroke={ctx.theme.chartGrid} />
         <XAxis type="number" tick={tick} allowDecimals={false} tickFormatter={formatAxisValue} />
         <YAxis type="category" dataKey="name" width={ctx.yAxisWidth} tick={tick} tickFormatter={TICK_NAME} />
-        <Tooltip {...ctx.tooltip} formatter={countLabel} labelFormatter={toTarget ? listLabel : undefined} />
+        <Tooltip {...ctx.tooltip} formatter={showsTip} labelFormatter={toTarget ? listLabel : undefined} />
         <Bar isAnimationActive={!ctx.reducedMotion} dataKey={dataKey} name="Shows" fill={color} radius={[0, 3, 3, 0]} />
       </BarChart>
     </ResponsiveContainer>
@@ -289,7 +289,7 @@ export const CHARTS: readonly ChartDef[] = [
       emptyText: 'No age rating data',
       height: ctx.barHeight,
       node: columnBarChart(ctx, ctx.rows.ageRatings, {
-        xKey: 'name', valueKey: 'value', name: 'Shows', color: ctx.theme.chartColors[8], formatter: countLabel,
+        xKey: 'name', valueKey: 'value', name: 'Shows', color: ctx.theme.chartColors[8], formatter: showsTip,
         ariaLabel: 'Age rating distribution bar chart',
       }),
     }),
@@ -305,7 +305,7 @@ export const CHARTS: readonly ChartDef[] = [
       emptyText: 'No first-air year data',
       height: ctx.barHeight,
       node: columnBarChart(ctx, ctx.rows.byYear, {
-        xKey: 'year', valueKey: 'count', name: 'Shows', color: ctx.theme.chartColors[1], formatter: countLabel,
+        xKey: 'year', valueKey: 'count', name: 'Shows', color: ctx.theme.chartColors[1], formatter: showsTip,
         target: yearTarget, interval: 'preserveStartEnd',
       }),
     }),
@@ -334,7 +334,7 @@ export const CHARTS: readonly ChartDef[] = [
                 style={pointer}
               >
                 <CartesianGrid strokeDasharray="3 3" stroke={ctx.theme.chartGrid} />
-                <XAxis type="number" tick={tick} tickFormatter={v => `${formatAxisValue(Math.round(v / 60))}h`} />
+                <XAxis type="number" tick={tick} tickFormatter={formatDurationAxis} />
                 <YAxis type="category" dataKey="name" width={ctx.yAxisWidth} tick={tick} tickFormatter={TICK_NAME_18} />
                 <Tooltip {...ctx.tooltip} formatter={(v: number) => [formatDuration(v), 'Watch time']} labelFormatter={showLabel} />
                 <Bar isAnimationActive={!ctx.reducedMotion} dataKey="mins" name="Watch time" fill={ctx.theme.chartColors[4]} radius={[0, 3, 3, 0]} />
@@ -358,7 +358,7 @@ export const CHARTS: readonly ChartDef[] = [
       emptyText: 'No seasons watched yet',
       height: ctx.barHeight,
       node: columnBarChart(ctx, ctx.rows.depth, {
-        xKey: 'depth', valueKey: 'count', name: 'Shows', color: ctx.theme.chartColors[9], formatter: countLabel,
+        xKey: 'depth', valueKey: 'count', name: 'Shows', color: ctx.theme.chartColors[9], formatter: showsTip,
       }),
     }),
   },
@@ -444,7 +444,7 @@ export const CHARTS: readonly ChartDef[] = [
       emptyText: 'No rating data',
       height: ctx.barHeight,
       node: columnBarChart(ctx, ctx.rows.ratings, {
-        xKey: 'range', valueKey: 'count', name: 'Shows', color: ctx.theme.chartColors[0], formatter: countLabel,
+        xKey: 'range', valueKey: 'count', name: 'Shows', color: ctx.theme.chartColors[0], formatter: showsTip,
         target: ratingTarget,
       }),
     }),

@@ -4,8 +4,10 @@ import { makeSeries } from './series.fixture'
 import { rank, summarize } from './summary'
 import {
   ageRatingDistribution, avgEpisodeRuntime, avgRating, completionRate, genreDistribution, languageDistribution,
-  networkDistribution, statusDistribution, sumMinutesWatched, topActors, topCreators, totalEpisodesWatched, uniqueNetworks,
+  networkDistribution, showsByYear, statusDistribution, sumMinutesWatched, topActors, topCreators, topGenreByWatchTime, totalEpisodesWatched,
+  uniqueNetworks, watchTimeByDecade, watchTimeByYear,
 } from './derive'
+import { genreShareOfWatchTime } from './insights'
 import { LOCALE } from './format'
 
 // The pre-0.4.117 implementations (one pass each), kept as the reference: every delegated derive.ts
@@ -44,6 +46,34 @@ const REF = {
   topCreators: (d: TvSeries[]) => refCountBy(d, s => s.creators, 10).map(({ name, value }) => ({ name, count: value })),
   uniqueNetworks: (d: TvSeries[]) => refCountBy(d, s => s.networks).map(r => r.name),
   languageCodes: (d: TvSeries[]) => refCountBy(d, s => s.language),
+  // v0.4.123: watch minutes per genre, ties by name (pre-0.4.123 the tile kept first-seen order on a tie)
+  genreMinutes: (d: TvSeries[]) => {
+    const m = new Map<string, number>()
+    for (const s of d) if (s.totalRuntimeWatched > 0) new Set(s.genres).forEach(g => m.set(g, (m.get(g) ?? 0) + s.totalRuntimeWatched))
+    return [...m].sort((a, b) => b[1] - a[1] || byName(a[0], b[0])).map(([name, value]) => ({ name, value }))
+  },
+  showsByYear: (d: TvSeries[]) => {
+    const c: Record<number, number> = {}
+    d.forEach(s => { if (s.firstAirYear != null) c[s.firstAirYear] = (c[s.firstAirYear] || 0) + 1 })
+    return Object.entries(c).map(([year, count]) => ({ year: Number(year), count })).sort((a, b) => a.year - b.year)
+  },
+  watchTimeByYear: (d: TvSeries[]) => {
+    const t: Record<number, number> = {}
+    d.forEach(s => { if (s.firstAirYear != null && s.totalRuntimeWatched > 0) t[s.firstAirYear] = (t[s.firstAirYear] || 0) + s.totalRuntimeWatched })
+    return Object.entries(t).map(([year, mins]) => ({ year: Number(year), hours: Math.round(mins / 60) })).sort((a, b) => a.year - b.year)
+  },
+  watchTimeByDecade: (d: TvSeries[]) => {
+    const t: Record<number, number> = {}
+    d.forEach(s => {
+      if (s.firstAirYear != null && s.totalRuntimeWatched > 0) {
+        const dec = Math.floor(s.firstAirYear / 10) * 10
+        t[dec] = (t[dec] || 0) + s.totalRuntimeWatched
+      }
+    })
+    return Object.entries(t)
+      .map(([dec, mins]) => ({ decade: `${dec}s`, hours: Math.round(mins / 60), from: Number(dec), to: Number(dec) + 9 }))
+      .sort((a, b) => a.from - b.from)
+  },
 }
 
 // Hand-picked edge cases: unknowns, blanks, repeated list values, fractional sums, ties
@@ -73,6 +103,7 @@ function generated(n: number): TvSeries[] {
     totalEpisodes: Math.floor(rnd() * 100),
     episodesWatched: Math.floor(rnd() * 100),
     totalRuntimeWatched: Math.round(rnd() * 100000) / 7,
+    firstAirYear: rnd() < 0.1 ? null : 1960 + Math.floor(rnd() * 65),
   }))
 }
 
@@ -94,6 +125,13 @@ describe('summarize — delegated derive functions equal the reference implement
       expect(uniqueNetworks(d)).toEqual(REF.uniqueNetworks(d))
       expect(languageDistribution(d, 100).map(r => r.code).sort()).toEqual(REF.languageCodes(d).map(r => r.name).sort())
       expect(rank(summarize(d).languages)).toEqual(REF.languageCodes(d))
+      expect(rank(summarize(d).genreMinutes)).toEqual(REF.genreMinutes(d))
+      expect(topGenreByWatchTime(d)).toBe(REF.genreMinutes(d)[0]?.name ?? '–')
+      const share = genreShareOfWatchTime(d)
+      if (share) expect(share.genre).toBe(topGenreByWatchTime(d)) // tile and insight always agree
+      expect(showsByYear(d)).toEqual(REF.showsByYear(d))
+      expect(watchTimeByYear(d)).toEqual(REF.watchTimeByYear(d))
+      expect(watchTimeByDecade(d)).toEqual(REF.watchTimeByDecade(d))
     })
   }
 })

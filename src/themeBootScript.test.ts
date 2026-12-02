@@ -2,9 +2,10 @@
 // Runs the generated boot script (the exact string vite injects) against sample URLs / storage,
 // so its inline resolution can't drift from readThemeOverride / parseCustomTheme / System.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { BOOT_THEME_COLOR, themeBootScript } from './themeBootScript'
-import { THEMES, type ThemeName } from './themes'
-import { SETTINGS_KEY } from './utils/settings'
+import { BOOT_SETTINGS_VERSION, BOOT_THEME_COLOR, themeBootScript } from './themeBootScript'
+import { CUSTOM_BASES, CUSTOM_THEME, SYSTEM_THEME, THEMES, THEME_OPTIONS, resolveThemeName, type ThemeName } from './themes'
+import { SETTINGS_KEY, SETTINGS_VERSION, migrateStored } from './utils/settings'
+import { readSettingFrom } from './utils/settingsSchema'
 import { stubMatchMedia } from './hooks/matchMedia.fixture'
 
 const CODE = themeBootScript()
@@ -100,5 +101,83 @@ describe('theme boot script', () => {
   it('never writes storage', () => {
     run('?theme=Dracula', { themeName: 'Default Light' })
     expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!)).toEqual({ themeName: 'Default Light' })
+  })
+})
+
+// First paint vs the app (v0.4.121): the boot script reads the stored JSON raw, the app reads it
+// migrated. Every theme sample at every stored version must paint what the app would resolve.
+describe('theme boot script vs settings migrations', () => {
+  type Settings = Record<string, unknown>
+  type Migration = (settings: Settings) => Settings
+
+  // The app's choice of painted theme: migrated settings → validated preference → base theme
+  function appTheme(stored: Settings, prefersDark: boolean, migrations?: readonly Migration[]): ThemeName {
+    const { settings } = migrateStored(stored, migrations)
+    const pref = readSettingFrom(settings, 'themeName')
+    if (pref === SYSTEM_THEME) return resolveThemeName(SYSTEM_THEME, prefersDark)
+    if (pref === CUSTOM_THEME) return CUSTOM_BASES[readSettingFrom(settings, 'customTheme').base]
+    return pref
+  }
+
+  // The theme the boot script paints, found by background + theme-color (contentBg alone isn't unique:
+  // OLED Black and High Contrast share #000000)
+  function bootTheme(stored: Settings, prefersDark: boolean): ThemeName {
+    document.documentElement.removeAttribute('style')
+    localStorage.clear()
+    run('', stored, prefersDark)
+    const probe = (name: ThemeName) => {
+      const style = document.createElement('div').style
+      style.backgroundColor = THEMES[name].contentBg
+      return style.backgroundColor
+    }
+    const bg = document.documentElement.style.backgroundColor
+    const header = document.querySelector('meta[name="theme-color"]')?.getAttribute('content')
+    const hits = (Object.keys(THEMES) as ThemeName[]).filter(
+      name => probe(name) === bg && THEMES[name].headerBg === header,
+    )
+    if (hits.length !== 1) throw new Error(`painted ${bg} / ${header} matches ${hits.length} themes`)
+    return hits[0]
+  }
+
+  const SAMPLES: Settings[] = [
+    {},
+    ...THEME_OPTIONS.map(themeName => ({ themeName })),
+    { themeName: CUSTOM_THEME, customTheme: { base: 'light', accent: '#123456' } },
+    { themeName: CUSTOM_THEME, customTheme: { base: 'dark' } },
+    { themeName: CUSTOM_THEME, customTheme: 'garbage' },
+    { themeName: 'No Such Theme' },
+    { themeName: 42 },
+  ]
+
+  const mismatches = (migrations?: readonly Migration[]) => {
+    const out: string[] = []
+    const versions = Array.from({ length: (migrations?.length ?? SETTINGS_VERSION) + 1 }, (_, v) => v)
+    for (const sample of SAMPLES) {
+      for (const v of versions) {
+        for (const prefersDark of [false, true]) {
+          const stored = { ...sample, v }
+          const app = appTheme(stored, prefersDark, migrations)
+          const boot = bootTheme(stored, prefersDark)
+          if (app !== boot) out.push(`${JSON.stringify(stored)} dark=${prefersDark}: app ${app}, boot ${boot}`)
+        }
+      }
+    }
+    return out
+  }
+
+  it('the boot script was checked against the current settings version', () => {
+    expect(
+      BOOT_SETTINGS_VERSION,
+      'settings version bumped — check that themeBootScript reads the migrated theme keys, then update BOOT_SETTINGS_VERSION',
+    ).toBe(SETTINGS_VERSION)
+  })
+
+  it('every theme sample at every stored version paints what the app resolves', () => {
+    expect(mismatches()).toEqual([])
+  })
+
+  it('a migration that renames themeName is caught', () => {
+    const rename: Migration = ({ themeName, ...rest }) => ({ ...rest, theme: themeName })
+    expect(mismatches([settings => settings, rename]).length).toBeGreaterThan(0)
   })
 })

@@ -88,9 +88,3 @@ export function resetMilestones(): void {
   markFirstChart = once(MEASURE.firstChart)
 }
 
-// "fetch 84 ms · parse 31 ms" (dev tooltip); parse omitted when nothing was parsed
-export function formatLoadTiming(t: LoadTiming): string {
-  const ms = (v: number) => `${Math.round(v)} ms`
-  const parse = t.parseMs === null ? '' : ` · parse ${ms(t.parseMs)}${t.worker ? ' (worker)' : ''}`
-  return `fetch ${ms(t.fetchMs)}${parse}`
-}

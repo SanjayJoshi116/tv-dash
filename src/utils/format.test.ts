@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { formatAxisValue, formatCompact, formatCount, formatDate, formatDuration, formatRating, formatRuntime, relativeTime, truncate } from './format'
+import { countLabel, formatAxisValue, formatBytes, formatCompact, formatCount, formatDate, formatDuration, formatDurationAxis, formatLoadTiming, formatRating, formatRuntime, relativeTime, truncate } from './format'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -122,5 +122,40 @@ describe('relativeTime', () => {
 
   it('nothing loaded → null', () => {
     expect(relativeTime(null, NOW)).toBeNull()
+  })
+})
+
+describe('countLabel', () => {
+  it('groups the count; singular only for exactly 1', () => {
+    expect(countLabel(1, ['show', 'shows'])).toBe('1 show')
+    expect(countLabel(0, ['show', 'shows'])).toBe('0 shows')
+    expect(countLabel(1234, ['close match', 'close matches'])).toBe('1,234 close matches')
+  })
+})
+
+describe('formatDurationAxis', () => {
+  it('whole hours under a day, whole days from 24 h — like formatDuration', () => {
+    expect(formatDurationAxis(0)).toBe('0h')
+    expect(formatDurationAxis(59)).toBe('1h')
+    expect(formatDurationAxis(300)).toBe('5h')
+    expect(formatDurationAxis(18_720)).toBe('13d')
+    expect(formatDuration(18_720)).toBe('13d 0h')
+  })
+})
+
+describe('formatBytes', () => {
+  it('B / KB / MB', () => {
+    expect(formatBytes(512)).toBe('512 B')
+    expect(formatBytes(860_000)).toBe('840 KB')
+    expect(formatBytes(1_048_575)).toBe('1,024 KB')
+    expect(formatBytes(2.3 * 1024 * 1024)).toBe('2.3 MB')
+  })
+})
+
+describe('formatLoadTiming', () => {
+  it('rounds to whole milliseconds and names the worker', () => {
+    expect(formatLoadTiming({ origin: 'network', fetchMs: 84.4, parseMs: 30.6, worker: false })).toBe('fetch 84 ms · parse 31 ms')
+    expect(formatLoadTiming({ origin: 'local', fetchMs: 3, parseMs: 420, worker: true })).toBe('fetch 3 ms · parse 420 ms (worker)')
+    expect(formatLoadTiming({ origin: 'network', fetchMs: 12, parseMs: null, worker: false })).toBe('fetch 12 ms')
   })
 })

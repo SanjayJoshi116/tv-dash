@@ -1,6 +1,8 @@
 // Every display formatter (v0.4.110): ratings, runtimes / durations, counts, dates, relative times,
 // label truncation. One pinned locale, so numbers and dates agree whatever the browser's language
 // (the UI is English throughout). Never call toLocaleString() / toLocaleDateString() elsewhere.
+// Counts inside labels go through countLabel (v0.4.122) — never `${n} ${n === 1 ? … : …}` inline.
+import type { LoadTiming } from './loadTiming'
 
 export const LOCALE = 'en-US'
 
@@ -21,6 +23,11 @@ export function formatRating(v: number | null): string {
 
 // "1,234" — grouped, pinned locale
 export const formatCount = (n: number): string => countFormat.format(n)
+
+// "1,234 shows" / "1 show": a grouped count with its singular (exactly 1) or plural word. Verb
+// agreement ("looks" / "look") stays with the caller
+export const countLabel = (n: number, [one, many]: readonly [string, string]): string =>
+  `${formatCount(n)} ${n === 1 ? one : many}`
 
 // "12.3K" — for tight spots (axis ticks); tooltips and tables keep formatCount
 export const formatCompact = (n: number): string => compactFormat.format(n)
@@ -46,6 +53,26 @@ export function formatDuration(mins: number): string {
   if (total < 24 * 60) return formatRuntime(total)
   const hours = Math.round(total / 60)
   return `${Math.floor(hours / 24)}d ${hours % 24}h`
+}
+
+// A watch-time axis tick in formatDuration's units, whole: "13d" from 24 h, else "5h" — so the axis
+// reads like its tooltip / table ("13d 0h"), never "312h" beside it
+export function formatDurationAxis(mins: number): string {
+  return mins >= 24 * 60 ? `${formatCount(Math.round(mins / (24 * 60)))}d` : `${formatCount(Math.round(mins / 60))}h`
+}
+
+// "2.3 MB" / "840 KB" — the Data panel's file size
+export function formatBytes(n: number): string {
+  if (n < 1024) return `${formatCount(n)} B`
+  if (n < 1024 * 1024) return `${formatCount(Math.round(n / 1024))} KB`
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`
+}
+
+// "fetch 84 ms · parse 31 ms" (dev tooltip); parse omitted when nothing was parsed
+export function formatLoadTiming(t: LoadTiming): string {
+  const ms = (v: number) => `${formatCount(Math.round(v))} ms`
+  const parse = t.parseMs === null ? '' : ` · parse ${ms(t.parseMs)}${t.worker ? ' (worker)' : ''}`
+  return `fetch ${ms(t.fetchMs)}${parse}`
 }
 
 // Chart-label truncation: strings longer than `max` characters are cut to max-2 + '…'.

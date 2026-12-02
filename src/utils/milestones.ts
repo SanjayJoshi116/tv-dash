@@ -1,6 +1,7 @@
 import type { TvSeries } from '../types/series'
-import { sumMinutesWatched, totalEpisodesWatched } from './derive'
-import { formatCount } from './format'
+import { countBy, sumMinutesWatched, totalEpisodesWatched } from './derive'
+import { summarize } from './summary'
+import { countLabel } from './format'
 import { progressOf } from './showFilters'
 
 // Dashboard milestones: one row of tracks, each a value from the library and ascending thresholds.
@@ -28,18 +29,9 @@ export function hoursWatchedFloor(data: TvSeries[]): number {
 }
 
 export function exploredGenres(data: TvSeries[]): number {
-  // Count maps keyed by CSV strings are Maps: 'constructor' / '__proto__' are plain keys.
-  // parseSeriesCsv dedupes genres, so a show counts once per genre.
-  const shows = new Map<string, number>()
-  const completed = new Map<string, number>()
-  for (const s of data) {
-    const done = progressOf(s) === 'completed'
-    for (const g of s.genres) {
-      shows.set(g, (shows.get(g) ?? 0) + 1)
-      if (done) completed.set(g, (completed.get(g) ?? 0) + 1)
-    }
-  }
-  return [...shows].filter(([g, n]) => n >= EXPLORED_GENRE_MIN_SHOWS && completed.get(g) === n).length
+  // Shows per genre (the cached summary) vs completed shows per genre — a show counts once per genre
+  const completed = new Map(countBy(data.filter(s => progressOf(s) === 'completed'), s => s.genres).map(r => [r.name, r.value]))
+  return [...summarize(data).genres].filter(([g, n]) => n >= EXPLORED_GENRE_MIN_SHOWS && completed.get(g) === n).length
 }
 
 export const MILESTONE_TRACKS: readonly MilestoneTrack[] = [
@@ -80,7 +72,7 @@ export function milestoneProgress(data: TvSeries[]): MilestoneProgress[] {
 
 // "1,000 hours", "1 genre explored"
 export const formatMilestone = (n: number, unit: MilestoneTrack['unit']): string =>
-  `${formatCount(n)} ${n === 1 ? unit[0] : unit[1]}`
+  countLabel(n, unit)
 
 // Whole % toward the next threshold, floored so it never reads 100 before the badge is earned
 export const milestonePercent = (value: number, next: number): number =>

@@ -225,9 +225,13 @@ export function checkRow(s: TvSeries): { reason: NoticeReason; why: string; deta
 
 // Count per reason that occurs, in WARNING_REASONS order
 export function summarizeWarnings(warnings: readonly CsvWarning[]): { reason: WarningReason; count: number }[] {
-  return WARNING_REASONS
-    .map(reason => ({ reason, count: warnings.filter(w => w.reason === reason).length }))
-    .filter(r => r.count > 0)
+  // One pass (v0.4.124): a file with thousands of notices is counted once, not once per reason
+  const counts = new Map<WarningReason, number>()
+  for (const w of warnings) counts.set(w.reason, (counts.get(w.reason) ?? 0) + 1)
+  return WARNING_REASONS.flatMap(reason => {
+    const count = counts.get(reason)
+    return count ? [{ reason, count }] : []
+  })
 }
 
 /**

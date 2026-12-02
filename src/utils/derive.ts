@@ -1,6 +1,6 @@
 import type { NameCount, NameValue, TvSeries } from '../types/series'
 import { getTvIndex } from './tvIndex'
-import { LOCALE, displayedRating, formatRating } from './format'
+import { LOCALE, countLabel, displayedRating, formatCount, formatRating } from './format'
 import { byName, rank, summarize } from './summary'
 
 // The show a `/shows/:id` param points at — one lookup for Show Detail and the page title.
@@ -34,10 +34,11 @@ export function totalYearsWatched(data: TvSeries[]): number {
 }
 
 // "12 / 24 eps" — or "3 eps" when the total is unknown (0)
-export const episodesLabel = (watched: number, total: number) => (total > 0 ? `${watched} / ${total} eps` : `${watched} eps`)
+export const episodesLabel = (watched: number, total: number) =>
+  (total > 0 ? `${formatCount(watched)} / ${formatCount(total)} eps` : `${formatCount(watched)} eps`)
 
-// "1 show" / "N shows"
-export const showCount = (n: number) => `${n} ${n === 1 ? 'show' : 'shows'}`
+// "1 show" / "1,234 shows"
+export const showCount = (n: number) => countLabel(n, ['show', 'shows'])
 
 // A show's display name; a blank Name in the CSV → 'Untitled show'
 export const showName = (s: Pick<TvSeries, 'name'>): string => s.name || 'Untitled show'
@@ -53,7 +54,7 @@ export function showAccessibleName(
     showName(s),
     s.firstAirYear != null ? String(s.firstAirYear) : null,
     s.voteAverage != null ? `rated ${formatRating(s.voteAverage)}` : null,
-    s.totalEpisodes > 0 ? `${Math.max(0, s.episodesWatched)} of ${s.totalEpisodes} episodes watched` : null,
+    s.totalEpisodes > 0 ? `${formatCount(Math.max(0, s.episodesWatched))} of ${countLabel(s.totalEpisodes, ['episode', 'episodes'])} watched` : null,
     mine?.favorite ? 'favorite' : null,
     mine?.dropped ? 'dropped' : null,
   ].filter(Boolean).join(', ')
@@ -106,20 +107,31 @@ export function maxBy(data: TvSeries[], pick: (s: TvSeries) => number | null): T
   return best
 }
 
+type KeyPick = (s: TvSeries) => string | null | readonly string[]
+
 /**
- * Counts per key, most first, ties by name (pinned-locale collator) — so chart order never depends on CSV
- * row order. `keys` picks a show's key(s): a string, a list, or null (show not counted). A show
- * counts once per distinct key. A Map, so keys like 'constructor' are safe. Optional `n` = top n.
+ * Weighted totals per key (v0.4.123), most first, ties by name (pinned-locale collator) — so chart
+ * order never depends on CSV row order. `keys` picks a show's key(s): a string, a list, or null (show
+ * not counted); a show adds its weight once per distinct key. Shows whose weight isn't > 0 are
+ * skipped. A Map, so keys like 'constructor' are safe. Optional `n` = top n.
  */
-export function countBy(data: readonly TvSeries[], keys: (s: TvSeries) => string | null | readonly string[], n?: number): NameValue[] {
-  const counts = new Map<string, number>()
+export function sumBy(data: readonly TvSeries[], keys: KeyPick, weight: (s: TvSeries) => number, n?: number): NameValue[] {
+  const totals = new Map<string, number>()
   for (const s of data) {
+    const w = weight(s)
+    if (!(w > 0)) continue
     const k = keys(s)
     if (k == null) continue
-    for (const key of typeof k === 'string' ? [k] : new Set(k)) counts.set(key, (counts.get(key) ?? 0) + 1)
+    for (const key of typeof k === 'string' ? [k] : new Set(k)) totals.set(key, (totals.get(key) ?? 0) + w)
   }
-  return rank(counts, n)
+  return rank(totals, n)
 }
+
+// Shows per key: sumBy with weight 1
+export const countBy = (data: readonly TvSeries[], keys: KeyPick, n?: number): NameValue[] => sumBy(data, keys, () => 1, n)
+
+// Year-keyed sums (numeric keys, shaped and sorted by year by each caller)
+const addTo = (m: Map<number, number>, key: number, w: number) => m.set(key, (m.get(key) ?? 0) + w)
 
 export function uniqueGenres(data: TvSeries[]): string[] {
   const set = new Set<string>()
@@ -151,12 +163,10 @@ export function ratingBuckets(data: TvSeries[]): { range: string; count: number;
 }
 
 export function showsByYear(data: TvSeries[]): { year: number; count: number }[] {
-  const counts: Record<number, number> = {}
-  data.forEach(s => {
-    if (s.firstAirYear != null) counts[s.firstAirYear] = (counts[s.firstAirYear] || 0) + 1
-  })
-  return Object.entries(counts)
-    .map(([year, count]) => ({ year: Number(year), count }))
+  const counts = new Map<number, number>()
+  for (const s of data) if (s.firstAirYear != null) addTo(counts, s.firstAirYear, 1)
+  return [...counts]
+    .map(([year, count]) => ({ year, count }))
     .sort((a, b) => a.year - b.year)
 }
 
@@ -175,15 +185,12 @@ export function networkDistribution(data: TvSeries[], n = 10): NameValue[] {
 
 // `from` / `to` = the decade's first / last year (a Shows years range)
 export function watchTimeByDecade(data: TvSeries[]): { decade: string; hours: number; from: number; to: number }[] {
-  const totals: Record<number, number> = {}
-  data.forEach(s => {
-    if (s.firstAirYear != null && s.totalRuntimeWatched > 0) {
-      const decade = Math.floor(s.firstAirYear / 10) * 10
-      totals[decade] = (totals[decade] || 0) + s.totalRuntimeWatched
-    }
-  })
-  return Object.entries(totals)
-    .map(([decade, mins]) => ({ decade: `${decade}s`, hours: Math.round(mins / 60), from: Number(decade), to: Number(decade) + 9 }))
+  const totals = new Map<number, number>()
+  for (const s of data) {
+    if (s.firstAirYear != null && s.totalRuntimeWatched > 0) addTo(totals, Math.floor(s.firstAirYear / 10) * 10, s.totalRuntimeWatched)
+  }
+  return [...totals]
+    .map(([decade, mins]) => ({ decade: `${decade}s`, hours: Math.round(mins / 60), from: decade, to: decade + 9 }))
     .sort((a, b) => a.from - b.from)
 }
 
@@ -203,26 +210,19 @@ export function avgEpisodeRuntime(data: TvSeries[]): number | null {
   return runtimeCount ? Math.round(runtimeSum / runtimeCount) : null
 }
 
+// The genre with the most watch time ('–' when nothing is watched); ties → alphabetical — the same
+// genre the genre-share insight names (both read summarize().genreMinutes)
 export function topGenreByWatchTime(data: TvSeries[]): string {
-  const totals = new Map<string, number>() // CSV-keyed: a Map, never a plain object
-  data.forEach(s => {
-    if (s.totalRuntimeWatched > 0) {
-      s.genres.forEach(g => totals.set(g, (totals.get(g) ?? 0) + s.totalRuntimeWatched))
-    }
-  })
-  if (!totals.size) return '–'
-  return [...totals].sort((a, b) => b[1] - a[1])[0][0]
+  return rank(summarize(data).genreMinutes, 1)[0]?.name ?? '–'
 }
 
 export function watchTimeByYear(data: TvSeries[]): { year: number; hours: number }[] {
-  const totals: Record<number, number> = {}
-  data.forEach(s => {
-    if (s.firstAirYear != null && s.totalRuntimeWatched > 0) {
-      totals[s.firstAirYear] = (totals[s.firstAirYear] || 0) + s.totalRuntimeWatched
-    }
-  })
-  return Object.entries(totals)
-    .map(([year, mins]) => ({ year: Number(year), hours: Math.round(mins / 60) }))
+  const totals = new Map<number, number>()
+  for (const s of data) {
+    if (s.firstAirYear != null && s.totalRuntimeWatched > 0) addTo(totals, s.firstAirYear, s.totalRuntimeWatched)
+  }
+  return [...totals]
+    .map(([year, mins]) => ({ year, hours: Math.round(mins / 60) }))
     .sort((a, b) => a.year - b.year)
 }
 

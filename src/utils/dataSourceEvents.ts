@@ -20,13 +20,6 @@ export function onOpenFileRequest(listener: Listener): () => void {
 // The File System Access picker (Chromium): a handle lets the dashboard follow the file on disk
 export const canFollowFiles = (): boolean => typeof window !== 'undefined' && typeof window.showOpenFilePicker === 'function'
 
-// "2.3 MB" / "840 KB" — the Data panel's file size
-export function formatBytes(n: number): string {
-  if (n < 1024) return `${n} B`
-  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`
-  return `${(n / (1024 * 1024)).toFixed(1)} MB`
-}
-
 // Windows reports .csv as application/vnd.ms-excel; some systems give no type at all
 const CSV_TYPES = ['text/csv', 'application/vnd.ms-excel']
 export const isCsvFile = (file: { name: string; type: string }) =>

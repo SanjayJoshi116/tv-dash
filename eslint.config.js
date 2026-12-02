@@ -24,8 +24,8 @@ const TEST_ONLY_IMPORTS = [
 
 const RAW_SETTINGS_IMPORT = {
   regex: '(^|/)settings$',
-  importNames: ['getSettings', 'saveSetting'],
-  message: 'Read / write settings with readSetting / writeSetting (utils/settingsSchema.ts) — a new setting is a SETTINGS_SCHEMA row.',
+  importNames: ['getSettings', 'saveSetting', 'subscribeSettings'],
+  message: 'Read / write / subscribe with readSetting / writeSetting / subscribeSetting (utils/settingsSchema.ts) — a new setting is a SETTINGS_SCHEMA row.',
 }
 
 export default ts.config(

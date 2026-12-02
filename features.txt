@@ -1,5 +1,5 @@
 TV Dashboard — Feature List
-Version 0.4.119
+Version 0.4.124
 
 ═══════════════════════════════════════
 DASHBOARD PAGE
@@ -218,6 +218,8 @@ Stats Bar (12 cards, 6 across on very wide screens, 5 on desktop):
 - Top Genre / Top Network / Completed / Not Started open the matching
   Shows list (scope kept; Completed / Not Started only when the list is
   exactly what they count); Most-Watched Show opens the show
+- Top Genre and the genre-share insight always name the same genre; a
+  watch-time tie goes to the alphabetically first one
 - Info buttons explain Completion Rate (episode-weighted), Avg Rating,
   Hours Watched, Avg Episode Runtime and Top Genre (hover or focus)
 - Values count up briefly on first display (not with reduced motion)
@@ -255,7 +257,8 @@ Overview tab:
 5. Shows by First Air Year — vertical bar
 
 Watch Time tab:
-6. Top 10 by Watch Time — horizontal bar
+6. Top 10 by Watch Time — horizontal bar (axis in days from 24 hours,
+   "13d", matching its tooltip)
 7. Seasons Watched Depth — vertical bar (1/2/3/4+ seasons)
 8. Watch Time by Decade — area chart with gradient fill
 9. Watch Time by Release Year — vertical bar
@@ -533,6 +536,10 @@ TECHNICAL
   a notice-only banner is informational. The rows themselves are shown
   unchanged. Each notice lists its values ("24 watched, 13 total"); a
   dismissed banner stays dismissed when only those values change
+- More than 50 notices with the same problem (e.g. every date written
+  DD/MM/YYYY): the list and the copied text show the first 50, then one
+  line ("+ 1,234 more unreadable first air dates"); counts still include
+  every row, and skipped rows are always listed in full
 - Posters load only from TMDB (https://image.tmdb.org, what
   series-search.py writes). Any other poster address in the CSV is never
   requested: the show gets the placeholder and a notice in the banner

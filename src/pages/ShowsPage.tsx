@@ -37,6 +37,7 @@ import { SECTION_GAP } from '../constants/ui'
 import { exportFileName, toSeriesCsv } from '../utils/exportData'
 import { downloadBlob } from '../utils/download'
 import type { Filters, SortDir, SortKey } from '../types/filters'
+import { countLabel, formatCount } from '../utils/format'
 
 // Filters are saved this long after the last change
 const FILTERS_SAVE_DELAY_MS = 300
@@ -54,7 +55,7 @@ const VIEW_OPTIONS = [
 
 // The URL is the source of truth for the view (filters, page, size — see showFilters.ts' codec).
 // Saved filters only seed a URL without filter params, once per mount; they're read on mount and
-// deliberately not subscribed to other tabs (subscribeSettings): a live update would overwrite
+// deliberately not subscribed to other tabs (subscribeSetting): a live update would overwrite
 // what the user is typing here. Another tab's saved filters apply the next time this page mounts
 // at a URL without filters; writeSetting merges, so our saves don't revert its other settings.
 const loadFilters = (): Filters => readSetting('filters')
@@ -247,7 +248,7 @@ export function ShowsPage() {
                   pageSize={pageSize}
                   total={filtered.length}
                   showSizeChanger={false}
-                  showTotal={(total, range) => `${range[0]}–${range[1]} of ${total} shows`}
+                  showTotal={(total, range) => `${formatCount(range[0])}–${formatCount(range[1])} of ${countLabel(total, ['show', 'shows'])}`}
                   onChange={handlePageChange}
                 />
               )}

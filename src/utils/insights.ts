@@ -1,5 +1,6 @@
 import type { TvSeries } from '../types/series'
 import { avgRating, watchTimeByDecade } from './derive'
+import { rank, summarize } from './summary'
 import { progressOf } from './showFilters'
 
 // Auto insights: numbers only (pure, tested); the sentences live in InsightsCard.
@@ -30,13 +31,9 @@ const totalMinutes = (data: TvSeries[]) => data.reduce((sum, s) => sum + Math.ma
 export function genreShareOfWatchTime(data: TvSeries[]): { genre: string; pct: number } | null {
   const total = totalMinutes(data)
   if (total < INSIGHT_MIN.totalWatchMinutes) return null
-  const byGenre = new Map<string, number>()
-  for (const s of data) {
-    if (s.totalRuntimeWatched <= 0) continue
-    new Set(s.genres).forEach(g => byGenre.set(g, (byGenre.get(g) ?? 0) + s.totalRuntimeWatched))
-  }
-  const top = [...byGenre].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]
-  return top ? { genre: top[0], pct: Math.round((top[1] / total) * 100) } : null
+  // The same ranking as topGenreByWatchTime (the StatsBar tile), so both always name one genre
+  const top = rank(summarize(data).genreMinutes, 1)[0]
+  return top ? { genre: top.name, pct: Math.round((top.value / total) * 100) } : null
 }
 
 // Episode completion per genre (watched / total episodes, whole %), genres with ≥ genreShows shows

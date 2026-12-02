@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { SETTINGS_SCHEMA, readSetting, readSettingFrom, writeSetting, type SettingKey } from './settingsSchema'
+import { SETTINGS_SCHEMA, readSetting, readSettingFrom, subscribeSetting, writeSetting, type SettingKey } from './settingsSchema'
 import { SETTINGS_KEY } from './settings'
 import { DEFAULT_FILTERS } from './showFilters'
 import { SYSTEM_THEME } from '../themes'
@@ -62,5 +62,66 @@ describe('settings schema', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
     expect(readSetting('filters')).toEqual(DEFAULT_FILTERS)
     expect(() => writeSetting('showsView', 'table')).not.toThrow()
+  })
+})
+
+describe('subscribeSetting', () => {
+  // Another tab saved the settings (an own write fires no storage event)
+  const fire = (newValue: string | null) =>
+    window.dispatchEvent(new StorageEvent('storage', { key: SETTINGS_KEY, newValue, storageArea: localStorage }))
+
+  it('a valid value is delivered as stored', () => {
+    const listener = vi.fn()
+    const off = subscribeSetting('themeName', listener)
+    fire(JSON.stringify({ themeName: 'Dracula' }))
+    expect(listener).toHaveBeenCalledWith({ value: 'Dracula', stored: true })
+    off()
+  })
+
+  it('a missing key (reset / removal) → the default, stored: false', () => {
+    const listener = vi.fn()
+    const off = subscribeSetting('themeName', listener)
+    fire(JSON.stringify({ filters: DEFAULT_FILTERS }))
+    fire(null)
+    expect(listener).toHaveBeenNthCalledWith(1, { value: SYSTEM_THEME, stored: false })
+    expect(listener).toHaveBeenNthCalledWith(2, { value: SYSTEM_THEME, stored: false })
+    off()
+  })
+
+  it('invalid under a strict parser → not delivered (never looks like a reset)', () => {
+    const listener = vi.fn()
+    const off = subscribeSetting('themeName', listener)
+    fire(JSON.stringify({ themeName: 'No Such Theme' }))
+    fire(JSON.stringify({ themeName: 42 }))
+    expect(listener).not.toHaveBeenCalled()
+    off()
+  })
+
+  it('another key saved → the current value is delivered again', () => {
+    const listener = vi.fn()
+    const off = subscribeSetting('themeName', listener)
+    fire(JSON.stringify({ themeName: 'Dracula', showsView: 'table' }))
+    fire(JSON.stringify({ themeName: 'Dracula', showsView: 'grid' }))
+    expect(listener).toHaveBeenCalledTimes(2)
+    expect(listener).toHaveBeenLastCalledWith({ value: 'Dracula', stored: true })
+    off()
+  })
+
+  it('a lenient key with garbage → its default, stored: true', () => {
+    const listener = vi.fn()
+    const off = subscribeSetting('showsView', listener)
+    fire(JSON.stringify({ showsView: 'nope' }))
+    expect(listener).toHaveBeenCalledWith({ value: SETTINGS_SCHEMA.showsView(undefined), stored: true })
+    off()
+  })
+
+  it('corrupt JSON is ignored; unsubscribe stops delivery', () => {
+    const listener = vi.fn()
+    const off = subscribeSetting('themeName', listener)
+    fire('{not json')
+    expect(listener).not.toHaveBeenCalled()
+    off()
+    fire(JSON.stringify({ themeName: 'Dracula' }))
+    expect(listener).not.toHaveBeenCalled()
   })
 })

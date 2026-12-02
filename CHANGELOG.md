@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.4.124] — 2026-12-02
+
+Fifth of twelve Utils follow-up changes from IDEAS → Utils (`notice-volume-cap`). 0.4.120–0.4.124 verified: lint green, unit 93 files / 1438 tests (first run 1437: the new boot-script check identified the painted theme by background alone, and OLED Black and High Contrast share `#000000` — the test now also matches the theme-color; the boot script was right), e2e `shows` / `statistics` / `show-detail` / `dashboard` / `theme` / `settings-sync` / `real-csv` 146 / 146 (first run 142: the four CSV warning banner tests ran first against a cold dev server; all passed on two reruns). Archived under `openspec/changes/archive/2026-12-02-*`; delta specs synced (`number-formatting`, `csv-warnings`, `insights`). The other seven follow-ups are proposed, not applied.
+
+### Changed
+
+- CSV warning banner: when many kept rows share one problem (e.g. every date written DD/MM/YYYY), the list and the copied text show the first 50 of them and then one line such as "+ 1,234 more unreadable first air dates". Skipped rows are always listed in full; the counts still include every row, and a dismissed banner stays dismissed
+
+## [0.4.123] — 2026-12-02
+
+Fourth of twelve Utils follow-up changes from IDEAS → Utils (`sum-by-weighted-totals`).
+
+### Changed
+
+- The Statistics "Top Genre" tile and the genre-share insight always name the same genre; when two genres have exactly the same watch time, the alphabetically first one is named (the tile used to pick whichever came first in the CSV)
+- Internal: weighted totals per key go through one helper (`sumBy`; `countBy` is its weight-1 form), and watch time per genre is part of the single-pass library summary
+
+## [0.4.122] — 2026-12-02
+
+Third of twelve Utils follow-up changes from IDEAS → Utils (`count-label-policy`).
+
+### Changed
+
+- Counts inside labels, tooltips and screen-reader text are grouped like every other number and use the singular for exactly one: "1,234 shows", "1 episode", "1 show" in chart tooltips (was "1 shows")
+- Top 10 by Watch Time: the axis now reads in days from 24 hours ("13d"), matching its tooltip and table ("13d 0h"), instead of "312h"
+
+## [0.4.121] — 2026-12-02
+
+Second of twelve Utils follow-up changes from IDEAS → Utils (`boot-script-migration-guard`).
+
+### Changed
+
+- Internal: a test now fails if a future settings migration would make the pre-load theme script paint a different theme than the app (a theme flash on every load); the script records the settings version it was checked against. No visible change
+
+## [0.4.120] — 2026-12-02
+
+First of twelve Utils follow-up changes from IDEAS → Utils (`typed-live-settings`).
+
+### Changed
+
+- Internal: settings changed in another tab reach app code through one typed, per-setting subscription (`subscribeSetting`); the raw cross-tab API is lint-fenced like raw reads and writes. The theme still follows other tabs exactly as before (a reset → System, an unknown theme name ignored)
+
 ## [0.4.119] — 2026-12-02
 
 Last of sixteen changes from IDEAS → Utils (`csv-keyed-maps`). 0.4.112–0.4.119 verified: unit 92 files / 1417 tests, e2e 327 / 327 (first run 324: two `personal` 30 s timeouts that passed on rerun, and one Show Detail test still expecting the old `data:` test poster — updated to the TMDB-shaped one), PWA 5, sub-path 9, generator 38 / 38, lint / typecheck green. All eight archived under `openspec/changes/archive/2026-12-02-*`; delta specs synced (new `poster-urls`, `shows-filters`).

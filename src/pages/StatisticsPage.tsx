@@ -18,6 +18,7 @@ import { useTheme } from '../ThemeContext'
 import { KEEP_SCROLL_STATE } from '../hooks/useScrollRestoration'
 import { SECTION_GAP } from '../constants/ui'
 import { DEFAULT_CHART_TAB, drillTo, isChartTab, type ChartTab, type DrillTarget } from '../utils/statsNav'
+import { countLabel, formatCount } from '../utils/format'
 import {
   DEFAULT_SCOPE,
   buildFilterSets,
@@ -114,7 +115,7 @@ function StatisticsContent({ data }: { data: TvSeries[] }) {
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: -12, marginBottom: SECTION_GAP }}>
         {active && (
           <>
-            <Text type="secondary" id="stats-scope-summary">Statistics for {subset.length} of {data.length} shows</Text>
+            <Text type="secondary" id="stats-scope-summary">Statistics for {formatCount(subset.length)} of {countLabel(data.length, ['show', 'shows'])}</Text>
             <Button type="link" size="small" icon={<CloseCircleOutlined />} onClick={clearScope} style={{ padding: 0 }}>
               Clear scope
             </Button>
@@ -125,7 +126,7 @@ function StatisticsContent({ data }: { data: TvSeries[] }) {
           size="small"
           icon={<DownloadOutlined />}
           onClick={handleExport}
-          aria-label={active ? `Export statistics for ${subset.length} shows as JSON` : 'Export statistics as JSON'}
+          aria-label={active ? `Export statistics for ${countLabel(subset.length, ['show', 'shows'])} as JSON` : 'Export statistics as JSON'}
           style={{ marginLeft: 'auto' }}
         >
           Export JSON

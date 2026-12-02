@@ -11,6 +11,7 @@ import { showsLink } from '../../utils/showsLink'
 import { FilterLink } from '../../components/FilterLink'
 import { tooltipProps } from '../../components/charts/tooltipProps'
 import { useFirstChartMark } from '../../hooks/useFirstChartMark'
+import { countLabel } from '../../utils/format'
 
 const { Text } = Typography
 
@@ -30,7 +31,7 @@ function RatingsChart({ ratingDist, theme, reducedMotion }: Pick<Props, 'ratingD
         <CartesianGrid strokeDasharray="3 3" stroke={theme.chartGrid} />
         <XAxis dataKey="range" tick={{ fill: theme.chartText, fontSize: 11 }} />
         <YAxis tick={{ fill: theme.chartText, fontSize: 11 }} allowDecimals={false} />
-        <Tooltip {...tooltipProps(theme)} formatter={(v: number) => [`${v} shows`, 'Count']} />
+        <Tooltip {...tooltipProps(theme)} formatter={(v: number) => [countLabel(v, ['show', 'shows']), 'Count']} />
         <Bar isAnimationActive={!reducedMotion} dataKey="count" name="Shows" fill={theme.token.colorPrimary} radius={[3, 3, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>
@@ -65,12 +66,12 @@ export const SidebarTabs = memo(function SidebarTabs({ topGenres, statuses, rati
           {
             key: 'genres',
             label: <><TagsOutlined style={{ marginRight: 6 }} />Top Genres</>,
-            children: topGenres.map(({ name, value }) => renderBar(name, value, Math.round((value / genreMax) * 100), theme.token.colorPrimary, { to: showsLink({ genre: name }), label: `${value} shows in genre ${name}` })),
+            children: topGenres.map(({ name, value }) => renderBar(name, value, Math.round((value / genreMax) * 100), theme.token.colorPrimary, { to: showsLink({ genre: name }), label: `${countLabel(value, ['show', 'shows'])} in genre ${name}` })),
           },
           {
             key: 'status',
             label: <><BarChartOutlined style={{ marginRight: 6 }} />Watch Status</>,
-            children: statuses.map(({ name, value }, i) => renderBar(name, value, Math.round((value / statusTotal) * 100), statusHex(name, theme.chartColors[i % theme.chartColors.length]), { to: showsLink({ status: name }), label: `${value} shows with status ${name}` })),
+            children: statuses.map(({ name, value }, i) => renderBar(name, value, Math.round((value / statusTotal) * 100), statusHex(name, theme.chartColors[i % theme.chartColors.length]), { to: showsLink({ status: name }), label: `${countLabel(value, ['show', 'shows'])} with status ${name}` })),
           },
           {
             key: 'ratings',

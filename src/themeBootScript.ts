@@ -19,6 +19,12 @@ const json = JSON.stringify
 const SYSTEM_DARK = resolveThemeName(SYSTEM_THEME, true)
 const SYSTEM_LIGHT = resolveThemeName(SYSTEM_THEME, false)
 
+// The settings version this script was written against (v0.4.121). It reads `themeName` /
+// `customTheme.base` from the stored JSON and never runs migrateSettings, which is only right while
+// no migration touches those keys. themeBootScript.test.ts fails when SETTINGS_VERSION moves past
+// this — check the new step, teach the script the migrated keys if needed, then bump this.
+export const BOOT_SETTINGS_VERSION = 1
+
 // System-dark headerBg: the no-JS value of the theme-color meta the plugin emits
 export const BOOT_THEME_COLOR = THEMES[SYSTEM_DARK].headerBg
 

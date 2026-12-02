@@ -23,6 +23,9 @@ export interface Summary {
   ageRatings: ReadonlyMap<string, number>
   actors: ReadonlyMap<string, number>
   creators: ReadonlyMap<string, number>
+  // Watch minutes per genre (v0.4.123), shows with minutes > 0, a show once per distinct genre — the
+  // one source of "top genre by watch time" (StatsBar tile and genre-share insight agree, ties by name)
+  genreMinutes: ReadonlyMap<string, number>
 }
 
 export const byName = new Intl.Collator(LOCALE).compare
@@ -42,6 +45,10 @@ const bumpEach = (m: Map<string, number>, keys: readonly string[]) => {
   for (const key of new Set(keys)) bump(m, key)
 }
 
+const addEach = (m: Map<string, number>, keys: readonly string[], w: number) => {
+  for (const key of new Set(keys)) m.set(key, (m.get(key) ?? 0) + w)
+}
+
 const cache = new WeakMap<readonly TvSeries[], Summary>()
 
 export function summarize(data: readonly TvSeries[]): Summary {
@@ -54,6 +61,7 @@ export function summarize(data: readonly TvSeries[]): Summary {
   const ageRatings = new Map<string, number>()
   const actors = new Map<string, number>()
   const creators = new Map<string, number>()
+  const genreMinutes = new Map<string, number>()
   let minutesWatched = 0
   let episodesWatched = 0
   let totalEpisodes = 0
@@ -74,10 +82,11 @@ export function summarize(data: readonly TvSeries[]): Summary {
     if (s.ageRating != null) bump(ageRatings, s.ageRating)
     bumpEach(actors, s.actors)
     bumpEach(creators, s.creators)
+    if (s.totalRuntimeWatched > 0) addEach(genreMinutes, s.genres, s.totalRuntimeWatched)
   }
   const summary: Summary = {
     minutesWatched, episodesWatched, totalEpisodes, ratingSum, ratingCount, runtimeSum, runtimeCount,
-    genres, statuses, networks, languages, ageRatings, actors, creators,
+    genres, statuses, networks, languages, ageRatings, actors, creators, genreMinutes,
   }
   cache.set(data, summary)
   return summary

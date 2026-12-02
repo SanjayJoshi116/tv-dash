@@ -5,7 +5,7 @@ import { BulbOutlined, ReloadOutlined, HeartFilled } from '@ant-design/icons'
 import type { TvSeries } from '../../types/series'
 import type { Theme } from '../../themes'
 import { minutesLeft, showName, showAccessibleName } from '../../utils/derive'
-import { formatDuration } from '../../utils/format'
+import { countLabel, formatCount, formatDuration } from '../../utils/format'
 import { genreTagColor } from '../../constants/ui'
 import { RatingBadge } from '../../components/RatingBadge'
 import { progressOf } from '../../utils/showFilters'
@@ -212,7 +212,7 @@ function Suggestion({ series, theme, favorite }: { series: TvSeries; theme: Them
           ) : (
             <Text type="secondary">Not rated</Text>
           )}
-          <Text>{started ? `${series.episodesWatched} / ${series.totalEpisodes} episodes` : 'Not started'}</Text>
+          <Text>{started ? `${formatCount(series.episodesWatched)} / ${countLabel(series.totalEpisodes, ['episode', 'episodes'])}` : 'Not started'}</Text>
         </Space>
         {left != null && left > 0 && <Text type="secondary">{formatDuration(left)} left</Text>}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>

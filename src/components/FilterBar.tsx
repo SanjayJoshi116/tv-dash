@@ -9,6 +9,7 @@ import { GENRE_MODE_OPTIONS, MINE_LABELS, MINE_OPTIONS, PROGRESS_LABELS, PROGRES
 import { useTheme } from '../ThemeContext'
 import { useSuspendShortcuts } from '../hooks/useShortcutsSuspended'
 import { SHOWS_SEARCH_ID } from '../utils/searchFocus'
+import { countLabel, formatCount } from '../utils/format'
 import { buildSuggestionIndex, suggest } from '../utils/suggestions'
 import { RATING_SPAN, activeFilterCount, clearFilters, effectiveSortDir, extraFilterCount, hasActiveFilters, normalizeSortDir, searchActive } from '../utils/showFilters'
 
@@ -253,9 +254,9 @@ export function FilterBar({ data, filters, onChange, resultCount, closeMatches =
   )
 
   const countText = closeMatches
-    ? `${resultCount} close ${resultCount === 1 ? 'match' : 'matches'}`
-    : `${resultCount} of ${data.length} shows`
-  const showsWord = resultCount === 1 ? 'show' : 'shows'
+    ? countLabel(resultCount, ['close match', 'close matches'])
+    : `${formatCount(resultCount)} of ${countLabel(data.length, ['show', 'shows'])}`
+  const resultShows = countLabel(resultCount, ['show', 'shows'])
   // Polite live region: the new count is announced after a filter change (from the deferred
   // result, so once typing settles), focus stays where it is
   const countEl = (
@@ -271,7 +272,7 @@ export function FilterBar({ data, filters, onChange, resultCount, closeMatches =
         size="small"
         icon={<DownloadOutlined />}
         disabled={resultCount === 0}
-        aria-label={`Export ${resultCount} ${showsWord} as CSV`}
+        aria-label={`Export ${resultShows} as CSV`}
         onClick={() => onExport(false)}
       >
         Export CSV
@@ -356,7 +357,7 @@ export function FilterBar({ data, filters, onChange, resultCount, closeMatches =
             {labelled('Language', languageEl)}
             {labelled('Network', networkEl)}
             {labelled('Mine', mineEl)}
-            <Button block type="primary" onClick={() => setDrawerOpen(false)}>Show {resultCount} {showsWord}</Button>
+            <Button block type="primary" onClick={() => setDrawerOpen(false)}>Show {resultShows}</Button>
           </Space>
         </Drawer>
       </Card>

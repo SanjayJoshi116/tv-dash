@@ -1,11 +1,10 @@
 import { createContext, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ConfigProvider } from 'antd'
 import type { CustomThemeSettings, Theme, ThemePreference } from './themes'
-import { DEFAULT_THEME_NAME, SYSTEM_THEME, THEMES, isThemePreference, readThemeOverride } from './themes'
+import { DEFAULT_THEME_NAME, THEMES, readThemeOverride } from './themes'
 import { themeForPreference } from './customTheme'
 import { antdThemeConfig } from './antdTheme'
-import { subscribeSettings } from './utils/settings'
-import { readSetting, readSettingFrom, writeSetting } from './utils/settingsSchema'
+import { readSetting, subscribeSetting, writeSetting } from './utils/settingsSchema'
 import { useMediaQuery } from './hooks/useMediaQuery'
 import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion'
 import { useDebouncedSave } from './hooks/useDebouncedSave'
@@ -81,23 +80,18 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
   }, [customSave])
 
   // Theme changed in another tab: apply it (not re-saved — storage already holds it). No saved
-  // theme (a reset) → System; an invalid value is ignored, keeping the current theme. Unlike
-  // loadThemePreference, invalid ≠ missing here. setState runs in the storage callback, not
-  // in the effect body, and React skips the re-render when the value is unchanged.
-  // The Custom accent / base follow too (missing → defaults; parseCustomTheme never fails).
-  useEffect(() => subscribeSettings(settings => {
-    const raw = settings.themeName
-    if (!fromUrl.current) { // a URL override stays until the user picks a theme here
-      if (raw === undefined) setPreferenceState(SYSTEM_THEME)
-      else if (isThemePreference(raw)) setPreferenceState(raw)
-    }
-    // Not while this tab's own accent change is still waiting to be saved: the event (e.g. another
-    // tab saving its filters) carries the old accent, and our pending save is about to win anyway
+  // theme (a reset) → System (the schema default); an invalid value isn't delivered (strict parser),
+  // keeping the current theme. setState runs in the storage callback, not in the effect body, and
+  // React skips the re-render when the value is unchanged.
+  useEffect(() => subscribeSetting('themeName', ({ value }) => {
+    if (!fromUrl.current) setPreferenceState(value) // a URL override stays until the user picks a theme here
+  }), [])
+
+  // The Custom accent / base follow too (missing → defaults; parseCustomTheme never fails) — not
+  // while this tab's own accent change is still waiting to be saved: our pending save is about to win
+  useEffect(() => subscribeSetting('customTheme', ({ value: next }) => {
     if (customSave.isPending()) return
-    setCustomState(prev => {
-      const next = readSettingFrom(settings, 'customTheme')
-      return next.accent === prev.accent && next.base === prev.base ? prev : next
-    })
+    setCustomState(prev => (next.accent === prev.accent && next.base === prev.base ? prev : next))
   }), [customSave])
 
   const setPreference = useCallback((pref: ThemePreference) => {

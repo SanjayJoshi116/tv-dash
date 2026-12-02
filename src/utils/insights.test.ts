@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { TvSeries } from '../types/series'
 import { makeSeries } from './series.fixture'
+import { topGenreByWatchTime } from './derive'
 import {
   INSIGHT_MIN,
   buildInsights,
@@ -21,6 +22,15 @@ describe('genreShareOfWatchTime', () => {
       makeSeries({ genres: ['Comedy'], totalRuntimeWatched: 200 }),
     ]
     expect(genreShareOfWatchTime(data)).toEqual({ genre: 'Drama', pct: 67 }) // 400 / 600
+  })
+
+  it('a tie → alphabetical, the same genre as the top-genre tile', () => {
+    const data = [
+      makeSeries({ genres: ['Drama'], totalRuntimeWatched: 6000 }),
+      makeSeries({ genres: ['Comedy'], totalRuntimeWatched: 6000 }),
+    ]
+    expect(genreShareOfWatchTime(data)?.genre).toBe('Comedy')
+    expect(genreShareOfWatchTime(data)?.genre).toBe(topGenreByWatchTime(data))
   })
 
   it('needs total watch time ≥ the minimum (just below → null, at it → shown)', () => {

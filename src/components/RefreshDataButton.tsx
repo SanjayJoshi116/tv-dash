@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Button, Tooltip, message } from 'antd'
 import { ReloadOutlined } from '@ant-design/icons'
-import { relativeTime } from '../utils/format'
-import { formatLoadTiming, type LoadTiming } from '../utils/loadTiming'
+import { formatLoadTiming, relativeTime } from '../utils/format'
+import type { LoadTiming } from '../utils/loadTiming'
 
 interface Props {
   refresh: () => Promise<boolean>

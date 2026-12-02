@@ -14,7 +14,7 @@ import {
 } from '@ant-design/icons'
 import { readyData, useShow, useTvData } from '../context/useTvDataContext'
 import { completionRate, episodesLeft, isTopTenth, languageName, libraryRank, minutesLeft, nextSeason, showAccessibleName, showName, similarShows, watchOrderNeighbors, type LibraryRank } from '../utils/derive'
-import { formatCount, formatDate, formatDuration, formatRating } from '../utils/format'
+import { countLabel, formatCount, formatDate, formatDuration, formatRating } from '../utils/format'
 import { useTheme } from '../ThemeContext'
 import { SECTION_GAP, SPACING, cardStyle as baseCardStyle, completionColor, genreTagColor, ratingTierColors, statusTagColor } from '../constants/ui'
 import { StatCard } from '../components/StatCard'
@@ -416,11 +416,11 @@ export function ShowDetailPage() {
                 </div>
                 <Progress percent={completion} strokeColor={completionColor(completion, theme)} showInfo={false} size="small" />
                 <Text type="secondary" style={{ fontSize: 13 }}>
-                  {series.episodesWatched} of {series.totalEpisodes} episodes
+                  {formatCount(series.episodesWatched)} of {countLabel(series.totalEpisodes, ['episode', 'episodes'])}
                 </Text>
                 {leftMins != null && leftEps > 0 && (
                   <Text type="secondary" style={{ display: 'block', fontSize: 13 }}>
-                    Time left · <Text strong>{formatDuration(leftMins)}</Text> · {leftEps} episode{leftEps === 1 ? '' : 's'}
+                    Time left · <Text strong>{formatDuration(leftMins)}</Text> · {countLabel(leftEps, ['episode', 'episodes'])}
                   </Text>
                 )}
                 {next != null && (

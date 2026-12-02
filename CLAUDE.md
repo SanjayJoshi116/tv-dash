@@ -6,8 +6,8 @@ Lean rules only. Details, rationale, past bugs, tests: **`Claude_History.md`** (
 
 - Single-page React app with no backend. Data comes from the static `public/tv_series.csv`, fetched at runtime.
 - **Base path:** the app must work at the domain root or under a sub-path (`--base=/tv-dash/`). Use `BASE_PATH` / `CSV_URL` from `src/constants/paths.ts`. **Never hardcode an absolute app URL** (`'/tv_series.csv'`, `'/index.html'`). Router paths are basename-relative, so they're fine.
-- **Provider stack:** see `Claude_History.md` § Architecture. Route errors: `AppLayout` [`RootRouteError`] → `PagesOutlet` [`PageError`].
-- **Data store:** `src/data/tvDataStore.ts` (`createTvDataStore()`; the page's store is `getAppTvDataStore()`, started in `main.tsx`). The fetch lifecycle (retries, timeout, 304 / validators, staleness) is in `utils/csvResource.ts` + `utils/csvFetch.ts`.
+- **Provider stack + route errors:** `Claude_History.md` § Architecture.
+- **Data store:** `src/data/tvDataStore.ts` (`createTvDataStore()`; the page's store is `getAppTvDataStore()`, started in `main.tsx`). Fetch lifecycle: `utils/csvResource.ts` + `utils/csvFetch.ts`.
 - **Two selectors over one store:** `useTvData()` / `useShow(id)` are for pages; `useTvMeta()` (warnings, `loadedAt`, refreshing, source) is for the shell. A new meta field goes in `META_FIELD`. The only context is `TvDataStoreContext`. Hooks live in `src/context/useTvDataContext.ts` and throw outside the provider. Never add a second published copy of store state.
 - **`refetch`** = full reload (skeletons, data cleared on error). **`refresh()`** = background reload: touches nothing until it succeeds, and on failure keeps the data and resolves `false`.
 - **Lookups:** use `getTvIndex(data)` / `findShow` (WeakMap per data array). Never mutate a data array.
@@ -20,7 +20,7 @@ Lean rules only. Details, rationale, past bugs, tests: **`Claude_History.md`** (
 - `CSV_COLUMNS` is the one column table. Keep it in sync with `series-search.py`'s `FIELDNAMES`.
 - **Unknown = `null`**, normalized only here. Consumers check `!= null` (never `> 0` or truthiness), render `'–'` or hide the element, and sort with `compareAscNullsLast` / `compareDescNullsLast` (never negate one to get the other).
 - **Never reword a warning's `message`:** it is hashed for `dismissedWarnings`; values that change go in `detail` (not hashed). Warnings say `record N`, never a line number.
-- Parsing goes through `parseCsvAsync(string | Blob)` (a worker for ≥ 500k chars / bytes). One driver: `parseSeriesCsv` (Papa step mode). A local file is passed as its `File`, never read into a string on the main thread first.
+- Parsing goes through `parseCsvAsync(string | Blob)` (worker at ≥ `WORKER_MIN_CHARS`). One driver: `parseSeriesCsv`. A local file is passed as its `File`, never read into a string on the main thread first.
 
 ## Styling
 
@@ -30,27 +30,27 @@ Lean rules only. Details, rationale, past bugs, tests: **`Claude_History.md`** (
 
 ## Theme system
 
-- 7 built-in themes in `THEME_DEFS` (`src/themes.ts`), plus System and Custom. A new theme is data only and must pass the contract test (`themes.test.ts`).
+- Built-in themes: `THEME_DEFS` (`src/themes.ts`). A new theme is data only and must pass the contract test (`themes.test.ts`).
 - **Every theme-dependent color comes from the `Theme` object.** Never hardcode dark / light hexes. Access it with `useTheme()`. Tier colors come from `ratingTierColors` / `ratingColor` / `completionColor`.
-- **`src/themes.ts` and `src/utils/settings.ts` must stay import-free**: the boot script (`themeBootScript.ts`, injected by the `tvdash-theme-boot` Vite plugin) imports them.
+- **`src/themes.ts` and `src/utils/settings.ts` must stay import-free**: the theme boot script imports them.
 - Validate input with `isThemeName` / `parseThemePreference` / `parseCustomTheme`, never `THEMES[x] ?? fallback`.
 - `?theme=` overrides the theme for the visit and is never saved.
 - Color math lives in `src/utils/color.ts` only. Never append alpha digits to a color string; use `withAlpha`.
 
 ## Shared helpers (`src/constants/ui.ts`, `src/utils/derive.ts`)
 
-- Display formatting lives in `utils/format.ts` (pinned `en-US`; never a bare `toLocaleString`). Ratings: `formatRating(v)` (never `toFixed`) and `<RatingBadge>`. Names: `showName(s)`. Progress: `progressOf(s)`. Statuses: the `STATUSES` table, `statusHex` / `statusTagColor`.
+- Display formatting lives in `utils/format.ts` (pinned `en-US`; never a bare `toLocaleString`). Counts in labels: `countLabel(n, [one, many])`. Ratings: `formatRating(v)` (never `toFixed`) and `<RatingBadge>`. Names: `showName(s)`. Progress: `progressOf(s)`. Statuses: the `STATUSES` table, `statusHex` / `statusTagColor`.
 - Cards: `cardShadow` / `cardStyle`. Spacing: `SECTION_GAP` (24), `SPACING`, outer gutter `[16, 16]`, inner `[10, 10]`. Chart axis ticks use `fontSize: 11`.
-- **Never index a plain object with a CSV string.** CSV-keyed runtime maps are `Map`s; `lookup()` (own-key) + `Object.create(null)` only for static config and persisted records. Counts: `countBy` / `summarize`.
+- **Never index a plain object with a CSV string.** CSV-keyed runtime maps are `Map`s; `lookup()` (own-key) + `Object.create(null)` only for static config and persisted records. Counts / weighted sums: `countBy` / `sumBy` / `summarize`.
 - Dates are `YYYY-MM-DD` and parse as UTC; display them with `formatDate`.
 
 ## Persistence
 
 - All localStorage goes through `src/utils/settings.ts` (key `SETTINGS_KEY`). App code reads / writes settings with `readSetting` / `writeSetting` (`settingsSchema.ts`, lint-fenced); a new setting = a `SETTINGS_SCHEMA` row; renaming / reshaping one = a `MIGRATIONS` step (`settings.ts`). Never use `localStorage.clear()`.
 - A new storage key must be added to `resetSettings()`. **Exception:** personal data (`tvdash-personal` + IndexedDB `tvdash-notes`) survives a reset.
-- Cross-tab sync: `subscribeSettings`. Shows filters are intentionally not live.
+- Cross-tab sync: `subscribeSetting(key, …)` (raw `subscribeSettings` is lint-fenced). Shows filters are intentionally not live.
 - Delayed saves: `useDebouncedSave` / `useKeyedDebouncedSave` only. They flush on unmount **and** `pagehide`. Never hand-roll `setTimeout`.
-- IndexedDB `tvdash` (v3) holds the saved CSV copy (text in `csv`, confirmation record in `csvMeta`) and the local file source, through `utils/idb.ts`. Plumbing never throws. A confirmation (304 / same text) writes only the record (`confirmCachedCsv`); never rewrite the text to move `savedAt`, and never treat a text as stored before `writeCachedCsv` resolved `true`. A local file is remembered only through `rememberLocalFile` (it owns the fallbacks). All IndexedDB goes through `runTx` (`op` gets the transaction).
+- IndexedDB `tvdash` (saved CSV copy + local file) goes through `utils/idb.ts`; plumbing never throws. A confirmation (304 / same text) writes only the record (`confirmCachedCsv`); never rewrite the text to move `savedAt`, and never treat a text as stored before `writeCachedCsv` resolved `true`. A local file is remembered only through `rememberLocalFile` (it owns the fallbacks). All IndexedDB goes through `runTx` (`op` gets the transaction).
 
 ## Components & data flow
 
@@ -61,7 +61,7 @@ Lean rules only. Details, rationale, past bugs, tests: **`Claude_History.md`** (
 - **A new page = one `PAGES` row** (`src/routes/pages.ts`). Page titles come only from `pageTitleFor`.
 - A new Dashboard section = a row in `pages/dashboard/sections.ts` + a renderer file. A new chart = an id + a `CHARTS` row + rows in `chartRows.ts`.
 - A page layout change must update its skeleton (`src/components/skeletons/`).
-- Breakpoints: `useBreakpoints()` / `useResponsiveColumns()` (shared store, right on the first render) for every layout. Only `AppLayout` / `FilterBar` keep antd's `Grid.useBreakpoint()`. Show Detail hero + its skeleton: `heroLayout()`.
+- Breakpoints: `useBreakpoints()` / `useResponsiveColumns()` for every layout. Only `AppLayout` / `FilterBar` keep antd's `Grid.useBreakpoint()`. Show Detail hero + its skeleton: `heroLayout()`.
 - `React.memo` is on `ShowCard`, `ShowGrid`, `ShowTable`, `StatsBar`, `ChartsSection`.
 
 ## Security (CSV text is untrusted)

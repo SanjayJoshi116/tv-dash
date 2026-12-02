@@ -95,3 +95,22 @@ it('a notice-only banner is informational', () => {
   expect(document.querySelector('.ant-alert-info')).toBeTruthy()
   expect(document.querySelector('.ant-alert-warning')).toBeNull()
 })
+
+it('caps notices per reason: 50 listed + a "more" line, summary / hash cover all (v0.4.124)', async () => {
+  const many = Array.from({ length: 120 }, (_, i) => notice(i + 1, 'bad-date'))
+  const all = [warning(500), ...many]
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+  render(<CsvWarningBanner warnings={all} />)
+  expect(screen.getByText('1 wrong field count · 120 unreadable first air dates')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Show all 121' }))
+  const items = screen.getAllByRole('listitem')
+  expect(items).toHaveLength(1 + 50 + 1)
+  expect(items[items.length - 1].textContent).toBe('+ 70 more unreadable first air dates')
+  fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+  const copied = (writeText.mock.calls[0][0] as string).split('\n')
+  expect(copied).toHaveLength(52)
+  expect(copied[51]).toBe('+ 70 more unreadable first air dates')
+  fireEvent.click(screen.getByRole('button', { name: /close/i }))
+  expect(getSettings().dismissedWarnings).toBe(hashWarnings(all.map(w => w.message)))
+})

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { MEASURE, formatLoadTiming, markDataShown, markFirstChart, recordLoad, recordMeasure, resetMilestones } from './loadTiming'
+import { MEASURE, markDataShown, markFirstChart, recordLoad, recordMeasure, resetMilestones } from './loadTiming'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -58,13 +58,5 @@ describe('milestones', () => {
     expect(measures(MEASURE.dataShown)).toHaveLength(1)
     expect(measures(MEASURE.dataShown)[0].startTime).toBe(0)
     expect(measures(MEASURE.firstChart)).toHaveLength(1)
-  })
-})
-
-describe('formatLoadTiming', () => {
-  it('rounds to whole milliseconds and names the worker', () => {
-    expect(formatLoadTiming({ origin: 'network', fetchMs: 84.4, parseMs: 30.6, worker: false })).toBe('fetch 84 ms · parse 31 ms')
-    expect(formatLoadTiming({ origin: 'local', fetchMs: 3, parseMs: 420, worker: true })).toBe('fetch 3 ms · parse 420 ms (worker)')
-    expect(formatLoadTiming({ origin: 'network', fetchMs: 12, parseMs: null, worker: false })).toBe('fetch 12 ms')
   })
 })
