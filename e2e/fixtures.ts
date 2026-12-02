@@ -7,12 +7,18 @@ import { SETTINGS_KEY } from '../src/utils/settings'
 import { CSV_FILE } from '../src/constants/csvFile'
 import { THEMES, type ThemeName } from '../src/themes'
 
-// 1×1 PNG — a poster that always loads (quoted in the CSV: the data URI contains a comma)
-export const GOOD_POSTER =
-  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
-// Served by the `page` fixture as a non-image body → the <img> fails to decode → onError.
-// Deterministic (no 404 / network error in the console, same under any server).
-export const BROKEN_POSTER = '/e2e-broken-poster.png'
+// Posters must be https on image.tmdb.org (the parser's allow-list, v0.4.113), so both test posters
+// are TMDB-shaped URLs the `page` fixture serves itself (every rendition: srcset asks for w92–w500).
+// No real request leaves the browser; deterministic (no 404 / network error in the console).
+const TMDB_POSTERS = 'https://image.tmdb.org/t/p'
+// 1×1 PNG — a poster that always loads (CORS-allowed, so the poster tint can read it)
+export const GOOD_POSTER = `${TMDB_POSTERS}/w500/e2e-good-poster.png`
+const GOOD_POSTER_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+)
+// Served as a non-image body → the <img> fails to decode → onError
+export const BROKEN_POSTER = `${TMDB_POSTERS}/w500/e2e-broken.jpg`
 
 export interface Row {
   id: number | string
@@ -80,10 +86,13 @@ export const TEST_CSV = csv(
 // Path-agnostic, so it also matches the CSV under a sub-path base (/sub/tv_series.csv)
 export const CSV_GLOB = `**/${CSV_FILE}`
 
-// Fixture routes: `body` for tv_series.csv (null = real file) + the broken poster
+// Fixture routes: `body` for tv_series.csv (null = real file) + the good and broken posters (any
+// rendition). A spec's own later route on the TMDB host takes precedence (Playwright: newest first)
 async function serveFixtures(page: Page, body: string | null) {
   if (body != null) await page.route(CSV_GLOB, r => r.fulfill({ status: 200, contentType: 'text/csv', body }))
-  await page.route(`**${BROKEN_POSTER}`, r => r.fulfill({ status: 200, contentType: 'image/png', body: 'not a png' }))
+  const cors = { 'Access-Control-Allow-Origin': '*' }
+  await page.route(`${TMDB_POSTERS}/*/e2e-good-poster.png`, r => r.fulfill({ status: 200, contentType: 'image/png', headers: cors, body: GOOD_POSTER_PNG }))
+  await page.route(`${TMDB_POSTERS}/*/e2e-broken.jpg`, r => r.fulfill({ status: 200, contentType: 'image/png', headers: cors, body: 'not a png' }))
 }
 
 // `theme` option: every page.goto gets `?theme=<name>` (the URL override — applied for that load,

@@ -105,3 +105,38 @@ export function closestPath(path: string, paths: readonly string[]): string | nu
   }
   return best?.path ?? null
 }
+
+// Shows search fallback (v0.4.116): how many edits a query word may be off by, by its length.
+// Short words (< 4) only match exactly or as the start of a word — anything looser is noise
+const maxWordEdits = (len: number): number => (len >= 8 ? 2 : len >= 4 ? 1 : 0)
+
+// 0 = `q` starts `w` (or equals it); 1 / 2 = edits within the limit; null = no match
+function wordScore(q: string, w: string): number | null {
+  if (w.startsWith(q)) return 0
+  const max = maxWordEdits(q.length)
+  if (max === 0 || Math.abs(w.length - q.length) > max) return null
+  const d = editDistance(q, w)
+  return d <= max ? d : null
+}
+
+/**
+ * How closely a show's words match a search, for the Shows fallback when nothing matches exactly:
+ * every query word must match one of the show's words (prefix → 0, else its edit distance within
+ * `maxWordEdits`); the score is the sum (lower = closer). null when any query word has no match, or
+ * there are no query words. Both sides already normalized (normalizeText) and split into words.
+ */
+export function closeMatchScore(queryWords: readonly string[], showWords: readonly string[]): number | null {
+  if (queryWords.length === 0) return null
+  let total = 0
+  for (const q of queryWords) {
+    let best: number | null = null
+    for (const w of showWords) {
+      const score = wordScore(q, w)
+      if (score != null && (best == null || score < best)) best = score
+      if (best === 0) break
+    }
+    if (best == null) return null
+    total += best
+  }
+  return total
+}

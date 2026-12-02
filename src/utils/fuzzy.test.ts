@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { makeSeries } from './series.fixture'
-import { bestShowMatches, closestPath, decodeSafe, editDistance, normalizeForMatch, normalizeText, similarity } from './fuzzy'
+import { bestShowMatches, closeMatchScore, closestPath, decodeSafe, editDistance, normalizeForMatch, normalizeText, similarity } from './fuzzy'
 
 const library = [
   makeSeries({ tvId: 1, name: 'Breaking Bad' }),
@@ -111,5 +111,35 @@ describe('editDistance', () => {
     expect(editDistance('stbts', 'stats')).toBe(1)
     expect(editDistance('sttas', 'stats')).toBe(1)
     expect(editDistance('', 'abc')).toBe(3)
+  })
+})
+
+describe('closeMatchScore', () => {
+  const words = ['breaking', 'bad', 'bryan', 'cranston']
+
+  it('a prefix (or the whole word) scores 0', () => {
+    expect(closeMatchScore(['break'], words)).toBe(0)
+    expect(closeMatchScore(['bad', 'cranston'], words)).toBe(0)
+  })
+
+  it('4–7 letters: one edit allowed; 8+: two', () => {
+    expect(closeMatchScore(['brean'], words)).toBe(1) // bryan, 5 letters
+    expect(closeMatchScore(['brxxn'], words)).toBeNull() // 2 edits on 5 letters
+    expect(closeMatchScore(['breking'], words)).toBe(1) // 7 letters
+    expect(closeMatchScore(['cransotm'], words)).toBe(2) // 8 letters: transposition + substitution
+    expect(closeMatchScore(['crxnsxtm'], words)).toBeNull() // 3 edits
+  })
+
+  it('words under 4 letters match only exactly or as a prefix', () => {
+    expect(closeMatchScore(['bda'], words)).toBeNull()
+    expect(closeMatchScore(['ba'], words)).toBe(0)
+    expect(closeMatchScore(['bed'], words)).toBeNull()
+  })
+
+  it('every query word must match; the score is the sum of the best per word', () => {
+    expect(closeMatchScore(['breking', 'cranstom'], words)).toBe(2)
+    expect(closeMatchScore(['breking', 'zzzz'], words)).toBeNull()
+    expect(closeMatchScore([], words)).toBeNull()
+    expect(closeMatchScore(['bad'], [])).toBeNull()
   })
 })

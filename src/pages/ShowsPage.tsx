@@ -1,6 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Button, Pagination, Segmented, Select } from 'antd'
+import { Button, Pagination, Segmented, Select, Typography } from 'antd'
 import { AppstoreOutlined, TableOutlined } from '@ant-design/icons'
 import { readyData, useTvData } from '../context/useTvDataContext'
 import { usePersonal } from '../context/usePersonal'
@@ -134,7 +134,8 @@ export function ShowsPage() {
   // The list reads marks only (Mine filter, My rating sort, card hearts) — stable while notes
   // change; the notes export reads the full entries at click time
   const { marks, entries, notesLoaded } = usePersonal()
-  const filtered = useMemo(
+  // `fuzzy`: the search matched nothing exactly, so these are close matches (typo-tolerant)
+  const { shows: filtered, fuzzy } = useMemo(
     () => filterAndSortShows(data, deferredFilters, searchIndex, marks),
     [data, deferredFilters, searchIndex, marks]
   )
@@ -189,7 +190,7 @@ export function ShowsPage() {
     downloadBlob(
       exportFileName(withNotes ? 'shows-notes' : 'shows', new Date()),
       'text/csv;charset=utf-8',
-      toSeriesCsv(filterAndSortShows(data, validFilters, searchIndex, marks), withNotes ? entries : undefined)
+      toSeriesCsv(filterAndSortShows(data, validFilters, searchIndex, marks).shows, withNotes ? entries : undefined)
     )
 
   // Page / page size changes push, so Back returns to the previous page; a new size starts at page 1
@@ -223,11 +224,16 @@ export function ShowsPage() {
     <DataGate state={tvData} fallback={<ShowsSkeleton />}>
       {loaded => (
         <>
-          <FilterBar data={loaded} filters={validFilters} onChange={handleFiltersChange} resultCount={filtered.length} onExport={handleExport} hasPersonal={Object.keys(entries).length > 0} notesLoaded={notesLoaded} actions={saveViewAction} />
+          <FilterBar data={loaded} filters={validFilters} onChange={handleFiltersChange} resultCount={filtered.length} closeMatches={fuzzy} onExport={handleExport} hasPersonal={Object.keys(entries).length > 0} notesLoaded={notesLoaded} actions={saveViewAction} />
           <FilterPresets presets={presets} onApply={applyPreset} onDelete={name => updatePresets(removePreset(presets, name))} />
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -12, marginBottom: 12 }}>
             <Segmented id="shows-view" aria-label="View" value={view} onChange={changeView} options={VIEW_OPTIONS} />
           </div>
+          {fuzzy && (
+            <Typography.Text id="shows-close-matches" type="secondary" style={{ display: 'block', marginBottom: 12 }}>
+              No exact matches for “{deferredFilters.search.trim()}” — showing close matches
+            </Typography.Text>
+          )}
           {view === 'table' ? (
             <ShowTable data={paged} personal={marks} sortBy={sortBy} sortDir={sortDir} onSortChange={handleSortChange} emptyAction={clearFiltersAction} />
           ) : (

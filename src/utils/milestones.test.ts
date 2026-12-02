@@ -93,6 +93,12 @@ describe('exploredGenres', () => {
     expect(exploredGenres(data)).toBe(0)
   })
 
+  it('prototype-like genre names are plain keys (a Map)', () => {
+    const data = many(EXPLORED_GENRE_MIN_SHOWS, { genres: ['constructor', '__proto__', 'toString'], ...done })
+    expect(exploredGenres(data)).toBe(3)
+    expect(exploredGenres([...data, makeSeries({ tvId: 99, genres: ['__proto__'], episodesWatched: 0, totalEpisodes: 10 })])).toBe(2)
+  })
+
   it('all 6 Documentary shows completed → one explored genre', () => {
     expect(track(many(6, { genres: ['Documentary'], ...done }), 'genres')).toEqual({ value: 1, earned: 1, next: 3 })
   })

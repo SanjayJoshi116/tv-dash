@@ -146,7 +146,7 @@ describe('ratingBuckets', () => {
     const data = ratings.map((voteAverage, i) => makeSeries({ tvId: i + 1, voteAverage }))
     const index = buildSearchIndex(data)
     for (const b of ratingBuckets(data)) {
-      expect(filterAndSortShows(data, { ...DEFAULT_FILTERS, rating: [b.min, b.max] }, index), b.range).toHaveLength(b.count)
+      expect(filterAndSortShows(data, { ...DEFAULT_FILTERS, rating: [b.min, b.max] }, index).shows, b.range).toHaveLength(b.count)
     }
   })
 })
@@ -243,6 +243,16 @@ describe('topGenreByWatchTime', () => {
   it('returns dash for empty data', () => {
     expect(topGenreByWatchTime([])).toBe('–')
   })
+
+  it('prototype-like genre names are plain keys (a Map)', () => {
+    const data = [
+      makeSeries({ genres: ['constructor', 'toString'], totalRuntimeWatched: 100 }),
+      makeSeries({ genres: ['__proto__'], totalRuntimeWatched: 300 }),
+      makeSeries({ genres: ['toString'], totalRuntimeWatched: 150 }),
+    ]
+    expect(topGenreByWatchTime(data)).toBe('__proto__')
+    expect(topGenreByWatchTime(data.slice(0, 1).concat(data[2]))).toBe('toString')
+  })
 })
 
 describe('watchTimeByDecade', () => {
@@ -282,6 +292,18 @@ describe('completionByGenre', () => {
     ]
     const result = completionByGenre(data)
     expect(result.find(r => r.genre === 'Drama')?.pct).toBe(75)
+  })
+
+  it('prototype-like genre names are plain keys (a Map)', () => {
+    const data = [
+      makeSeries({ genres: ['constructor', '__proto__'], totalEpisodes: 10, episodesWatched: 10 }),
+      makeSeries({ genres: ['toString', '__proto__'], totalEpisodes: 10, episodesWatched: 0 }),
+    ]
+    expect(completionByGenre(data)).toEqual([
+      { genre: 'constructor', pct: 100 },
+      { genre: '__proto__', pct: 50 },
+      { genre: 'toString', pct: 0 },
+    ])
   })
 })
 

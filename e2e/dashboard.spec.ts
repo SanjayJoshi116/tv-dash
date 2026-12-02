@@ -51,6 +51,27 @@ test.describe('CSV warning banner', () => {
       await expect(banner.getByRole('listitem')).toHaveCount(6)
     })
   })
+
+  test.describe('poster URL allow-list', () => {
+    const FOREIGN = 'https://tracker.example/pixel.gif'
+    test.use({ csv: csv(row({ id: 1, name: 'Alpha' }), row({ id: 2, name: 'Tracked', poster: FOREIGN })) })
+
+    test('a foreign-host poster shows the placeholder, is never requested, and is reported', async ({ page }) => {
+      const foreign: string[] = []
+      page.on('request', r => { if (new URL(r.url()).hostname === 'tracker.example') foreign.push(r.url()) })
+      await page.goto('/shows')
+      const tracked = showLinkNamed(page, 'Tracked')
+      await expect(fallbackIcon(tracked)).toHaveCount(1)
+      await expect(tracked.locator('img')).toHaveCount(0)
+      await expect(showLinkNamed(page, 'Alpha').locator('img')).toHaveCount(1) // TMDB poster still loads
+      const banner = page.locator('#csv-warnings')
+      await expect(banner).toContainText('1 row in tv_series.csv looks inconsistent')
+      await expect(banner).toContainText('record 2 (Tracked) — poster URL not allowed, placeholder shown')
+      await expect(banner).not.toContainText('tracker.example')
+      await expect(page.locator('#csv-warnings-summary')).toHaveText('1 poster URL not allowed')
+      expect(foreign).toEqual([])
+    })
+  })
 })
 
 test.describe('Dashboard highlights', () => {

@@ -207,16 +207,16 @@ export function mergeNotes(base: NotesById, ...sources: NotesById[]): { notes: N
 // entries (tvId → when it was deleted)
 export interface PendingNotes {
   notes: NotesById
-  deletions: Record<string, number>
+  deletions: Map<string, number> // runtime only (never persisted as is): a Map
 }
 
 export function parsePendingNotes(raw: unknown): PendingNotes {
-  const deletions: Record<string, number> = Object.create(null) as Record<string, number>
+  const deletions = new Map<string, number>()
   if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
     for (const [key, v] of Object.entries(raw)) {
       if (!CANONICAL_ID.test(key) || !v || typeof v !== 'object') continue
       const n = v as Record<string, unknown>
-      if (n.text === '' && typeof n.updatedAt === 'number' && Number.isFinite(n.updatedAt)) deletions[key] = n.updatedAt
+      if (n.text === '' && typeof n.updatedAt === 'number' && Number.isFinite(n.updatedAt)) deletions.set(key, n.updatedAt)
     }
   }
   return { notes: parseNotesById(raw), deletions }
@@ -227,7 +227,7 @@ export function parsePendingNotes(raw: unknown): PendingNotes {
 export function mergeLoadedNotes(stored: NotesById, legacy: NotesById, pending: PendingNotes, typed: NotesById): { notes: NotesById; changed: string[] } {
   const { notes, changed } = mergeNotes(stored, legacy, pending.notes)
   const all = new Set(changed)
-  for (const [key, at] of Object.entries(pending.deletions)) {
+  for (const [key, at] of pending.deletions) {
     const n = lookup(notes, key)
     if (n && at >= n.updatedAt) {
       delete notes[key]

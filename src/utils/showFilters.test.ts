@@ -38,7 +38,7 @@ const makeSeries = (overrides: Partial<TvSeries> = {}): TvSeries =>
   baseSeries({ genres: [], creators: [], networks: [], actors: [], ...overrides })
 
 const filters = (f: Partial<Filters> = {}): Filters => ({ ...DEFAULT_FILTERS, sortBy: 'name', ...f })
-const run = (data: TvSeries[], f: Partial<Filters>) => filterAndSortShows(data, filters(f), buildSearchIndex(data))
+const run = (data: TvSeries[], f: Partial<Filters>) => filterAndSortShows(data, filters(f), buildSearchIndex(data)).shows
 const names = (rows: TvSeries[]) => rows.map(s => s.name)
 
 describe('parseFilters', () => {
@@ -92,10 +92,12 @@ describe('search', () => {
     expect(names(run(data, { search: 'JANE actor' }))).toEqual(['Beta'])
   })
 
-  it("doesn't match across two fields", () => {
+  it("the exact search doesn't match across two fields", () => {
     // name 'Beta' + actor 'Jane Actor' joined would be 'beta\njane actor'
+    const exact = (search: string) => filterShows(data, filters({ search }), buildSearchIndex(data))
+    expect(exact('betajane')).toEqual([])
+    expect(exact('beta jane')).toEqual([]) // (the close-match fallback then finds Beta: see below)
     expect(run(data, { search: 'betajane' })).toEqual([])
-    expect(run(data, { search: 'beta jane' })).toEqual([])
   })
 
   const accented = [
@@ -465,6 +467,51 @@ describe('more filters', () => {
   })
 })
 
+describe('close-match fallback (v0.4.116)', () => {
+  const data = [
+    makeSeries({ tvId: 1, name: 'Breaking Bad', genres: ['Drama'] }),
+    makeSeries({ tvId: 2, name: 'The Sopranos', genres: ['Drama'] }),
+    makeSeries({ tvId: 3, name: 'Bad Sisters', genres: ['Comedy'] }),
+    makeSeries({ tvId: 4, name: 'Broken', genres: ['Drama'] }),
+    makeSeries({ tvId: 5, name: 'Beta', actors: ['Jane Actor'] }),
+  ]
+  const result = (f: Partial<Filters>, rows = data) => {
+    const r = filterAndSortShows(rows, filters(f), buildSearchIndex(rows))
+    return { names: names(r.shows), fuzzy: r.fuzzy }
+  }
+
+  it('a typo with no exact match lists close matches, flagged fuzzy', () => {
+    expect(result({ search: 'breking bad' })).toEqual({ names: ['Breaking Bad'], fuzzy: true })
+    expect(result({ search: 'sopranoes' })).toEqual({ names: ['The Sopranos'], fuzzy: true })
+  })
+
+  it('any exact match → exact matches only, in the chosen sort, not fuzzy', () => {
+    expect(result({ search: 'bad' })).toEqual({ names: ['Bad Sisters', 'Breaking Bad'], fuzzy: false })
+  })
+
+  it('other filters apply first: a typo outside the genre finds nothing', () => {
+    expect(result({ search: 'breking bad', genres: ['Comedy'] })).toEqual({ names: [], fuzzy: false })
+    expect(result({ search: 'breking', genres: ['Drama'] })).toEqual({ names: ['Breaking Bad'], fuzzy: true })
+  })
+
+  it('closest first, the chosen sort breaking ties', () => {
+    const rows = [
+      makeSeries({ tvId: 1, name: 'Mysterio' }), // 'mysteryz' → 'mysterio': 2 edits
+      makeSeries({ tvId: 2, name: 'Mystery Road' }), // 1 edit
+      makeSeries({ tvId: 3, name: 'Beta Mystery' }), // 1 edit, ties with Mystery Road → name sort
+      makeSeries({ tvId: 4, name: 'Mysteries' }), // 3 edits: too far
+    ]
+    // By name alone Mysterio would come second
+    expect(result({ search: 'mysteryz' }, rows)).toEqual({ names: ['Beta Mystery', 'Mystery Road', 'Mysterio'], fuzzy: true })
+  })
+
+  it('every query word must match some word; short words only exactly / as a prefix', () => {
+    expect(result({ search: 'breking xyzzy' })).toEqual({ names: [], fuzzy: false })
+    expect(result({ search: 'bda' })).toEqual({ names: [], fuzzy: false }) // 3 letters: no edits
+    expect(result({ search: 'beta jane' })).toEqual({ names: ['Beta'], fuzzy: true }) // words may come from different fields
+  })
+})
+
 describe('filterShows / Statistics scope', () => {
   const data = [
     makeSeries({ tvId: 1, name: 'Zed', genres: ['Crime'], firstAirYear: 1995 }),
@@ -544,7 +591,7 @@ describe('mine filter (personal data)', () => {
   const b = baseSeries({ tvId: 2, name: 'B' })
   const personal = parsePersonal({ '1': { favorite: true, updatedAt: 1 }, '2': { dropped: true, myRating: 4, updatedAt: 1 } })
   const runMine = (mine: Filters['mine'], p = personal) =>
-    filterAndSortShows([a, b], filters({ mine }), buildSearchIndex([a, b]), p).map(s => s.name)
+    filterAndSortShows([a, b], filters({ mine }), buildSearchIndex([a, b]), p).shows.map(s => s.name)
 
   it('favorites / rated / dropped; inactive keeps all', () => {
     expect(runMine('favorites')).toEqual(['A'])
@@ -554,7 +601,7 @@ describe('mine filter (personal data)', () => {
   })
 
   it('without personal data nothing matches an active Mine filter', () => {
-    expect(filterAndSortShows([a, b], filters({ mine: 'favorites' }), buildSearchIndex([a, b])).map(s => s.name)).toEqual([])
+    expect(filterAndSortShows([a, b], filters({ mine: 'favorites' }), buildSearchIndex([a, b])).shows.map(s => s.name)).toEqual([])
   })
 
   it('parseFilters: missing (older saved filters) / unknown / inherited → null', () => {
@@ -581,7 +628,7 @@ describe('myRating sort (personal data)', () => {
   const d = baseSeries({ tvId: 4, name: 'D' })
   const personal = parsePersonal({ '1': { myRating: 6, updatedAt: 1 }, '2': { myRating: 9, updatedAt: 1 }, '4': { myRating: 8, updatedAt: 1 } })
   const sorted = (sortDir: Filters['sortDir'], p: typeof personal | undefined = personal) =>
-    filterAndSortShows([a, b, c, d], filters({ sortBy: 'myRating', sortDir }), buildSearchIndex([a, b, c, d]), p).map(s => s.name)
+    filterAndSortShows([a, b, c, d], filters({ sortBy: 'myRating', sortDir }), buildSearchIndex([a, b, c, d]), p).shows.map(s => s.name)
 
   it('highest first by default, unrated last; asc keeps unrated last', () => {
     expect(sorted(null)).toEqual(['B', 'D', 'A', 'C'])
@@ -589,7 +636,7 @@ describe('myRating sort (personal data)', () => {
   })
 
   it('without personal data every value is unknown → CSV order', () => {
-    const none = filterAndSortShows([a, b, c, d], filters({ sortBy: 'myRating' }), buildSearchIndex([a, b, c, d]))
+    const none = filterAndSortShows([a, b, c, d], filters({ sortBy: 'myRating' }), buildSearchIndex([a, b, c, d])).shows
     expect(none.map(s => s.name)).toEqual(['A', 'B', 'C', 'D'])
   })
 

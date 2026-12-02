@@ -28,18 +28,18 @@ export function hoursWatchedFloor(data: TvSeries[]): number {
 }
 
 export function exploredGenres(data: TvSeries[]): number {
-  // Count maps keyed by CSV strings: no prototype, so 'constructor' / 'toString' are plain keys.
+  // Count maps keyed by CSV strings are Maps: 'constructor' / '__proto__' are plain keys.
   // parseSeriesCsv dedupes genres, so a show counts once per genre.
-  const shows: Record<string, number> = Object.create(null)
-  const completed: Record<string, number> = Object.create(null)
+  const shows = new Map<string, number>()
+  const completed = new Map<string, number>()
   for (const s of data) {
     const done = progressOf(s) === 'completed'
     for (const g of s.genres) {
-      shows[g] = (shows[g] ?? 0) + 1
-      if (done) completed[g] = (completed[g] ?? 0) + 1
+      shows.set(g, (shows.get(g) ?? 0) + 1)
+      if (done) completed.set(g, (completed.get(g) ?? 0) + 1)
     }
   }
-  return Object.keys(shows).filter(g => shows[g] >= EXPLORED_GENRE_MIN_SHOWS && completed[g] === shows[g]).length
+  return [...shows].filter(([g, n]) => n >= EXPLORED_GENRE_MIN_SHOWS && completed.get(g) === n).length
 }
 
 export const MILESTONE_TRACKS: readonly MilestoneTrack[] = [

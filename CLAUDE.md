@@ -1,6 +1,6 @@
 # CLAUDE.md — TV Dashboard
 
-Lean rules only. Details, version notes, rationale, past bugs and the full test inventory are in **`Claude_History.md`**. Check it before changing a subsystem you don't know. Behavior contracts live in `openspec/specs/<capability>/spec.md`.
+Lean rules only. Details, rationale, past bugs, tests: **`Claude_History.md`** (check it before touching an unfamiliar subsystem). Behavior contracts: `openspec/specs/<capability>/spec.md`.
 
 ## Architecture
 
@@ -8,7 +8,7 @@ Lean rules only. Details, version notes, rationale, past bugs and the full test 
 - **Base path:** the app must work at the domain root or under a sub-path (`--base=/tv-dash/`). Use `BASE_PATH` / `CSV_URL` from `src/constants/paths.ts`. **Never hardcode an absolute app URL** (`'/tv_series.csv'`, `'/index.html'`). Router paths are basename-relative, so they're fine.
 - **Provider stack:** see `Claude_History.md` § Architecture. Route errors: `AppLayout` [`RootRouteError`] → `PagesOutlet` [`PageError`].
 - **Data store:** `src/data/tvDataStore.ts` (`createTvDataStore()`; the page's store is `getAppTvDataStore()`, started in `main.tsx`). The fetch lifecycle (retries, timeout, 304 / validators, staleness) is in `utils/csvResource.ts` + `utils/csvFetch.ts`.
-- **Two selectors over one store:** `useTvData()` / `useShow(id)` are for pages; `useTvMeta()` (warnings, `loadedAt`, refreshing, source) is for the shell. `useTvData()` is a shallow-equal `useStoreSelector`; `useTvMeta()` selects the snapshot's `meta` object by identity (a new meta field goes in `META_FIELD`). The only context is `TvDataStoreContext`. Hooks live in `src/context/useTvDataContext.ts` and throw outside the provider. Never add a second published copy of store state.
+- **Two selectors over one store:** `useTvData()` / `useShow(id)` are for pages; `useTvMeta()` (warnings, `loadedAt`, refreshing, source) is for the shell. A new meta field goes in `META_FIELD`. The only context is `TvDataStoreContext`. Hooks live in `src/context/useTvDataContext.ts` and throw outside the provider. Never add a second published copy of store state.
 - **`refetch`** = full reload (skeletons, data cleared on error). **`refresh()`** = background reload: touches nothing until it succeeds, and on failure keeps the data and resolves `false`.
 - **Lookups:** use `getTvIndex(data)` / `findShow` (WeakMap per data array). Never mutate a data array.
 - **Errors:** `TvDataError` is classified by stage, never by message text. All copy comes from `describeDataError`.
@@ -20,7 +20,7 @@ Lean rules only. Details, version notes, rationale, past bugs and the full test 
 - `CSV_COLUMNS` is the one column table. Keep it in sync with `series-search.py`'s `FIELDNAMES`.
 - **Unknown = `null`**, normalized only here. Consumers check `!= null` (never `> 0` or truthiness), render `'–'` or hide the element, and sort with `compareAscNullsLast` / `compareDescNullsLast` (never negate one to get the other).
 - **Never reword a warning's `message`:** it is hashed for `dismissedWarnings`; values that change go in `detail` (not hashed). Warnings say `record N`, never a line number.
-- Parsing goes through `parseCsvAsync(string | Blob)` (a worker for ≥ 1M chars / bytes). One driver: `parseSeriesCsv` (Papa step mode). A local file is passed as its `File`, never read into a string on the main thread first.
+- Parsing goes through `parseCsvAsync(string | Blob)` (a worker for ≥ 500k chars / bytes). One driver: `parseSeriesCsv` (Papa step mode). A local file is passed as its `File`, never read into a string on the main thread first.
 
 ## Styling
 
@@ -41,7 +41,7 @@ Lean rules only. Details, version notes, rationale, past bugs and the full test 
 
 - Display formatting lives in `utils/format.ts` (pinned `en-US`; never a bare `toLocaleString`). Ratings: `formatRating(v)` (never `toFixed`) and `<RatingBadge>`. Names: `showName(s)`. Progress: `progressOf(s)`. Statuses: the `STATUSES` table, `statusHex` / `statusTagColor`.
 - Cards: `cardShadow` / `cardStyle`. Spacing: `SECTION_GAP` (24), `SPACING`, outer gutter `[16, 16]`, inner `[10, 10]`. Chart axis ticks use `fontSize: 11`.
-- **Never index a plain object with a CSV string.** Use `lookup()` (own-key) and `Object.create(null)` maps. Counts go through `countBy` (`derive.ts`).
+- **Never index a plain object with a CSV string.** CSV-keyed runtime maps are `Map`s; `lookup()` (own-key) + `Object.create(null)` only for static config and persisted records. Counts: `countBy` / `summarize`.
 - Dates are `YYYY-MM-DD` and parse as UTC; display them with `formatDate`.
 
 ## Persistence
@@ -57,7 +57,7 @@ Lean rules only. Details, version notes, rationale, past bugs and the full test 
 - Pages read the contexts; components get data through props. The intentional exceptions (`useTheme()` in a few components, `usePersonal()` in `PersonalDataActions`, etc.) are listed in `Claude_History.md`. Don't add new ones casually.
 - Data pages use `<DataGate state={useTvData()} fallback={<PageSkeleton/>}>{data => …}</DataGate>`. Memos that need `data` go in an inner content component.
 - Shared state UIs: `LoadingState`, `ErrorState`, `useCopyToClipboard`. Never inline Spin / Alert patterns. Empty / not-found states use antd `Empty` inline.
-- **Every element that opens a show is a `<ShowLink>`.** Clickable non-links use `activateOnKey` (`utils/a11y.ts`).
+- **Every element that opens a show is a `<ShowLink>`.** Clickable non-links spread `activateOnKey(fn)` (`utils/a11y.ts`: `onKeyDown` + `onKeyUp`).
 - **A new page = one `PAGES` row** (`src/routes/pages.ts`). Page titles come only from `pageTitleFor`.
 - A new Dashboard section = a row in `pages/dashboard/sections.ts` + a renderer file. A new chart = an id + a `CHARTS` row + rows in `chartRows.ts`.
 - A page layout change must update its skeleton (`src/components/skeletons/`).
@@ -66,7 +66,7 @@ Lean rules only. Details, version notes, rationale, past bugs and the full test 
 
 ## Security (CSV text is untrusted)
 
-- Render CSV text only as React text or `<img src>`. Never use `dangerouslySetInnerHTML`, and never build an `href` from a CSV field.
+- Render CSV text only as React text or a poster `<img src>` (parser allow-list `isAllowedPosterUrl`: https `image.tmdb.org` only). Never use `dangerouslySetInnerHTML`, and never build an `href` from a CSV field.
 - Allowed link targets: `showsLink({...})`, `/shows/${tvId}` (an integer), and the TMDB link `https://www.themoviedb.org/tv/${tvId}`. Nothing else is built from data.
 - Downloads use `downloadBlob()`. Export text cells go through `safeCell`.
 
@@ -94,10 +94,10 @@ Writes `public/tv_series.csv`. TMDB calls run in workers only (`run_bg` / `post`
 
 ## Tests
 
-- Unit: Vitest. The default env is **node**; DOM tests need `// @vitest-environment jsdom`. There is no setup file. Fixtures: `parseSeriesCsv.fixture.ts` (`csv`, `row`, `withId`), `series.fixture.ts` (`makeSeries`), `tvData.fixture.tsx` (`renderWithTvData`), `pageTest.fixture.ts`, `csvFetch.fixture.ts` (`fakeResponse`, `deferred`, `stubFetch`), `parseWorker.fixture.ts` (`bigCsv`, `fakeParseWorker`). Never re-declare these fakes in a test.
+- Unit: Vitest. The default env is **node**; DOM tests need `// @vitest-environment jsdom`. There is no setup file. Shared fakes live in `src/**/*.fixture.ts(x)` (list: `Claude_History.md` § Tests). Never re-declare them in a test.
 - Data-layer tests drive `createTvDataStore()` directly (`src/data/tvDataStore*.test.ts`: `start()`, snapshot waits, `dispose()`). No React wrapper. Wait with `store.whenIdle()`, never a fixed sleep.
 - A hand-rolled `matchMedia` stub calls `resetBreakpointStores()` (`stubMatchMedia` does). Test-only helpers are lint-fenced from app code (`eslint.config.js`); `whenIdle` is only on `TestableTvDataStore`.
-- `App.test.tsx` is slow (20–40 s). Run it around root refactors, and don't add more full-`<App />` renders.
+- `App.test.tsx` is slow: run it around root refactors; add no more full-`<App />` renders.
 - E2E: Playwright. Import `test` / `expect` from `e2e/fixtures.ts` (it serves `TEST_CSV` and fails on console errors). Reuse its helpers; use `newTab()` for a second tab. Add cases to `TEST_CSV` instead of new CSV strings.
 
 ## Lock file / versions
@@ -110,7 +110,7 @@ Writes `public/tv_series.csv`. TMDB calls run in workers only (`run_bg` / `post`
 
 `IDEAS.md` (open ideas only, each in one place), `BUG_BACKLOG.md`, `CHANGELOG.md`, `features.txt`, `openspec/` (propose / apply / archive; when a change ships, update the docs above), `Claude_History.md` (detailed reference).
 
-**Keeping the two files apart:** `CLAUDE.md` gets a line only when a *rule* changes (a new must / never, one-place helper or table). How it works, versions, rationale and tests go in the matching `Claude_History.md` section — also when a task says "update `CLAUDE.md` (section X)". Keep `CLAUDE.md` under ~12 KB.
+**Keeping the two files apart:** `CLAUDE.md` gets a line only for a *rule* (must / never, one-place helper or table). How it works, versions, rationale, tests → matching `Claude_History.md` section, even when a task says "update `CLAUDE.md`". Keep `CLAUDE.md` under ~12 KB.
 
 ## Commands
 
@@ -119,4 +119,5 @@ npm run dev | build | test | lint | format
 npm run e2e | e2e:pwa | e2e:subpath
 npm run build:pages   # GitHub Pages at /tv-dash/
 npm run test:gen      # series-search.py Tk check
+npm run bench         # timings, not in CI
 ```

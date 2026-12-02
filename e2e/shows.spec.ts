@@ -400,11 +400,12 @@ test.describe('show cards', () => {
     test.use({
       csv: csv(
         row({ id: 1, name: 'Tmdb', poster: TMDB }),
-        row({ id: 2, name: 'Elsewhere' }), // GOOD_POSTER data URI
+        // `original` is TMDB but has no sized renditions (any other host never loads: allow-list)
+        row({ id: 2, name: 'Original', poster: 'https://image.tmdb.org/t/p/original/poster.png' }),
       ),
     })
 
-    test('TMDB posters offer smaller renditions; other hosts unchanged', async ({ page }) => {
+    test('TMDB sized posters offer smaller renditions; original unchanged', async ({ page }) => {
       const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
       await page.route('https://image.tmdb.org/**', r => r.fulfill({ status: 200, contentType: 'image/png', body: png }))
       await page.goto('/shows')
@@ -412,7 +413,7 @@ test.describe('show cards', () => {
       await expect(tmdb).toHaveAttribute('src', TMDB)
       await expect(tmdb).toHaveAttribute('srcset', /\/w92\/poster\.png 92w/)
       await expect(tmdb).toHaveAttribute('sizes', /calc\(min\(100vw, 1600px\) \/ \d+\)/)
-      const other = showLinkNamed(page, 'Elsewhere').locator('img')
+      const other = showLinkNamed(page, 'Original').locator('img')
       await expect(other).toHaveCount(1)
       expect(await other.getAttribute('srcset')).toBeNull()
     })
@@ -448,6 +449,28 @@ test.describe('search suggestions', () => {
     await page.keyboard.type('fraction')
     await expect(page.locator('#shows-search')).toHaveValue('fraction')
     await expect(content(page)).toContainText('1 of 6 shows')
+  })
+})
+
+test.describe('close-match search', () => {
+  const notice = (page: Page) => page.locator('#shows-close-matches')
+
+  test('a typo finds the show under a "close matches" notice; fixing it removes the notice', async ({ page }) => {
+    await page.goto('/shows')
+    await page.locator('#shows-search').click()
+    await page.keyboard.type('fracton')
+    await expect(notice(page)).toHaveText('No exact matches for “fracton” — showing close matches')
+    await expect(page.locator('#shows-result-count')).toHaveText('1 close match')
+    await expect.poll(() => showCardOrder(page)).toEqual(['Fraction'])
+    await page.locator('#shows-search').fill('fraction')
+    await expect(page.locator('#shows-result-count')).toHaveText('1 of 6 shows')
+    await expect(notice(page)).toHaveCount(0)
+  })
+
+  test('other filters still apply: a typo outside the genre shows the empty state', async ({ page }) => {
+    await page.goto(`/shows?genre=${encodeURIComponent('Sci-Fi & Fantasy')}&q=fracton`)
+    await expect(content(page)).toContainText('No shows match your filters')
+    await expect(notice(page)).toHaveCount(0)
   })
 })
 

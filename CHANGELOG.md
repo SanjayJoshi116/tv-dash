@@ -1,5 +1,69 @@
 # Changelog
 
+## [0.4.119] — 2026-12-02
+
+Last of sixteen changes from IDEAS → Utils (`csv-keyed-maps`). 0.4.112–0.4.119 verified: unit 92 files / 1417 tests, e2e 327 / 327 (first run 324: two `personal` 30 s timeouts that passed on rerun, and one Show Detail test still expecting the old `data:` test poster — updated to the TMDB-shaped one), PWA 5, sub-path 9, generator 38 / 38, lint / typecheck green. All eight archived under `openspec/changes/archive/2026-12-02-*`; delta specs synced (new `poster-urls`, `shows-filters`).
+
+### Changed
+
+- Internal: every runtime table keyed by text from the CSV (explored-genre counts, watch time and completion per genre, pending note deletions) is a `Map`, so a genre named "constructor" or "__proto__" can never collide with built-in object members. No visible change
+
+## [0.4.118] — 2026-12-02
+
+Fifteenth of sixteen changes from IDEAS → Utils (`parser-derive-bench`).
+
+### Added
+
+- `npm run bench`: timings for CSV parsing and the Dashboard / Statistics calculations on 1,000 / 10,000 / 50,000-show libraries (local only, not in CI). A CSV of 500,000 characters or more (was 1,000,000) is now parsed in the background, so a mid-size local file no longer freezes the page for ~100 ms: measured ~110 ms per million characters on the main thread
+
+## [0.4.117] — 2026-12-02
+
+Fourteenth of sixteen changes from IDEAS → Utils (`single-pass-summary`).
+
+### Changed
+
+- Library totals and chart counts (watch time, episodes, completion, average rating and runtime; genres, statuses, networks, languages, age ratings, actors, creators) are computed in one pass over the shows and reused, instead of about twenty separate passes — faster with large local CSV files. Results are identical
+
+## [0.4.116] — 2026-12-02
+
+Thirteenth of sixteen changes from IDEAS → Utils (`fuzzy-shows-search`).
+
+### Added
+
+- Typo-tolerant Shows search: when a search matches no show (with the other filters applied), the list falls back to close matches — every search word within a letter or two of a word in the show's name, cast, keywords, genres, creators or networks — closest first, under "No exact matches for “breking bad” — showing close matches", and the count reads "N close matches". Any exact match lists exact matches only, as before; words under four letters must match exactly or as the start of a word
+
+## [0.4.115] — 2026-12-02
+
+Twelfth of sixteen changes from IDEAS → Utils (`parser-property-tests`).
+
+### Added
+
+- Property-based tests for the CSV parser (dev dependency `fast-check`): generated cell text — blanks, N/A, bad numbers, lists, quotes, newlines, formula prefixes, unicode — checks that a row never crashes the parser, unknown values become empty rather than 0, season and list values stay clean, text survives a round trip, and bad IDs are skipped with a warning. Fixed seed, so runs are repeatable
+
+## [0.4.114] — 2026-12-02
+
+Eleventh of sixteen changes from IDEAS → Utils (`activate-on-key-repeat`).
+
+### Fixed
+
+- The keyboard helper for clickable non-button elements behaves like a native button: holding Enter fires once instead of repeating, and Space fires on release without scrolling the page. No element uses it right now, so nothing visible changes
+
+## [0.4.113] — 2026-12-02
+
+Tenth of sixteen changes from IDEAS → Utils (`poster-url-allow-list`).
+
+### Changed
+
+- Posters load only from TMDB's image server over https (what `series-search.py` writes). A poster address on any other host, over http, or a `data:` / `javascript:` address is never requested: the show gets the placeholder, and the warning banner lists "poster URL not allowed, placeholder shown" for that row. A CSV whose posters come from another image host loses them; exports write the cleaned (empty) value
+
+## [0.4.112] — 2026-12-02
+
+Ninth of sixteen changes from IDEAS → Utils (`fieldnames-from-generator`).
+
+### Changed
+
+- The CSV column contract test reads the column list straight from `series-search.py` instead of a hand-copied list, so a column added to the generator but not to the app now fails the tests
+
 ## [0.4.111] — 2026-12-02
 
 Eighth of sixteen changes from IDEAS → Utils (`forgiving-csv-headers`). 0.4.104–0.4.111 verified: unit 89 files / 1374 tests (after the review fixes below), e2e 320 / 324 with the 4 timing failures (Show Detail chunk / a 30 s test limit under load) passing on rerun, generator 38 / 38, lint / typecheck green (PWA / sub-path suites not run). The first unit run caught this change breaking every CSV load — Papa calls `transformHeader` more than once per header, so a per-parse "first wins" set flagged every column; the transform is now stateless and Papa's own `Name_1` renaming keeps the first column. All eight archived under `openspec/changes/archive/2026-12-02-*`; delta specs synced (`shows-filters`, `csv-warnings`; new `number-formatting`, `csv-headers`).

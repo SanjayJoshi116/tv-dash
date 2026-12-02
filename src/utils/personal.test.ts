@@ -152,14 +152,21 @@ describe('notes helpers', () => {
   it('parsePendingNotes splits notes from deletions (empty text); bad keys / values dropped', () => {
     const p = parsePendingNotes({ '1': { text: 'hi', updatedAt: 2 }, '2': { text: '', updatedAt: 3 }, '01': { text: '', updatedAt: 1 }, constructor: { text: '', updatedAt: 1 }, '4': { text: '' } })
     expect(p.notes).toEqual({ '1': { text: 'hi', updatedAt: 2 } })
-    expect(p.deletions).toEqual({ '2': 3 })
-    expect(parsePendingNotes('garbage')).toEqual({ notes: {}, deletions: {} })
+    expect(p.deletions).toEqual(new Map([['2', 3]]))
+    expect(parsePendingNotes('garbage')).toEqual({ notes: {}, deletions: new Map() })
+  })
+
+  it('parsePendingNotes: deletions are a Map; prototype-like keys (own keys from JSON) are dropped', () => {
+    const raw = JSON.parse('{"__proto__": {"text": "", "updatedAt": 1}, "toString": {"text": "", "updatedAt": 1}, "7": {"text": "", "updatedAt": 5}}')
+    const { deletions } = parsePendingNotes(raw)
+    expect(deletions).toBeInstanceOf(Map)
+    expect([...deletions]).toEqual([['7', 5]])
   })
 
   it('mergeLoadedNotes: stored ← old-format ← pending, newer deletions, then typed notes win', () => {
     const stored = notes({ '1': ['stored', 1], '2': ['gone', 1], '3': ['kept', 5] })
     const legacy = notes({ '4': ['legacy', 1] })
-    const pending = { notes: notes({ '1': ['pending', 2] }), deletions: { '2': 2, '3': 4 } }
+    const pending = { notes: notes({ '1': ['pending', 2] }), deletions: new Map([['2', 2], ['3', 4]]) }
     const typed = notes({ '5': ['typed', 9] })
     const r = mergeLoadedNotes(stored, legacy, pending, typed)
     expect(Object.fromEntries(Object.entries(r.notes).map(([k, n]) => [k, n.text]))).toEqual({ '1': 'pending', '3': 'kept', '4': 'legacy', '5': 'typed' })

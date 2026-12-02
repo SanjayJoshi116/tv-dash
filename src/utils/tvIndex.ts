@@ -12,6 +12,8 @@ export interface TvIndex {
   // Per field, then joined: normalizeText turns '\n' into a space, and a normalized query never
   // contains '\n', so it can't match across two fields
   search: ReadonlyMap<TvSeries, string>
+  // Show → the distinct words of its search text (the Shows close-match fallback, v0.4.116)
+  searchWords: ReadonlyMap<TvSeries, readonly string[]>
 }
 
 // Keyed by the array itself: data arrays are never mutated, and an unchanged refresh keeps the same
@@ -23,12 +25,19 @@ export function getTvIndex(data: TvSeries[]): TvIndex {
   if (!index) {
     // The search text is built on first use (only the Shows search needs it)
     let search: Map<TvSeries, string> | null = null
+    let searchWords: Map<TvSeries, readonly string[]> | null = null
+    const searchText = () =>
+      (search ??= new Map(data.map(s => [s, [s.name, ...s.actors, ...s.keywords, ...s.genres, ...s.creators, ...s.networks].map(normalizeText).join('\n')])))
     index = {
       byId: new Map(data.map(s => [s.tvId, s])),
       position: new Map(data.map((s, i) => [s.tvId, i])),
       get search() {
-        search ??= new Map(data.map(s => [s, [s.name, ...s.actors, ...s.keywords, ...s.genres, ...s.creators, ...s.networks].map(normalizeText).join('\n')]))
-        return search
+        return searchText()
+      },
+      // Built on first use too — only a search with no exact match needs it
+      get searchWords() {
+        const text = searchText()
+        return (searchWords ??= new Map(data.map(s => [s, [...new Set((text.get(s) ?? '').split(/\s+/).filter(Boolean))]])))
       },
     }
     cache.set(data, index)

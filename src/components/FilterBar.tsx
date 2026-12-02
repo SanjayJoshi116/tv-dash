@@ -26,6 +26,8 @@ interface Props {
   filters: Filters
   onChange: (f: Filters, options?: FilterChangeOptions) => void
   resultCount: number
+  // The results are close matches (the search matched nothing exactly) — the count says so
+  closeMatches?: boolean
   // Downloads every matching show (all pages) as CSV; disabled at 0 results
   // withNotes: add the user's own marks (personal data) as extra columns
   onExport: (withNotes: boolean) => void
@@ -37,7 +39,7 @@ interface Props {
   actions?: ReactNode
 }
 
-export function FilterBar({ data, filters, onChange, resultCount, onExport, hasPersonal = false, notesLoaded = true, actions }: Props) {
+export function FilterBar({ data, filters, onChange, resultCount, closeMatches = false, onExport, hasPersonal = false, notesLoaded = true, actions }: Props) {
   const genreOptions = useMemo(() => uniqueGenres(data).map(g => ({ label: g, value: g })), [data])
   // From the loaded data (like genres): no options that always give 0 results, and unknown
   // statuses stay selectable
@@ -250,7 +252,9 @@ export function FilterBar({ data, filters, onChange, resultCount, onExport, hasP
     />
   )
 
-  const countText = `${resultCount} of ${data.length} shows`
+  const countText = closeMatches
+    ? `${resultCount} close ${resultCount === 1 ? 'match' : 'matches'}`
+    : `${resultCount} of ${data.length} shows`
   const showsWord = resultCount === 1 ? 'show' : 'shows'
   // Polite live region: the new count is announced after a filter change (from the deferred
   // result, so once typing settles), focus stays where it is

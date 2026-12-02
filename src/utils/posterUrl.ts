@@ -17,3 +17,19 @@ export function tmdbSrcSet(url: string): string | undefined {
   if (!isTmdbSized(url)) return undefined
   return TMDB_POSTER_SIZES.map(size => `${tmdbSized(url, size)} ${size.slice(1)}w`).join(', ')
 }
+
+// The one poster host the app loads from (what series-search.py writes). The CSV is untrusted: any
+// other address (another host, http:, data:, javascript:, relative, garbage) is never requested.
+const POSTER_HOST = 'image.tmdb.org'
+
+/** Whether a poster URL from the CSV may reach `<img src>`: https on the TMDB image host. Blank = no poster, allowed. */
+export function isAllowedPosterUrl(url: string): boolean {
+  if (url.trim() === '') return true
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    return false
+  }
+  return parsed.protocol === 'https:' && parsed.hostname === POSTER_HOST
+}

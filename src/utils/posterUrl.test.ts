@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isTmdbSized, tmdbSized, tmdbSrcSet } from './posterUrl'
+import { isAllowedPosterUrl, isTmdbSized, tmdbSized, tmdbSrcSet } from './posterUrl'
 
 const TMDB = 'https://image.tmdb.org/t/p/w500/abc.jpg'
 
@@ -33,5 +33,29 @@ describe('tmdbSrcSet', () => {
   it('undefined for non-TMDB URLs', () => {
     expect(tmdbSrcSet('https://example.com/p.jpg')).toBeUndefined()
     expect(tmdbSrcSet('https://image.tmdb.org/t/p/original/abc.jpg')).toBeUndefined()
+  })
+})
+
+describe('isAllowedPosterUrl', () => {
+  it('allows https on image.tmdb.org, and blank (no poster)', () => {
+    for (const url of [TMDB, 'https://image.tmdb.org/t/p/original/abc.jpg', 'https://IMAGE.tmdb.org/t/p/w92/a.png', '', '  ']) {
+      expect(isAllowedPosterUrl(url), url).toBe(true)
+    }
+  })
+
+  it('rejects http, other hosts, data:, javascript:, relative paths and garbage', () => {
+    for (const url of [
+      'http://image.tmdb.org/t/p/w500/abc.jpg',
+      'https://tracker.example/pixel.gif',
+      'https://image.tmdb.org.evil.example/t/p/w500/abc.jpg',
+      'https://evil.example/image.tmdb.org/abc.jpg',
+      'data:image/png;base64,iVBORw0KGgo=',
+      'javascript:alert(1)',
+      '/t/p/w500/abc.jpg',
+      '//image.tmdb.org/t/p/w500/abc.jpg',
+      'not a url',
+    ]) {
+      expect(isAllowedPosterUrl(url), url).toBe(false)
+    }
   })
 })

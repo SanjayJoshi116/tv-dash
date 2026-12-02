@@ -1,5 +1,5 @@
 TV Dashboard — Feature List
-Version 0.4.111
+Version 0.4.119
 
 ═══════════════════════════════════════
 DASHBOARD PAGE
@@ -56,7 +56,8 @@ DASHBOARD PAGE
   "All caught up" fallback card when every show has been started
 - Explore More CTA row: links to Shows and Statistics pages
 - All poster thumbnails fall back to placeholder on empty OR broken/404 URL
-- Every clickable card keyboard-operable (role="button", Enter/Space)
+- Every clickable card keyboard-operable (role="button", Enter/Space —
+  like a native button: holding Enter fires once, Space fires on release)
 - Avg Rating card neutral-colored when no shows are rated
 - Empty state (Empty + Refresh) when CSV has 0 rows
 
@@ -101,6 +102,10 @@ SHOWS PAGE
 - Search: matches title, actor/actress, keyword, genre, creator, network
   ignoring case, accents and punctuation ("pokemon" finds Pokémon, "spider
   man" finds Spider-Man) — the search text is built once per data load
+  (library totals and chart counts likewise: one pass per data set).
+  A search with a typo that matches nothing ("breking bad") lists close
+  matches instead, closest first, under "No exact matches for … — showing
+  close matches" (other filters still apply; any exact match wins)
 - Filter by genre (multi-select) and status — both option lists built from
   the loaded CSV (no options that always give 0 results); statuses in a
   fixed order (Returning Series, Ended, Canceled, …), unknown ones last
@@ -483,9 +488,11 @@ TECHNICAL
   width) instead of a spinner —
   while the CSV loads and while a page's code loads on first visit.
   Announced as "Loading…" to screen readers; static under reduced motion
-- Tests: Vitest unit tests (npm test), Playwright browser e2e with a
+- Tests: Vitest unit tests (npm test; the CSV parser also with generated
+  input, fast-check), Playwright browser e2e with a
   synthetic CSV (npm run e2e, also in CI), Tk-driven check of
-  series-search.py with TMDB faked (npm run test:gen, local)
+  series-search.py with TMDB faked (npm run test:gen, local), parser /
+  derive benchmarks on 1k–50k-row libraries (npm run bench, local)
 - Static SPA — no backend, no build-time data
 - Deployable at a domain root or under a sub-path (e.g. GitHub Pages at
   /tv-dash/): `npm run build -- --base=/tv-dash/` — routes, the CSV, the
@@ -526,6 +533,10 @@ TECHNICAL
   a notice-only banner is informational. The rows themselves are shown
   unchanged. Each notice lists its values ("24 watched, 13 total"); a
   dismissed banner stays dismissed when only those values change
+- Posters load only from TMDB (https://image.tmdb.org, what
+  series-search.py writes). Any other poster address in the CSV is never
+  requested: the show gets the placeholder and a notice in the banner
+  ("poster URL not allowed, placeholder shown")
 - Data load errors: offline → "You're offline" and the data loads by
   itself when the connection returns; otherwise Retry + Copy details,
   and the message names the cause: data file not found (with how to add

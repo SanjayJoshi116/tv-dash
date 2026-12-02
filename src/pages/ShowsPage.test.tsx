@@ -60,3 +60,23 @@ it('?sort=myRating puts rated shows first, highest first', async () => {
   at('/shows?sort=myRating', {}, { personal: { '4': { myRating: 6, updatedAt: 1 }, '9': { myRating: 9, updatedAt: 1 } } })
   await waitFor(() => expect(cardNames().slice(0, 2)).toEqual(['Show 09', 'Show 04']))
 })
+
+it('a search with a typo and no exact match lists close matches under a notice', async () => {
+  at('/shows?q=shwo+07')
+  await waitFor(() => expect(cardNames()).toEqual(['Show 07']))
+  expect(document.getElementById('shows-close-matches')?.textContent).toBe('No exact matches for “shwo 07” — showing close matches')
+  expect(document.getElementById('shows-result-count')?.textContent).toBe('1 close match')
+})
+
+it('an exact search shows no close-match notice', async () => {
+  at('/shows?q=show+07')
+  await waitFor(() => expect(cardNames()).toEqual(['Show 07']))
+  expect(document.getElementById('shows-close-matches')).toBeNull()
+  expect(document.getElementById('shows-result-count')?.textContent).toBe('1 of 30 shows')
+})
+
+it('other filters still apply to close matches: a typo outside the genre → the empty state', async () => {
+  at('/shows?genre=Comedy&q=shwo+07') // Show 07 is Drama
+  await screen.findByText('No shows match your filters')
+  expect(document.getElementById('shows-close-matches')).toBeNull()
+})

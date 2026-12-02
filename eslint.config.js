@@ -53,7 +53,7 @@ export default ts.config(
   // Settings (v0.4.107): app code reads / writes through settingsSchema.ts' readSetting / writeSetting
   {
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/**/*.test.{ts,tsx}', 'src/**/*.fixture.{ts,tsx}', 'src/utils/settingsSchema.ts'],
+    ignores: ['src/**/*.test.{ts,tsx}', 'src/**/*.fixture.{ts,tsx}', 'src/**/*.bench.{ts,tsx}', 'src/utils/settingsSchema.ts'],
     rules: { 'no-restricted-imports': ['error', { patterns: [...TEST_ONLY_IMPORTS, RAW_SETTINGS_IMPORT] }] },
   },
   // settingsSchema.ts is the one module on top of the raw settings API; the test-only fence still applies

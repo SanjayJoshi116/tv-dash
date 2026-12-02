@@ -4,8 +4,10 @@ import type { ParseWorkerMessage } from '../workers/parseCsv.worker'
 
 export type ParseResult = ReturnType<typeof parseSeriesCsv>
 
-// Below this many characters (~1 MB; for a Blob, bytes) the main thread is faster than starting a worker
-export const WORKER_MIN_CHARS = 1_000_000
+// Below this many characters (~0.5 MB; for a Blob, bytes) the main thread parses it; above, a worker.
+// v0.4.118 (`npm run bench`): a main-thread parse costs ~110 ms per 1M chars, so 500k ≈ 55 ms — about
+// the longest task worth blocking the page for (it was 1M, a guess: ~110 ms)
+export const WORKER_MIN_CHARS = 500_000
 
 export type { CsvInput }
 

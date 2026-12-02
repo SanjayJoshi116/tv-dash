@@ -16,6 +16,7 @@ const REASON_LABELS: Record<WarningReason, [one: string, many: string]> = {
   'season-over-count': ['watched season beyond the season count', 'watched seasons beyond the season count'],
   'negative-value': ['negative value', 'negative values'],
   'bad-date': ['unreadable first air date', 'unreadable first air dates'],
+  'unsafe-poster': ['poster URL not allowed', 'poster URLs not allowed'],
 }
 
 const rows = (n: number) => `${n} ${n === 1 ? 'row' : 'rows'}`

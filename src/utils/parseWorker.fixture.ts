@@ -14,6 +14,22 @@ export function bigCsv(minChars = WORKER_MIN_CHARS): string {
   return csv(...rows)
 }
 
+// A CSV of exactly `n` rows (benchmarks, v0.4.118): distinct TV IDs and names, genres / networks /
+// creators drawn from small pools in a fixed pattern, so count maps have realistic spread
+export function rowsCsv(n: number): string {
+  const GENRES = ['"Drama,Crime"', 'Comedy', '"Sci-Fi & Fantasy,Drama"', 'Animation', '"Crime,Mystery"', 'Documentary']
+  const NETWORKS = ['AMC', 'HBO', 'BBC One', 'Netflix', 'FX']
+  const rows: string[] = []
+  for (let i = 1; i <= n; i++) {
+    rows.push(withId(String(i), VALID_ROW)
+      .replace('Breaking Bad', `Show ${i}`)
+      .replace('"Drama,Crime"', GENRES[i % GENRES.length])
+      .replace('Vince Gilligan', `Creator ${i % 97}`)
+      .replace(',AMC,', `,${NETWORKS[i % NETWORKS.length]},`))
+  }
+  return csv(...rows)
+}
+
 // An in-process stand-in for src/workers/parseCsv.worker.ts — same message protocol: progress
 // messages, then the result (or the parser's error). `hold`: the result waits for release() (one per
 // worker, in creation order) and the progress arrives on a timer; otherwise everything answers in a

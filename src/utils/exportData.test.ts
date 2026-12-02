@@ -57,10 +57,10 @@ describe('toSeriesCsv', () => {
         tvId: 3, name: 'Law & Order: "SVU", Part 2', overview: 'Line one,\nline "two"\r\nline three', tagline: 'Ça va',
         genres: ['Sci-Fi & Fantasy', 'Drama'], keywords: ['a, b'.replace(', ', ' '), 'javascript:alert(1)'],
       }),
-      // Formula-like text in every text kind
+      // Formula-like text in every text kind (a poster URL can't be one: the allow-list, v0.4.113)
       makeSeries({
         tvId: 4, name: '=HYPERLINK("http://x")', status: '+Returning', ageRating: '-TV', overview: '@cmd',
-        genres: ['=Drama', 'Crime'], posterUrl: '\thttps://x',
+        genres: ['=Drama', 'Crime'], posterUrl: 'https://image.tmdb.org/t/p/w500/x.jpg',
       }),
     ]
     const { rows: back, warnings } = roundTrip(rows)

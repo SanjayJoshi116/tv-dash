@@ -160,7 +160,7 @@ export function PersonalProvider({ children }: { children: ReactNode }) {
           // Strip notes from localStorage (read-merge-write: another tab's mark edits survive)
           writePersonalRaw(splitNotes(parsePersonal(readPersonalRaw())).marks)
         }
-        if (Object.keys(pending.notes).length || Object.keys(pending.deletions).length) removeNotesPending()
+        if (Object.keys(pending.notes).length || pending.deletions.size) removeNotesPending()
       } else {
         backendRef.current = 'local'
       }

@@ -1,6 +1,6 @@
 import { csv } from '../src/utils/parseSeriesCsv.fixture'
 import { contrastRgb, type Rgb } from '../src/utils/color'
-import { test, expect, content, descriptionValue, fallbackIcon, isMarkedNode, markNode, row, scrollContent, solidPng, spaNavigate, statistic, type Page } from './fixtures'
+import { test, expect, content, GOOD_POSTER, descriptionValue, fallbackIcon, isMarkedNode, markNode, row, scrollContent, solidPng, spaNavigate, statistic, type Page } from './fixtures'
 
 // The hero poster only — "More like this" thumbnails have their own posters
 const heroImg = (page: Page) => content(page).locator('img:not(#more-like-this img)')
@@ -59,7 +59,7 @@ test('poster fallback is per URL across client-side navigation', async ({ page }
 
   await spaNavigate(page, '/shows/5') // same component instance, good poster
   await expect(page.getByText('Newbie').first()).toBeVisible()
-  await expect(heroImg(page)).toHaveAttribute('src', /^data:image\/png/)
+  await expect(heroImg(page)).toHaveAttribute('src', GOOD_POSTER)
 
   await spaNavigate(page, '/shows/1')
   await expect(page.getByText('Alpha').first()).toBeVisible()

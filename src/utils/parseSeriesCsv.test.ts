@@ -1,7 +1,16 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { describe, it, expect } from 'vitest'
 import { CANONICAL_HEADER, CSV_COLUMNS, checkRow, headerKey, parseSeriesCsv, summarizeWarnings, unguardCell, warningLevel } from './parseSeriesCsv'
 import { makeSeries } from './series.fixture'
 import { VALID_CSV, VALID_ROW, csv, withId } from './parseSeriesCsv.fixture'
+
+/** `FIELDNAMES = [ … ]` from series-search.py; [] when the block is missing (the length guard fails). */
+function readGeneratorFieldnames(): string[] {
+  const py = readFileSync(fileURLToPath(new URL('../../series-search.py', import.meta.url)), 'utf8')
+  const body = /^FIELDNAMES = \[([\s\S]*?)^\]/m.exec(py)?.[1] ?? ''
+  return [...body.matchAll(/["']([^"']*)["']/g)].map(m => m[1])
+}
 
 describe('parseSeriesCsv', () => {
   it('maps a valid row', () => {
@@ -190,6 +199,43 @@ describe('notices (kept rows that look inconsistent)', () => {
   })
 })
 
+describe('poster URL allow-list (v0.4.113)', () => {
+  const POSTER = 'https://image.tmdb.org/t/p/w500/bb.jpg'
+  const withPoster = (url: string) => field(VALID_ROW, POSTER, url)
+
+  it('keeps a TMDB https poster, without a warning', () => {
+    const { rows, warnings } = parseSeriesCsv(VALID_CSV)
+    expect(rows[0].posterUrl).toBe(POSTER)
+    expect(warnings).toEqual([])
+  })
+
+  it('a blank poster stays blank, without a warning', () => {
+    const { rows, warnings } = parseSeriesCsv(csv(withPoster('')))
+    expect(rows[0].posterUrl).toBe('')
+    expect(warnings).toEqual([])
+  })
+
+  it('a foreign / http / data: poster becomes "" with an unsafe-poster notice that does not echo the URL', () => {
+    for (const url of ['https://tracker.example/pixel.gif', 'http://image.tmdb.org/t/p/w500/bb.jpg', '"data:image/png;base64,AAAA"', 'javascript:alert(1)']) {
+      const { rows, warnings } = parseSeriesCsv(csv(withPoster(url)))
+      expect(rows, url).toHaveLength(1)
+      expect(rows[0].posterUrl, url).toBe('')
+      expect(warnings, url).toEqual([{
+        record: 1, name: 'Breaking Bad', tvId: 1, reason: 'unsafe-poster',
+        message: 'tv_series.csv: record 1 (Breaking Bad) — poster URL not allowed, placeholder shown',
+      }])
+      expect(warningLevel(warnings[0].reason)).toBe('notice')
+    }
+  })
+
+  it('unsafe-poster comes after the row’s other notices, and is summarized last', () => {
+    const row = field(withPoster('https://tracker.example/p.gif'), '2008-01-20', 'soon')
+    const { warnings } = parseSeriesCsv(csv(row))
+    expect(warnings.map(w => w.reason)).toEqual(['bad-date', 'unsafe-poster'])
+    expect(summarizeWarnings(warnings).map(r => r.reason)).toEqual(['bad-date', 'unsafe-poster'])
+  })
+})
+
 // VALID_CSV with its header line rewritten by `edit` (one header string per column, in order)
 const withHeaders = (edit: (headers: string[]) => string[], ...rows: string[]) => {
   const [head] = VALID_CSV.split('\n')
@@ -249,14 +295,16 @@ describe('forgiving headers', () => {
 
 describe('CSV_COLUMNS', () => {
   // series-search.py's FIELDNAMES, in order — the generator writes the file, the app reads it,
-  // the export writes it back: all three must agree
-  const FIELDNAMES = [
-    'TV ID', 'Name', 'Language', 'Seasons', 'Episode Runtime', 'First Air Year',
-    'Genres', 'Creators', 'Networks', 'Status', 'Total Episodes', 'Last Episode Air Date',
-    'Popularity', 'Vote Count', 'Vote Average', 'Actors/Actresses', 'Keywords/Tags',
-    'First Air Date', 'Overview', 'Tagline', 'Poster URL', 'Age Rating',
-    'Seasons Watched', 'Episodes Watched', 'Total Runtime Watched (min)',
-  ]
+  // the export writes it back: all three must agree. Read from the .py itself (regex, no Python
+  // run), so a column added there but not here fails CI.
+  const FIELDNAMES = readGeneratorFieldnames()
+
+  it('reads FIELDNAMES from series-search.py', () => {
+    expect(
+      FIELDNAMES.length,
+      'FIELDNAMES not found in series-search.py — check the regex in readGeneratorFieldnames()',
+    ).toBeGreaterThan(20)
+  })
 
   it('headers match the generator FIELDNAMES and the fixture header, in order', () => {
     expect(CSV_COLUMNS.map(c => c.header)).toEqual(FIELDNAMES)

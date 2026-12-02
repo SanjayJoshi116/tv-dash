@@ -2,14 +2,13 @@
 
 ## Open
 
-Found during the 0.4.14 ideas pass, the Entry / root OpenSpec proposals and later reviews (not fixed yet — each points to its `IDEAS.md` entry; IDEAS → Utils: 0.4.104–0.4.111 applied, verified and archived; 0.4.112–0.4.119 proposed). Contrast ratios are WCAG relative-luminance values against the theme's `contentBg` unless stated.
+Found during the 0.4.14 ideas pass, the Entry / root OpenSpec proposals and later reviews (not fixed yet — each points to its `IDEAS.md` entry; IDEAS → Utils: 0.4.104–0.4.111 applied, verified and archived; 0.4.112–0.4.119 applied and verified 2026-12-02 — unit 92 files / 1417 tests, e2e 324 / 327 with 2 `personal.spec` 30 s timeouts passing on rerun and 1 stale `show-detail` poster expectation fixed, pwa 5, subpath 9, generator 38 / 38, lint / typecheck green; archived under `openspec/changes/archive/2026-12-02-*`, delta specs synced (new `poster-urls`, `shows-filters`)). Contrast ratios are WCAG relative-luminance values against the theme's `contentBg` unless stated.
 
 _0.4.89–0.4.95 (seven OpenSpec refactors) verified 2026-12-02: unit 88 files / 1309 tests, e2e 323 / 324 (+ pwa 5, subpath 9). The four first-run failures were test-side; the code review found two app bugs (see Fixed in 0.4.95), now fixed — unit 1312 tests._
 
 - [ ] `ShowDetailPage` / `completionRate` — completion above 100% when `Episodes Watched` > `Total Episodes` (TMDB count changed after saving). **Confirmed in the real CSV:** Farming Life in Another World 24 / 13 → "185%", Spartacus: Gods of the Arena 6 / 1 → "600%". Decide the rule once (IDEAS → Types "Enriched series type", `progressState`) and clamp the display. 0.4.105 flags these rows as notices ("episodes watched exceed total episodes"), and since 0.4.111 `series-search.py` refreshes Total Episodes / Seasons when it adds a season, so Farming Life clears the next time a season is added; Spartacus is TMDB's own count (1 episode). (0.4.36: the new "Time left" already clamps — `episodesLeft` never goes below 0, so these rows show no time left; the completion % is still unclamped)
 - [ ] `constants/ui.ts` `GENRE_COLORS` — Crime (26 shows) and Documentary / Family / Kids / War & Politics / Reality render as grey `default`; 6 entries are TMDB movie genres that never occur (IDEAS → Constants P1)
 - [ ] `series-search.py` `CsvStore.update` — updating an existing show rewrites the row in place, so a re-watched show never reaches "Recently Watched" / `recentFirst` (row order is the watch history) (IDEAS → Outside `src/` P1)
-- [ ] `utils/a11y.ts` `activateOnKey` — holding Enter fires the action repeatedly (no `e.repeat` check). Since 0.4.58 no show card uses it (they're `ShowLink`s), so the original card-navigation path is gone; the helper itself is unchanged (IDEAS → Utils P2)
 - [ ] `ShortcutsHelp` — Escape pressed within ~300ms of opening the `?` cheat sheet doesn't close it: antd moves focus into the Modal only after its open animation, and Escape is handled there (immediate under reduced motion). Fix: `Modal` `autoFocus` / focus the dialog on open, or close on Escape from `GlobalShortcuts` while open. Found 2026-11-25 writing `e2e/shortcuts.spec.ts` (which waits for focus to move in)
 - [ ] CI — `node-version: 20` is past end-of-life (April 2026); the CLAUDE.md lock-file rule assumes it (IDEAS → Outside `src/` P1)
 - [ ] Build copies everything in `public/` into `dist/` — including the personal `tv_series.csv.bak` (and `tv_series.csv` itself), so deploying `dist/` as-is publishes them. Not in the service-worker precache, but downloadable. Exclude backups from the copy (or move them out of `public/`), and decide how the real CSV gets deployed. Found 2026-11-25 while checking the PWA build output
@@ -18,6 +17,10 @@ _0.4.89–0.4.95 (seven OpenSpec refactors) verified 2026-12-02: unit 88 files /
 - [ ] e2e theme colors — one `toHaveCSS('background-color', …)` check failed once in a full run on 2026-11-27 (126 / 127; the failing test wasn't captured); a second full run and `theme` / `custom-theme` / `theme-override` × 3 (81 / 81) all passed. Likely the same timing as above or a color read before the theme applied — capture the trace on the next occurrence
 - [ ] Dashboard Continue Watching / Not Started — dropped shows are left out of the cards, but **View all** (`?progress=…`) still lists them, so the list can be longer than the card suggests. No "not dropped" filter exists yet (IDEAS → Open follow-ups). Found 2026-12-02 in the 0.4.77 code review
 - [ ] e2e `cross-navigation` — four tests (genre tag, Sci-Fi & Fantasy, actor, status) timed out at 30s in one full run on 2026-12-02 (0.4.87 verification); **repeated in the 0.4.95 run** (genre tag only, 8 / 8 when the file runs alone); the page in the failure snapshot was already correct, and all 8 pass when the file runs alone. Likely cold dev-server compiles under parallel load; the next full run (2 workers) passed 321 / 321 — capture the trace if it repeats with the default workers
+
+## Fixed in 0.4.114
+
+- [x] `utils/a11y.ts` `activateOnKey` — holding Enter fired the action repeatedly, and Space fired on press. Now `{ onKeyDown, onKeyUp }`: Enter once (repeats ignored), Space on release with its keydown default-prevented (no caller yet, so nothing visible changes) (IDEAS → Utils P2, `activate-on-key-repeat`)
 
 ## Fixed in 0.4.111
 

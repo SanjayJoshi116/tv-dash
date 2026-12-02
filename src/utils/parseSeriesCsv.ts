@@ -1,6 +1,7 @@
 import Papa from 'papaparse'
 import type { TvSeries } from '../types/series'
 import { isIsoDate } from './format'
+import { isAllowedPosterUrl } from './posterUrl'
 
 // Pure CSV → TvSeries[] logic, kept out of the fetch hook so it's testable without fetch mocks.
 
@@ -14,6 +15,7 @@ export type ColumnKind =
   | 'seasons' // optNumber, and an integer ≤ MAX_SEASONS
   | 'list' // comma-separated, trimmed, deduped
   | 'numberList' // comma-separated unique positive integers
+  | 'poster' // trimmed string; '' unless isAllowedPosterUrl (https on image.tmdb.org) — v0.4.113
 
 // The one column table: header ↔ field ↔ kind, in the file's column order. It must match
 // series-search.py's FIELDNAMES (the generator writes the file) — parseSeriesCsv.test.ts pins it.
@@ -41,7 +43,7 @@ export const CSV_COLUMNS = [
   { header: 'First Air Date', field: 'firstAirDate', kind: 'string' },
   { header: 'Overview', field: 'overview', kind: 'string' },
   { header: 'Tagline', field: 'tagline', kind: 'string' },
-  { header: 'Poster URL', field: 'posterUrl', kind: 'string' },
+  { header: 'Poster URL', field: 'posterUrl', kind: 'poster' },
   { header: 'Age Rating', field: 'ageRating', kind: 'optString' },
   { header: 'Seasons Watched', field: 'seasonsWatched', kind: 'numberList' },
   { header: 'Episodes Watched', field: 'episodesWatched', kind: 'number' },
@@ -131,7 +133,17 @@ const PARSE: Record<ColumnKind, (val: string | undefined) => unknown> = {
   seasons: seasonCount,
   list: val => splitList(unguardCell(val)),
   numberList: parseNumList,
+  poster: val => posterText(val),
 }
+
+// The poster cell as written (unguarded, trimmed); PARSE.poster keeps it only when allowed
+function posterText(val: string | undefined): string {
+  const s = (unguardCell(val) ?? '').trim()
+  return isAllowedPosterUrl(s) ? s : ''
+}
+
+// A non-blank poster cell that the allow-list replaced with '' (→ an `unsafe-poster` notice)
+const posterDropped = (raw: RawRow): boolean => (unguardCell(raw[HEADER.posterUrl]) ?? '').trim() !== '' && posterText(raw[HEADER.posterUrl]) === ''
 
 // null when the row has no usable TV ID (blank → would be 0, garbage → NaN:
 // duplicate React keys / unreachable /shows/:id)
@@ -148,7 +160,7 @@ function toSeries(row: RawRow): TvSeries | null {
 // Why a row was skipped (the first three), or why a kept row looks inconsistent (notices) — fixed
 // order (WARNING_REASONS) for the banner's summary: skips first, then notices
 const SKIP_REASONS = ['field-count', 'invalid-id', 'duplicate-id'] as const
-const NOTICE_REASONS = ['episodes-over-total', 'season-over-count', 'negative-value', 'bad-date'] as const
+const NOTICE_REASONS = ['episodes-over-total', 'season-over-count', 'negative-value', 'bad-date', 'unsafe-poster'] as const
 export const WARNING_REASONS = [...SKIP_REASONS, ...NOTICE_REASONS] as const
 export type WarningReason = (typeof WARNING_REASONS)[number]
 type SkipReason = (typeof SKIP_REASONS)[number]
@@ -303,6 +315,11 @@ function createAccumulator() {
       rows.push(series)
       for (const { reason, why, detail } of checkRow(series)) {
         noticeWarnings.push({ record: i + 1, name: name || null, tvId: series.tvId, reason, message: formatNotice(i + 1, name, why), detail })
+      }
+      // The one notice whose row *was* changed: the poster became '' (placeholder). The URL is
+      // attacker text and is not echoed
+      if (posterDropped(raw)) {
+        noticeWarnings.push({ record: i + 1, name: name || null, tvId: series.tvId, reason: 'unsafe-poster', message: formatNotice(i + 1, name, 'poster URL not allowed, placeholder shown') })
       }
     },
     finish(cols: string[]): { rows: TvSeries[]; warnings: CsvWarning[] } {

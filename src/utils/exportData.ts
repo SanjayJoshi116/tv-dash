@@ -40,6 +40,7 @@ function cell(kind: ColumnKind, value: unknown): string {
       return (value as number[]).join(', ')
     case 'string':
     case 'optString':
+    case 'poster':
       return safeCell(value as string)
     default:
       // Numbers as plain numbers (no locale formatting); exempt from the guard

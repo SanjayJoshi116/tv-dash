@@ -31,9 +31,17 @@ describe('getTvIndex', () => {
     expect(search.get(data[1])).toContain('hbo')
   })
 
+  it('searchWords: the distinct words of the search text, computed once', () => {
+    const s = makeSeries({ name: 'Doctor Who', actors: ['Who Doctor', 'Jodie Whittaker'], keywords: [], genres: [], creators: [], networks: [] })
+    const index = getTvIndex([s])
+    expect(index.searchWords.get(s)).toEqual(['doctor', 'who', 'jodie', 'whittaker'])
+    expect(index.searchWords).toBe(index.searchWords)
+  })
+
   it('handles an empty library', () => {
     const empty = getTvIndex([])
     expect(empty.byId.size).toBe(0)
     expect(empty.search.size).toBe(0)
+    expect(empty.searchWords.size).toBe(0)
   })
 })

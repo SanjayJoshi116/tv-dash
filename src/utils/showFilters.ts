@@ -4,7 +4,7 @@ import { PROGRESS_LABELS, SORT_OPTIONS } from '../constants/ui'
 import { compareAscNullsLast, compareDescNullsLast, minutesLeft, recentFirst, showName, uniqueGenres, yearBounds } from './derive'
 import { displayedRating } from './format'
 import { getTvIndex } from './tvIndex'
-import { normalizeText } from './fuzzy'
+import { closeMatchScore, normalizeText } from './fuzzy'
 import { isMineFilter, matchesMine, personalEntry } from './personal'
 import type { PersonalData } from '../types/personal'
 
@@ -371,18 +371,44 @@ export function filterShows(data: TvSeries[], filters: Filters, index?: Readonly
   return result
 }
 
-// filterShows, then sort in the chosen direction: unknown values last either way, ties in CSV
-// order (stable sort); recentFirst desc = reversed CSV, asc = CSV order. Never mutates `data`.
-export function filterAndSortShows(data: TvSeries[], filters: Filters, index: ReadonlyMap<TvSeries, string>, personal?: PersonalData): TvSeries[] {
-  const result = filterShows(data, filters, index, personal)
+// Sort in the chosen direction: unknown values last either way, ties in input order (stable sort);
+// recentFirst desc = reversed input, asc = input order. Never mutates `list`.
+function sortShows(list: TvSeries[], filters: Filters, personal?: PersonalData): TvSeries[] {
   const key = filters.sortBy
   const dir = effectiveSortDir(key, filters.sortDir)
-  if (key === 'recentFirst') return dir === 'desc' ? recentFirst(result) : [...result]
+  if (key === 'recentFirst') return dir === 'desc' ? recentFirst(list) : [...list]
   if (key === 'name') {
     const sign = dir === 'asc' ? 1 : -1
-    return [...result].sort((a, b) => sign * showName(a).localeCompare(showName(b))) // as displayed (blank → Untitled show)
+    return [...list].sort((a, b) => sign * showName(a).localeCompare(showName(b))) // as displayed (blank → Untitled show)
   }
   const value = SORT_VALUE[key]
   const compare = dir === 'asc' ? compareAscNullsLast : compareDescNullsLast
-  return [...result].sort((a, b) => compare(value(a, personal), value(b, personal)))
+  return [...list].sort((a, b) => compare(value(a, personal), value(b, personal)))
+}
+
+export interface ShowsResult {
+  shows: TvSeries[]
+  // true = nothing matched the search exactly, so `shows` are close matches (typo-tolerant)
+  fuzzy: boolean
+}
+
+// filterShows, then sortShows (input = CSV order, so ties keep it). When a search finds nothing
+// with every filter applied (v0.4.116), the other filters still apply and the search falls back to
+// close matches (closeMatchScore over each show's words): closest first, the chosen sort breaking
+// ties. Any exact match → exact matches only, as before. Never mutates `data`.
+export function filterAndSortShows(data: TvSeries[], filters: Filters, index: ReadonlyMap<TvSeries, string>, personal?: PersonalData): ShowsResult {
+  const exact = filterShows(data, filters, index, personal)
+  const q = normalizeText(filters.search)
+  if (exact.length > 0 || !q) return { shows: sortShows(exact, filters, personal), fuzzy: false }
+  const words = getTvIndex(data).searchWords
+  const queryWords = q.split(' ')
+  const scored: { s: TvSeries; score: number }[] = []
+  for (const s of filterShows(data, { ...filters, search: '' }, index, personal)) {
+    const score = closeMatchScore(queryWords, words.get(s) ?? [])
+    if (score != null) scored.push({ s, score })
+  }
+  if (scored.length === 0) return { shows: [], fuzzy: false }
+  const scoreOf = new Map(scored.map(m => [m.s, m.score]))
+  const shows = sortShows(scored.map(m => m.s), filters, personal).sort((a, b) => scoreOf.get(a)! - scoreOf.get(b)!)
+  return { shows, fuzzy: true }
 }
