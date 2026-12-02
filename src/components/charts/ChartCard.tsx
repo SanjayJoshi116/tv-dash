@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Card, Empty, Typography } from 'antd'
 import { cardStyle } from '../../constants/ui'
+import { FirstChartMark } from './FirstChartMark'
 
 const { Text } = Typography
 
@@ -39,7 +40,7 @@ export function ChartCard({ title, isDark, subtitle, extra, empty, emptyText, he
     : undefined
   return (
     <Card title={title} size="small" style={cardStyle(isDark)} extra={header}>
-      {empty ? <ChartEmpty text={emptyText} height={height} /> : children}
+      {empty ? <ChartEmpty text={emptyText} height={height} /> : <>{children}<FirstChartMark /></>}
     </Card>
   )
 }

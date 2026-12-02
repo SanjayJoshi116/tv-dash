@@ -1,5 +1,5 @@
 TV Dashboard — Feature List
-Version 0.4.78
+Version 0.4.87
 
 ═══════════════════════════════════════
 DASHBOARD PAGE
@@ -398,8 +398,11 @@ HEADER
 - Data button: open your own CSV from disk (or drop it on the window) —
   read in the browser only, same parsing and warnings, data replaced in
   place and remembered until "Use the site's data"; a file that can't be
-  used keeps the current data and says why. "Data file not found" offers
-  the same. Big files (1 MB+) are parsed in a background worker
+  used keeps the current data and says why (opening another file before
+  the first finished just uses the newer one, with no error). "Data file not found" offers
+  the same. Big files (1 MB+) are parsed in a background worker, with a
+  "Reading <name>… N%" chip while they load (screen readers hear the file
+  name once; on phones it sits above the bottom bar)
 - Chrome / Edge: an opened file is followed — back to the tab re-reads it
   when it changed; after a reload, "Reconnect to <name>" (one click)
 - Dev server: ?data=demo shows a built-in demo library for that visit
@@ -464,7 +467,8 @@ Mobile (viewport < lg breakpoint):
 TECHNICAL
 ═══════════════════════════════════════
 - Loading placeholders shaped like each page (stat tiles, cards, the poster
-  grid with its real column count, chart areas) instead of a spinner —
+  grid with its real column count from the first frame, chart areas)
+  instead of a spinner —
   while the CSV loads and while a page's code loads on first visit.
   Announced as "Loading…" to screen readers; static under reduced motion
 - Tests: Vitest unit tests (npm test), Playwright browser e2e with a
@@ -500,7 +504,18 @@ TECHNICAL
   itself when the connection returns; otherwise Retry + Copy details,
   and the message names the cause: data file not found (with how to add
   it), server error (status code), no response within 10 seconds,
-  server unreachable, or the file couldn't be read (with the reason)
+  server unreachable, or the file couldn't be read (with the reason).
+  A host that answers a missing CSV with the app's own page (SPA
+  hosts, the dev server) also reads as "data file not found"
+- First load and Retry ask the server whether the CSV changed, so a
+  browser-cached old copy is never used unchecked
+- A brief network hiccup or server error (5xx) while loading is retried
+  automatically (after ~1s and ~3s) before the error screen appears
+- Changes saved after a short delay (Shows filters, Custom theme accent,
+  notes) are kept even when the tab is closed or reloaded right away
+- Load timing for developers: fetch / parse durations and time to first
+  data / first chart as browser performance measures (tvdash:…); the dev
+  server's Refresh data tooltip shows the last load's durations
 - Page errors: stale page code after a deploy reloads the app once by
   itself (no loop); otherwise the error shows with Retry, Go to Dashboard
   and Copy details

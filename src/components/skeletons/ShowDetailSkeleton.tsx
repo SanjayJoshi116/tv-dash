@@ -1,13 +1,14 @@
-import { Col, Grid, Row } from 'antd'
+import { Col, Row } from 'antd'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { SECTION_GAP, SPACING } from '../../constants/ui'
 import { SkeletonBox, SkeletonCard, SkeletonFrame, SkeletonLine, StatTileSkeleton } from './SkeletonFrame'
+import { useBreakpoints } from '../../hooks/useBreakpoints'
 
 // Back / Open on TMDB row, hero (poster + title, tags, overview, 4 stat tiles), Show Details /
 // Watch History cards
 export function ShowDetailSkeleton() {
   const active = !usePrefersReducedMotion()
-  const screens = Grid.useBreakpoint()
+  const screens = useBreakpoints()
   const posterWidth = screens.xl ? 260 : screens.md ? 200 : '100%'
   return (
     <SkeletonFrame label="Loading show…">

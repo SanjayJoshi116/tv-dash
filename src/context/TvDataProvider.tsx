@@ -1,13 +1,16 @@
-import { useEffect, useMemo, type ReactNode } from 'react'
-import { useTvDataSource } from '../hooks/useTvDataSource'
+import { useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react'
 import { useRefreshOnVisible } from '../hooks/useRefreshOnVisible'
-import { TvDataContext, TvMetaContext, type TvDataValue, type TvMetaValue } from './useTvDataContext'
+import { getAppTvDataStore, type TvDataStore } from '../data/tvDataStore'
+import { TvDataContext, TvDataStoreContext, TvMetaContext, type TvDataValue, type TvMetaValue } from './useTvDataContext'
 
-// Splits the fetch lifecycle's state into the data context (pages) and the meta context (shell),
-// each memoized on exactly its own fields.
-export function TvDataProvider({ children }: { children: ReactNode }) {
-  const source = useTvDataSource()
-  const { status, refetch, warnings, loadedAt, refreshing, refresh, revalidateFailed, opening, openFile, switchToSiteData, refreshLocal, reconnect } = source
+// Hands the TV data store down: the store itself (selector hooks such as useShow), and its state split
+// into the data context (pages) and the meta context (shell), each memoized on exactly its own fields.
+// `store` defaults to the page's store (main.tsx started it before React rendered); start() here is
+// idempotent, and it's never stopped — StrictMode's double effects can't restart the boot.
+export function TvDataProvider({ children, store = getAppTvDataStore() }: { children: ReactNode; store?: TvDataStore }) {
+  useEffect(() => { store.start() }, [store])
+  const source = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
+  const { status, refetch, warnings, loadedAt, refreshing, refresh, revalidateFailed, loadTiming, opening, openFile, switchToSiteData, refreshLocal, reconnect } = source
   const dataSource = source.source
   const error = source.status === 'error' ? source.error : null
   const data = source.status === 'ready' ? source.data : null
@@ -42,15 +45,17 @@ export function TvDataProvider({ children }: { children: ReactNode }) {
 
   const metaValue = useMemo(
     (): TvMetaValue => ({
-      warnings, loadedAt, refreshing, refresh, revalidateFailed,
+      warnings, loadedAt, refreshing, refresh, revalidateFailed, loadTiming,
       source: dataSource, opening, openFile, switchToSiteData, refreshLocal, reconnect,
     }),
-    [warnings, loadedAt, refreshing, refresh, revalidateFailed, dataSource, opening, openFile, switchToSiteData, refreshLocal, reconnect],
+    [warnings, loadedAt, refreshing, refresh, revalidateFailed, loadTiming, dataSource, opening, openFile, switchToSiteData, refreshLocal, reconnect],
   )
 
   return (
-    <TvDataContext.Provider value={dataValue}>
-      <TvMetaContext.Provider value={metaValue}>{children}</TvMetaContext.Provider>
-    </TvDataContext.Provider>
+    <TvDataStoreContext.Provider value={store}>
+      <TvDataContext.Provider value={dataValue}>
+        <TvMetaContext.Provider value={metaValue}>{children}</TvMetaContext.Provider>
+      </TvDataContext.Provider>
+    </TvDataStoreContext.Provider>
   )
 }

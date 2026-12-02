@@ -1,5 +1,5 @@
 import { memo, useCallback, useMemo, useState, type ReactNode } from 'react'
-import { Col, Grid, Row, Tabs } from 'antd'
+import { Col, Row, Tabs } from 'antd'
 import type { TvSeries } from '../types/series'
 import { chartHeight as chartHeightFor, statusHex } from '../constants/ui'
 import { useTheme } from '../ThemeContext'
@@ -18,6 +18,7 @@ import type { PersonalData } from '../types/personal'
 import { personalRatingRows } from '../utils/personalStats'
 import { parsePersonal } from '../utils/personal'
 import { tooltipProps } from './charts/tooltipProps'
+import { useBreakpoints } from '../hooks/useBreakpoints'
 
 interface Props {
   data: TvSeries[]
@@ -48,7 +49,7 @@ export const ChartsSection = memo(function ChartsSection({ data, activeTab, onTa
   const theme = useTheme()
   // Every Recharts series gets isAnimationActive={!reducedMotion} (the table's renders included)
   const reducedMotion = usePrefersReducedMotion()
-  const screens = Grid.useBreakpoint()
+  const screens = useBreakpoints()
   const md = !!screens.md
   const { chartColors } = theme
 

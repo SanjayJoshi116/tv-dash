@@ -1,12 +1,10 @@
 import type { CSSProperties } from 'react'
-import type { Grid } from 'antd'
+import type { Screens } from '../utils/responsiveColumns'
 import type { GenreMode, Progress, SortKey } from '../types/filters'
 import type { MineFilter } from '../types/personal'
 import { KNOWN_STATUSES, type KnownStatus } from '../types/series'
 import { lookup } from '../utils/lookup'
 import type { Theme, Tier } from '../themes'
-
-type Screens = ReturnType<typeof Grid.useBreakpoint>
 
 // Hidden on screen, still read by screen readers (no CSS file: the clip pattern inline) — skeleton
 // labels, the Shows grid's keyboard hint
@@ -45,17 +43,6 @@ export const STATS_TILE_INFO = {
 // Statistics chart height (ChartsSection and StatisticsSkeleton)
 export const chartHeight = (screens: Screens): number => (screens.md ? 280 : 220)
 
-export function responsiveColumns(
-  screens: Screens,
-  tiers: { xxl?: number; xl?: number; lg?: number; md?: number; sm?: number; base: number }
-): number {
-  if (screens.xxl && tiers.xxl !== undefined) return tiers.xxl
-  if (screens.xl && tiers.xl !== undefined) return tiers.xl
-  if (screens.lg && tiers.lg !== undefined) return tiers.lg
-  if (screens.md && tiers.md !== undefined) return tiers.md
-  if (screens.sm && tiers.sm !== undefined) return tiers.sm
-  return tiers.base
-}
 
 
 const GENRE_COLORS: Record<string, string> = {

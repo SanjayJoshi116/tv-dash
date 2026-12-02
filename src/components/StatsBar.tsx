@@ -1,5 +1,4 @@
 import { memo, useMemo, type ComponentProps } from 'react'
-import { Grid } from 'antd'
 import {
   CheckCircleOutlined,
   ClockCircleOutlined,
@@ -32,9 +31,10 @@ import {
 } from '../utils/derive'
 import { progressOf, type Scope } from '../utils/showFilters'
 import { showsLink } from '../utils/showsLink'
-import { SECTION_GAP, SPACING, STATS_BAR_COLUMNS, STATS_TILE_INFO, cardShadow, ratingColor, completionColor, responsiveColumns } from '../constants/ui'
+import { SECTION_GAP, SPACING, STATS_BAR_COLUMNS, STATS_TILE_INFO, cardShadow, ratingColor, completionColor } from '../constants/ui'
 import { StatCard } from './StatCard'
 import { useTheme } from '../ThemeContext'
+import { useResponsiveColumns } from '../hooks/useBreakpoints'
 
 interface Props {
   data: TvSeries[]
@@ -46,7 +46,7 @@ interface Props {
 type Tile = Omit<ComponentProps<typeof StatCard>, 'shadow' | 'compact'> & { key: string }
 
 export const StatsBar = memo(function StatsBar({ data, scope }: Props) {
-  const screens = Grid.useBreakpoint()
+  const cols = useResponsiveColumns(STATS_BAR_COLUMNS)
   const theme = useTheme()
 
   const stats = useMemo(() => {
@@ -75,7 +75,6 @@ export const StatsBar = memo(function StatsBar({ data, scope }: Props) {
     }
   }, [data])
 
-  const cols = responsiveColumns(screens, STATS_BAR_COLUMNS)
   const shadow = cardShadow(theme.isDark)
   const { chartColors } = theme
   // A progress tile links only when its list is exactly what it counts: something to list, and no

@@ -1,8 +1,10 @@
-import { createContext, useContext } from 'react'
+import { createContext, useCallback, useContext } from 'react'
 import type { TvSeries } from '../types/series'
 import type { CsvWarning } from '../utils/parseSeriesCsv'
 import type { TvDataError } from '../utils/dataError'
+import type { LoadTiming } from '../utils/loadTiming'
 import { findShow } from '../utils/derive'
+import { useStoreSelector, type ExternalStore } from '../hooks/useStoreSelector'
 
 // Context objects + consumer hooks live in a component-free module so Fast Refresh never
 // recreates the contexts when TvDataProvider.tsx is edited — a recreated context would leave
@@ -21,15 +23,25 @@ export type DataSource =
 // Re-reading a followed file: nothing new, the open result, or why it couldn't be read
 export type LocalRefreshResult = { kind: 'unchanged' } | { kind: 'opened'; result: OpenFileResult } | { kind: 'unavailable'; reason: string } | { kind: 'skipped' }
 
+// `superseded`: overtaken by a newer choice (another file, the site's data, the dashboard closing)
+// before it finished — nothing changed and nothing is announced
 export type OpenFileResult =
   | { ok: true; name: string; shows: number; remembered: boolean }
   | { ok: false; name: string; reason: string }
+  | { ok: false; name: string; superseded: true }
+
+export interface OpenProgress {
+  name: string
+  percent: number
+}
 
 // Data-source controls, shared by the source hook and the meta context
 interface TvSourceControls {
   source: DataSource
   // A local file is being read / parsed
   opening: boolean
+  // A big local file's background parse: its name and the whole percent processed (null otherwise)
+  openProgress: OpenProgress | null
   // `handle`: the file on disk (File System Access API) — the source is then followed
   openFile: (file: File, handle?: FileSystemFileHandle) => Promise<OpenFileResult>
   switchToSiteData: () => void
@@ -54,6 +66,8 @@ interface TvDataCommon extends TvSourceControls {
   // The data shown is the saved copy from a previous visit and the server check after that instant
   // start failed (StaleDataNotice)
   revalidateFailed: boolean
+  // The last published load's fetch / parse durations (null before the first load) — shell only
+  loadTiming: LoadTiming | null
 }
 
 // The loading → error → data order as a type: `data` exists only once ready, `error` only on failure
@@ -70,12 +84,16 @@ export type TvDataState = TvDataCommon & LoadState
 export type TvDataValue = { refetch: () => void } & LoadState
 
 // The meta context — the shell's warning banner, notices, Refresh data and data-source controls
-export type TvMetaValue = Omit<TvDataCommon, 'refetch'>
+// (Not openProgress: it changes up to 10 times a second while a big file parses — read it with
+// useOpenProgress(), so only the progress chip re-renders, not the shell)
+export type TvMetaValue = Omit<TvDataCommon, 'refetch' | 'openProgress'>
 
 // null defaults: a consumer outside TvDataProvider is a wiring bug — fail loudly instead of
 // rendering a fake loading state forever with a no-op refetch
 export const TvDataContext = createContext<TvDataValue | null>(null)
 export const TvMetaContext = createContext<TvMetaValue | null>(null)
+// The store itself (stable) — for selector hooks that re-render only on their slice (useShow)
+export const TvDataStoreContext = createContext<ExternalStore<TvDataState> | null>(null)
 
 export function useTvData(): TvDataValue {
   const ctx = useContext(TvDataContext)
@@ -95,12 +113,25 @@ export type ShowLookup =
   | { status: 'not-found' }
   | { status: 'found'; show: TvSeries }
 
-// The show a `/shows/:id` param points at, with the load state (findShow's canonical-id rule)
-export function useShow(id: string | undefined): ShowLookup {
-  const state = useTvData()
+function lookupShow(state: LoadState, id: string | undefined): ShowLookup {
   if (state.status !== 'ready') return state.status === 'error' ? { status: 'error', error: state.error } : { status: 'loading' }
   const show = findShow(state.data, id)
   return show ? { status: 'found', show } : { status: 'not-found' }
+}
+
+// Same status and the same show object (rows equal to the previous data keep their objects)
+const sameLookup = (a: ShowLookup, b: ShowLookup) =>
+  a.status === b.status
+  && (a.status !== 'found' || (b.status === 'found' && a.show === b.show))
+  && (a.status !== 'error' || (b.status === 'error' && a.error === b.error))
+
+// The show a `/shows/:id` param points at, with the load state (findShow's canonical-id rule). Reads
+// the store through a selector: a refresh that changes other shows only doesn't re-render the caller.
+export function useShow(id: string | undefined): ShowLookup {
+  const store = useContext(TvDataStoreContext)
+  if (!store) throw new Error('useShow must be used within TvDataProvider')
+  const select = useCallback((state: TvDataState) => lookupShow(state, id), [id])
+  return useStoreSelector(store, select, sameLookup)
 }
 
 // One shared empty array: hooks above a page's DataGate key memos on `data`, so "no data yet"
@@ -110,4 +141,14 @@ const NO_DATA: TvSeries[] = []
 // The loaded rows, or an empty list while loading / after an error
 export function readyData(state: TvDataValue): TvSeries[] {
   return state.status === 'ready' ? state.data : NO_DATA
+}
+
+const selectOpenProgress = (state: TvDataState) => state.openProgress ?? null
+
+// A big local file's background parse ({ name, percent } or null), straight from the store — only the
+// caller re-renders on each step (the shell's progress chip)
+export function useOpenProgress(): OpenProgress | null {
+  const store = useContext(TvDataStoreContext)
+  if (!store) throw new Error('useOpenProgress must be used within TvDataProvider')
+  return useStoreSelector(store, selectOpenProgress)
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { CSV_COLUMNS, parseSeriesCsv, summarizeWarnings, unguardCell } from './parseSeriesCsv'
+import { CSV_COLUMNS, parseSeriesCsv, parseSeriesCsvSteps, summarizeWarnings, unguardCell } from './parseSeriesCsv'
 import { VALID_CSV, VALID_ROW, csv, withId } from './parseSeriesCsv.fixture'
 
 describe('parseSeriesCsv', () => {
@@ -175,5 +175,43 @@ describe('BOM and guarded cells', () => {
     expect(rows[0].name).toBe('=x')
     expect(rows[0].genres).toEqual(['@Drama', 'Crime'])
     expect(rows[1].name).toBe("'hello")
+  })
+})
+
+describe('parseSeriesCsvSteps (row by row, with progress) = parseSeriesCsv', () => {
+  // Either the same result or the same error message
+  const outcome = (parse: (t: string) => unknown, text: string) => {
+    try {
+      return { ok: true, value: parse(text) }
+    } catch (err) {
+      return { ok: false, message: (err as Error).message }
+    }
+  }
+  const header = VALID_CSV.split('\n')[0]
+  const quoted = withId('3', VALID_ROW.replace('A chemistry teacher', '"A chemistry\nteacher, with ""quotes"""'))
+  const cases: [string, string][] = [
+    ['one valid row', VALID_CSV],
+    ['field-count, invalid and duplicate rows mixed (warning order)', csv(VALID_ROW, '2,Too short', withId('x'), VALID_ROW, withId('4'), '5,also,short')],
+    ['quoted newlines and quotes', csv(VALID_ROW, quoted)],
+    ['a BOM', '\uFEFF' + csv(VALID_ROW, withId('2'))],
+    ['blank lines', csv(VALID_ROW, '', withId('2'), '')],
+    ['a broken quote is fatal', csv(VALID_ROW, withId('2', VALID_ROW.replace('Bryan Cranston', '"Bryan Cranston')), withId('3'))],
+    ['an empty file', ''],
+    ['a header only', header],
+    ['every row skipped', csv(withId('x'), withId('0'))],
+    ['missing required columns', 'ID,Title\n1,A'],
+    ['many rows', csv(...Array.from({ length: 300 }, (_, i) => withId(String(i + 1))))],
+  ]
+
+  it.each(cases)('%s', (_label, text) => {
+    expect(outcome(t => parseSeriesCsvSteps(t), text)).toEqual(outcome(parseSeriesCsv, text))
+  })
+
+  it('reports progress from 0 to 1, never decreasing', () => {
+    const seen: number[] = []
+    parseSeriesCsvSteps(csv(...Array.from({ length: 50 }, (_, i) => withId(String(i + 1)))), f => seen.push(f))
+    expect(seen.length).toBeGreaterThan(10)
+    expect(seen[seen.length - 1]).toBe(1)
+    expect(seen.every((f, i) => f >= 0 && f <= 1 && (i === 0 || f >= seen[i - 1]))).toBe(true)
   })
 })

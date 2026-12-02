@@ -1,5 +1,101 @@
 # Changelog
 
+## [0.4.87] — 2026-12-02
+
+Last of nine changes from IDEAS → Hooks (`stream-parse-progress`). The Hooks section of IDEAS has no open ideas left. All nine (0.4.79–0.4.87) are verified and archived under `openspec/changes/archive/2026-12-02-*`; their delta specs are synced into `openspec/specs/` (`error-feedback`, `data-freshness`, `local-csv-source`, `settings-sync`, `loading-skeletons`, and the new `load-timing`).
+
+### Added
+
+- Opening a big local CSV (1 MB or more) shows how far it has got: a "Reading <name>… 42%" chip while the background worker parses it, gone when the shows appear (or the open fails / is overtaken)
+
+### Changed
+
+- Verification of 0.4.79–0.4.87: lint, 1268 unit tests (84 files) and the build pass. Fixed on the way: two `react-hooks/refs` lint errors (the debouncer and the CSV resource are now created lazily on first use, not during render); three new unit tests had wrong expectations (keyed debouncer order after a re-schedule, a bail-out render in the scroll-direction count, progress states batched inside one `act`); the two new pagehide e2e tests now pause timers with Playwright's clock instead of racing the 300ms save; the skeleton position e2e reads its boxes with retries. Full e2e then 321 / 321 (2 workers), PWA 5 / 5, sub-path 9 / 9 (an earlier 4-worker run had four cross-navigation timeouts that pass alone — see BUG_BACKLOG)
+- Cleanup pass (/simplify) after verification: the unused `useCsvResource` hook removed (the store uses the resource directly); `timeoutSignal` is one child-controller + `setTimeout` implementation (no native `AbortSignal.timeout` branch, so no fake-timer test workaround); fetch / parse timing taken in one place (`fetchTimer` / `timedParse` in `loadTiming.ts`, `LoadOrigin` shared); the resource's 304 path reuses its parse step; a load notifies the store once; opening a local file also forgets the site text; `useResponsiveColumns` used where only the column count was needed; `RefreshDataButton` reads `import.meta.env.DEV` directly (no test-only prop). Re-checked: lint, 1261 unit tests, build, and the affected e2e specs (36 / 36)
+- Code review fixes: opening a second big file while the first still parsed showed the older file's name in the progress chip and hid it (and "opening") when the older one finished — only the newest open now owns that state; the chip moved to its own `OpenProgressChip` reading the store directly (each percent re-rendered the whole shell before), announces the file to screen readers once instead of every percent, and sits above the bottom nav on phones; `stop()` clears "opening"; "Use the site's data" can't revive after a stop + start; a demo set (`?data=demo`) that no longer parses shows a parse error instead of loading forever (pre-existing); `useDebouncedSave`'s facade built in `useState` (refs rule); `StatisticsSkeleton` imports hooks only (skeleton rule). 1267 unit tests (85 files); lint + build clean, e2e 321 / 321, PWA 5 / 5, sub-path 9 / 9
+- The worker parses row by row (Papa step mode) through the same rules as the main-thread parse — one shared accumulator, with a parity test over 11 cases (rows, warnings and their order, errors); `parseCsvAsync` takes an options object (`createWorker`, `onStrategy`, `onProgress`)
+
+## [0.4.86] — 2026-12-02
+
+Eighth of nine changes from IDEAS → Hooks (`add-tv-data-store`).
+
+### Changed
+
+- The data state moved out of React into a small store (`src/data/tvDataStore.ts`, `subscribe` / `getSnapshot`): the page's store starts loading in `main.tsx` right after `?reset` is handled, before React renders, and StrictMode's double effects no longer restart the boot. `TvDataProvider` reads it with `useSyncExternalStore`; `useTvDataSource` is now a component-owned store (the data-layer tests use it unchanged)
+- A refreshed CSV keeps the objects of rows that didn't change, and `useShow(id)` reads the store through a selector (`useStoreSelector`) — Show Detail's show lookup no longer re-renders for a refresh that changed other shows only
+
+## [0.4.85] — 2026-12-02
+
+Seventh of nine changes from IDEAS → Hooks (`extract-csv-resource`). No behavior change.
+
+### Changed
+
+- The site CSV's fetch lifecycle (full load with retries and timeout, background refresh with validators / 304, staleness, the current text) moved out of `useTvDataSource` into a generic, React-free `createCsvResource` (`src/utils/csvResource.ts`, request layer in `src/utils/csvFetch.ts`) with a thin `useCsvResource` hook; `useTvDataSource` keeps the source switching (saved copy, local file, demo) and the published state. The resource has its own tests; the existing `useTvDataSource` tests are unchanged
+
+## [0.4.84] — 2026-12-02
+
+Sixth of nine changes from IDEAS → Hooks (`extract-ui-hooks`).
+
+### Fixed
+
+- The Shows / Statistics loading placeholders could flash a single column on first load (antd's breakpoint hook is empty on a component's first render); column counts and chart heights now come from `useBreakpoints`, right from the first frame
+
+### Changed
+
+- Hook-shaped UI logic moved out of components into tested hooks: `useScrollDirection` (bottom nav auto-hide), `useClampOverflow` (Show Detail's "Show more"), `useSidebarCollapsed` (`tvdash-sidebar`), `useBreakpoints` / `useResponsiveColumns`; `responsiveColumns` moved to `utils/`
+- e2e: the sidebar's collapsed state is checked across desktop → mobile → desktop; the Shows placeholder grid is sampled on every DOM change for a one-column frame
+
+## [0.4.83] — 2026-12-02
+
+Fifth of nine changes from IDEAS → Hooks (`extract-debounced-save`).
+
+### Fixed
+
+- A Shows filter or a Custom theme accent changed less than 300ms before closing or reloading the tab was lost; both are now saved on `pagehide` too (notes already were)
+
+### Changed
+
+- The three hand-written delayed saves (Shows filters, Custom theme, per-show notes) use one tested debouncer: `useDebouncedSave` / `useKeyedDebouncedSave` (`src/hooks/useDebouncedSave.ts`) on `createDebouncer` (`src/utils/debounce.ts`)
+
+## [0.4.82] — 2026-12-02
+
+Fourth of nine changes from IDEAS → Hooks (`measure-load-timing`).
+
+### Added
+
+- Load timing: every data load records how long getting the text and parsing it took (`tvdash:fetch` / `tvdash:parse` performance measures with the origin — network, saved copy, local file, demo — whether a worker parsed, and the size), plus page load → first data shown and → first chart drawn. Visible in DevTools' Performance panel; nothing is sent anywhere
+- Development builds: the Refresh data tooltip adds the last load's durations ("fetch 84 ms · parse 31 ms")
+
+## [0.4.81] — 2026-12-02
+
+Third of nine changes from IDEAS → Hooks (`quiet-superseded-opens`).
+
+### Fixed
+
+- Opening a second file while the first was still being read (or choosing "Use the site's data" meanwhile, or a followed file's re-read on tab return being overtaken) showed "Couldn't use <file>: another data source was chosen meanwhile" — an overtaken open now says nothing; only real failures are reported
+
+### Changed
+
+- The remembered-file write-order test now holds the IndexedDB write until "Use the site's data" has queued its delete, so it fails if the write queue is removed
+
+## [0.4.80] — 2026-12-02
+
+Second of nine changes from IDEAS → Hooks (`retry-transient-loads`).
+
+### Changed
+
+- A one-off network error or 5xx on the data load is retried automatically (twice, after about 1s and 3s) while the loading placeholder stays up; the error screen only appears if every attempt fails. Not found, other 4xx, unreadable files and timeouts still fail at once; nothing is retried while offline, and background refreshes aren't retried
+- The load timeout uses `AbortSignal.timeout` + `AbortSignal.any` where the browser has them (same 10s limit and message)
+
+## [0.4.79] — 2026-12-02
+
+First of nine changes from IDEAS → Hooks (`harden-csv-fetch`).
+
+### Fixed
+
+- A host that answers a missing `tv_series.csv` with the app's own page (`index.html` + 200 — Netlify / Vercel / GitHub Pages rewrites, and Vite's dev and preview servers) showed "The data file couldn't be read" (missing columns); it now reads as "Data file not found" (saying the server answered with a web page) and offers "Open a CSV file…". Decided by the body (`<!doctype html` / `<html`), not the `Content-Type`
+- The first load without a saved copy and Retry could use a heuristically HTTP-cached old CSV without asking the server; they now revalidate (`cache: 'no-cache'` — an unchanged file is a cheap 304)
+
 ## [0.4.78] — 2026-12-02
 
 Code review of the 0.4.77 working tree. All checks pass: lint and build clean, 1125 unit tests (68 files), 314 e2e, 5 PWA and 9 sub-path e2e.

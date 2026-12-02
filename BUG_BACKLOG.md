@@ -9,14 +9,32 @@ Found during the 0.4.14 ideas pass and the Entry / root OpenSpec proposals (not 
 - [ ] `series-search.py` `CsvStore.update` — updating an existing show rewrites the row in place, so a re-watched show never reaches "Recently Watched" / `recentFirst` (row order is the watch history) (IDEAS → Outside `src/` P1)
 - [ ] `utils/a11y.ts` `activateOnKey` — holding Enter fires the action repeatedly (no `e.repeat` check). Since 0.4.58 no show card uses it (they're `ShowLink`s), so the original card-navigation path is gone; the helper itself is unchanged (IDEAS → Utils P2)
 - [ ] `ShortcutsHelp` — Escape pressed within ~300ms of opening the `?` cheat sheet doesn't close it: antd moves focus into the Modal only after its open animation, and Escape is handled there (immediate under reduced motion). Fix: `Modal` `autoFocus` / focus the dialog on open, or close on Escape from `GlobalShortcuts` while open. Found 2026-11-25 writing `e2e/shortcuts.spec.ts` (which waits for focus to move in)
-- [ ] `useTvDataSource` — **verify:** on SPA hosts (and possibly Vite dev) a missing `/tv_series.csv` returns `200` + `index.html`, reported as a confusing "missing columns" error (IDEAS → Hooks P1)
 - [ ] CI — `node-version: 20` is past end-of-life (April 2026); the CLAUDE.md lock-file rule assumes it (IDEAS → Outside `src/` P1)
 - [ ] Build copies everything in `public/` into `dist/` — including the personal `tv_series.csv.bak` (and `tv_series.csv` itself), so deploying `dist/` as-is publishes them. Not in the service-worker precache, but downloadable. Exclude backups from the copy (or move them out of `public/`), and decide how the real CSV gets deployed. Found 2026-11-25 while checking the PWA build output
 - [ ] e2e `fixtures.ts` console-error guard — a host network blip (`Failed to load resource: net::ERR_NETWORK_CHANGED`, Windows adapter change) fails whichever test is running (seen 2026-11-25 in `theme` / `custom-theme`, 1–3 per full run, all passing on rerun). Ignore that one network error in the guard (it's never app-caused), or retry once in CI
 - [ ] High Contrast — unselected sidebar Menu items ("Dashboard", "Statistics") are nearly invisible (dark text on the black `Sider`); the selected item is fine. Found 2026-11-28 in the `add-shows-table-view` browser check. Add a sidebar Menu text check to the theme contract / `semantic-colors`
 - [ ] e2e theme colors — one `toHaveCSS('background-color', …)` check failed once in a full run on 2026-11-27 (126 / 127; the failing test wasn't captured); a second full run and `theme` / `custom-theme` / `theme-override` × 3 (81 / 81) all passed. Likely the same timing as above or a color read before the theme applied — capture the trace on the next occurrence
-- [ ] `ShowsSkeleton` / `StatisticsSkeleton` — on first load the skeleton grid can flash 1 column: the route's `HydrateFallback` skeleton is replaced by `DataGate`'s once the page code arrives, and `Grid.useBreakpoint()` is empty on that remount's first render (found 2026-12-01 via a flaky `skeletons` e2e, test fixed to keep the polled value)
-- [ ] e2e `skeletons` "Shows: the first poster cell appears where its placeholder was" — `boundingBox()` of the first card returned `null` right after `toBeVisible()` once in a full run (2026-12-01, 0.4.77 pass); passed on rerun. Likely the card re-rendered / detached between the two calls (same first-load remount as the item above). Read the box with a retrying `expect.poll`, or fix the remount (IDEAS → Outside `src/` P2 "e2e list reads that wait")
+- [ ] Dashboard Continue Watching / Not Started — dropped shows are left out of the cards, but **View all** (`?progress=…`) still lists them, so the list can be longer than the card suggests. No "not dropped" filter exists yet (IDEAS → Open follow-ups). Found 2026-12-02 in the 0.4.77 code review
+- [ ] e2e `cross-navigation` — four tests (genre tag, Sci-Fi & Fantasy, actor, status) timed out at 30s in one full run on 2026-12-02 (0.4.87 verification); the page in the failure snapshot was already correct, and all 8 pass when the file runs alone. Likely cold dev-server compiles under parallel load; the next full run (2 workers) passed 321 / 321 — capture the trace if it repeats with the default workers
+
+## Fixed in 0.4.87
+
+Found in the code review of the 0.4.79–0.4.87 working tree (before commit).
+
+- [x] Progress chip — opening a second big file while the first still parsed showed the older file's name and hid the chip (and "opening") when the older one finished; only the newest open owns that state now
+- [x] Progress chip — announced every percent to screen readers (live region text changed ~10×/s), covered the bottom nav's Statistics button on phones, and re-rendered the whole shell per update; now its own `OpenProgressChip` (store selector, static live text, offset above the bottom nav)
+- [x] Data store — `stop()` left "opening" set; "Use the site's data" could revive after a stop + start (component-owned store only)
+- [x] `?data=demo` — a demo set that no longer parses left the page loading forever with an unhandled rejection (pre-existing, carried over from the old hook)
+- [x] `useDebouncedSave` built its facade in `useMemo` (CLAUDE.md refs rule); `StatisticsSkeleton` imported from `utils/` (skeleton import rule)
+- [x] e2e `skeletons` "Shows: the first poster cell appears where its placeholder was" — `boundingBox()` of the first card returned `null` right after `toBeVisible()` once in a full run (2026-12-01, 0.4.77 pass); passed on rerun. Likely the card re-rendered / detached between the two calls (same first-load remount as the item above). Read the box with a retrying `expect.poll`, or fix the remount (IDEAS → Outside `src/` P2 "e2e list reads that wait") — failed in both 0.4.87 verification runs; the test now reads both boxes through a retrying `expect.poll`
+
+## Fixed in 0.4.84
+
+- [x] `ShowsSkeleton` / `StatisticsSkeleton` — on first load the skeleton grid can flash 1 column: the route's `HydrateFallback` skeleton is replaced by `DataGate`'s once the page code arrives, and `Grid.useBreakpoint()` is empty on that remount's first render (found 2026-12-01 via a flaky `skeletons` e2e, test fixed to keep the polled value) — fixed by `useBreakpoints` (`extract-ui-hooks`): breakpoints come from synchronous media queries, so the first render already has the right column count; e2e `skeletons` samples every frame
+
+## Fixed in 0.4.79
+
+- [x] `useTvDataSource` — **verify:** on SPA hosts (and possibly Vite dev) a missing `/tv_series.csv` returns `200` + `index.html`, reported as a confusing "missing columns" error (IDEAS → Hooks P1) — confirmed for Vite dev / preview too (`htmlFallbackMiddleware`); a web page is now classified as "not found" (`harden-csv-fetch`)
 
 ## Fixed in 0.4.78
 

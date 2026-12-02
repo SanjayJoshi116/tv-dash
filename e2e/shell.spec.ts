@@ -25,6 +25,15 @@ test.describe('Refresh data', () => {
     await expect(content(page).locator('.page-skeleton')).toHaveCount(0)
   })
 
+  test('load timing: performance measures after load; the dev tooltip shows the durations', async ({ page }) => {
+    await page.goto('/stats')
+    await expect(page.locator('.recharts-wrapper').first()).toBeVisible()
+    const names = await page.evaluate(() => performance.getEntriesByType('measure').map(m => m.name))
+    expect(names).toEqual(expect.arrayContaining(['tvdash:fetch', 'tvdash:parse', 'tvdash:data-shown', 'tvdash:first-chart']))
+    await page.locator('#refresh-data').hover()
+    await expect(page.getByRole('tooltip')).toContainText(/fetch \d+ ms · parse \d+ ms/)
+  })
+
   test('a failed refresh keeps the data and says so', async ({ page }) => {
     let fail = false
     await page.route(CSV_GLOB, r => (fail ? r.fulfill({ status: 500, body: 'boom' }) : r.fallback()))

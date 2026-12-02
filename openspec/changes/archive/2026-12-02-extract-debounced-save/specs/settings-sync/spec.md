@@ -1,0 +1,16 @@
+## ADDED Requirements
+
+### Requirement: Pending saves survive closing the page
+A change the dashboard saves after a short delay — Shows filters, the Custom theme's accent and base, and a note being typed — SHALL be saved when the user leaves the page, closes or reloads the tab before the delay has passed. Leaving SHALL save the latest value, not an earlier one.
+
+#### Scenario: Reload right after filtering
+- **WHEN** the user selects the Drama genre on Shows and reloads the tab immediately
+- **THEN** opening Shows without filter parameters afterwards shows the Drama filter
+
+#### Scenario: Reload right after picking an accent
+- **WHEN** the user picks a new Custom accent and reloads the tab immediately
+- **THEN** the Custom theme uses the new accent after the reload
+
+#### Scenario: Note typed and tab closed
+- **WHEN** the user types a note and closes the tab within half a second
+- **THEN** the note is shown the next time the show is opened

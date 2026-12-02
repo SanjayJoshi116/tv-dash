@@ -1,13 +1,14 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { Empty, Grid } from 'antd'
+import { Empty } from 'antd'
 import type { TvSeries } from '../types/series'
-import { SHOW_GRID_COLUMNS, SPACING, VISUALLY_HIDDEN, responsiveColumns } from '../constants/ui'
+import { SHOW_GRID_COLUMNS, SPACING, VISUALLY_HIDDEN } from '../constants/ui'
 import { nextIndex } from '../utils/gridNav'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useGridWindow } from '../hooks/useGridWindow'
 import { ShowCard } from './ShowCard'
 import type { PersonalData } from '../types/personal'
 import { personalEntry } from '../utils/personal'
+import { useResponsiveColumns } from '../hooks/useBreakpoints'
 
 interface Props {
   data: TvSeries[]
@@ -31,8 +32,7 @@ const listKeyOf = (data: TvSeries[]) => data.map(s => s.tvId).join(',')
 // The poster grid. One Tab stop (roving tabIndex): arrows / Home / End move between cards in the
 // grid's own onKeyDown — not useHotkeys, which is for app-wide keys.
 export const ShowGrid = memo(function ShowGrid({ data, emptyAction, windowed = false, personal }: Props) {
-  const screens = Grid.useBreakpoint()
-  const columnCount = responsiveColumns(screens, SHOW_GRID_COLUMNS)
+  const columnCount = useResponsiveColumns(SHOW_GRID_COLUMNS)
   const gridRef = useRef<HTMLDivElement>(null)
   // Poster srcset: one column of Content (capped at 1600px)
   const posterSizes = `calc(min(100vw, 1600px) / ${columnCount})`

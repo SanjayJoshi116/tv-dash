@@ -40,11 +40,23 @@ When loading the site's CSV fails because it wasn't found, the error SHALL offer
 - **THEN** the chosen file's data is displayed
 
 ### Requirement: Big files don't freeze the page
-Parsing a CSV of 1 MB or more SHALL NOT block the page: the dashboard SHALL stay responsive to input while it is parsed and SHALL show that the file is being loaded. Smaller files and environments that can't parse in the background SHALL parse as before, with the same result.
+Parsing a CSV of 1 MB or more SHALL NOT block the page: the dashboard SHALL stay responsive to input while it is parsed and SHALL show that the file is being loaded. While a local file of 1 MB or more is being parsed in the background, the loading indication SHALL show the file's name and the share of the file processed so far as a whole percentage, updated at least once per second while parsing continues and never decreasing; it SHALL disappear when the data is shown or the open fails or is overtaken. The parse result — shows, skipped-row warnings and their order, and errors — SHALL be the same as without progress reporting. Smaller files and environments that can't parse in the background SHALL parse as before, with the same result.
 
 #### Scenario: Large export
 - **WHEN** the user opens a 5 MB CSV
 - **THEN** a loading indication is shown, the page still reacts to scrolling and clicks, and the data appears when parsing finishes
+
+#### Scenario: Progress shown
+- **WHEN** the user opens a 5 MB CSV named `export.csv`
+- **THEN** the loading indication reads "Reading export.csv…" with a percentage that increases until the data appears
+
+#### Scenario: Same warnings
+- **WHEN** a 2 MB CSV with a wrong-field-count row and a duplicate TV ID is opened as a local file, and the same text is parsed without progress reporting
+- **THEN** both list the same shows and the same warnings in the same order
+
+#### Scenario: Small file
+- **WHEN** the user opens a 50 KB CSV
+- **THEN** the data appears without a percentage being shown
 
 ### Requirement: Demo data in development
 In a development build, opening the app with `?data=demo` SHALL display a bundled synthetic dataset for that visit, without saving it as the source and without fetching the site's CSV. Production builds SHALL ignore the parameter.
@@ -78,3 +90,18 @@ When a followed file is remembered from an earlier visit and the browser require
 #### Scenario: Permission declined
 - **WHEN** the user declines the permission prompt
 - **THEN** the remembered copy stays on screen and "Reconnect to mine.csv" is still offered
+
+### Requirement: Overtaken opens stay quiet
+When opening or re-reading a local file is overtaken before it finishes — the user opens another file, chooses "Use the site's data", or the dashboard closes — the overtaken open SHALL NOT change the data or the source and SHALL NOT show any message. Only the user's latest choice is reported. Opens that fail on their own (too large, not a CSV, unreadable, can't be parsed) SHALL keep reporting why.
+
+#### Scenario: Second file picked quickly
+- **WHEN** the user opens a large `old.csv` and, while it is still being read, opens `new.csv`
+- **THEN** `new.csv`'s data is shown, one success message names `new.csv`, and no error mentions `old.csv`
+
+#### Scenario: Switched back during a re-read
+- **WHEN** a followed file is being re-read after returning to the tab and the user chooses "Use the site's data" meanwhile
+- **THEN** the site's data is shown and no error message appears
+
+#### Scenario: Switch back right after opening
+- **WHEN** the user opens a file and chooses "Use the site's data" before the file has been saved for the next visit, then reloads
+- **THEN** the site's data is shown after the reload

@@ -14,6 +14,7 @@ import { OfflineNotice } from './OfflineNotice'
 import { StaleDataNotice } from './StaleDataNotice'
 import { DataSourceButton } from './DataSourceButton'
 import { FileDropOverlay } from './FileDropOverlay'
+import { OpenProgressChip } from './OpenProgressChip'
 import { UpdatePrompt } from './UpdatePrompt'
 import { BottomNav, BOTTOM_NAV_HEIGHT, type NavItem } from './BottomNav'
 import { readyData, useTvData, useTvMeta } from '../context/useTvDataContext'
@@ -22,7 +23,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useScrollRestoration } from '../hooks/useScrollRestoration'
 import { SCROLL_CONTAINER_ID } from '../hooks/useGridWindow'
 import { APP_NAME, normalizePath, pageTitleFor } from '../utils/pageTitle'
-import { SIDEBAR_KEY } from '../utils/settings'
+import { useSidebarCollapsed } from '../hooks/useSidebarCollapsed'
 import { NAV_PAGES } from '../routes/pages'
 
 const { Sider, Header, Content } = Layout
@@ -38,30 +39,21 @@ const NAV_ITEMS: NavItem[] = NAV_PAGES.map(({ page, path, nav: { label, icon: Ic
   page,
 }))
 
-function loadSidebarCollapsed(): boolean {
-  try { return localStorage.getItem(SIDEBAR_KEY) === 'true' } catch { return false }
-}
-
 export function AppLayout() {
   const theme = useTheme()
   // Shell-level, like the theme: skipped-row warnings apply to every page; data / loading
   // only feed the page title (show name on Show Detail)
   const tvData = useTvData()
-  const { warnings, refresh, refreshing, loadedAt, revalidateFailed, source, opening, openFile, switchToSiteData, refreshLocal, reconnect } = useTvMeta()
+  const { warnings, refresh, refreshing, loadedAt, loadTiming, revalidateFailed, source, opening, openFile, switchToSiteData, refreshLocal, reconnect } = useTvMeta()
   const data = readyData(tvData)
   const loading = tvData.status === 'loading'
   const location = useLocation()
   const navigate = useNavigate()
   const screens = Grid.useBreakpoint()
 
-  const [collapsed, setCollapsed] = useState(loadSidebarCollapsed)
+  const [collapsed, handleCollapse] = useSidebarCollapsed()
   const [broken, setBroken] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
-
-  const handleCollapse = (v: boolean) => {
-    setCollapsed(v)
-    try { localStorage.setItem(SIDEBAR_KEY, String(v)) } catch { /* ignore storage errors */ }
-  }
 
   // Content is the scroll container (not window): top on new navigations, restored on Back /
   // Forward. (Bottom-nav visibility lives in BottomNav, mounted only below lg.)
@@ -150,6 +142,7 @@ export function AppLayout() {
               refresh={refresh}
               refreshing={refreshing}
               loadedAt={loadedAt}
+              loadTiming={loadTiming}
               disabled={tvData.status !== 'ready'}
               localData={source.kind !== 'site'}
             />
@@ -179,6 +172,7 @@ export function AppLayout() {
           <div style={{ maxWidth: 1600, margin: '0 auto' }}>
             <UpdatePrompt />
             <FileDropOverlay openFile={openFile} />
+            <OpenProgressChip aboveBottomNav={broken} />
             <OfflineNotice hasData={data.length > 0} />
             {/* Keyed by the saved time, so its "saved … ago" is computed fresh for each copy */}
             <StaleDataNotice key={loadedAt ?? 0} revalidateFailed={revalidateFailed} savedAt={loadedAt} refreshing={refreshing} refresh={refresh} />

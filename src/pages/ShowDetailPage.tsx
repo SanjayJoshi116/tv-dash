@@ -34,6 +34,7 @@ import { prefetchShowDetail } from '../routes/pageLoaders'
 import { usePosterColor } from '../hooks/usePosterColor'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import { heroTextBase, tintBackground } from '../utils/posterColor'
+import { useClampOverflow } from '../hooks/useClampOverflow'
 
 const { Title, Text } = Typography
 
@@ -69,7 +70,6 @@ export function ShowDetailPage() {
   const [overviewExpanded, setOverviewExpanded] = useState(false)
   // URL-keyed (like PosterThumb): a new show's poster gets a fresh attempt with no reset
   const [failedPosterUrl, setFailedPosterUrl] = useState<string | null>(null)
-  const [overviewOverflows, setOverviewOverflows] = useState(false)
   const overviewRef = useRef<HTMLParagraphElement>(null)
 
   const lookup = useShow(id)
@@ -120,16 +120,9 @@ export function ShowDetailPage() {
     setOverviewExpanded(false)
   }, [id])
 
-  // Show "Show more" only when the 4-line clamp actually truncates — depends on
-  // viewport width, not character count. ResizeObserver fires once on observe,
-  // then on every width change. Skipped while expanded (clamp is off, so no overflow).
-  useEffect(() => {
-    const el = overviewRef.current
-    if (!el || overviewExpanded) return
-    const ro = new ResizeObserver(() => setOverviewOverflows(el.scrollHeight > el.clientHeight + 1))
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [series?.overview, overviewExpanded])
+  // Show "Show more" only when the 4-line clamp actually truncates (measured at the current width;
+  // not re-measured while expanded — the clamp is off then)
+  const overviewOverflows = useClampOverflow(overviewRef, { enabled: !overviewExpanded, contentKey: series?.overview })
 
   // Hooks stay above the gate (they run while loading too); DataGate calls this only with loaded
   // data, so the not-found Empty never flashes during loading.

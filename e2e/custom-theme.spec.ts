@@ -55,6 +55,23 @@ test('an accent applies live and survives a reload', async ({ page }) => {
   await expect(selectedMenuItem(page)).toHaveCSS('background-color', accentBg)
 })
 
+test('an accent picked right before a reload is still saved (pagehide flush)', async ({ page }) => {
+  await page.clock.install()
+  await page.goto('/')
+  await pickTheme(page, 'Custom')
+  await accentButton(page).click()
+  const input = page.locator('.ant-color-picker-input input').first()
+  await expect(input).toBeVisible()
+  // Timers paused: the 300ms delayed save can't fire, so only the pagehide flush can save it
+  await page.clock.pauseAt(new Date(Date.now() + 2000))
+  await input.fill('e11d48')
+  expect(JSON.stringify(await storedSettings(page))).not.toContain('#e11d48')
+  await page.reload()
+  await page.clock.resume()
+  await expect(selectedTheme(page)).toHaveText('Custom')
+  await expect(accentButton(page)).toHaveAttribute('aria-label', 'Accent color #e11d48')
+})
+
 test('the base switch changes surfaces and color scheme, keeping the accent', async ({ page }) => {
   await seedSettingsReloaded(page, { themeName: 'Custom', customTheme: { accent: '#e11d48', base: 'dark' } })
   await expectDocTheme(page, 'dark', rgb(THEMES['Default Dark'].contentBg))

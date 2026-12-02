@@ -164,47 +164,106 @@ export function summarizeWarnings(warnings: readonly CsvWarning[]): { reason: Wa
  * quoted newlines in Overview and skipped blank lines make line numbers unreliable.
  */
 export function parseSeriesCsv(text: string): { rows: TvSeries[]; warnings: CsvWarning[] } {
-  // Fixed delimiter: auto-detect fails on an empty file ("UndetectableDelimiter"), which
-  // would show a parse error instead of the Dashboard's empty state
-  // A UTF-8 BOM (Excel, our own export) would otherwise stick to the first header ('TV ID')
-  const result = Papa.parse<RawRow>(text.replace(/^\uFEFF/, ''), { header: true, skipEmptyLines: true, delimiter: ',' })
-
-  const warnings: CsvWarning[] = []
+  const result = Papa.parse<RawRow>(stripBom(text), PAPA_OPTIONS)
+  const acc = createAccumulator()
+  // All errors first: a fatal one throws before any row is looked at
   const badRows = new Set<number>()
   for (const e of result.errors) {
-    // Only FieldMismatch is safely row-local. A bad quote makes Papa swallow every following
-    // line into one field, and its `row` is off by one (counts the header) — so skipping
-    // "that row" would keep the corrupted one and silently lose the rest of the file.
-    if (e.type !== 'FieldMismatch' || e.row == null) throw new Error(`CSV parse error: ${e.message}`)
-    badRows.add(e.row)
-    warnings.push({ record: e.row + 1, name: null, tvId: null, reason: 'field-count', message: formatWarning(e.row + 1, null, e.message) })
+    acc.error(e)
+    if (e.row != null) badRows.add(e.row)
   }
+  result.data.forEach((raw, i) => acc.row(raw, i, badRows.has(i)))
+  return acc.finish(result.meta.fields ?? [])
+}
 
-  const cols = result.meta.fields ?? []
-  const missing = REQUIRED_COLUMNS.filter(c => !cols.includes(c))
-  if (result.data.length > 0 && missing.length > 0) {
-    throw new Error(`CSV missing required columns: ${missing.join(', ')}`)
-  }
+/**
+ * The same parse, row by row (Papa's step mode), reporting how much of the text has been consumed
+ * (`onProgress(fraction)`, 0–1, never decreasing) — the background worker uses it for a progress
+ * indication on big files. Same rows, same warnings in the same order, same errors as
+ * parseSeriesCsv (parseSeriesCsv.test.ts pins the parity): the accumulator below is shared.
+ */
+export function parseSeriesCsvSteps(text: string, onProgress?: (fraction: number) => void): { rows: TvSeries[]; warnings: CsvWarning[] } {
+  const input = stripBom(text)
+  const acc = createAccumulator()
+  let fields: string[] = []
+  let index = 0
+  let fatal: unknown = null
+  Papa.parse<RawRow>(input, {
+    ...PAPA_OPTIONS,
+    step: (results, parser) => {
+      if (fatal) return
+      try {
+        let bad = false
+        for (const e of results.errors) {
+          acc.error(e)
+          bad = true
+        }
+        fields = results.meta.fields ?? fields
+        acc.row(results.data, index++, bad)
+        if (input.length > 0) onProgress?.(Math.min(1, results.meta.cursor / input.length))
+      } catch (err) {
+        // A fatal error stops the parse; it's rethrown below with the one-shot parse's message
+        fatal = err
+        parser.abort()
+      }
+    },
+  })
+  if (fatal) throw fatal
+  onProgress?.(1)
+  return acc.finish(fields)
+}
 
+// Fixed delimiter: auto-detect fails on an empty file ("UndetectableDelimiter"), which would show a
+// parse error instead of the Dashboard's empty state
+const PAPA_OPTIONS = { header: true, skipEmptyLines: true, delimiter: ',' } as const
+
+// A UTF-8 BOM (Excel, our own export) would otherwise stick to the first header ('TV ID')
+const stripBom = (text: string) => (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text)
+
+// The row / warning rules, shared by both parses. Field-count warnings and row warnings are kept in
+// two lists and joined field-count first — the order the warnings have always had (they're listed,
+// copied and hashed for saved dismissals, so the order must not depend on the parse mode).
+function createAccumulator() {
+  const fieldWarnings: CsvWarning[] = []
+  const rowWarnings: CsvWarning[] = []
   const rows: TvSeries[] = []
   // Duplicate IDs → duplicate React keys, an unreachable second /shows/:id, double-counted stats
   const seenIds = new Set<number>()
-  result.data.forEach((raw, i) => {
-    if (badRows.has(i)) return
-    const name = raw[HEADER.name] ?? ''
-    const skip = (reason: WarningReason, why: string, tvId: number | null = null) =>
-      warnings.push({ record: i + 1, name: name || null, tvId, reason, message: formatWarning(i + 1, name, why) })
-    const series = toSeries(raw)
-    if (!series) return skip('invalid-id', 'invalid TV ID')
-    if (seenIds.has(series.tvId)) return skip('duplicate-id', `duplicate TV ID ${series.tvId}`, series.tvId)
-    seenIds.add(series.tvId)
-    rows.push(series)
-  })
-
-  // Every row skipped is a file-level problem (e.g. header/column-count drift), not row noise —
-  // fail visibly instead of rendering the "no data" empty state
-  if (result.data.length > 0 && rows.length === 0) {
-    throw new Error(`CSV has no valid rows — all ${result.data.length} skipped. First: ${warnings[0].message}`)
+  let total = 0
+  return {
+    // Only FieldMismatch is safely row-local. A bad quote makes Papa swallow every following line
+    // into one field, and its `row` is off by one (counts the header) — so skipping "that row" would
+    // keep the corrupted one and silently lose the rest of the file.
+    error(e: Papa.ParseError) {
+      if (e.type !== 'FieldMismatch' || e.row == null) throw new Error(`CSV parse error: ${e.message}`)
+      fieldWarnings.push({ record: e.row + 1, name: null, tvId: null, reason: 'field-count', message: formatWarning(e.row + 1, null, e.message) })
+    },
+    // Data row `i` (0-based); `bad` = it had a field-count error (already warned about)
+    row(raw: RawRow, i: number, bad: boolean) {
+      total++
+      if (bad) return
+      const name = raw[HEADER.name] ?? ''
+      const skip = (reason: WarningReason, why: string, tvId: number | null = null) => {
+        rowWarnings.push({ record: i + 1, name: name || null, tvId, reason, message: formatWarning(i + 1, name, why) })
+      }
+      const series = toSeries(raw)
+      if (!series) return skip('invalid-id', 'invalid TV ID')
+      if (seenIds.has(series.tvId)) return skip('duplicate-id', `duplicate TV ID ${series.tvId}`, series.tvId)
+      seenIds.add(series.tvId)
+      rows.push(series)
+    },
+    finish(cols: string[]): { rows: TvSeries[]; warnings: CsvWarning[] } {
+      const missing = REQUIRED_COLUMNS.filter(c => !cols.includes(c))
+      if (total > 0 && missing.length > 0) {
+        throw new Error(`CSV missing required columns: ${missing.join(', ')}`)
+      }
+      const warnings = [...fieldWarnings, ...rowWarnings]
+      // Every row skipped is a file-level problem (e.g. header/column-count drift), not row noise —
+      // fail visibly instead of rendering the "no data" empty state
+      if (total > 0 && rows.length === 0) {
+        throw new Error(`CSV has no valid rows — all ${total} skipped. First: ${warnings[0].message}`)
+      }
+      return { rows, warnings }
+    },
   }
-  return { rows, warnings }
 }

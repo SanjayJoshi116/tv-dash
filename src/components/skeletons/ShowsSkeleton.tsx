@@ -1,13 +1,13 @@
-import { Col, Grid, Row } from 'antd'
+import { Col, Row } from 'antd'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
-import { SECTION_GAP, SHOW_GRID_COLUMNS, SPACING, responsiveColumns } from '../../constants/ui'
+import { SECTION_GAP, SHOW_GRID_COLUMNS, SPACING } from '../../constants/ui'
 import { SkeletonBox, SkeletonCard, SkeletonFrame, SkeletonLine } from './SkeletonFrame'
+import { useResponsiveColumns } from '../../hooks/useBreakpoints'
 
 // FilterBar card + view switch + the poster grid with ShowGrid's column count (two rows)
 export function ShowsSkeleton() {
   const active = !usePrefersReducedMotion()
-  const screens = Grid.useBreakpoint()
-  const columns = responsiveColumns(screens, SHOW_GRID_COLUMNS)
+  const columns = useResponsiveColumns(SHOW_GRID_COLUMNS)
   const field = <SkeletonBox active={active} height={32} />
   return (
     <SkeletonFrame label="Loading shows…">

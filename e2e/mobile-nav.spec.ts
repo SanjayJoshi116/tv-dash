@@ -78,3 +78,19 @@ test('desktop → mobile while scrolled: bar starts visible', async ({ page }) =
   await page.waitForTimeout(1000)
   await expectShown(page)
 })
+
+test('the desktop sidebar stays collapsed across desktop → mobile → desktop', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Collapse sidebar' }).click()
+  await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible()
+  const railWidth = await page.locator('.ant-layout-sider').evaluate(el => el.getBoundingClientRect().width)
+
+  await page.setViewportSize(MOBILE)
+  await expect(nav(page)).toHaveCount(1)
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await expect(nav(page)).toHaveCount(0)
+
+  await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible()
+  await expect.poll(() => page.locator('.ant-layout-sider').evaluate(el => el.getBoundingClientRect().width)).toBe(railWidth)
+})

@@ -1,5 +1,5 @@
 import { parseSeriesCsv } from './parseSeriesCsv'
-import type { ParseWorkerResult } from '../workers/parseCsv.worker'
+import type { ParseWorkerMessage } from '../workers/parseCsv.worker'
 
 export type ParseResult = ReturnType<typeof parseSeriesCsv>
 
@@ -11,11 +11,24 @@ type WorkerFactory = () => Worker
 const defaultFactory: WorkerFactory = () =>
   new Worker(new URL('../workers/parseCsv.worker.ts', import.meta.url), { type: 'module' })
 
+export interface ParseCsvOptions {
+  createWorker?: WorkerFactory
+  // Told once which path actually parsed (true = the worker; a worker that fails to start or load
+  // reports false) — for the load timing
+  onStrategy?: (worker: boolean) => void
+  // Whole percent of the text processed (worker parses only: never on the main thread), increasing
+  onProgress?: (percent: number) => void
+}
+
 // parseSeriesCsv with the same result and errors, but off the main thread for big files, so the page
-// stays responsive. Small files, no Worker support, or a worker that fails to start → main thread.
+// stays responsive (the worker parses row by row with the same rules and reports progress). Small
+// files, no Worker support, or a worker that fails to start → main thread, no progress.
 // One short-lived worker per parse (a rare operation): terminated as soon as it answers.
-export function parseCsvAsync(text: string, createWorker: WorkerFactory = defaultFactory): Promise<ParseResult> {
-  const onMainThread = () => parseSeriesCsv(text)
+export function parseCsvAsync(text: string, { createWorker = defaultFactory, onStrategy, onProgress }: ParseCsvOptions = {}): Promise<ParseResult> {
+  const onMainThread = () => {
+    onStrategy?.(false)
+    return parseSeriesCsv(text)
+  }
   if (text.length < WORKER_MIN_CHARS || typeof Worker === 'undefined') {
     return Promise.resolve().then(onMainThread)
   }
@@ -27,10 +40,16 @@ export function parseCsvAsync(text: string, createWorker: WorkerFactory = defaul
       resolve(onMainThread())
       return
     }
-    worker.onmessage = (e: MessageEvent<ParseWorkerResult>) => {
+    worker.onmessage = (e: MessageEvent<ParseWorkerMessage>) => {
+      const msg = e.data
+      if ('progress' in msg) {
+        onProgress?.(msg.progress)
+        return
+      }
       worker.terminate()
-      if (e.data.ok) resolve(e.data.result)
-      else reject(new Error(e.data.message))
+      onStrategy?.(true)
+      if (msg.ok) resolve(msg.result)
+      else reject(new Error(msg.message))
     }
     // The worker script itself failed (load / syntax error) — parse here instead
     worker.onerror = ev => {

@@ -51,8 +51,8 @@ Single-page app, no backend. `tv_series.csv` is fetched at runtime, parsed once,
 
 ```mermaid
 flowchart LR
-    CSV["tv_series.csv / saved copy / your own file"] --> Hook["useTvDataSource (load, refresh, sources) + parseSeriesCsv (PapaParse, worker for big files)"]
-    Hook --> Context["TvDataProvider: data context + meta context"]
+    CSV["tv_series.csv / saved copy / your own file"] --> Store["TV data store (sources, started before React renders) + CSV resource (load / retry / refresh) + parseSeriesCsv (PapaParse, worker for big files)"]
+    Store --> Context["TvDataProvider: data context + meta context + the store (useShow selector)"]
     Personal["Your notes (localStorage)"] --> PersonalCtx["PersonalProvider"]
     Context --> Pages["Pages (Dashboard / Shows / Statistics / Detail)"]
     PersonalCtx --> Pages
@@ -60,7 +60,7 @@ flowchart LR
     Components --> Charts["Recharts (ChartsSection)"]
 ```
 
-Pages read the data context via `useTvData()` (a typed `loading` / `error` / `ready` state, plus a shared per-data index) and personal notes via `usePersonal()`; the shell reads the meta context (warnings, data age, refresh, data source) via `useTvMeta()`. Components receive data as props and don't touch context directly. All aggregation (stats, chart data) lives in `src/utils/derive.ts` and is `useMemo`-ized against the raw CSV array.
+The data lives in a small external store (`src/data/tvDataStore.ts`) that starts loading in `main.tsx`, before the first render; the site CSV's fetch lifecycle (timeout, automatic retries of network / 5xx errors, background refresh with validators) is a reusable CSV resource (`src/utils/csvResource.ts`). Pages read the data context via `useTvData()` (a typed `loading` / `error` / `ready` state, plus a shared per-data index) and personal notes via `usePersonal()`; the shell reads the meta context (warnings, data age, refresh, data source) via `useTvMeta()`. Components receive data as props and don't touch context directly. All aggregation (stats, chart data) lives in `src/utils/derive.ts` and is `useMemo`-ized against the raw CSV array.
 
 ## Getting Started
 
@@ -106,7 +106,7 @@ The production build is an installable Progressive Web App (`vite-plugin-pwa`); 
 - **Offline:** after one visit, the app opens and every page works without a network. `tv_series.csv` is fetched network-first (8s timeout) and falls back to the last copy, with an "Offline — showing saved data" notice while the browser is offline. Posters aren't cached — offline cards show the placeholder.
 - **Updates:** when a new build is deployed, an open app shows **New version available — Reload** instead of swapping code under you (an installed window checks hourly and whenever it comes back into view). Reloading in one tab updates the others too — they say so and wait for their own Reload.
 - **Your take** — on any show: mark it a favorite, give your own rating (½–5 stars, shown as 1–10 next to TMDB's), mark it dropped, and keep notes. Stored in this browser only (marks in localStorage, notes in IndexedDB), never in the CSV; favorites and dropped shows are marked on the Shows grid / table, **Mine** in More filters lists favorites / rated by me / dropped, dropped shows leave Continue Watching, Not Started and the picker, favorites get their own Dashboard section and count double in the picker (with a Favorites only toggle), Shows sorts by **My rating**, Statistics compares your ratings with TMDB's (and lists where you disagree most — equal ratings left out), and the Shows export can include your notes. The Data panel exports / imports them (JSON, the newer edit of each show wins) — browser storage can be cleared, so keep an export. `?reset` doesn't touch them.
-- **Use your own CSV** — the header **Data** button opens a `.csv` from your disk (or drop one anywhere on the window). It's read in the browser only — nothing is uploaded — parsed with the same rules and warnings, and remembered for your next visit until you choose **Use the site's data**. In Chrome / Edge the file is followed: come back to the tab after editing it and the dashboard updates (after a reload, one click on **Reconnect** in the Data panel). Files of 1 MB and more are parsed in a background worker so the page stays responsive. When the site has no `tv_series.csv`, the error screen offers the same. On the dev server, `?data=demo` shows a built-in demo library for that visit.
+- **Use your own CSV** — the header **Data** button opens a `.csv` from your disk (or drop one anywhere on the window). It's read in the browser only — nothing is uploaded — parsed with the same rules and warnings, and remembered for your next visit until you choose **Use the site's data**. In Chrome / Edge the file is followed: come back to the tab after editing it and the dashboard updates (after a reload, one click on **Reconnect** in the Data panel). Files of 1 MB and more are parsed in a background worker so the page stays responsive, with a "Reading <name>… N%" chip while they load (announced once to screen readers, kept clear of the phone bottom nav). Opening a second file before the first finished simply uses the newer one. When the site has no `tv_series.csv`, the error screen offers the same. On the dev server, `?data=demo` shows a built-in demo library for that visit.
 - **Privacy:** your CSV is kept in the browser — the last loaded copy in IndexedDB (so the next visit opens instantly, then checks for a newer file) and, in the installed app, the service worker's Cache Storage (same device / profile as the saved settings). `?reset` deletes the IndexedDB copy; clear site data to remove the service worker's copy too.
 
 ## Data
@@ -194,9 +194,14 @@ python series-search.py
 
 ## Testing
 
-[Vitest](https://vitest.dev) + [Testing Library](https://testing-library.com). Tests run in a node environment by default; DOM tests opt into jsdom with a `// @vitest-environment jsdom` first line (see `useTvDataSource.test.ts`). 68 suites, 1125 tests:
+[Vitest](https://vitest.dev) + [Testing Library](https://testing-library.com). Tests run in a node environment by default; DOM tests opt into jsdom with a `// @vitest-environment jsdom` first line (see `useTvDataSource.test.ts`). 85 suites, 1267 tests:
 
-- `src/hooks/useTvDataSource.test.ts` — fetch lifecycle (status + error kinds, retry, superseded response, timeout), background `refresh()` (keeps data on failure, one fetch for concurrent calls, 304 / validators), instant start from the saved copy, local files
+- `src/hooks/useTvDataSource.test.ts` — the data store through a component-owned instance: status + error kinds (incl. a web page instead of the CSV), automatic retries, superseded response, timeout, background `refresh()` (keeps data on failure, one fetch for concurrent calls, 304 / validators), instant start from the saved copy, local files, load timing, big-file progress; `useTvDataSource.localQueue.test.ts` — remembered-file write order
+- `src/utils/csvResource.test.ts` / `src/utils/csvFetch.test.ts` / `src/utils/retry.test.ts` — the generic CSV fetch lifecycle, request layer, retry / timeout helpers
+- `src/utils/reuseRows.test.ts` / `src/hooks/useStoreSelector.test.ts` / `src/context/TvDataProvider.test.tsx` — unchanged rows keep their objects, selector re-renders only on its slice
+- `src/utils/debounce.test.ts` / `src/hooks/useDebouncedSave.test.ts` — delayed saves flushed on unmount and `pagehide`
+- `src/hooks/useBreakpoints.test.ts` / `useScrollDirection` / `useClampOverflow` / `useSidebarCollapsed` tests — first-render breakpoints, bottom-nav auto-hide, "Show more" check, sidebar state
+- `src/utils/loadTiming.test.ts` / `src/components/RefreshDataButton.test.tsx` / `src/utils/dataSourceEvents.test.ts` — performance measures, dev-only timing text, open-result toasts
 - `src/utils/csvCache.test.ts` / `src/utils/parseCsvAsync.test.ts` / `src/utils/dataError.test.ts` / `src/utils/tvIndex.test.ts` — saved CSV copy + local source store (IndexedDB, faked), worker parsing, error copy, shared index
 - `src/utils/personal.test.ts` / `src/context/PersonalProvider.test.tsx` — personal notes: validation, merge, export / import, debounced saves, cross-tab
 - `src/pages/<Page>.test.tsx` — one test file per page (Dashboard, Shows, Show Detail, Statistics, not found) on the `renderWithTvData` helper
@@ -255,7 +260,9 @@ npm run test:gen
 
 ## Performance
 
-- Search filter persistence is debounced (300ms) rather than writing to `localStorage` on every keystroke
+- Search filter persistence is debounced (300ms) rather than writing to `localStorage` on every keystroke (and still saved when the tab closes within the delay)
+- The data request starts before React renders (`main.tsx` starts the data store); a refreshed CSV keeps the objects of unchanged rows, so per-show views skip re-rendering
+- Load timing is recorded as `tvdash:*` performance measures (fetch, parse, first data shown, first chart) — see DevTools' Performance panel; the dev server's Refresh tooltip shows the last load's durations
 - Route chunks are idle-prefetched after initial mount, except under Data Saver or a 2G connection; hovering/focusing a nav item or a show card loads that page's chunk first (`src/routes/pageLoaders.ts`)
 - All Recharts `ResponsiveContainer`s use `debounce={200}` — avoids re-rendering on every animation frame during sidebar collapse
 - `React.memo` on `ShowCard`, `ShowGrid`, `StatsBar`, `ChartsSection`; `useDeferredValue` on search input
@@ -265,6 +272,7 @@ npm run test:gen
 
 - **Blank page or a "TV Dashboard couldn’t start" screen** — click **Reset saved settings** on that screen (clears the saved theme, Shows filters and sidebar state, then reloads). If even that screen doesn't appear, open any URL with `?reset` (e.g. `http://localhost:5173/?reset`): saved settings are cleared before the app starts (the page already paints in the default theme) and only that parameter is removed from the address bar.
 - **Stuck on an old version or old data in the installed / offline app** — accept the **Reload** prompt if one is showing; otherwise clear site data (DevTools → Application → Storage → *Clear site data*, or the browser's site settings). That removes the service worker and every cached copy of the CSV; `?reset` deletes only the IndexedDB copy. A "Showing saved data — it may be out of date" notice means the newer file couldn't be loaded; **Retry** tries again.
+- **"Data file not found" although the site is up** — there's no `tv_series.csv` next to `index.html`. Hosts that rewrite missing files to the app page (Netlify / Vercel / GitHub Pages rules, and Vite's own dev / preview servers) are detected and reported this way too, with **Open a CSV file…**. Brief network errors or 5xx answers are retried automatically (after ~1s and ~3s) before any error shows.
 - **A page shows "Something went wrong loading this page"** — that page crashed, or its code failed to load twice in a row (after a deploy the app first reloads itself once — not while offline, where a reload would only reach the browser's offline page); **Retry** reloads it, **Go to Dashboard** leaves it, **Copy details** copies the error for a bug report, and the rest of the app keeps working.
 - **"N rows in tv_series.csv skipped"** — those rows have a wrong field count or an invalid / duplicate TV ID; **Show all** lists them, **Copy** copies the list. Dismissing it hides it until the set of skipped rows changes (`?reset` shows it again).
 - **"You're offline"** instead of the data — the CSV couldn't be loaded without a connection; it loads by itself when you're back online.
@@ -288,8 +296,8 @@ src/
 │   ├── shortcuts.ts          # SHORTCUTS (global) + PAGE_SHORTCUTS (per page): keyboard shortcut lists (handlers + cheat sheet)
 │   └── ui.ts                 # Shared colors, spacing, card style, status table + color helpers (tier colors read the theme)
 ├── context/
-│   ├── TvDataProvider.tsx    # Splits useTvDataSource into the data + meta contexts; refresh on tab return, dev CSV reload
-│   ├── useTvDataContext.ts   # Contexts + useTvData() / useTvMeta() / useTvWarnings() / useShow()
+│   ├── TvDataProvider.tsx    # Reads the data store into the data + meta contexts (+ the store); refresh on tab return, dev CSV reload
+│   ├── useTvDataContext.ts   # Contexts + useTvData() / useTvMeta() / useShow() (store selector)
 │   ├── tvData.fixture.tsx    # Test helper: renderWithTvData / makeTvDataValue
 │   ├── PersonalProvider.tsx  # Personal notes state (debounced saves, cross-tab)
 │   └── usePersonal.ts        # Personal context + usePersonal()
@@ -305,7 +313,15 @@ src/
 │   ├── usePrefersReducedMotion.ts # OS reduce-motion preference
 │   ├── useRefreshOnVisible.ts   # Background refresh when the tab becomes visible again (≥ 30 s)
 │   ├── useScrollRestoration.ts  # Content scroll per history entry (restored on Back / Forward)
-│   └── useTvDataSource.ts    # Data loading: saved copy / site CSV / local file / demo, refresh (304), openFile
+│   ├── useBreakpoints.ts     # antd breakpoints correct on the first render + useResponsiveColumns
+│   ├── useClampOverflow.ts   # Does a line-clamped element truncate? (Show Detail "Show more")
+│   ├── useDebouncedSave.ts   # Delayed saves flushed on unmount + pagehide (filters, Custom theme, notes)
+│   ├── useScrollDirection.ts # Bottom-nav auto-hide (scroll direction, anchoring guard)
+│   ├── useSidebarCollapsed.ts # tvdash-sidebar read / write
+│   ├── useStoreSelector.ts   # useSyncExternalStore with a selector (useShow)
+│   └── useTvDataSource.ts    # A component-owned data store (what the data-layer tests drive)
+├── data/
+│   └── tvDataStore.ts        # The data store: saved copy / site CSV / local file / demo, refresh, openFile
 ├── routes/
 │   ├── pages.ts               # The one page table (key, path, loader, nav label + icon) — a new page = one row
 │   └── pageLoaders.ts         # Route lazy loaders (lazyPage), prefetchPage(), idle prefetch policy (Data Saver / 2G)
@@ -318,8 +334,11 @@ src/
 │   ├── chunkReload.ts         # Stale page-code detection + one-reload-per-30s guard
 │   ├── color.ts               # Hex / RGB / HSL conversion, withAlpha, WCAG contrast (Custom palette, theme contract)
 │   ├── csvCache.ts            # IndexedDB: saved copy of the CSV + the remembered local file
+│   ├── csvFetch.ts            # One CSV request: text + validators / 304, web-page detection
+│   ├── csvResource.ts         # A CSV URL's fetch lifecycle: retries, timeout, refresh, staleness
 │   ├── dataError.ts           # Load error kinds + the error screen's title / hint per cause
 │   ├── dataSourceEvents.ts    # "Open a CSV file" request, CSV file check, open-result toasts
+│   ├── debounce.ts            # Keyed debouncer (pure, injectable timers)
 │   ├── dashboardLayout.ts     # Dashboard section order / visibility (parse, move, hide)
 │   ├── derive.ts              # Stats and chart data helpers
 │   ├── download.ts            # downloadBlob: save text as a file via a temporary Blob URL
@@ -330,6 +349,7 @@ src/
 │   ├── gridNav.ts             # Shows grid arrow-key target index
 │   ├── hash.ts                # hashWarnings (FNV-1a) — remembered CSV-warning dismissal
 │   ├── insights.ts            # Dashboard / Statistics insights (numbers only)
+│   ├── loadTiming.ts          # tvdash:* performance measures (fetch / parse / first data / first chart)
 │   ├── lookup.ts              # Own-key lookup for CSV-derived keys
 │   ├── milestones.ts          # Dashboard milestone tracks + progress
 │   ├── pageTitle.ts           # Page title per route (header + tab)
@@ -339,6 +359,9 @@ src/
 │   ├── posterUrl.ts           # TMDB poster renditions + srcset
 │   ├── quickSwitcherEvents.ts # "Open the quick switcher" request (header button → GlobalShortcuts)
 │   ├── relativeTime.ts        # "just now" / "2 min ago" (header Refresh tooltip)
+│   ├── responsiveColumns.ts   # Column count from breakpoint tiers (pure)
+│   ├── retry.ts               # Transient-failure rule, retry delays, timeout signal
+│   ├── reuseRows.ts           # Keep unchanged rows' objects across a reload
 │   ├── searchFocus.ts         # Shows search id + the `/` shortcut's one-shot focus request
 │   ├── serviceWorker.ts       # Activate a waiting service worker (crash screen Reload)
 │   ├── parseCsvAsync.ts       # parseSeriesCsv off the main thread for big files (worker, fallback)
@@ -351,7 +374,7 @@ src/
 │   ├── suggestions.ts         # Show / actor / creator suggestions (quick switcher + Shows search)
 │   └── tvIndex.ts             # Per-data index: show by id, watch position, search text
 ├── workers/
-│   └── parseCsv.worker.ts     # Parses a big CSV off the main thread
+│   └── parseCsv.worker.ts     # Parses a big CSV off the main thread, row by row, with progress
 ├── demo/
 │   └── demoCsv.ts             # Dev-only `?data=demo` library
 ├── components/
@@ -375,6 +398,7 @@ src/
 │   ├── skeletons/             # Page-shaped loading placeholders (one per data page + SkeletonFrame)
 │   ├── NavProgress.tsx        # Top progress bar while the next page's code loads
 │   ├── OfflineNotice.tsx      # "Offline — showing saved data" notice
+│   ├── OpenProgressChip.tsx   # "Reading <name>… N%" while a big local file parses
 │   ├── PosterThumb.tsx        # Poster image (+ TMDB srcset) + placeholder fallback (empty or 404 URL)
 │   ├── QuickSwitcher.tsx      # Ctrl/⌘ K dialog: jump to a show, actor or creator
 │   ├── QuickSwitcherButton.tsx # Header Search button

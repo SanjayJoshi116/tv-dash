@@ -42,9 +42,8 @@ test.describe('Shows placeholder grid', () => {
       const release = await holdRoute(page, CSV_GLOB)
       await page.goto('/shows')
       await expect(page.locator('#shows-skeleton-grid')).toBeVisible()
-      // Grid.useBreakpoint() is empty on the very first render (and the route's HydrateFallback
-      // skeleton is replaced by DataGate's once the page code loads): keep the settled count from
-      // the poll instead of re-reading, which can land on that remount's first render
+      // (Since 0.4.84 the column count is right from the first render — useBreakpoints — so the
+      // re-read could no longer land on a one-column frame; the poll stays as the settled read)
       let placeholder = 0
       await expect
         .poll(async () => (placeholder = await gridColumns(page, '#shows-skeleton-grid')))
@@ -61,6 +60,30 @@ test.describe('Shows placeholder grid', () => {
       expect(placeholder).toBe(loaded)
     })
   }
+})
+
+test('the placeholder grid never shows a one-column frame (first render included)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  // Record the placeholder grid's column count on every DOM change, from the very first one — the
+  // route's HydrateFallback skeleton is replaced by DataGate's once the page code loads (a remount)
+  await page.addInitScript(() => {
+    const seen: number[] = []
+    ;(window as unknown as { __gridColumns: number[] }).__gridColumns = seen
+    const record = () => {
+      const grid = document.getElementById('shows-skeleton-grid')
+      if (grid) seen.push(getComputedStyle(grid).gridTemplateColumns.split(' ').length)
+    }
+    new MutationObserver(record).observe(document, { childList: true, subtree: true, attributes: true })
+  })
+  const release = await holdRoute(page, CSV_GLOB)
+  await page.goto('/shows')
+  await expect(page.locator('#shows-skeleton-grid')).toBeVisible()
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __gridColumns: number[] }).__gridColumns.length)).toBeGreaterThan(0)
+  release()
+  await expect(showCards(page).first()).toBeVisible()
+  const seen = await page.evaluate(() => (window as unknown as { __gridColumns: number[] }).__gridColumns)
+  expect(seen.length).toBeGreaterThan(0)
+  expect(new Set(seen)).toEqual(new Set([6]))
 })
 
 test.describe('little layout shift', () => {
@@ -86,12 +109,20 @@ test.describe('little layout shift', () => {
   test('Shows: the first poster cell appears where its placeholder was (± 8px horizontally)', async ({ page }) => {
     const release = await holdRoute(page, CSV_GLOB)
     await page.goto('/shows')
-    const placeholder = await page.locator('#shows-skeleton-grid > *').first().boundingBox()
+    // Read the boxes with retries: the route's placeholder is replaced by DataGate's (a remount) and a
+    // card can re-render between toBeVisible and boundingBox, which then returns null
+    type Box = NonNullable<Awaited<ReturnType<ReturnType<Page['locator']>['boundingBox']>>>
+    const box = async (locate: () => ReturnType<Page['locator']>): Promise<Box> => {
+      let found: Box | null = null
+      await expect.poll(async () => (found = await locate().boundingBox()) !== null).toBe(true)
+      return found!
+    }
+    const placeholder = await box(() => page.locator('#shows-skeleton-grid > *').first())
     release()
     await expect(showCards(page).first()).toBeVisible()
-    const loaded = await showCards(page).first().boundingBox()
-    expect(Math.abs(loaded!.x - placeholder!.x)).toBeLessThanOrEqual(8)
-    expect(Math.abs(loaded!.width - placeholder!.width)).toBeLessThanOrEqual(8)
+    const loaded = await box(() => showCards(page).first())
+    expect(Math.abs(loaded.x - placeholder.x)).toBeLessThanOrEqual(8)
+    expect(Math.abs(loaded.width - placeholder.width)).toBeLessThanOrEqual(8)
   })
 })
 

@@ -3,17 +3,30 @@ import { lookup } from './lookup'
 
 // Why the data couldn't be loaded — classified by stage in useTvDataSource, not by message text
 export type TvDataError =
-  | { kind: 'http'; status: number; message: string }
+  | { kind: 'http'; status: number; message: string; webPage?: true }
   | { kind: 'timeout' | 'network' | 'parse'; message: string }
 
-// The CSV request answered with a non-2xx status
+// The CSV request answered with a non-2xx status — or with a web page instead of the CSV (SPA hosts
+// rewrite a missing file to index.html with 200), which counts as "not found" (`webPage`)
 export class HttpError extends Error {
   readonly status: number
-  constructor(status: number, statusText: string) {
+  readonly webPage: boolean
+  constructor(status: number, statusText: string, webPage = false) {
     super(httpStatusLine(status, statusText))
     this.status = status
+    this.webPage = webPage
     this.name = 'HttpError'
   }
+}
+
+// The "not found" error for a web page received instead of the CSV
+export const webPageError = () => new HttpError(404, 'Not Found (the server answered with a web page)', true)
+
+// A body that is an HTML page, not CSV — decided by content, not Content-Type (some hosts label CSV
+// text/html). A CSV starts with its header row, so it can never start with `<!doctype html` / `<html`.
+export function looksLikeHtml(text: string): boolean {
+  const head = text.slice(0, 512).replace(/^\uFEFF/, '').trimStart().slice(0, 14).toLowerCase()
+  return head.startsWith('<!doctype html') || head.startsWith('<html')
 }
 
 // HTTP/2 responses carry no status text — fall back to the standard reason phrase, never a dangling colon
@@ -52,7 +65,7 @@ export function describeDataError(e: TvDataError): DataErrorCopy {
       return e.status === 404
         ? {
             title: 'Data file not found',
-            description: `There is no ${CSV_FILE} on the server. Add it to the public/ folder or create it with series-search.py.`,
+            description: `${e.webPage ? `The server answered with a web page instead of ${CSV_FILE}.` : `There is no ${CSV_FILE} on the server.`} Add it to the public/ folder or create it with series-search.py.`,
             action: 'open-file',
           }
         : { title: 'Server error', description: `The server answered ${e.message}.` }

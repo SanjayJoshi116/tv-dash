@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { describeDataError, errorCause, httpStatusLine, HttpError } from './dataError'
+import { describeDataError, errorCause, httpStatusLine, HttpError, looksLikeHtml, webPageError } from './dataError'
 
 describe('httpStatusLine', () => {
   it('uses the server status text when there is one', () => {
@@ -56,4 +56,38 @@ describe('describeDataError', () => {
 it('errorCause names the kind and the http status', () => {
   expect(errorCause({ kind: 'http', status: 500, message: '' })).toBe('Cause: http 500')
   expect(errorCause({ kind: 'timeout', message: '' })).toBe('Cause: timeout')
+})
+
+describe('looksLikeHtml', () => {
+  it('recognizes an HTML page', () => {
+    expect(looksLikeHtml('<!doctype html><html></html>')).toBe(true)
+    expect(looksLikeHtml('<!DOCTYPE HTML>\n<html>')).toBe(true)
+    expect(looksLikeHtml('<html lang="en">')).toBe(true)
+    expect(looksLikeHtml('\uFEFF  \n\t<!doctype html>')).toBe(true)
+  })
+
+  it('never flags CSV or empty text', () => {
+    expect(looksLikeHtml('TV ID,Name\n1,<html> the show')).toBe(false)
+    expect(looksLikeHtml('\uFEFFTV ID,Name')).toBe(false)
+    expect(looksLikeHtml('')).toBe(false)
+    expect(looksLikeHtml('<b>not a page</b>')).toBe(false)
+  })
+})
+
+describe('web page instead of the CSV', () => {
+  it('is a 404 that says the server answered with a web page', () => {
+    const e = webPageError()
+    expect(e.status).toBe(404)
+    expect(e.webPage).toBe(true)
+    expect(e.message).toBe('HTTP 404 Not Found (the server answered with a web page)')
+    const d = describeDataError({ kind: 'http', status: 404, message: e.message, webPage: true })
+    expect(d.title).toBe('Data file not found')
+    expect(d.description).toContain('web page')
+    expect(d.description).toContain('series-search.py')
+    expect(d.action).toBe('open-file')
+  })
+
+  it('a plain 404 does not mention a web page', () => {
+    expect(describeDataError({ kind: 'http', status: 404, message: 'HTTP 404 Not Found' }).description).not.toContain('web page')
+  })
 })

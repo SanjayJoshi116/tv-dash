@@ -12,6 +12,7 @@ import { ShowsSkeleton } from '../components/skeletons/ShowsSkeleton'
 import { FilterPresets, SaveViewButton } from '../components/FilterPresets'
 import { addPreset, parsePresets, removePreset, type FilterPreset } from '../utils/filterPresets'
 import { getSettings, saveSetting } from '../utils/settings'
+import { useDebouncedSave } from '../hooks/useDebouncedSave'
 import { SHOWS_SEARCH_ID, takeSearchFocusRequest } from '../utils/searchFocus'
 import {
   buildFilterSets,
@@ -38,6 +39,9 @@ import { SECTION_GAP } from '../constants/ui'
 import { exportFileName, toSeriesCsv } from '../utils/exportData'
 import { downloadBlob } from '../utils/download'
 import type { Filters, SortDir, SortKey } from '../types/filters'
+
+// Filters are saved this long after the last change
+const FILTERS_SAVE_DELAY_MS = 300
 
 // Page sizes in the size select: the fixed sizes, then All (size=all — every match, windowed grid)
 const SIZE_OPTIONS: { label: string; value: PageSize }[] = [
@@ -106,9 +110,8 @@ export function ShowsPage() {
     saveSetting('filterPresets', next)
   }
 
-  const saveTimeoutRef = useRef<ReturnType<typeof setTimeout>>()
-  // Latest unsaved filters, so unmount can flush a pending debounced save
-  const pendingSaveRef = useRef<Filters | null>(null)
+  // Filters are saved 300ms after the last change; a pending save is flushed on unmount and pagehide
+  const filtersSave = useDebouncedSave<Filters>(f => saveSetting('filters', f), FILTERS_SAVE_DELAY_MS)
 
   // Search typing replaces the history entry (FilterBar passes replace); every other change pushes,
   // so Back undoes it. Any filter change goes back to page 1; page / size are never saved.
@@ -117,18 +120,8 @@ export function ShowsPage() {
   const handleFiltersChange = useCallback((f: Filters, { replace = false }: FilterChangeOptions = {}) => {
     setSeed(null)
     setSearchParams(prev => withShowParams(prev, filtersToParams(f, 1, pageSize)), { replace, flushSync: replace })
-    pendingSaveRef.current = f
-    clearTimeout(saveTimeoutRef.current)
-    saveTimeoutRef.current = setTimeout(() => {
-      pendingSaveRef.current = null
-      saveSetting('filters', f)
-    }, 300)
-  }, [setSearchParams, pageSize])
-
-  useEffect(() => () => {
-    clearTimeout(saveTimeoutRef.current)
-    if (pendingSaveRef.current) saveSetting('filters', pendingSaveRef.current)
-  }, [])
+    filtersSave.schedule(f)
+  }, [setSearchParams, pageSize, filtersSave])
 
   // Per-data sets / search index, so a keystroke doesn't rescan or re-lowercase every row
   const filterSets = useMemo(() => buildFilterSets(data), [data])

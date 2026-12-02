@@ -4,11 +4,14 @@ import App from './App.tsx'
 import { RootErrorBoundary } from './components/RootErrorBoundary'
 import { consumeResetParam } from './utils/settings'
 import { deleteLegacyDataCache } from './utils/serviceWorker'
+import { getAppTvDataStore } from './data/tvDataStore'
 
 // `?reset` escape hatch: clear saved settings before anything reads them
 consumeResetParam()
 // The CSV copy older service workers kept (the app's own IndexedDB copy replaced it)
 void deleteLegacyDataCache()
+// Start loading the data now — after ?reset cleared the saved copy, before React renders
+getAppTvDataStore().start()
 
 const rootEl = document.getElementById('root')
 if (!rootEl) throw new Error('#root element missing in index.html')

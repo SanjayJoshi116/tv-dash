@@ -98,6 +98,24 @@ test.describe('no site CSV', () => {
   })
 })
 
+test.describe('host answers with the app page', () => {
+  // SPA hosts (and Vite's own dev fallback) rewrite a missing CSV to index.html with a 200
+  test('a web page instead of the CSV reads as "not found" and offers a local file', async ({ page }) => {
+    await page.route(CSV_GLOB, r => r.fulfill({
+      status: 200,
+      contentType: 'text/html',
+      body: '<!doctype html>\n<html><head><title>TV</title></head><body><div id="root"></div></body></html>',
+    }))
+    await page.goto('/shows')
+    await expect(content(page)).toContainText('Data file not found')
+    await expect(content(page)).toContainText('web page')
+    const chooser = page.waitForEvent('filechooser')
+    await page.locator('#error-open-file').click()
+    await (await chooser).setFiles(csvFile(MINE))
+    await expect(showCards(page)).toHaveCount(3)
+  })
+})
+
 test('?data=demo on the dev server shows the demo set for that visit only', async ({ page }) => {
   await page.goto('/shows?data=demo')
   await expect(showLinkNamed(page, 'Harbor Lights')).toBeVisible()
@@ -105,4 +123,33 @@ test('?data=demo on the dev server shows the demo set for that visit only', asyn
   await page.goto('/shows')
   await expect(showCards(page)).toHaveCount(6)
   await expect(showLinkNamed(page, 'Harbor Lights')).toHaveCount(0)
+})
+
+test('a big file shows how far its background parse has got, then its shows', async ({ page }) => {
+  test.slow()
+  // Every text the progress chip shows, recorded as it changes (the parse may be quick)
+  await page.addInitScript(() => {
+    const seen: string[] = []
+    ;(window as unknown as { __progress: string[] }).__progress = seen
+    new MutationObserver(() => {
+      const chip = document.getElementById('file-open-progress-label')
+      const text = chip?.textContent ?? ''
+      if (text && seen[seen.length - 1] !== text) seen.push(text)
+    }).observe(document, { childList: true, subtree: true, characterData: true })
+  })
+  // ~5 MB: well past the 1 MB worker threshold
+  const rows: string[] = []
+  for (let i = 1, length = 0; length < 5_000_000; i++) {
+    const r = row({ id: 1000 + i, name: `Big Show ${i}`, poster: '' })
+    rows.push(r)
+    length += r.length + 1
+  }
+  await page.goto('/shows?sort=name')
+  await expect(showCards(page)).toHaveCount(6)
+  await openViaPanel(page, csvFile(csv(...rows), 'big.csv'))
+  await expect(showLinkNamed(page, 'Big Show 1')).toBeVisible()
+  await expect(page.locator('#file-open-progress')).toHaveCount(0)
+  const seen = await page.evaluate(() => (window as unknown as { __progress: string[] }).__progress)
+  expect(seen.length).toBeGreaterThan(0)
+  for (const text of seen) expect(text).toMatch(/^Reading big\.csv… \d{1,3}%$/)
 })

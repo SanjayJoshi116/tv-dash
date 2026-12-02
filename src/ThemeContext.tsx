@@ -7,6 +7,7 @@ import { antdThemeConfig } from './antdTheme'
 import { getSettings, saveSetting, subscribeSettings } from './utils/settings'
 import { useMediaQuery } from './hooks/useMediaQuery'
 import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion'
+import { useDebouncedSave } from './hooks/useDebouncedSave'
 
 // Two contexts: the resolved Theme (colors — what nearly every caller wants) and the
 // preference setting (ThemeToggle, GlobalShortcuts). useTheme() keeps its non-null default.
@@ -70,24 +71,13 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.headerBg)
   }, [theme])
 
-  // Debounced like ShowsPage's filters: the latest value in a ref, flushed on unmount (a plain
-  // clearTimeout would drop the last change). Synced values from other tabs use setCustomState —
-  // never re-saved.
-  const customSaveTimer = useRef<ReturnType<typeof setTimeout>>()
-  const pendingCustom = useRef<CustomThemeSettings | null>(null)
+  // Debounced like ShowsPage's filters (useDebouncedSave: the latest value saved after the delay,
+  // flushed on unmount and pagehide). Synced values from other tabs use setCustomState — never re-saved.
+  const customSave = useDebouncedSave<CustomThemeSettings>(next => saveSetting('customTheme', next), CUSTOM_SAVE_DELAY_MS)
   const setCustom = useCallback((next: CustomThemeSettings) => {
     setCustomState(next)
-    pendingCustom.current = next
-    clearTimeout(customSaveTimer.current)
-    customSaveTimer.current = setTimeout(() => {
-      pendingCustom.current = null
-      saveSetting('customTheme', next)
-    }, CUSTOM_SAVE_DELAY_MS)
-  }, [])
-  useEffect(() => () => {
-    clearTimeout(customSaveTimer.current)
-    if (pendingCustom.current) saveSetting('customTheme', pendingCustom.current)
-  }, [])
+    customSave.schedule(next)
+  }, [customSave])
 
   // Theme changed in another tab: apply it (not re-saved — storage already holds it). No saved
   // theme (a reset) → System; an invalid value is ignored, keeping the current theme. Unlike
@@ -102,12 +92,12 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
     }
     // Not while this tab's own accent change is still waiting to be saved: the event (e.g. another
     // tab saving its filters) carries the old accent, and our pending save is about to win anyway
-    if (pendingCustom.current) return
+    if (customSave.isPending()) return
     setCustomState(prev => {
       const next = parseCustomTheme(settings.customTheme)
       return next.accent === prev.accent && next.base === prev.base ? prev : next
     })
-  }), [])
+  }), [customSave])
 
   const setPreference = useCallback((pref: ThemePreference) => {
     fromUrl.current = false // a chosen theme ends the URL override

@@ -35,6 +35,8 @@ export const isCsvFile = (file: { name: string; type: string }) =>
 // The outcome of opening a file, as a toast (Data panel picker and window drop)
 export function announceOpen(api: MessageInstance, res: OpenFileResult): void {
   if (!res.ok) {
+    // Overtaken by the user's newer choice: nothing failed, so nothing to say
+    if ('superseded' in res) return
     api.error(`Couldn't use ${res.name}: ${res.reason}`)
     return
   }

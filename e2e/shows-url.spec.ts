@@ -163,6 +163,21 @@ test('scrolled Shows → Statistics via the nav starts at the top', async ({ pag
   await expect.poll(() => content(page).evaluate(el => el.scrollTop)).toBe(0)
 })
 
+test('a search typed right before a reload is still saved (pagehide flush)', async ({ page }) => {
+  await page.clock.install()
+  await page.goto('/shows')
+  await expect(showCards(page).first()).toBeVisible()
+  // Timers paused: the 300ms delayed save can't fire, so only the pagehide flush can save it
+  await page.clock.pauseAt(new Date(Date.now() + 2000))
+  await page.locator('#shows-search').fill('Beta')
+  expect(JSON.stringify(await storedSettings(page))).not.toContain('Beta')
+  await page.reload()
+  await page.clock.resume()
+  await expect.poll(async () => JSON.stringify((await storedSettings(page))?.filters ?? null)).toContain('Beta')
+  await page.goto('/shows')
+  await expect(page).toHaveURL(/q=Beta/)
+})
+
 test('page and size are never saved', async ({ page }) => {
   await page.goto('/shows?size=12&page=2')
   await pickOption(page, 'shows-genre-filter', 'Drama')

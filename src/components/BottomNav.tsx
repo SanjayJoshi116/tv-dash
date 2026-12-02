@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { Typography, theme as antTheme } from 'antd'
 import { useTheme } from '../ThemeContext'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
+import { useScrollDirection } from '../hooks/useScrollDirection'
 import { prefetchPage } from '../routes/pageLoaders'
 import type { PageKey } from '../routes/pages'
 import { normalizePath } from '../utils/pageTitle'
@@ -32,46 +33,8 @@ export function BottomNav({ items, selectedKey, pathname, search, scrollRef, onN
   const theme = useTheme()
   const reducedMotion = usePrefersReducedMotion()
   const { token } = antTheme.useToken()
-  const [visible, setVisible] = useState(true)
-  const lastScrollY = useRef(0)
-  // Mirrors `visible` so the scroll handler only calls setState on an actual change
-  const visibleRef = useRef(true)
-
-  // Always show the bar on the page it lands on after navigating. Tried the "adjust state
-  // during render" alternative (compare against a `lastPathname` state value, setState in the
-  // render body) to satisfy react-hooks/set-state-in-effect — it's React's own documented
-  // pattern for this case, but it misbehaves under React.StrictMode here (confirmed via a debug
-  // trace: it oscillates and settles on the wrong value). A plain effect is what's correct.
-  useEffect(() => {
-    visibleRef.current = true
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setVisible(true)
-    lastScrollY.current = scrollRef.current?.scrollTop ?? 0
-  }, [pathname, scrollRef])
-
-  useEffect(() => {
-    const el = scrollRef.current
-    if (!el) return
-    lastScrollY.current = el.scrollTop
-    // Entering mobile reflows the grid (Sider collapse + column change), and browser scroll
-    // anchoring fires scroll events with large positive deltas. Ignore those briefly so they
-    // aren't mistaken for a user scroll-down that hides the bar. Anchoring only moves an
-    // already-scrolled container, so a fresh load at scrollTop 0 reacts immediately.
-    const ignoreUntil = el.scrollTop > 0 ? performance.now() + 800 : 0
-    const handleScroll = () => {
-      const y = el.scrollTop
-      if (performance.now() < ignoreUntil) { lastScrollY.current = y; return }
-      const delta = y - lastScrollY.current
-      const next = y < 24 || delta < -8 ? true : delta > 8 ? false : visibleRef.current
-      if (next !== visibleRef.current) {
-        visibleRef.current = next
-        setVisible(next)
-      }
-      lastScrollY.current = y
-    }
-    el.addEventListener('scroll', handleScroll, { passive: true })
-    return () => el.removeEventListener('scroll', handleScroll)
-  }, [scrollRef])
+  // Auto-hides on scroll-down, back on scroll-up / near the top / after navigating (pathname)
+  const [visible, show] = useScrollDirection(scrollRef, { resetKey: pathname })
 
   const rest = new URLSearchParams(search)
   rest.delete(THEME_PARAM)
@@ -102,7 +65,7 @@ export function BottomNav({ items, selectedKey, pathname, search, scrollRef, onN
         const onTap = () => {
           if (!here) return onNavigate(item.key)
           scrollRef.current?.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' })
-          setVisible(true)
+          show()
         }
         return (
           <button

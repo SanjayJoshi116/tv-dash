@@ -1,14 +1,15 @@
-import { Col, Grid, Row } from 'antd'
+import { Col, Row } from 'antd'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
-import { SECTION_GAP, SPACING, STATS_BAR_COLUMNS, chartHeight, responsiveColumns } from '../../constants/ui'
+import { SECTION_GAP, SPACING, STATS_BAR_COLUMNS, chartHeight } from '../../constants/ui'
 import { SkeletonBox, SkeletonCard, SkeletonFrame, SkeletonLine, StatTileSkeleton } from './SkeletonFrame'
+import { useBreakpoints, useResponsiveColumns } from '../../hooks/useBreakpoints'
 
 // Scope bar (card from md, a button below), StatsBar's 12 tiles with its column count, the tab
 // strip and one row of chart cards at ChartsSection's chart height
 export function StatisticsSkeleton() {
   const active = !usePrefersReducedMotion()
-  const screens = Grid.useBreakpoint()
-  const columns = responsiveColumns(screens, STATS_BAR_COLUMNS)
+  const screens = useBreakpoints()
+  const columns = useResponsiveColumns(STATS_BAR_COLUMNS)
   const height = chartHeight(screens)
   return (
     <SkeletonFrame label="Loading statistics…">

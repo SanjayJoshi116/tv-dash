@@ -10,6 +10,7 @@ import { cardStyle, statusHex } from '../../constants/ui'
 import { showsLink } from '../../utils/showsLink'
 import { FilterLink } from '../../components/FilterLink'
 import { tooltipProps } from '../../components/charts/tooltipProps'
+import { FirstChartMark } from '../../components/charts/FirstChartMark'
 
 const { Text } = Typography
 
@@ -59,15 +60,18 @@ export const SidebarTabs = memo(function SidebarTabs({ topGenres, statuses, rati
             key: 'ratings',
             label: <><StarOutlined style={{ marginRight: 6 }} />Ratings</>,
             children: (
-              <ResponsiveContainer width="100%" height={180} debounce={200}>
-                <BarChart data={ratingDist} margin={{ top: 5, right: 10, bottom: 5, left: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke={theme.chartGrid} />
-                  <XAxis dataKey="range" tick={{ fill: theme.chartText, fontSize: 11 }} />
-                  <YAxis tick={{ fill: theme.chartText, fontSize: 11 }} allowDecimals={false} />
-                  <Tooltip {...tooltipProps(theme)} formatter={(v: number) => [`${v} shows`, 'Count']} />
-                  <Bar isAnimationActive={!reducedMotion} dataKey="count" name="Shows" fill={theme.token.colorPrimary} radius={[3, 3, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              <>
+                <FirstChartMark />
+                <ResponsiveContainer width="100%" height={180} debounce={200}>
+                  <BarChart data={ratingDist} margin={{ top: 5, right: 10, bottom: 5, left: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke={theme.chartGrid} />
+                    <XAxis dataKey="range" tick={{ fill: theme.chartText, fontSize: 11 }} />
+                    <YAxis tick={{ fill: theme.chartText, fontSize: 11 }} allowDecimals={false} />
+                    <Tooltip {...tooltipProps(theme)} formatter={(v: number) => [`${v} shows`, 'Count']} />
+                    <Bar isAnimationActive={!reducedMotion} dataKey="count" name="Shows" fill={theme.token.colorPrimary} radius={[3, 3, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </>
             ),
           },
         ]}
