@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { NameValue, TvSeries } from '../types/series'
+import type { NameValue, TvSeries, TvData } from '../types/series'
 import { makeSeries, seededRandom } from './series.fixture'
 import { rank, summarize } from './summary'
 import {
@@ -13,7 +13,7 @@ import { LOCALE } from './format'
 // The pre-0.4.117 implementations (one pass each), kept as the reference: every delegated derive.ts
 // function must return exactly what these return
 const byName = new Intl.Collator(LOCALE).compare
-function refCountBy(data: readonly TvSeries[], keys: (s: TvSeries) => string | null | readonly string[], n?: number): NameValue[] {
+function refCountBy(data: TvData, keys: (s: TvSeries) => string | null | readonly string[], n?: number): NameValue[] {
   const counts = new Map<string, number>()
   for (const s of data) {
     const k = keys(s)
@@ -24,45 +24,45 @@ function refCountBy(data: readonly TvSeries[], keys: (s: TvSeries) => string | n
   return n == null ? ranked : ranked.slice(0, n)
 }
 const REF = {
-  sumMinutesWatched: (d: TvSeries[]) => d.reduce((sum, s) => sum + s.totalRuntimeWatched, 0),
-  totalEpisodesWatched: (d: TvSeries[]) => d.reduce((sum, s) => sum + s.episodesWatched, 0),
-  completionRate: (d: TvSeries[]) => {
+  sumMinutesWatched: (d: TvData) => d.reduce((sum, s) => sum + s.totalRuntimeWatched, 0),
+  totalEpisodesWatched: (d: TvData) => d.reduce((sum, s) => sum + s.episodesWatched, 0),
+  completionRate: (d: TvData) => {
     const total = d.reduce((sum, s) => sum + s.totalEpisodes, 0)
     return total ? Math.round((REF.totalEpisodesWatched(d) / total) * 100) : 0
   },
-  avgRating: (d: TvSeries[]) => {
+  avgRating: (d: TvData) => {
     const r = d.flatMap(s => (s.voteAverage != null ? [s.voteAverage] : []))
     return r.length ? r.reduce((sum, v) => sum + v, 0) / r.length : null
   },
-  avgEpisodeRuntime: (d: TvSeries[]) => {
+  avgEpisodeRuntime: (d: TvData) => {
     const k = d.flatMap(s => (s.episodeRuntime != null ? [s.episodeRuntime] : []))
     return k.length ? Math.round(k.reduce((a, b) => a + b, 0) / k.length) : null
   },
-  genreDistribution: (d: TvSeries[]) => refCountBy(d, s => s.genres),
-  statusDistribution: (d: TvSeries[]) => refCountBy(d, s => s.status || null),
-  networkDistribution: (d: TvSeries[]) => refCountBy(d, s => s.networks, 10),
-  ageRatingDistribution: (d: TvSeries[]) => refCountBy(d, s => s.ageRating),
-  topActors: (d: TvSeries[]) => refCountBy(d, s => s.actors, 10).map(({ name, value }) => ({ name, count: value })),
-  topCreators: (d: TvSeries[]) => refCountBy(d, s => s.creators, 10).map(({ name, value }) => ({ name, count: value })),
-  uniqueNetworks: (d: TvSeries[]) => refCountBy(d, s => s.networks).map(r => r.name),
-  languageCodes: (d: TvSeries[]) => refCountBy(d, s => s.language),
+  genreDistribution: (d: TvData) => refCountBy(d, s => s.genres),
+  statusDistribution: (d: TvData) => refCountBy(d, s => s.status || null),
+  networkDistribution: (d: TvData) => refCountBy(d, s => s.networks, 10),
+  ageRatingDistribution: (d: TvData) => refCountBy(d, s => s.ageRating),
+  topActors: (d: TvData) => refCountBy(d, s => s.actors, 10).map(({ name, value }) => ({ name, count: value })),
+  topCreators: (d: TvData) => refCountBy(d, s => s.creators, 10).map(({ name, value }) => ({ name, count: value })),
+  uniqueNetworks: (d: TvData) => refCountBy(d, s => s.networks).map(r => r.name),
+  languageCodes: (d: TvData) => refCountBy(d, s => s.language),
   // v0.4.123: watch minutes per genre, ties by name (pre-0.4.123 the tile kept first-seen order on a tie)
-  genreMinutes: (d: TvSeries[]) => {
+  genreMinutes: (d: TvData) => {
     const m = new Map<string, number>()
     for (const s of d) if (s.totalRuntimeWatched > 0) new Set(s.genres).forEach(g => m.set(g, (m.get(g) ?? 0) + s.totalRuntimeWatched))
     return [...m].sort((a, b) => b[1] - a[1] || byName(a[0], b[0])).map(([name, value]) => ({ name, value }))
   },
-  showsByYear: (d: TvSeries[]) => {
+  showsByYear: (d: TvData) => {
     const c: Record<number, number> = {}
     d.forEach(s => { if (s.firstAirYear != null) c[s.firstAirYear] = (c[s.firstAirYear] || 0) + 1 })
     return Object.entries(c).map(([year, count]) => ({ year: Number(year), count })).sort((a, b) => a.year - b.year)
   },
-  watchTimeByYear: (d: TvSeries[]) => {
+  watchTimeByYear: (d: TvData) => {
     const t: Record<number, number> = {}
     d.forEach(s => { if (s.firstAirYear != null && s.totalRuntimeWatched > 0) t[s.firstAirYear] = (t[s.firstAirYear] || 0) + s.totalRuntimeWatched })
     return Object.entries(t).map(([year, mins]) => ({ year: Number(year), hours: Math.round(mins / 60) })).sort((a, b) => a.year - b.year)
   },
-  watchTimeByDecade: (d: TvSeries[]) => {
+  watchTimeByDecade: (d: TvData) => {
     const t: Record<number, number> = {}
     d.forEach(s => {
       if (s.firstAirYear != null && s.totalRuntimeWatched > 0) {
@@ -77,7 +77,7 @@ const REF = {
 }
 
 // Hand-picked edge cases: unknowns, blanks, repeated list values, fractional sums, ties
-const FIXTURE: TvSeries[] = [
+const FIXTURE: TvData = [
   makeSeries({ tvId: 1, genres: ['Drama', 'Crime'], status: 'Ended', networks: ['AMC'], language: 'en', ageRating: 'TV-MA', actors: ['A', 'B'], creators: ['C'], voteAverage: 9.5, episodeRuntime: 47, totalRuntimeWatched: 0.1 }),
   makeSeries({ tvId: 2, genres: ['Drama', 'Drama'], status: '', networks: [], language: null, ageRating: null, actors: ['B', 'B'], creators: [], voteAverage: null, episodeRuntime: null, totalRuntimeWatched: 0.2, totalEpisodes: 0 }),
   makeSeries({ tvId: 3, genres: ['Comedy'], status: 'Returning Series', networks: ['HBO', 'AMC'], language: 'ja', ageRating: 'TV-14', actors: ['constructor'], creators: ['__proto__'], voteAverage: 7.25, episodeRuntime: 22, totalRuntimeWatched: 0.3 }),
@@ -85,7 +85,7 @@ const FIXTURE: TvSeries[] = [
 ]
 
 // Deterministic 2k-row library (xorshift), values drawn from small pools so counts tie and collide
-function generated(n: number): TvSeries[] {
+function generated(n: number): TvData {
   const { rnd, pick, some } = seededRandom()
   const GENRES = ['Drama', 'Crime', 'Comedy', 'Sci-Fi & Fantasy', 'Animation', 'Éclair']
   const PEOPLE = ['Ann', 'Bob', 'Cleo', 'Dev', 'Émile', 'Zoë', 'ann']
@@ -107,7 +107,7 @@ function generated(n: number): TvSeries[] {
 describe('summarize — delegated derive functions equal the reference implementations', () => {
   for (const [label, data] of [['fixture', FIXTURE], ['generated 2k', generated(2000)], ['empty', []]] as const) {
     it(label, () => {
-      const d = data as TvSeries[]
+      const d = data as TvData
       expect(sumMinutesWatched(d)).toBe(REF.sumMinutesWatched(d))
       expect(totalEpisodesWatched(d)).toBe(REF.totalEpisodesWatched(d))
       expect(completionRate(d)).toBe(REF.completionRate(d))

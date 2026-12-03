@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useLocation, useParams, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { Button, Card, Col, ConfigProvider, Descriptions, Empty, Progress, Row, Space, Tag, Typography, theme as antTheme } from 'antd'
 import {
   ArrowLeftOutlined,
@@ -43,6 +43,8 @@ import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import { heroTextBase, tintBackground } from '../utils/posterColor'
 import { useClampOverflow } from '../hooks/useClampOverflow'
 import { MOTION, transition } from '../constants/motion'
+import { useGo } from '../routes/useGo'
+import { showPath } from '../routes/paths'
 
 const { Title, Text } = Typography
 
@@ -60,7 +62,7 @@ const formatRank = (r: LibraryRank) => `#${r.rank} of ${r.of}`
 
 export function ShowDetailPage() {
   const { id } = useParams()
-  const navigate = useNavigate()
+  const go = useGo()
   const location = useLocation()
   const tvData = useTvData()
   const data = readyData(tvData)
@@ -79,8 +81,9 @@ export function ShowDetailPage() {
   // Poster tint: only for a poster that hasn't failed, never in High Contrast (its AAA guarantees
   // are the point of the theme); weakened / dropped by tintBackground to keep text ≥ 4.5:1
   const reducedMotion = usePrefersReducedMotion()
-  const tintSource = series?.posterUrl && failedPosterUrl !== series.posterUrl ? series.posterUrl : null
-  const posterColor = usePosterColor(tintSource)
+  // The poster that hasn't failed: the hero <img> and the tint both use it
+  const livePosterUrl = series?.posterUrl != null && failedPosterUrl !== series.posterUrl ? series.posterUrl : null
+  const posterColor = usePosterColor(livePosterUrl)
   // The rendered antd tokens (colorLink: the hero's "Show more" link, kept readable on the tint)
   const { token } = antTheme.useToken()
   const tint = useMemo(
@@ -152,7 +155,7 @@ export function ShowDetailPage() {
               <ul style={{ margin: `${SPACING.xs}px 0 0`, paddingInlineStart: 18 }}>
                 {nameMatches.map(s => (
                   <li key={s.tvId}>
-                    <Link to={`/shows/${s.tvId}`} onMouseEnter={prefetchShowDetail} onFocus={prefetchShowDetail}>
+                    <Link to={showPath(s.tvId)} onMouseEnter={prefetchShowDetail} onFocus={prefetchShowDetail}>
                       {showName(s)}
                     </Link>
                   </li>
@@ -161,7 +164,7 @@ export function ShowDetailPage() {
             </nav>
           )}
           <SearchShowsForm key={id} defaultValue={numericId ? undefined : normalizeText(id ?? '')} />
-          <Button id="notfound-shows-link" icon={<ArrowLeftOutlined />} onClick={() => navigate('/shows')}>
+          <Button id="notfound-shows-link" icon={<ArrowLeftOutlined />} onClick={() => go('/shows')}>
             {numericId ? 'Browse all shows' : 'Back to Shows'}
           </Button>
         </div>
@@ -175,7 +178,6 @@ export function ShowDetailPage() {
     const next = nextSeason(series)
     const allSeasons = Array.from({ length: series.seasons ?? 0 }, (_, i) => i + 1)
     const cardStyle = baseCardStyle(theme)
-    const showPoster = series.posterUrl && failedPosterUrl !== series.posterUrl
     const highlight = isTopTenth(ranks?.rating ?? null)
       ? 'Top 10% rated in your library'
       : isTopTenth(ranks?.watchTime ?? null) ? 'Top 10% most watched in your library' : null
@@ -185,7 +187,7 @@ export function ShowDetailPage() {
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: SPACING.sm, flexWrap: 'wrap', marginBottom: SECTION_GAP / 2 }}>
           <Button
             icon={<ArrowLeftOutlined />}
-            onClick={() => location.key === 'default' ? navigate('/shows') : navigate(-1)}
+            onClick={() => location.key === 'default' ? go('/shows') : go(-1)}
           >
             Back
           </Button>
@@ -219,11 +221,11 @@ export function ShowDetailPage() {
             backgroundColor: tint ? tint.background : 'transparent',
             transition: transition(MOTION.detailTint, reducedMotion),
           }}>
-            {showPoster ? (
+            {livePosterUrl != null ? (
               <img
-                src={series.posterUrl}
+                src={livePosterUrl}
                 alt={showName(series)}
-                onError={() => setFailedPosterUrl(series.posterUrl)}
+                onError={() => setFailedPosterUrl(livePosterUrl)}
                 style={{
                   width: hero.posterWidth,
                   maxWidth: 280,
@@ -300,7 +302,7 @@ export function ShowDetailPage() {
               </div>
 
               {/* Tagline */}
-              {series.tagline && (
+              {series.tagline != null && (
                 <Text italic type="secondary" style={{ display: 'block', marginBottom: 8, fontSize: FONT.body }}>
                   &ldquo;{series.tagline}&rdquo;
                 </Text>

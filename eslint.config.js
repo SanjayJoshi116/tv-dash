@@ -5,6 +5,12 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import jsxA11y from 'eslint-plugin-jsx-a11y'
 
 const TEST_ONLY_IMPORTS = [
+  // Fixtures (v0.4.151): test data and helpers — tvId() / isoDate() mint branded values the app gets
+  // only from the parser or parseTvId
+  {
+    regex: '\\.fixture$',
+    message: 'Test fixtures are for tests only.',
+  },
   {
     regex: '(^|/)breakpointStore$',
     importNames: ['resetBreakpointStores'],
@@ -21,6 +27,13 @@ const TEST_ONLY_IMPORTS = [
     message: "Tests only — the app's store is getAppTvDataStore().",
   },
 ]
+
+// Typed routes (v0.4.152): navigation goes through useGo (routes/useGo.ts), the one useNavigate caller
+const RAW_NAVIGATE_IMPORT = {
+  regex: '^react-router-dom$',
+  importNames: ['useNavigate'],
+  message: 'Navigate with useGo() (routes/useGo.ts) — its targets are typed (AppTo).',
+}
 
 const RAW_SETTINGS_IMPORT = {
   regex: '(^|/)settings$',
@@ -51,6 +64,16 @@ const LAYOUT_SYNTAX = [
     selector: "JSXAttribute[name.name='debounce'] > JSXExpressionContainer > Literal",
     message: 'Use TIMING.chartResizeDebounce (constants/motion.ts) for a ResponsiveContainer debounce.',
   },
+  // Typed routes (v0.4.152): a show URL comes from showPath() (routes/paths.ts)
+  {
+    selector: "TemplateLiteral[quasis.0.value.raw=/^\\/shows\\//]",
+    message: 'Build a show URL with showPath(tvId) (routes/paths.ts).',
+  },
+  // ES2023 (v0.4.148): copy-then-sort / copy-then-reverse → toSorted / toReversed
+  {
+    selector: "CallExpression[callee.property.name=/^(sort|reverse)$/][callee.object.type='ArrayExpression'][callee.object.elements.length=1][callee.object.elements.0.type='SpreadElement']",
+    message: 'Use toSorted / toReversed instead of copying with a spread first.',
+  },
 ]
 
 export default ts.config(
@@ -79,6 +102,11 @@ export default ts.config(
   {
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/**/*.test.{ts,tsx}', 'src/**/*.fixture.{ts,tsx}', 'src/**/*.bench.{ts,tsx}', 'src/utils/settingsSchema.ts'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [...TEST_ONLY_IMPORTS, RAW_SETTINGS_IMPORT, RAW_NAVIGATE_IMPORT] }] },
+  },
+  // useGo.ts wraps useNavigate; the other fences still apply
+  {
+    files: ['src/routes/useGo.ts'],
     rules: { 'no-restricted-imports': ['error', { patterns: [...TEST_ONLY_IMPORTS, RAW_SETTINGS_IMPORT] }] },
   },
   // settingsSchema.ts is the one module on top of the raw settings API; the test-only fence still applies
@@ -89,7 +117,7 @@ export default ts.config(
   // Layout constants: font sizes on the scale come from FONT (v0.4.136), Row gutters from GUTTER (v0.4.137)
   {
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/**/*.test.{ts,tsx}', 'src/**/*.fixture.{ts,tsx}', 'src/**/*.bench.{ts,tsx}', 'src/constants/layout.ts'],
+    ignores: ['src/**/*.test.{ts,tsx}', 'src/**/*.fixture.{ts,tsx}', 'src/**/*.bench.{ts,tsx}', 'src/constants/layout.ts', 'src/routes/paths.ts'],
     rules: { 'no-restricted-syntax': ['error', ...LAYOUT_SYNTAX] },
   },
   // node_modules is ignored by default, dist/ is not (matters for `eslint .` / editor plugins)

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { Button, Empty, Typography } from 'antd'
 import { CloseCircleOutlined, DownloadOutlined } from '@ant-design/icons'
-import type { TvSeries } from '../types/series'
+import type { TvData } from '../types/series'
 import { useTvData } from '../context/useTvDataContext'
 import { usePersonal } from '../context/usePersonal'
 import { StatsBar } from '../components/StatsBar'
@@ -20,6 +20,7 @@ import { KEEP_SCROLL_STATE } from '../hooks/useScrollRestoration'
 import { SECTION_GAP } from '../constants/layout'
 import { DEFAULT_CHART_TAB, drillTo, isChartTab, type ChartTab, type DrillTarget } from '../utils/statsNav'
 import { countLabel, formatCount } from '../utils/format'
+import { useGo } from '../routes/useGo'
 import {
   DEFAULT_SCOPE,
   buildFilterSets,
@@ -44,8 +45,8 @@ export function StatisticsPage() {
 }
 
 // Inside the gate: the scope needs the loaded library (sanitizing, subset)
-function StatisticsContent({ data }: { data: TvSeries[] }) {
-  const navigate = useNavigate()
+function StatisticsContent({ data }: { data: TvData }) {
+  const go = useGo()
   // Own ratings for the Ratings tab's personal charts
   const { marks: personal } = usePersonal()
   const theme = useTheme()
@@ -108,8 +109,8 @@ function StatisticsContent({ data }: { data: TvSeries[] }) {
 
   // Drill-down keeps the scope (scope + the clicked element)
   const onDrill = useCallback(
-    (target: DrillTarget) => navigate(drillTo(target, linkScope)),
-    [navigate, linkScope]
+    (target: DrillTarget) => go(drillTo(target, linkScope)),
+    [go, linkScope]
   )
 
   return (

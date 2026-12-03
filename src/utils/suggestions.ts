@@ -1,4 +1,4 @@
-import type { TvSeries } from '../types/series'
+import type { TvSeries, TvData } from '../types/series'
 import { showName, topActors, topCreators } from './derive'
 import { closeMatchScore, distinctWords, normalizeText } from './fuzzy'
 
@@ -15,11 +15,11 @@ export interface SuggestionIndex {
   actors: PersonEntry[]
   creators: PersonEntry[]
   // Most recently watched first (CSV row order reversed)
-  recent: TvSeries[]
+  recent: TvData
 }
 
 export interface Suggestions {
-  shows: TvSeries[]
+  shows: TvData
   actors: string[]
   creators: string[]
   // v0.4.129: when no show name matches, the show whose name is closest to the text (a typo,
@@ -37,9 +37,9 @@ const DEFAULT_PER_GROUP = 5
 const people = (counts: { name: string; count: number }[]): PersonEntry[] =>
   counts.map(({ name, count }) => ({ name, norm: normalizeText(name), count }))
 
-const cache = new WeakMap<TvSeries[], SuggestionIndex>()
+const cache = new WeakMap<TvData, SuggestionIndex>()
 
-export function buildSuggestionIndex(data: TvSeries[]): SuggestionIndex {
+export function buildSuggestionIndex(data: TvData): SuggestionIndex {
   let index = cache.get(data)
   if (!index) {
     index = {

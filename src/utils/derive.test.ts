@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { RELATIVE_SCALE_MIN_RATED, relativeRatingScale, showAccessibleName, avgEpisodeRuntime, ageRatingDistribution, avgRating, compareAscNullsLast, compareDescNullsLast, episodesLeft, minutesLeft, nextSeason, completionByGenre, completionRate, countBy, sumBy, findShow, genreDistribution, languageDistribution, languageName, uniqueNetworks, yearBounds, networkDistribution, ratingBuckets, seasonsWatchedDepth, showsByYear, isTopTenth, libraryRank, similarShows, watchOrderNeighbors, statusDistribution, topActors, topByWatchTime, topCreators, topGenreByWatchTime, totalHoursWatched, uniqueGenres, watchTimeByDecade, watchTimeByYear } from './derive'
 import { buildSearchIndex, DEFAULT_FILTERS, filterAndSortShows } from './showFilters'
-import { makeSeries } from './series.fixture'
+import { makeSeries, tvId } from './series.fixture'
 import { FIXED_RATING_SCALE } from '../constants/colors'
 
 describe('findShow', () => {
@@ -566,24 +566,24 @@ describe('watchOrderNeighbors', () => {
   const data = [1, 2, 3].map(tvId => makeSeries({ tvId, name: `S${tvId}` }))
 
   it('first show: no before', () => {
-    expect(watchOrderNeighbors(data, 1)).toEqual({ position: 1, total: 3, before: null, after: data[1] })
+    expect(watchOrderNeighbors(data, tvId(1))).toEqual({ position: 1, total: 3, before: null, after: data[1] })
   })
 
   it('middle show: both neighbours', () => {
-    expect(watchOrderNeighbors(data, 2)).toEqual({ position: 2, total: 3, before: data[0], after: data[2] })
+    expect(watchOrderNeighbors(data, tvId(2))).toEqual({ position: 2, total: 3, before: data[0], after: data[2] })
   })
 
   it('last (most recent) show: no after', () => {
-    expect(watchOrderNeighbors(data, 3)).toEqual({ position: 3, total: 3, before: data[1], after: null })
+    expect(watchOrderNeighbors(data, tvId(3))).toEqual({ position: 3, total: 3, before: data[1], after: null })
   })
 
   it('single row: neither', () => {
-    expect(watchOrderNeighbors([data[0]], 1)).toEqual({ position: 1, total: 1, before: null, after: null })
+    expect(watchOrderNeighbors([data[0]], tvId(1))).toEqual({ position: 1, total: 1, before: null, after: null })
   })
 
   it('unknown id → null', () => {
-    expect(watchOrderNeighbors(data, 99)).toBeNull()
-    expect(watchOrderNeighbors([], 1)).toBeNull()
+    expect(watchOrderNeighbors(data, tvId(99))).toBeNull()
+    expect(watchOrderNeighbors([], tvId(1))).toBeNull()
   })
 })
 

@@ -109,5 +109,5 @@ export function sortStatuses(statuses: Iterable<string>): string[] {
     const i = (KNOWN_STATUSES as readonly string[]).indexOf(s)
     return i === -1 ? KNOWN_STATUSES.length : i
   }
-  return [...new Set(statuses)].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
+  return Array.from(new Set(statuses)).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
 }

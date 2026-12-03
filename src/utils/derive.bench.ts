@@ -2,7 +2,7 @@
 // Every iteration uses a fresh copy of the rows: summarize / getTvIndex cache per array, and a first
 // render (a new data array) is the case that costs. Not part of `npm test` or CI.
 import { bench, describe } from 'vitest'
-import type { TvSeries } from '../types/series'
+import type { TvData } from '../types/series'
 import { parseSeriesCsv } from './parseSeriesCsv'
 import { rowsCsv } from './parseWorker.fixture'
 import { summarize } from './summary'
@@ -15,7 +15,7 @@ import {
 } from './derive'
 
 // What DashboardPage + StatsBar compute on a new data array
-function dashboardSet(data: TvSeries[]) {
+function dashboardSet(data: TvData) {
   return [
     totalHoursWatched(data), totalMinutesWatched(data), totalYearsWatched(data), totalEpisodesWatched(data),
     completionRate(data), avgRating(data), avgEpisodeRuntime(data), genreDistribution(data), statusDistribution(data),

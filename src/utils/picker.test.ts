@@ -25,7 +25,7 @@ const data = [
   show(4, 4, ['Comedy']),
   show(5, 0, ['Drama']),
 ]
-const ids = (list: { tvId: number }[]) => list.map(s => s.tvId)
+const ids = (list: readonly { tvId: number }[]) => list.map(s => s.tvId)
 
 describe('picker pool', () => {
   it('never includes completed shows', () => {

@@ -2,7 +2,7 @@
 import { it, expect, vi, afterEach } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { DataGate, type DataGateState } from './DataGate'
-import type { TvSeries } from '../types/series'
+import type { TvSeries, TvData } from '../types/series'
 import type { TvDataError } from '../utils/dataError'
 
 afterEach(cleanup)
@@ -11,9 +11,9 @@ const show = { tvId: 1, name: 'Alpha' } as TvSeries
 const noop = () => {}
 const loading = (): DataGateState => ({ status: 'loading', refetch: noop })
 const failed = (error: TvDataError, refetch = noop): DataGateState => ({ status: 'error', error, refetch })
-const ready = (data: TvSeries[]): DataGateState => ({ status: 'ready', data, refetch: noop })
+const ready = (data: TvData): DataGateState => ({ status: 'ready', data, refetch: noop })
 const HTTP_500: TvDataError = { kind: 'http', status: 500, message: 'HTTP 500 Internal Server Error' }
-const names = (data: TvSeries[]) => <p>{data.map(s => s.name).join(',') || 'empty'}</p>
+const names = (data: TvData) => <p>{data.map(s => s.name).join(',') || 'empty'}</p>
 
 it('loading → spinner with the tip (after its 200ms delay), children not called', async () => {
   const children = vi.fn(names)

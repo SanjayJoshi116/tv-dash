@@ -2,12 +2,13 @@ import { useMemo, useState } from 'react'
 import { Menu, Tooltip } from 'antd'
 import { NAV_PAGES } from '../routes/pages'
 import { prefetchPage } from '../routes/pageLoaders'
+import type { PagePath } from '../routes/paths'
 
 interface Props {
   collapsed: boolean
   selectedKey: string
   isDark: boolean
-  onNavigate: (path: string) => void
+  onNavigate: (path: PagePath) => void
 }
 
 // The sidebar's nav Menu, built from the page table (no `page` field on the items — it would land on
@@ -34,9 +35,11 @@ export function SidebarMenu({ collapsed, selectedKey, isDark, onNavigate }: Prop
         onFocus: show,
         onMouseLeave: hide,
         onBlur: hide,
+        // Per item, so the path keeps its type (antd's Menu onClick hands back a string key)
+        onClick: () => onNavigate(path),
       }
     }),
-    [collapsed, tipKey]
+    [collapsed, tipKey, onNavigate]
   )
   return (
     <Menu
@@ -45,7 +48,6 @@ export function SidebarMenu({ collapsed, selectedKey, isDark, onNavigate }: Prop
       theme={isDark ? 'dark' : 'light'}
       style={{ background: 'transparent', borderRight: 'none', flex: 1 }}
       items={items}
-      onClick={({ key }) => onNavigate(key)}
     />
   )
 }

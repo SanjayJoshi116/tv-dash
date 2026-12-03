@@ -3,7 +3,10 @@
 // Covers each progress state, unknown values, several genres / networks / decades and one skipped
 // row (for the warning banner). Separate from the e2e TEST_CSV on purpose: tests must not change
 // when the demo does.
-import { csv } from '../utils/parseSeriesCsv.fixture'
+import { CSV_COLUMNS } from '../utils/parseSeriesCsv'
+
+// The header row from the one column table (headers contain no commas or quotes)
+const csv = (...rows: string[]) => [CSV_COLUMNS.map(c => c.header).join(','), ...rows].join('\n')
 
 interface DemoShow {
   id: number | string

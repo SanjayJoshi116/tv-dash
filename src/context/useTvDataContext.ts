@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext } from 'react'
-import type { TvSeries } from '../types/series'
+import type { TvSeries, TvData } from '../types/series'
 import type { CsvWarning } from '../utils/parseSeriesCsv'
 import type { TvDataError } from '../utils/dataError'
 import type { LoadTiming } from '../utils/loadTiming'
@@ -76,7 +76,7 @@ interface TvDataCommon extends TvSourceControls {
 type LoadState =
   | { status: 'loading' }
   | { status: 'error'; error: TvDataError }
-  | { status: 'ready'; data: TvSeries[] }
+  | { status: 'ready'; data: TvData }
 
 // `meta`: the meta value as one object, replaced only when one of its fields changes (useTvMeta)
 export type TvDataState = TvDataCommon & LoadState & { meta: TvMetaValue }
@@ -152,10 +152,10 @@ export function useShow(id: string | undefined): ShowLookup {
 
 // One shared empty array: hooks above a page's DataGate key memos on `data`, so "no data yet"
 // must not be a new array every render
-const NO_DATA: TvSeries[] = []
+const NO_DATA: TvData = []
 
 // The loaded rows, or an empty list while loading / after an error
-export function readyData(state: TvDataValue): TvSeries[] {
+export function readyData(state: TvDataValue): TvData {
   return state.status === 'ready' ? state.data : NO_DATA
 }
 

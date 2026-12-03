@@ -1,4 +1,5 @@
 import type { ReactElement, ReactNode } from 'react'
+import type { TvId } from '../../types/series'
 import { Tabs, Typography } from 'antd'
 import {
   Area,
@@ -192,7 +193,7 @@ const statusLegendIcon = (name: string) => statusIcon(name, { marginRight: 4 })
 const statusTarget = (r: Row<'statuses'>): DrillTarget => ({ kind: 'shows', link: { status: r.name } })
 const languageTarget = (r: Row<'languages'>): DrillTarget => ({ kind: 'shows', link: { language: r.code } })
 const yearTarget = (r: { year: number }): DrillTarget => ({ kind: 'shows', link: { years: [r.year, r.year] } })
-const showTarget = (r: { tvId: number }): DrillTarget => ({ kind: 'show', tvId: r.tvId })
+const showTarget = (r: { tvId: TvId }): DrillTarget => ({ kind: 'show', tvId: r.tvId })
 const decadeTarget = (r: Row<'decades'>): DrillTarget => ({ kind: 'shows', link: { years: [r.from, r.to] } })
 const ratingTarget = (r: Row<'ratings'>): DrillTarget | null => (r.count ? { kind: 'shows', link: { rating: [r.min, r.max] } } : null)
 const networkTarget = (r: Row<'networks'>): DrillTarget => ({ kind: 'shows', link: { network: r.name } })

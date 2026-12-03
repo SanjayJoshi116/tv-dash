@@ -1,4 +1,4 @@
-import type { TvSeries } from '../types/series'
+import type { TvData, TvId } from '../types/series'
 import type { PersonalData } from '../types/personal'
 import { showName } from './derive'
 import { displayedRating } from './format'
@@ -9,11 +9,11 @@ export interface RatingPoint {
   x: number
   y: number
   name: string
-  tvId: number
+  tvId: TvId
 }
 
 export interface Disagreement {
-  tvId: number
+  tvId: TvId
   name: string
   tmdb: number
   mine: number
@@ -30,7 +30,7 @@ export const DISAGREEMENT_LIMIT = 5
 
 // Statistics "Your rating vs TMDB" + "Where you disagree most": shows with both ratings, in CSV
 // order; the biggest gaps first (a gap of 0 is left out) (ties → the later CSV row, i.e. more recently watched).
-export function personalRatingRows(data: TvSeries[], personal: PersonalData): PersonalRatingRows {
+export function personalRatingRows(data: TvData, personal: PersonalData): PersonalRatingRows {
   const both = data.flatMap(s => {
     const mine = personalEntry(personal, s.tvId)?.myRating
     return mine != null && s.voteAverage != null ? [{ s, mine, tmdb: displayedRating(s.voteAverage) }] : []

@@ -13,7 +13,7 @@ import {
   VideoCameraOutlined,
   WifiOutlined,
 } from '@ant-design/icons'
-import type { TvSeries } from '../types/series'
+import type { TvData } from '../types/series'
 import { avgEpisodeRuntime, avgRating, completionRate, maxBy, networkDistribution, showName, topGenreByWatchTime, totalEpisodesWatched, totalHoursWatched, totalMinutesWatched, totalYearsWatched, uniqueGenres } from '../utils/derive'
 import { formatCount, formatRating } from '../utils/format'
 import { progressOf, type Scope } from '../utils/showFilters'
@@ -24,9 +24,10 @@ import { ratingColor, completionColor, type RatingScale } from '../constants/col
 import { StatCard } from './StatCard'
 import { useTheme } from '../ThemeContext'
 import { useResponsiveColumns } from '../hooks/useBreakpoints'
+import { showPath } from '../routes/paths'
 
 interface Props {
-  data: TvSeries[]
+  data: TvData
   // Active Statistics scope (undefined = whole library) — list links keep it, like chart drill-down
   scope?: Scope
   // Rating cutoffs in effect (the page's useRatingScale() — the whole library's, not `data`'s)
@@ -109,7 +110,7 @@ export const StatsBar = memo(function StatsBar({ data, scope, ratingScale }: Pro
     {
       key: 'most-watched', title: 'Most-Watched Show', value: most ? showName(most) : '–', prefix: <CrownOutlined />, color: chartColors[9],
       // Integer id from the parser — the documented /shows/<id> link
-      to: most ? `/shows/${most.tvId}` : undefined, toLabel: 'open show',
+      to: most ? showPath(most.tvId) : undefined, toLabel: 'open show',
     },
   ]
 

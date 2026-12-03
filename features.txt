@@ -1,5 +1,5 @@
 TV Dashboard — Feature List
-Version 0.4.146
+Version 0.4.153
 
 ═══════════════════════════════════════
 DASHBOARD PAGE
@@ -524,6 +524,11 @@ TECHNICAL
   series-search.py with TMDB faked (npm run test:gen, local), parser /
   derive benchmarks on 1k–50k-row libraries (npm run bench, local)
 - Static SPA — no backend, no build-time data
+- Supported browsers: Chrome / Edge 110+, Firefox 115+, Safari 16+ (ES2023
+  array methods, no polyfills)
+- Type-safe data and routes: the library is read-only, show IDs and dates
+  are checked types, unknown values are null, and a mistyped app route
+  fails to compile
 - Deployable at a domain root or under a sub-path (e.g. GitHub Pages at
   /tv-dash/): `npm run build -- --base=/tv-dash/` — routes, the CSV, the
   PWA manifest and service worker follow the base; `npm run build:pages`

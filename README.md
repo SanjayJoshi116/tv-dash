@@ -80,6 +80,8 @@ npm run preview    # preview the production build locally
 
 To deploy, serve the contents of `dist/` from any static host (Vercel, Netlify, GitHub Pages, nginx, etc.).
 
+**Supported browsers:** Chrome / Edge 110+, Firefox 115+, Safari 16+ (iOS 16+). The app uses ES2023 array methods (`toSorted`, `toReversed`) without polyfills, so older browsers show an error instead of the dashboard.
+
 ### Deploying under a sub-path
 
 The default build expects to be served from a domain root (`https://example.com/`). To host it under a path — e.g. a GitHub Pages project site at `https://<user>.github.io/tv-dash/` — set Vite's base when building; nothing else changes:
@@ -194,7 +196,7 @@ python series-search.py
 
 ## Testing
 
-[Vitest](https://vitest.dev) + [Testing Library](https://testing-library.com). Tests run in a node environment by default; DOM tests opt into jsdom with a `// @vitest-environment jsdom` first line (see `useBreakpoints.test.ts`). 92 suites, 1417 tests:
+[Vitest](https://vitest.dev) + [Testing Library](https://testing-library.com). Tests run in a node environment by default; DOM tests opt into jsdom with a `// @vitest-environment jsdom` first line (see `useBreakpoints.test.ts`). 103 suites, 1597 tests:
 
 - `src/data/tvDataStore.test.ts` — the data store driven directly (`createTvDataStore()`, `start()` / `dispose()`, no React): status + error kinds (incl. a web page instead of the CSV), automatic retries, superseded response, timeout, background `refresh()` (keeps data on failure, one fetch for concurrent calls, 304 / validators), instant start from the saved copy, local files, load timing, big-file progress, source epochs (a choice supersedes older loads), meta-only confirmations of the saved copy, a remembered Blob, the lifecycle (no boot after `dispose()`), the meta object's identity; waits for the store's background work use the test-only `whenIdle()` (on `TestableTvDataStore`, what `createTvDataStore()` returns), and a later `loadedAt` is set with `vi.setSystemTime`, never a sleep; `tvDataStore.localQueue.test.ts` — remembered-file write order; `tvDataStore.demo.test.ts` — the dev demo source. Fakes: `csvFetch.fixture.ts` (`fakeResponse`, `deferred`, `stubFetch`), `parseWorker.fixture.ts` (`bigCsv`, `fakeParseWorker`)
 - `src/utils/csvResource.test.ts` / `src/utils/csvFetch.test.ts` / `src/utils/retry.test.ts` — the generic CSV fetch lifecycle, request layer, retry / timeout helpers
@@ -222,6 +224,8 @@ python series-search.py
 - `src/utils/showFilters.test.ts` — Shows search (incl. the close-match fallback) / genre / status / rating / year / language / network filters, sorts, saved-filter validation, URL params codec
 - `src/utils/showsLink.test.ts` — cross-navigation targets stay on `/shows`; hostile values (`&`, `#`, `javascript:`) round-trip as literal text
 - `src/routes/pages.test.ts` — page table invariants (unique keys / paths, nav order)
+- `src/routes/paths.test.ts` / `src/routes/useGo.test.tsx` — typed routes: `showPath`, `useGo` (typed target, query target, Back)
+- `src/utils/tvId.test.ts` — `parseTvId`: canonical positive integers only (`012`, `1e3`, ` 12`, `%31`, > 2^53 rejected)
 - `src/utils/settings.test.ts` / `src/components/RootErrorBoundary.test.tsx` — settings reset, `?reset`, cross-tab settings subscription, crash recovery screen
 - `src/components/DataGate.test.tsx` — the shared loading → error → data gate every data page renders through
 - `src/utils/serviceWorker.test.ts` — activating a waiting service worker before the crash screen's Reload
@@ -330,11 +334,13 @@ src/
 │   └── tvDataStore.ts        # The data store: saved copy / site CSV / local file / demo, refresh, openFile; one source epoch
 ├── routes/
 │   ├── pages.ts               # The one page table (key, path, loader, nav label + icon) — a new page = one row
+│   ├── paths.ts               # Typed routes: PagePath / ShowPath / ShowsTo / AppTo, showPath(tvId)
+│   ├── useGo.ts               # useGo(): typed navigation — the one useNavigate caller
 │   └── pageLoaders.ts         # Route lazy loaders (lazyPage), prefetchPage(), idle prefetch policy (Data Saver / 2G)
 ├── types/
 │   ├── filters.ts             # Filters, SortKey (Shows page)
 │   ├── personal.ts            # PersonalEntry / PersonalData / MineFilter
-│   └── series.ts              # TvSeries interface (unknown = null), NameValue/NameCount
+│   └── series.ts              # TvSeries (read-only; unknown = null), TvData, TvId / IsoDate brands, NameValue/NameCount
 ├── utils/
 │   ├── a11y.ts                # activateOnKey (Enter/Space for role="button")
 │   ├── chunkReload.ts         # Stale page-code detection + one-reload-per-30s guard
@@ -382,6 +388,7 @@ src/
 │   ├── showsLink.ts           # showsLink: safe link to Shows filtered by one data value (genre / status / search)
 │   ├── statsNav.ts            # Statistics tabs + chart drill-down targets (drillTo)
 │   ├── suggestions.ts         # Show / actor / creator suggestions (quick switcher + Shows search)
+│   ├── tvId.ts                # parseTvId: route param / outside value → TvId (canonical positive integers)
 │   └── tvIndex.ts             # Per-data index: show by id, watch position, search text
 ├── workers/
 │   └── parseCsv.worker.ts     # Parses a big CSV off the main thread, row by row, with progress

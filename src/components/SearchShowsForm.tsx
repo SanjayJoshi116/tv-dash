@@ -1,6 +1,6 @@
-import { useNavigate } from 'react-router-dom'
 import { Input } from 'antd'
 import { showsLink } from '../utils/showsLink'
+import { useGo } from '../routes/useGo'
 
 interface Props {
   // Pre-filled text (Show not found: the unknown id as words) — only ever an input value
@@ -10,7 +10,7 @@ interface Props {
 // Not-found screens: search → the Shows list searched for the text (showsLink — the value only
 // reaches the query string). Empty / blank submits do nothing.
 export function SearchShowsForm({ defaultValue }: Props) {
-  const navigate = useNavigate()
+  const go = useGo()
   return (
     <Input.Search
       id="notfound-search"
@@ -25,7 +25,7 @@ export function SearchShowsForm({ defaultValue }: Props) {
         // The clear button also fires onSearch (source "clear") — not a search
         if (info?.source === 'clear') return
         const q = value.trim()
-        if (q) navigate(showsLink({ q }))
+        if (q) go(showsLink({ q }))
       }}
     />
   )

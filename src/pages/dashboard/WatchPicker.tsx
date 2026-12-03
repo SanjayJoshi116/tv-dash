@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react'
-import type { NavigateFunction } from 'react-router-dom'
 import { Button, Empty, Modal, Segmented, Space, Typography } from 'antd'
 import { BulbOutlined, ReloadOutlined, HeartFilled } from '@ant-design/icons'
-import type { TvSeries } from '../../types/series'
+import type { TvSeries, TvData, TvId } from '../../types/series'
 import type { Theme } from '../../themes'
 import { minutesLeft, showName, showAccessibleName } from '../../utils/derive'
 import { countLabel, formatCount, formatDuration } from '../../utils/format'
@@ -27,6 +26,8 @@ import {
 import { useSuspendShortcuts } from '../../hooks/useShortcutsSuspended'
 import { PosterThumb } from '../../components/PosterThumb'
 import { FONT } from '../../constants/layout'
+import type { Go } from '../../routes/useGo'
+import { showPath } from '../../routes/paths'
 
 const { Text, Title } = Typography
 
@@ -37,10 +38,10 @@ const MODE_OPTIONS: { label: string; value: PickerMode }[] = [
 ]
 
 interface LauncherProps {
-  data: TvSeries[]
+  data: TvData
   theme: Theme
   ratingScale: RatingScale
-  navigate: NavigateFunction
+  go: Go
   // The user's favorites (personal data): weighted up, "Favorites only" toggle — stable callback
   isFavorite?: IsFavorite
   // Some unfinished shows were left out because they're dropped (the "nothing left" message says so)
@@ -71,7 +72,7 @@ interface Props extends LauncherProps {
 // "What should I watch?" dialog. Global / page shortcuts are suspended while it's open (so `g s`
 // can't navigate behind it); antd handles Escape, the focus trap and focus return. The body is
 // destroyed on close, so every open starts with fresh restrictions and a fresh pick.
-export function WatchPicker({ open, onClose, data, theme, ratingScale, navigate, isFavorite = noFavorites, hasDropped = false }: Props) {
+export function WatchPicker({ open, onClose, data, theme, ratingScale, go, isFavorite = noFavorites, hasDropped = false }: Props) {
   useSuspendShortcuts(open)
   return (
     <Modal
@@ -82,12 +83,12 @@ export function WatchPicker({ open, onClose, data, theme, ratingScale, navigate,
       destroyOnHidden
       width={480}
     >
-      <PickerBody data={data} theme={theme} ratingScale={ratingScale} isFavorite={isFavorite} hasDropped={hasDropped} onOpenShow={tvId => { onClose(); navigate(`/shows/${tvId}`) }} />
+      <PickerBody data={data} theme={theme} ratingScale={ratingScale} isFavorite={isFavorite} hasDropped={hasDropped} onOpenShow={tvId => { onClose(); go(showPath(tvId)) }} />
     </Modal>
   )
 }
 
-function PickerBody({ data, theme, ratingScale, isFavorite, hasDropped, onOpenShow }: { data: TvSeries[]; theme: Theme; ratingScale: RatingScale; isFavorite: IsFavorite; hasDropped: boolean; onOpenShow: (tvId: number) => void }) {
+function PickerBody({ data, theme, ratingScale, isFavorite, hasDropped, onOpenShow }: { data: TvData; theme: Theme; ratingScale: RatingScale; isFavorite: IsFavorite; hasDropped: boolean; onOpenShow: (tvId: TvId) => void }) {
   const mean = useMemo(() => pickerMean(data), [data])
   const [chosen, setOptions] = useState<PickerOptions>(DEFAULT_PICKER_OPTIONS)
   // Favorites change live (another tab): what's in effect is always something the dialog shows

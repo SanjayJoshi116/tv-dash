@@ -6,12 +6,12 @@ import { tooltipProps } from './tooltipProps'
 import { CHART_TABS } from '../../utils/statsNav'
 import { THEMES } from '../../themes'
 import { makeSeries } from '../../utils/series.fixture'
-import type { TvSeries } from '../../types/series'
+import type { TvData } from '../../types/series'
 import type { PersonalData } from '../../types/personal'
 import { parsePersonal } from '../../utils/personal'
 import { personalRatingRows } from '../../utils/personalStats'
 
-const ctxFor = (data: TvSeries[], personal: PersonalData = parsePersonal({})): ChartContext => {
+const ctxFor = (data: TvData, personal: PersonalData = parsePersonal({})): ChartContext => {
   const theme = THEMES['Default Dark']
   return {
     rows: chartRows(data),

@@ -16,7 +16,7 @@ import {
   withNote,
   type NotesById,
 } from './personal'
-import { makeSeries } from './series.fixture'
+import { makeSeries, tvId } from './series.fixture'
 import { PERSONAL_NOTES_MAX } from '../types/personal'
 
 describe('parsePersonal', () => {
@@ -33,7 +33,7 @@ describe('parsePersonal', () => {
       abc: { favorite: true, updatedAt: 1 },
     })
     expect(Object.keys(data)).toEqual(['1'])
-    expect(personalEntry(data, 1)?.favorite).toBe(true)
+    expect(personalEntry(data, tvId(1))?.favorite).toBe(true)
     // Inherited members are not entries
     expect(parsePersonal(JSON.parse('{"__proto__": {"favorite": true, "updatedAt": 1}}'))).toEqual({})
   })
@@ -44,9 +44,9 @@ describe('parsePersonal', () => {
       '2': { myRating: 7.5, notes: 'x'.repeat(PERSONAL_NOTES_MAX + 10), updatedAt: 'later' },
       '3': { myRating: 8, dropped: true, updatedAt: 9 },
     })
-    expect(personalEntry(data, 1)).toBeUndefined()
-    expect(personalEntry(data, 2)).toEqual({ notes: 'x'.repeat(PERSONAL_NOTES_MAX), updatedAt: 0 })
-    expect(personalEntry(data, 3)).toEqual({ myRating: 8, dropped: true, updatedAt: 9 })
+    expect(personalEntry(data, tvId(1))).toBeUndefined()
+    expect(personalEntry(data, tvId(2))).toEqual({ notes: 'x'.repeat(PERSONAL_NOTES_MAX), updatedAt: 0 })
+    expect(personalEntry(data, tvId(3))).toEqual({ myRating: 8, dropped: true, updatedAt: 9 })
   })
 })
 
@@ -72,9 +72,9 @@ describe('applyPatch', () => {
 describe('withEntry / mergePersonal', () => {
   it('withEntry replaces or removes one show without touching the input', () => {
     const data = parsePersonal({ '1': { favorite: true, updatedAt: 1 } })
-    const added = withEntry(data, 2, { dropped: true, updatedAt: 2 })
+    const added = withEntry(data, tvId(2), { dropped: true, updatedAt: 2 })
     expect(Object.keys(added).sort()).toEqual(['1', '2'])
-    expect(Object.keys(withEntry(added, 1, null))).toEqual(['2'])
+    expect(Object.keys(withEntry(added, tvId(1), null))).toEqual(['2'])
     expect(Object.keys(data)).toEqual(['1'])
   })
 
@@ -82,9 +82,9 @@ describe('withEntry / mergePersonal', () => {
     const mine = parsePersonal({ '1': { notes: 'newer', updatedAt: 20 }, '2': { notes: 'old', updatedAt: 5 } })
     const incoming = parsePersonal({ '1': { notes: 'older', updatedAt: 10 }, '2': { notes: 'new', updatedAt: 9 }, '3': { favorite: true, updatedAt: 1 } })
     const { data, added, updated } = mergePersonal(mine, incoming)
-    expect(personalEntry(data, 1)?.notes).toBe('newer')
-    expect(personalEntry(data, 2)?.notes).toBe('new')
-    expect(personalEntry(data, 3)?.favorite).toBe(true)
+    expect(personalEntry(data, tvId(1))?.notes).toBe('newer')
+    expect(personalEntry(data, tvId(2))?.notes).toBe('new')
+    expect(personalEntry(data, tvId(3))?.favorite).toBe(true)
     expect({ added, updated }).toEqual({ added: 1, updated: 1 })
   })
 })
@@ -94,7 +94,7 @@ describe('export / import', () => {
     const data = parsePersonal({ '7': { favorite: true, myRating: 9, notes: 'a "quote"', updatedAt: 3 } })
     const text = JSON.stringify(exportPersonal(data, new Date('2026-12-01T00:00:00Z')))
     const back = parsePersonalExport(text)
-    expect(back.ok && personalEntry(back.data, 7)).toEqual({ favorite: true, myRating: 9, notes: 'a "quote"', updatedAt: 3 })
+    expect(back.ok && personalEntry(back.data, tvId(7))).toEqual({ favorite: true, myRating: 9, notes: 'a "quote"', updatedAt: 3 })
   })
 
   it('rejects other files with a reason', () => {
@@ -129,17 +129,17 @@ describe('notes helpers', () => {
 
   it('withNote replaces or removes one note without touching the input', () => {
     const base = notes({ '1': ['a', 1] })
-    expect(withNote(base, 2, { text: 'b', updatedAt: 2 })).toEqual({ '1': { text: 'a', updatedAt: 1 }, '2': { text: 'b', updatedAt: 2 } })
-    expect(withNote(base, 1, null)).toEqual({})
+    expect(withNote(base, tvId(2), { text: 'b', updatedAt: 2 })).toEqual({ '1': { text: 'a', updatedAt: 1 }, '2': { text: 'b', updatedAt: 2 } })
+    expect(withNote(base, tvId(1), null)).toEqual({})
     expect(base).toEqual({ '1': { text: 'a', updatedAt: 1 } })
   })
 
   it('combinedEntry joins the marks and note of one show', () => {
     const marks = parsePersonal({ '1': { favorite: true, updatedAt: 5 } })
-    expect(combinedEntry(marks, notes({ '1': ['n', 9] }), 1)).toEqual({ favorite: true, notes: 'n', updatedAt: 9 })
-    expect(combinedEntry(marks, notes({}), 1)).toEqual({ favorite: true, updatedAt: 5 })
-    expect(combinedEntry(marks, notes({ '2': ['only', 3] }), 2)).toEqual({ notes: 'only', updatedAt: 3 })
-    expect(combinedEntry(marks, notes({}), 3)).toBeUndefined()
+    expect(combinedEntry(marks, notes({ '1': ['n', 9] }), tvId(1))).toEqual({ favorite: true, notes: 'n', updatedAt: 9 })
+    expect(combinedEntry(marks, notes({}), tvId(1))).toEqual({ favorite: true, updatedAt: 5 })
+    expect(combinedEntry(marks, notes({ '2': ['only', 3] }), tvId(2))).toEqual({ notes: 'only', updatedAt: 3 })
+    expect(combinedEntry(marks, notes({}), tvId(3))).toBeUndefined()
   })
 
   it('mergeNotes applies several sources in order; each changed key once', () => {

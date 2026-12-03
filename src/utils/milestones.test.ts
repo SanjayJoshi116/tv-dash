@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { TvSeries } from '../types/series'
+import type { TvSeries, TvData } from '../types/series'
 import { makeSeries } from './series.fixture'
 import {
   EXPLORED_GENRE_MIN_SHOWS,
@@ -15,7 +15,7 @@ import {
 const many = (n: number, overrides: Partial<TvSeries> = {}) =>
   Array.from({ length: n }, (_, i) => makeSeries({ tvId: i + 1, ...overrides }))
 
-const track = (data: TvSeries[], id: MilestoneTrackId) => {
+const track = (data: TvData, id: MilestoneTrackId) => {
   const t = milestoneProgress(data).find(p => p.track.id === id)
   if (!t) throw new Error(`no track ${id}`)
   return { value: t.value, earned: t.earned, next: t.next }

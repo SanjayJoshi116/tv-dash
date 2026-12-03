@@ -1,21 +1,22 @@
 import Papa from 'papaparse'
-import type { TvSeries } from '../types/series'
+import type { IsoDate, TvSeries, TvData } from '../types/series'
 import { isIsoDate } from './format'
 import { isAllowedPosterUrl } from './posterUrl'
 
-// Pure CSV → TvSeries[] logic, kept out of the fetch hook so it's testable without fetch mocks.
+// Pure CSV → TvData logic, kept out of the fetch hook so it's testable without fetch mocks.
 
 // How a column's text becomes its TvSeries field (and, in exportData.ts, back)
 export type ColumnKind =
   | 'id' // positive integer, validated separately (rows without one are skipped)
   | 'string' // as is ('' when missing)
-  | 'optString' // blank / 'N/A' → null
+  | 'optString' // blank / 'N/A' → null (trimmed)
+  | 'date' // optString, and a real YYYY-MM-DD date (isIsoDate) — anything else → null (v0.4.150)
   | 'number' // non-numeric → 0
   | 'optNumber' // blank / non-numeric / ≤ 0 → null
   | 'seasons' // optNumber, and an integer ≤ MAX_SEASONS
   | 'list' // comma-separated, trimmed, deduped
   | 'numberList' // comma-separated unique positive integers
-  | 'poster' // trimmed string; '' unless isAllowedPosterUrl (https on image.tmdb.org) — v0.4.113
+  | 'poster' // trimmed string; null unless isAllowedPosterUrl (https on image.tmdb.org) — v0.4.113
 
 // The one column table: header ↔ field ↔ kind, in the file's column order. It must match
 // series-search.py's FIELDNAMES (the generator writes the file) — parseSeriesCsv.test.ts pins it.
@@ -34,15 +35,15 @@ export const CSV_COLUMNS = [
   { header: 'Networks', field: 'networks', kind: 'list' },
   { header: 'Status', field: 'status', kind: 'string' },
   { header: 'Total Episodes', field: 'totalEpisodes', kind: 'number' },
-  { header: 'Last Episode Air Date', field: 'lastEpisodeAirDate', kind: 'string' },
+  { header: 'Last Episode Air Date', field: 'lastEpisodeAirDate', kind: 'date' },
   { header: 'Popularity', field: 'popularity', kind: 'number' },
   { header: 'Vote Count', field: 'voteCount', kind: 'number' },
   { header: 'Vote Average', field: 'voteAverage', kind: 'optNumber' },
   { header: 'Actors/Actresses', field: 'actors', kind: 'list', aliases: ['Actors', 'Cast'] },
   { header: 'Keywords/Tags', field: 'keywords', kind: 'list', aliases: ['Keywords', 'Tags'] },
-  { header: 'First Air Date', field: 'firstAirDate', kind: 'string' },
-  { header: 'Overview', field: 'overview', kind: 'string' },
-  { header: 'Tagline', field: 'tagline', kind: 'string' },
+  { header: 'First Air Date', field: 'firstAirDate', kind: 'date' },
+  { header: 'Overview', field: 'overview', kind: 'optString' },
+  { header: 'Tagline', field: 'tagline', kind: 'optString' },
   { header: 'Poster URL', field: 'posterUrl', kind: 'poster' },
   { header: 'Age Rating', field: 'ageRating', kind: 'optString' },
   { header: 'Seasons Watched', field: 'seasonsWatched', kind: 'numberList' },
@@ -165,33 +166,47 @@ function optStr(val: string | undefined): string | null {
   return s === '' || s.toUpperCase() === 'N/A' ? null : s
 }
 
-// Text cells (string / optString / list) are unguarded first, so an exported file reads back as written
+// The one place an IsoDate is made: a blank / 'N/A' / unreadable date is unknown
+function isoDateOrNull(val: string | undefined): IsoDate | null {
+  const s = optStr(unguardCell(val))
+  return s != null && isIsoDate(s) ? s : null
+}
+
+// Text cells (string / optString / date / list) are unguarded first, so an exported file reads back as written
 const PARSE: Record<ColumnKind, (val: string | undefined) => unknown> = {
   id: val => num(val, 0),
   string: val => unguardCell(val) ?? '',
   optString: val => optStr(unguardCell(val)),
+  date: isoDateOrNull,
   number: val => num(val, 0),
   optNumber: posNum,
   seasons: seasonCount,
   list: val => splitList(unguardCell(val)),
   numberList: parseNumList,
-  poster: val => posterText(val),
+  poster: posterText,
 }
 
-// The poster cell as written (unguarded, trimmed); PARSE.poster keeps it only when allowed
-function posterText(val: string | undefined): string {
+// The poster cell (unguarded, trimmed) when non-blank and allowed by isAllowedPosterUrl, else null
+function posterText(val: string | undefined): string | null {
   const s = (unguardCell(val) ?? '').trim()
-  return isAllowedPosterUrl(s) ? s : ''
+  return s !== '' && isAllowedPosterUrl(s) ? s : null
 }
 
-// A non-blank poster cell that the allow-list replaced with '' (→ an `unsafe-poster` notice)
-const posterDropped = (raw: RawRow): boolean => (unguardCell(raw[HEADER.posterUrl]) ?? '').trim() !== '' && posterText(raw[HEADER.posterUrl]) === ''
+// The notices whose field *was* changed to null (unknown) from a non-blank cell — called only when
+// the parsed field is already null, so a valid row pays nothing extra:
+// a poster off the allow-list (→ `unsafe-poster`; the URL is attacker text and is not echoed)
+const posterDropped = (raw: RawRow): boolean => (unguardCell(raw[HEADER.posterUrl]) ?? '').trim() !== ''
+// an unreadable First Air Date (→ `bad-date`, its text as the detail; shown as '–' before v0.4.150
+// too). Blank / 'N/A' is unknown, not unreadable (older generator rows wrote 'N/A')
+const unreadableFirstAirDate = (raw: RawRow): string | null => optStr(unguardCell(raw[HEADER.firstAirDate]))
 
 // null when the row has no usable TV ID (blank → would be 0, garbage → NaN:
 // duplicate React keys / unreachable /shows/:id)
 function toSeries(row: RawRow): TvSeries | null {
   const tvId = num(row[HEADER.tvId], 0)
-  if (!Number.isInteger(tvId) || tvId <= 0) return null
+  // Safe integers only: parseTvId (routes, stored keys) rejects anything past 2^53, so a larger id
+  // would load but never open, and its personal marks would be dropped on reload
+  if (!Number.isSafeInteger(tvId) || tvId <= 0) return null
   const out: Record<string, unknown> = {}
   for (const c of CSV_COLUMNS) out[c.field] = PARSE[c.kind](row[c.header])
   // Each field's type follows its column kind; parseSeriesCsv.test.ts / exportData.test.ts round
@@ -244,7 +259,8 @@ const NON_NEGATIVE = ['totalEpisodes', 'episodesWatched', 'totalRuntimeWatched',
 /**
  * Soft checks on a row that was kept (v0.4.105): values that contradict each other or can't be
  * right. The row is never changed — these only become `notice` warnings. At most one per reason.
- * A blank or 'N/A' First Air Date is unknown, not unreadable (older generator rows wrote 'N/A').
+ * An unreadable First Air Date is reported from the raw cell (unreadableFirstAirDate): the parsed
+ * field is already null.
  */
 export function checkRow(s: TvSeries): { reason: NoticeReason; why: string; detail: string }[] {
   const out: { reason: NoticeReason; why: string; detail: string }[] = []
@@ -258,10 +274,6 @@ export function checkRow(s: TvSeries): { reason: NoticeReason; why: string; deta
   }
   const negative = NON_NEGATIVE.find(f => s[f] < 0)
   if (negative) out.push({ reason: 'negative-value', why: `negative ${HEADER[negative]}`, detail: String(s[negative]) })
-  const date = optStr(s.firstAirDate)
-  if (date != null && !isIsoDate(date)) {
-    out.push({ reason: 'bad-date', why: `unreadable ${HEADER.firstAirDate}`, detail: date })
-  }
   return out
 }
 
@@ -287,7 +299,7 @@ export function summarizeWarnings(warnings: readonly CsvWarning[]): { reason: Wa
  * One driver (v0.4.94): Papa's step mode, row by row, optionally reporting how much of the text has
  * been consumed (`onProgress(fraction)`, 0–1, never decreasing — the worker's progress indication).
  */
-export function parseSeriesCsv(text: string, onProgress?: (fraction: number) => void): { rows: TvSeries[]; warnings: CsvWarning[] } {
+export function parseSeriesCsv(text: string, onProgress?: (fraction: number) => void): { rows: TvData; warnings: CsvWarning[] } {
   const input = stripBom(text)
   const acc = createAccumulator()
   let fields: string[] = []
@@ -343,7 +355,7 @@ function createAccumulator() {
   const fieldWarnings: CsvWarning[] = []
   const rowWarnings: CsvWarning[] = []
   const noticeWarnings: CsvWarning[] = []
-  const rows: TvSeries[] = []
+  const rows: TvSeries[] = [] // built here, published read-only (TvData)
   // Duplicate IDs → duplicate React keys, an unreachable second /shows/:id, double-counted stats
   const seenIds = new Set<number>()
   let total = 0
@@ -368,16 +380,15 @@ function createAccumulator() {
       if (seenIds.has(series.tvId)) return skip('duplicate-id', `duplicate TV ID ${series.tvId}`, series.tvId)
       seenIds.add(series.tvId)
       rows.push(series)
-      for (const { reason, why, detail } of checkRow(series)) {
-        noticeWarnings.push({ record: i + 1, name: name || null, tvId: series.tvId, reason, message: formatNotice(i + 1, name, why), detail })
+      const notice = (reason: NoticeReason, why: string, detail?: string) => {
+        noticeWarnings.push({ record: i + 1, name: name || null, tvId: series.tvId, reason, message: formatNotice(i + 1, name, why), ...(detail != null ? { detail } : {}) })
       }
-      // The one notice whose row *was* changed: the poster became '' (placeholder). The URL is
-      // attacker text and is not echoed
-      if (posterDropped(raw)) {
-        noticeWarnings.push({ record: i + 1, name: name || null, tvId: series.tvId, reason: 'unsafe-poster', message: formatNotice(i + 1, name, 'poster URL not allowed, placeholder shown') })
-      }
+      for (const { reason, why, detail } of checkRow(series)) notice(reason, why, detail)
+      const badDate = series.firstAirDate == null ? unreadableFirstAirDate(raw) : null
+      if (badDate != null) notice('bad-date', `unreadable ${HEADER.firstAirDate}`, badDate)
+      if (series.posterUrl == null && posterDropped(raw)) notice('unsafe-poster', 'poster URL not allowed, placeholder shown')
     },
-    finish(cols: string[]): { rows: TvSeries[]; warnings: CsvWarning[] } {
+    finish(cols: string[]): { rows: TvData; warnings: CsvWarning[] } {
       const missing = REQUIRED_COLUMNS.filter(c => !cols.includes(c))
       if (total > 0 && missing.length > 0) {
         throw new Error(`CSV missing required columns: ${missing.join(', ')}`)

@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { Empty } from 'antd'
-import type { TvSeries } from '../types/series'
+import type { TvData } from '../types/series'
 import type { RatingScale } from '../constants/colors'
 import { SHOW_GRID_COLUMNS, SPACING, VISUALLY_HIDDEN } from '../constants/layout'
 import { nextIndex } from '../utils/gridNav'
@@ -12,7 +12,7 @@ import { personalEntry } from '../utils/personal'
 import { useResponsiveColumns } from '../hooks/useBreakpoints'
 
 interface Props {
-  data: TvSeries[]
+  data: TvData
   // Shown under the empty message (ShowsPage: "Clear filters") — pass a memoized node, ShowGrid is memo'd
   emptyAction?: ReactNode
   // Shows' size=all: render only the rows near the visible area (from WINDOW_MIN cards)
@@ -30,7 +30,7 @@ const HINT_ID = 'shows-grid-hint'
 
 // The list's identity for focus memory: a new page / filter / sort starts at the first card.
 // Every id in order (one page of cards), so a re-sort with the same ends still counts as new.
-const listKeyOf = (data: TvSeries[]) => data.map(s => s.tvId).join(',')
+const listKeyOf = (data: TvData) => data.map(s => s.tvId).join(',')
 
 // The poster grid. One Tab stop (roving tabIndex): arrows / Home / End move between cards in the
 // grid's own onKeyDown — not useHotkeys, which is for app-wide keys.

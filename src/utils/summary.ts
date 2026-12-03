@@ -1,4 +1,4 @@
-import type { NameValue, TvSeries } from '../types/series'
+import type { NameValue, TvData } from '../types/series'
 import { LOCALE } from './format'
 
 // One pass over the rows for the library-wide totals and count maps (v0.4.117). Dashboard, StatsBar
@@ -32,7 +32,7 @@ export const byName = new Intl.Collator(LOCALE).compare
 
 /** A count map → rows, most first, ties by name (pinned-locale collator); optional `n` = top n. */
 export function rank(counts: ReadonlyMap<string, number>, n?: number): NameValue[] {
-  const ranked = [...counts]
+  const ranked = Array.from(counts)
     .sort((a, b) => b[1] - a[1] || byName(a[0], b[0]))
     .map(([name, value]) => ({ name, value }))
   return n == null ? ranked : ranked.slice(0, n)
@@ -49,9 +49,9 @@ const addEach = (m: Map<string, number>, keys: readonly string[], w: number) => 
   for (const key of new Set(keys)) m.set(key, (m.get(key) ?? 0) + w)
 }
 
-const cache = new WeakMap<readonly TvSeries[], Summary>()
+const cache = new WeakMap<TvData, Summary>()
 
-export function summarize(data: readonly TvSeries[]): Summary {
+export function summarize(data: TvData): Summary {
   const cached = cache.get(data)
   if (cached) return cached
   const genres = new Map<string, number>()

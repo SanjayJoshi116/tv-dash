@@ -1,7 +1,6 @@
-import type { NavigateFunction } from 'react-router-dom'
 import { Button, Col, Progress, Row, Segmented, Tag, Typography } from 'antd'
 import { PlayCircleOutlined } from '@ant-design/icons'
-import type { TvSeries } from '../../types/series'
+import type { TvData } from '../../types/series'
 import type { Theme } from '../../themes'
 import { completionRate, minutesLeft, showName } from '../../utils/derive'
 import { formatDuration } from '../../utils/format'
@@ -11,19 +10,20 @@ import { STATUSES } from '../../constants/colors'
 import { ShowRowCard } from './ShowRowCard'
 import { CONTINUE_ORDER_OPTIONS } from './continueOrder'
 import { FONT, GUTTER, SPACING } from '../../constants/layout'
+import type { Go } from '../../routes/useGo'
 
 const { Title, Text } = Typography
 
 interface Props {
   // Already filtered, ordered and sliced by the page (the order picks which shows are listed)
-  shows: TvSeries[]
+  shows: TvData
   order: ContinueOrder
   onOrderChange: (order: ContinueOrder) => void
   theme: Theme
-  navigate: NavigateFunction
+  go: Go
 }
 
-export function ContinueWatching({ shows, order, onOrderChange, theme, navigate }: Props) {
+export function ContinueWatching({ shows, order, onOrderChange, theme, go }: Props) {
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: SPACING.inner }}>
@@ -35,7 +35,7 @@ export function ContinueWatching({ shows, order, onOrderChange, theme, navigate 
           value={order}
           onChange={onOrderChange}
         />
-        <Button type="link" size="small" style={{ padding: 0 }} onClick={() => navigate(showsLink({ progress: 'inProgress' }))}>View all</Button>
+        <Button type="link" size="small" style={{ padding: 0 }} onClick={() => go(showsLink({ progress: 'inProgress' }))}>View all</Button>
       </div>
       <Row gutter={GUTTER.inner}>
         {shows.map(series => {

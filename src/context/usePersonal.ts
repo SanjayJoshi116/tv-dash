@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react'
+import type { TvId } from '../types/series'
 import type { PersonalData, PersonalPatch } from '../types/personal'
 
 // Component-free (Fast Refresh keeps the context object), like useTvDataContext.ts
@@ -12,7 +13,7 @@ export interface PersonalValue {
   // Notes come from IndexedDB a moment after the first render (marks are there at once)
   notesLoaded: boolean
   // Applies at once; marks saved at once, notes debounced per show (flushed on unmount / pagehide)
-  update: (tvId: number, patch: PersonalPatch) => void
+  update: (tvId: TvId, patch: PersonalPatch) => void
   // Merge an export: per show the newer edit wins
   importData: (incoming: PersonalData) => Promise<{ added: number; updated: number }>
   // Delete every entry (the Data panel's "Delete my notes…")

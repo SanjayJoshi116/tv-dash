@@ -1,12 +1,13 @@
 import { Component, useEffect, type ReactNode } from 'react'
 import { Button } from 'antd'
 import { HomeOutlined } from '@ant-design/icons'
-import { Outlet, useNavigate, useRouteError } from 'react-router-dom'
+import { Outlet, useRouteError } from 'react-router-dom'
 import { ErrorState } from './ErrorState'
 import { LoadingState } from './LoadingState'
 import { errorMessage } from '../utils/errorMessage'
 import { isChunkLoadError, shouldAutoReload } from '../utils/chunkReload'
 import { activateWaitingServiceWorker } from '../utils/serviceWorker'
+import { useGo } from '../routes/useGo'
 
 const defaultReload = () => window.location.reload()
 
@@ -38,7 +39,7 @@ interface PageErrorProps {
 // second failure within the guard window shows the error (no loop). Render errors never reload.
 export function PageError({ reload = defaultReload }: PageErrorProps) {
   const error = useRouteError()
-  const navigate = useNavigate()
+  const go = useGo()
   const autoReload = decideAutoReload(error)
   useEffect(() => {
     if (!autoReload) return
@@ -54,7 +55,7 @@ export function PageError({ reload = defaultReload }: PageErrorProps) {
       description={errorMessage(error)}
       onRetry={reload}
       copyable
-      actions={<Button size="small" icon={<HomeOutlined />} onClick={() => navigate('/')}>Go to Dashboard</Button>}
+      actions={<Button size="small" icon={<HomeOutlined />} onClick={() => go('/')}>Go to Dashboard</Button>}
     />
   )
 }

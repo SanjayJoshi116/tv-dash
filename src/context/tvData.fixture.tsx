@@ -5,7 +5,7 @@ import { render } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider, type Location, type NavigationType, type RouteObject } from 'react-router-dom'
 import { AppThemeProvider } from '../ThemeContext'
 import { PersonalProvider } from './PersonalProvider'
-import type { TvSeries } from '../types/series'
+import type { TvData } from '../types/series'
 import type { TvDataError } from '../utils/dataError'
 import { parseSeriesCsv } from '../utils/parseSeriesCsv'
 import { VALID_CSV } from '../utils/parseSeriesCsv.fixture'
@@ -14,7 +14,7 @@ import type { ExternalStore } from '../hooks/useStoreSelector'
 import { PERSONAL_KEY, SETTINGS_KEY } from '../utils/settings'
 
 export type TvDataSpec =
-  | { rows?: TvSeries[]; status?: 'ready' }
+  | { rows?: TvData; status?: 'ready' }
   | { status: 'loading' }
   | { status: 'error'; error: TvDataError }
 

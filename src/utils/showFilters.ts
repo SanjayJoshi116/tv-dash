@@ -1,4 +1,4 @@
-import type { TvSeries } from '../types/series'
+import type { TvSeries, TvData } from '../types/series'
 import type { Filters, GenreMode, Progress, Range, SortDir, SortKey } from '../types/filters'
 import { PROGRESS_LABELS, SORT_OPTIONS } from '../constants/labels'
 import { compareAscNullsLast, compareDescNullsLast, minutesLeft, recentFirst, showName, uniqueGenres, yearBounds } from './derive'
@@ -99,7 +99,7 @@ export function progressOf(s: TvSeries): Exclude<Progress, 'all'> {
 // slice so "least time left" picks the right shows. Ties (and the default order) by share watched;
 // unknown runtime goes last under leastTime. Never mutates.
 export type ContinueOrder = 'mostWatched' | 'leastTime'
-export function continueWatching(data: TvSeries[], order: ContinueOrder, n: number): TvSeries[] {
+export function continueWatching(data: TvData, order: ContinueOrder, n: number): TvData {
   // In progress ⇒ totalEpisodes > 0, so no division by zero
   const share = (s: TvSeries) => s.episodesWatched / s.totalEpisodes
   const byWatched = (a: TvSeries, b: TvSeries) => share(b) - share(a)
@@ -259,7 +259,7 @@ export function isScopeActive(scope: Scope): boolean {
 
 // Per-row normalized search text — the shared per-data index (tvIndex.ts), so a keystroke doesn't
 // re-normalize every row and Shows doesn't rebuild it on every mount
-export function buildSearchIndex(data: TvSeries[]): ReadonlyMap<TvSeries, string> {
+export function buildSearchIndex(data: TvData): ReadonlyMap<TvSeries, string> {
   return getTvIndex(data).search
 }
 
@@ -273,7 +273,7 @@ export interface FilterSets {
 }
 
 // Values present in the data, built once per data
-export function buildFilterSets(data: TvSeries[]): FilterSets {
+export function buildFilterSets(data: TvData): FilterSets {
   return {
     genres: new Set(uniqueGenres(data)),
     statuses: new Set(data.map(s => s.status)),
@@ -316,7 +316,7 @@ export function sanitizeFilters(filters: Filters, sets: FilterSets): Filters {
 // order-sensitive helpers see a scoped subset in file order). An active range excludes unknown
 // values. Never mutates `data`. `index` is only needed for a search (built on the fly without it);
 // `personal` only for the Mine filter (none given → no show matches it).
-export function filterShows(data: TvSeries[], filters: Filters, index?: ReadonlyMap<TvSeries, string>, personal?: PersonalData): TvSeries[] {
+export function filterShows(data: TvData, filters: Filters, index?: ReadonlyMap<TvSeries, string>, personal?: PersonalData): TvData {
   let result = data
 
   // Same normalizeText as the index (and the suggestions): "pokemon" finds Pokémon. A query that
@@ -373,21 +373,22 @@ export function filterShows(data: TvSeries[], filters: Filters, index?: Readonly
 
 // Sort in the chosen direction: unknown values last either way, ties in input order (stable sort);
 // recentFirst desc = reversed input, asc = input order. Never mutates `list`.
-function sortShows(list: TvSeries[], filters: Filters, personal?: PersonalData): TvSeries[] {
+// Always a fresh array the caller owns (sorting it in place is fine)
+function sortShows(list: TvData, filters: Filters, personal?: PersonalData): TvSeries[] {
   const key = filters.sortBy
   const dir = effectiveSortDir(key, filters.sortDir)
   if (key === 'recentFirst') return dir === 'desc' ? recentFirst(list) : [...list]
   if (key === 'name') {
     const sign = dir === 'asc' ? 1 : -1
-    return [...list].sort((a, b) => sign * showName(a).localeCompare(showName(b))) // as displayed (blank → Untitled show)
+    return list.toSorted((a, b) => sign * showName(a).localeCompare(showName(b))) // as displayed (blank → Untitled show)
   }
   const value = SORT_VALUE[key]
   const compare = dir === 'asc' ? compareAscNullsLast : compareDescNullsLast
-  return [...list].sort((a, b) => compare(value(a, personal), value(b, personal)))
+  return list.toSorted((a, b) => compare(value(a, personal), value(b, personal)))
 }
 
 export interface ShowsResult {
-  shows: TvSeries[]
+  shows: TvData
   // true = nothing matched the search exactly, so `shows` are close matches (typo-tolerant)
   fuzzy: boolean
 }
@@ -396,7 +397,7 @@ export interface ShowsResult {
 // with every filter applied (v0.4.116), the other filters still apply and the search falls back to
 // close matches (closeMatchScore over each show's words): closest first, the chosen sort breaking
 // ties. Any exact match → exact matches only, as before. Never mutates `data`.
-export function filterAndSortShows(data: TvSeries[], filters: Filters, index: ReadonlyMap<TvSeries, string>, personal?: PersonalData): ShowsResult {
+export function filterAndSortShows(data: TvData, filters: Filters, index: ReadonlyMap<TvSeries, string>, personal?: PersonalData): ShowsResult {
   const exact = filterShows(data, filters, index, personal)
   const q = normalizeText(filters.search)
   if (exact.length > 0 || !q) return { shows: sortShows(exact, filters, personal), fuzzy: false }

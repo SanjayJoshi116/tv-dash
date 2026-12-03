@@ -2,7 +2,7 @@
 
 Open improvement ideas per module. Bugs live in [BUG_BACKLOG.md](BUG_BACKLOG.md). Shipped work is in [CHANGELOG.md](CHANGELOG.md) and `openspec/changes/archive/`; shipped ideas are removed from this file.
 
-_Last updated 2026-12-03 (v0.4.146): 0.4.144–0.4.146 (`genre-icons`, `relative-rating-tiers`, `motion-constants`) applied and verified (typecheck, lint, unit 100 files / 1591 tests, build; targeted e2e 210 / 210 (14 specs incl. the new `rating-tiers.spec`)), archived (delta specs synced: `genre-display` +1, `semantic-colors` +1 / 1 modified); the Constants section is closed. 0.4.138–0.4.143 (`status-labels`, `colorblind-safe-tiers`, `theme-card-style`, `status-icons`, `palette-collision-check`, `dashboard-limits`) applied and verified (typecheck, lint, unit 1574, build, targeted e2e 176 / 176) and archived (new main spec `status-display`; `semantic-colors` +3, `theming` +1); 3 Constants changes still open, planned 0.4.144–0.4.146 (`genre-icons`, `relative-rating-tiers`, `motion-constants`); each idea leaves this file when its change ships. 0.4.134–0.4.137 (`split-ui-constants`, `tv-genre-colors`, `typography-scale`, `gutter-constants`) verified (lint, unit 1491, build) and archived (new main spec `genre-display`); 0.4.133 = the 13 proposals; 0.4.132 = code-review fixes for 0.4.125–0.4.131 (the Utils section is closed). History of shipped ideas: CHANGELOG.md. Test coverage: 1591 unit (100 files), 327 + 5 PWA + 9 sub-path e2e at the last full run (+7 e2e cases since: 2 quick-switcher, 3 Shows did-you-mean, 2 `rating-tiers` — run in targeted batches, not yet in a full `npm run e2e`), 38 generator checks._
+_Last updated 2026-12-03 (v0.4.153): 0.4.148–0.4.152 (`es2023-lib`, `readonly-data`, `null-unknown-strings`, `branded-tv-id`, `typed-routes`) applied and verified (lint, unit 103 files / 1597 tests, build, targeted e2e 204 / 204 after rerunning 3 load failures), archived (no delta specs); 0.4.153 = their code-review fixes; 8 Types changes still open, planned 0.4.154–0.4.161. 13 Types changes proposed (`openspec/changes/`), planned 0.4.148–0.4.160; each idea leaves this file when its change ships. Constants and Utils sections closed (all shipped; see CHANGELOG.md). Test coverage: 1597 unit (103 files), 327 + 5 PWA + 9 sub-path e2e at the last full run (+7 e2e cases since: 2 quick-switcher, 3 Shows did-you-mean, 2 `rating-tiers` — run in targeted batches, not yet in a full `npm run e2e`), 38 generator checks._
 
 ## Open follow-ups
 
@@ -20,23 +20,12 @@ _Last updated 2026-12-03 (v0.4.146): 0.4.144–0.4.146 (`genre-icons`, `relative
 
 New-feature / out-of-the-box ideas per module (not bugs). P1 = high value, low cost · P2 = worth doing · P3 = nice-to-have / experimental. Each idea is listed once, in the module that owns it; related ideas elsewhere point to it.
 
-### Constants (`src/constants/`)
-Scope: `layout.ts` / `colors.ts` / `labels.ts` (split from `ui.ts` in 0.4.134; + `colors.test.ts`), `shortcuts.ts` (`SHORTCUTS`), `paths.ts` / `csvFile.ts`. Checked against the real CSV (159 shows): genres Drama 85 · Sci-Fi & Fantasy 73 · Action & Adventure 72 · Animation 56 · Comedy 48 · **Crime 26** · Mystery 19 · Documentary 4 · Family 4 · Kids 2 · War & Politics 1 · Reality 1; ratings 59 good / 88 medium / 9 poor; statuses Ended 96 · Returning 51 · Canceled 12.
-
-_Closed: all 13 Constants ideas shipped as OpenSpec changes in 0.4.134–0.4.146 (CHANGELOG.md); none open._
-
 ### Types (`src/types/`)
 Scope: `series.ts` (`TvSeries`, `KNOWN_STATUSES` / `KnownStatus`, `NameValue`, `NameCount`), `filters.ts` (`Filters`, `SortKey`, `NumericSortKey`), `personal.ts` (`PersonalEntry`, `PersonalData`, `MineFilter`) — plus the compiler settings that decide how much the types can catch (`tsconfig.json`: `strict`, target/lib `ES2020`).
 
-#### P1
-- **Read-only data** — `TvSeries` fields and the context's `data` are mutable; every `.sort()` today runs on a fresh copy (checked), but one future `data.sort(...)` in a page would reorder the shared array and break "last row = most recent" everywhere — and silently stale `getTvIndex`'s per-array cache (v0.4.67), which assumes arrays never change. `readonly TvSeries[]` + `Readonly<TvSeries>` (and `readonly string[]` lists) makes that a compile error.
-- **One unknown convention for strings** — numbers use `null` for unknown, but `firstAirDate`, `lastEpisodeAirDate`, `posterUrl`, `tagline`, `overview` use `''`, so consumers mix `!= null` and truthiness (`series.posterUrl && …`). Since 0.4.111 `formatDate` shows only strict dates (`isIsoDate`) and `checkRow` reads blank / `N/A` through `optStr`, but `firstAirDate` is still kind `'string'`, so `'N/A'` reaches consumers — a `date` column kind would normalize it once. Make them `string | null` (dates validated as `YYYY-MM-DD` in the parser, e.g. a branded `IsoDate`), matching the CLAUDE.md rule "consumers check `!= null`".
-
 #### P2
-- **Branded `TvId`** — `type TvId = number & { readonly __brand: 'TvId' }`, created only by the parser and a `parseTvId(param: string | undefined): TvId | null` for the route. `byId.get(index)` or `navigate(`/shows/${someCount}`)` stop compiling; the Show Detail `Number(id)` parse moves into one tested function.
 - **Enriched series type** — `TvSeriesView = TvSeries & { progress: number; progressState: ProgressState; watchIndex: number; remainingMinutes: number | null }` computed once per data array next to `getTvIndex` (`progressOf` gives the state), so pages stop recomputing `episodesWatched / totalEpisodes` with their own edge-case handling.
 - **Multi-select status** — `status: string` → `statuses: string[]` (repeated `?status=`), the one filter still single-valued; ship with settings versioning so saved filters / presets migrate.
-- **Bump `lib` / `target` to ES2023** — unlocks `toSorted` / `toReversed` / `findLast` (immutable by construction, fits read-only data: `recentFirst` = `data.toReversed()`). All evergreen browsers support it; check the support target in README first.
 - **`noUncheckedIndexedAccess`** — catches `chartColors[i]`, `buckets[idx].count++`, `entries[0][0]` (`topGenreByWatchTime`) and `warnings[0]` as possibly undefined. Expect a moderate number of fixes; most are real edge cases (empty arrays).
 - **Type-level tests** — Vitest `expectTypeOf` for the guarantees the project relies on: `NumericSortKey` rejects a string field, `status` accepts any string but autocompletes known ones, `STATUSES` covers every `KnownStatus`, `SORT_LABELS` covers every `SortKey`. Today those guarantees are only "it compiled"; a refactor could silently weaken them.
 
@@ -44,7 +33,6 @@ Scope: `series.ts` (`TvSeries`, `KNOWN_STATUSES` / `KnownStatus`, `NameValue`, `
 - **Runtime schema → inferred types** — one schema library (e.g. valibot, small) defining CSV row, settings and URL filters; types come from `InferOutput`. Removes hand-written validators in three places. Weigh bundle size vs the handful of hand checks.
 - **Unified bucket type** — `{ range, count }`, `{ year, count }`, `{ decade, hours }`, `{ depth, count }`, `{ genre, pct }` alongside `NameValue` / `NameCount`: a generic `Bucket<K> = { key: K; value: number }` would let the chart registry idea render any distribution with one component. (Earlier review kept per-chart names deliberately — revisit only with the registry.)
 - **`Theme` type in `src/types/`** — `themes.ts` holds both the type and the data; moving `Theme` (+ the `ThemeName` union) into `types/theme.ts` mirrors `series.ts` / `filters.ts` and lets `settings` validation import the type without the theme objects.
-- **Template-literal route types** — `type AppPath = '/' | '/shows' | '/stats' | `/shows/${TvId}``; `navigate` wrapped in a typed `go(path: AppPath)` so a mistyped route (`'/show/'`) fails to compile.
 - **`exactOptionalPropertyTypes`** — distinguishes "missing" from "`undefined`" in props like `StatCard`'s `suffix` / `precision`; low value today, worth enabling alongside the settings schema.
 
 ### Outside `src/`

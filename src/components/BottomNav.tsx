@@ -5,6 +5,7 @@ import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import { useScrollDirection } from '../hooks/useScrollDirection'
 import { prefetchPage } from '../routes/pageLoaders'
 import type { PageKey } from '../routes/pages'
+import type { PagePath } from '../routes/paths'
 import { normalizePath } from '../utils/pageTitle'
 import { THEME_PARAM } from '../themes'
 import { FONT } from '../constants/layout'
@@ -15,7 +16,7 @@ const { Text } = Typography
 export const BOTTOM_NAV_HEIGHT = 60
 
 // A primary nav route (AppLayout's NAV_ITEMS): `page` = the code prefetched on intent
-export type NavItem = { key: string; label: string; icon: ReactNode; page: PageKey }
+export type NavItem = { key: PagePath; label: string; icon: ReactNode; page: PageKey }
 
 interface Props {
   items: NavItem[]
@@ -25,7 +26,7 @@ interface Props {
   search: string
   // The scroll container (AppLayout's Content — not window)
   scrollRef: RefObject<HTMLElement | null>
-  onNavigate: (key: string) => void
+  onNavigate: (path: PagePath) => void
 }
 
 // Mobile (below lg) fixed bottom nav. Hides on scroll-down, reappears on scroll-up / near the top.

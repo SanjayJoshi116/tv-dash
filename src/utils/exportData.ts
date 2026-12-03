@@ -1,5 +1,5 @@
 import Papa from 'papaparse'
-import type { TvSeries } from '../types/series'
+import type { TvSeries, TvData } from '../types/series'
 import { CSV_COLUMNS, FORMULA_START, type ColumnKind } from './parseSeriesCsv'
 import {
   ageRatingDistribution,
@@ -61,7 +61,7 @@ function personalCells(personal: PersonalData, s: TvSeries): string[] {
   return [e?.favorite ? 'yes' : '', e?.myRating != null ? String(e.myRating) : '', e?.dropped ? 'yes' : '', safeCell(e?.notes ?? '')]
 }
 
-export function toSeriesCsv(rows: readonly TvSeries[], personal?: PersonalData): string {
+export function toSeriesCsv(rows: TvData, personal?: PersonalData): string {
   const fields: string[] = CSV_COLUMNS.map(c => c.header)
   if (personal) fields.push(...PERSONAL_EXPORT_COLUMNS)
   const data = rows.map(s => {
@@ -82,7 +82,7 @@ export interface StatsExport {
 }
 
 // Statistics for `data` (already the scoped subset) — the same derive helpers the charts use
-export function statsExport(data: TvSeries[], scope: Scope | null, now: Date = new Date()): StatsExport {
+export function statsExport(data: TvData, scope: Scope | null, now: Date = new Date()): StatsExport {
   return {
     exportedAt: now.toISOString(),
     scope,

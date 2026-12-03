@@ -1,5 +1,84 @@
 # Changelog
 
+## [0.4.153] — 2026-12-03
+
+Code-review fixes for 0.4.148–0.4.152 (uncommitted batch). Verified 2026-12-03 (typecheck, lint, unit 103 files / 1597 tests). Open changes: 8, now planned 0.4.154–0.4.161.
+
+### Fixed
+
+- A show whose TV ID is above 2^53 is now skipped with an "invalid TV ID" warning. Before, it was listed but its page said "No show", and its favorites / notes were lost on every reload
+- Re-importing an older export with a bad First Air Date no longer shows the export's leading `'` in the "unreadable First Air Date" warning
+
+### Changed
+
+- Internal: `useGo` is one function type instead of two overloads; the sidebar gives each item its own typed path, so `isPagePath` is gone; the dev demo builds its header from `CSV_COLUMNS` instead of importing a test fixture (its lint exception removed); Show Detail works out its live poster URL once; `formatDate` takes an `IsoDate`; `recentFirst` returns a plain array; the notes BroadcastChannel types its message as untrusted
+
+### Notes
+
+- Since 0.4.150, "Export CSV" writes an unreadable date as an empty cell and trims overview / tagline, so those cells don't round-trip as typed. Intended (unknown = null)
+
+### Docs
+
+- `CLAUDE.md`: the parsing rule names its exception (a field normalized to null notices from the raw cell); trimmed back under 12 KB (the removed details are in `Claude_History.md`). README / `Claude_History.md`: `isPagePath` dropped, sidebar typed `onClick`, safe-integer ids, export note. `features.txt`, `IDEAS.md`, `BUG_BACKLOG.md` headers
+
+## [0.4.152] — 2026-12-03
+
+5 of 13 Types changes (`typed-routes`). 0.4.148–0.4.152 archived under `openspec/changes/archive/2026-12-03-*` (no delta specs: all `skip_specs`). Open changes: 8. Applied and verified 2026-12-03 (with 0.4.148–0.4.152): typecheck + lint green (two fixes in 0.4.152), unit 103 files / 1597 tests, build green, targeted e2e 204 / 204 (12 specs; 3 load failures in the parallel batch — 2 `cross-navigation`, 1 `personal` — green on rerun).
+
+### Changed
+
+- Internal: app routes are typed. `routes/paths.ts` defines the page paths (from the `PAGES` table), `showPath(tvId)` — the one builder for a show URL — and `AppTo`; `useGo()` replaces `useNavigate` everywhere (sidebar, bottom nav, shortcuts, quick switcher, dashboard sections, Show Detail, Shows, Statistics drill-downs), so a mistyped or hand-built route no longer compiles. `showsLink` / `drillTo` return typed targets. Raw `useNavigate` and hand-built `/shows/…` strings are lint-fenced. New unit tests for `showPath` / `isPagePath` / `useGo` (`isPagePath` removed in 0.4.153). No visible change
+
+### Fixed (review of 0.4.148–0.4.152)
+
+- Lint: `useGo` passes an inline function to `useCallback` (react-hooks); `summary.ts` `rank` copies its Map with `Array.from` (the 0.4.148 spread-then-sort fence)
+
+### Docs
+
+- README: supported browsers, 103 suites / 1597 tests, new test files and `routes/paths.ts` / `routes/useGo.ts` / `utils/tvId.ts` in the structure; `features.txt` Technical: supported browsers, type-safe data and routes; `CLAUDE.md`: `TvData`, `TvId`, `useGo` / `showPath` rules; `Claude_History.md`: one section per change + fixture notes (`tvId()`, `isoDate()`, export / parser property fixtures); `IDEAS.md`: test coverage, Types P1 heading removed (empty)
+
+## [0.4.151] — 2026-12-03
+
+4 of 13 Types changes (`branded-tv-id`). Applied and verified 2026-12-03 (with 0.4.148–0.4.152): typecheck + lint green (two fixes in 0.4.152), unit 103 files / 1597 tests, build green, targeted e2e 204 / 204 (12 specs; 3 load failures in the parallel batch — 2 `cross-navigation`, 1 `personal` — green on rerun).
+
+### Changed
+
+- Internal: TV IDs are a branded `TvId` type, made only by the CSV parser and the new `parseTvId` (`utils/tvId.ts`, + tests) — so a count or an index can't be passed where a show ID is expected (`getTvIndex().byId`, `ShowLink`, personal data, watch order, chart drill-downs). `findShow` and the cross-tab notes message use `parseTvId`. Tests get `tvId()` / `isoDate()` from `series.fixture.ts`; app code importing those test helpers is lint-fenced. No visible change
+
+## [0.4.150] — 2026-12-03
+
+3 of 13 Types changes (`null-unknown-strings`). Applied and verified 2026-12-03 (with 0.4.148–0.4.152): typecheck + lint green (two fixes in 0.4.152), unit 103 files / 1597 tests, build green, targeted e2e 204 / 204 (12 specs; 3 load failures in the parallel batch — 2 `cross-navigation`, 1 `personal` — green on rerun).
+
+### Changed
+
+- Internal: one convention for unknown values — First Air Date, Last Air Date, overview, tagline and poster URL are now `null` when missing (they were `''`), like every number. Dates are validated once while parsing (a branded `IsoDate`); an unreadable date becomes unknown. The `bad-date` notice is unchanged (same text, same order). Overview / tagline are trimmed, and a literal `N/A` tagline / overview is treated as missing instead of shown
+
+## [0.4.149] — 2026-12-03
+
+2 of 13 Types changes (`readonly-data`). Applied and verified 2026-12-03 (with 0.4.148–0.4.152): typecheck + lint green (two fixes in 0.4.152), unit 103 files / 1597 tests, build green, targeted e2e 204 / 204 (12 specs; 3 load failures in the parallel batch — 2 `cross-navigation`, 1 `personal` — green on rerun).
+
+### Changed
+
+- Internal: the show library is read-only at the type level — `TvSeries` fields and lists are `readonly`, and the published list is `TvData` (`readonly TvSeries[]`) everywhere (store, `DataGate`, utils, components, pages, tests). Sorting or editing the shared rows no longer compiles, so CSV order (= watch order) and the per-array lookup caches can't be broken by accident. Filter lists (`genres`, `languages`, `networks`) are read-only too. No visible change
+
+## [0.4.148] — 2026-12-03
+
+1 of 13 Types changes (`es2023-lib`). Applied and verified 2026-12-03 (with 0.4.148–0.4.152): typecheck + lint green (two fixes in 0.4.152), unit 103 files / 1597 tests, build green, targeted e2e 204 / 204 (12 specs; 3 load failures in the parallel batch — 2 `cross-navigation`, 1 `personal` — green on rerun).
+
+### Changed
+
+- **Supported browsers:** Chrome / Edge 110+, Firefox 115+, Safari 16+ (README). The app now uses ES2023 array methods (`toSorted`, `toReversed`) with no polyfills; older browsers can't run it
+- Internal: `tsconfig.json` `target` / `lib` → `ES2023`; `vite.config.ts` sets `build.target` to the browser floor; copy-then-sort sites (`recentFirst`, `topByWatchTime`, `sortShows`) use `toSorted` / `toReversed`, and copy-then-sort is lint-fenced; `milestones` uses `.at(-1)`
+
+## [0.4.147] — 2026-12-03
+
+Docs only — no app or generator code changed.
+
+### OpenSpec proposals
+
+- 13 changes proposed for IDEAS → Types (`openspec/changes/`), planned 0.4.148–0.4.160, to be applied in this order: `es2023-lib` (first so later changes can use `toSorted` / `toReversed`), `readonly-data`, `null-unknown-strings`, `branded-tv-id`, `typed-routes` (needs `TvId`), `series-view`, `multi-select-status`, `no-unchecked-indexed-access`, `exact-optional-props`, `theme-type-module`, `bucket-type`, `runtime-schema`, `type-level-tests` (last, so it pins the guarantees the others add). Only `multi-select-status` changes behavior (delta specs: `shows-url-state`, `shows-filters`, `filter-presets`; settings v1 → v2 migration); the other 12 are `skip_specs`
+- Decisions recorded in the designs: browser floor Chrome / Edge 110, Firefox 115, Safari 16 (no polyfills); `TvSeriesView` wraps the show (`{ show, … }`) instead of extending it, to keep row identity; status filter matches any of the selected statuses, old single `?status=` links still work; `Bucket<K, X>` uses `key` / `value`, stats export headers unchanged; `runtime-schema` covers settings and personal-data import only (not the CSV parser or URL codec), uses valibot and is kept only if the bundle grows ≤ 3 KB gzip; `noUncheckedIndexedAccess` measured at 235 errors (97 app), `exactOptionalPropertyTypes` at 35; type-level tests are checked by `tsc -b`, not Vitest's typecheck mode
+
 ## [0.4.146] — 2026-12-03
 
 Last of 13 Constants changes (`motion-constants`). 0.4.144–0.4.146 archived under `openspec/changes/archive/2026-12-03-*`, delta specs synced (`genre-display` +1, `semantic-colors` +1 / 1 modified). Applied and verified 2026-12-03 (typecheck, lint, unit 100 files / 1591 tests, build; targeted e2e 210 / 210 (14 specs incl. the new `rating-tiers.spec`)). Open changes: 1 (this one included).

@@ -5,22 +5,22 @@ Lean rules only. Details, rationale, past bugs, tests: **`Claude_History.md`** (
 ## Architecture
 
 - Single-page React app with no backend. Data comes from the static `public/tv_series.csv`, fetched at runtime.
-- **Base path:** the app must work at the domain root or under a sub-path (`--base=/tv-dash/`). Use `BASE_PATH` / `CSV_URL` from `src/constants/paths.ts`. **Never hardcode an absolute app URL** (`'/tv_series.csv'`, `'/index.html'`). Router paths are basename-relative, so they're fine.
+- **Base path:** the app must work at the domain root or under a sub-path (`--base=/tv-dash/`). Use `BASE_PATH` / `CSV_URL` from `src/constants/paths.ts`. **Never hardcode an absolute app URL** (`'/tv_series.csv'`, `'/index.html'`).
 - **Provider stack + route errors:** `Claude_History.md` § Architecture.
-- **Data store:** `src/data/tvDataStore.ts` (`createTvDataStore()`; the page's store is `getAppTvDataStore()`, started in `main.tsx`). Fetch lifecycle: `utils/csvResource.ts` + `utils/csvFetch.ts`.
-- **Two selectors over one store:** `useTvData()` / `useShow(id)` are for pages; `useTvMeta()` (warnings, `loadedAt`, refreshing, source) is for the shell. A new meta field goes in `META_FIELD`. The only context is `TvDataStoreContext`. Hooks live in `src/context/useTvDataContext.ts` and throw outside the provider. Never add a second published copy of store state.
+- **Data store:** `src/data/tvDataStore.ts` (page store: `getAppTvDataStore()`). Fetch: `utils/csvResource.ts` + `utils/csvFetch.ts`.
+- **Two selectors over one store:** `useTvData()` / `useShow(id)` are for pages; `useTvMeta()` (warnings, `loadedAt`, refreshing, source) is for the shell. A new meta field goes in `META_FIELD`. The only context is `TvDataStoreContext`. Hooks (`src/context/useTvDataContext.ts`) throw outside the provider. Never add a second published copy of store state.
 - **`refetch`** = full reload (skeletons, data cleared on error). **`refresh()`** = background reload: touches nothing until it succeeds, and on failure keeps the data and resolves `false`.
-- **Lookups:** use `getTvIndex(data)` / `findShow` (WeakMap per data array). Never mutate a data array.
+- **Lookups:** use `getTvIndex(data)` / `findShow` (WeakMap per data array). Data is `TvData` (read-only rows + array, `types/series.ts`); never cast it mutable. A `TvId` comes only from the parser or `parseTvId`.
 - **Errors:** `TvDataError` is classified by stage, never by message text. All copy comes from `describeDataError`.
 - **Staleness in the store:** one idiom, the epoch `AbortController`. Capture `epoch.signal` at the start of every async step and check `aborted` after each await. Source choices go through `chooseSource()`. Never add a new counter or identity check. Lifecycle too: `running()` = live epoch. `OpenFileResult` is switched on `status` exhaustively.
 
 ## CSV parsing (`src/utils/parseSeriesCsv.ts`, pure)
 
-- Only a wrong field count skips a row (with a warning). Inconsistent kept rows get a `notice` (`checkRow`, after all skips), never a change. Quote / delimiter errors are fatal. A row with an invalid or duplicate `TV ID` is skipped. If every row is skipped, that's fatal.
+- Only a wrong field count skips a row (with a warning). Inconsistent kept rows get a `notice` (`checkRow`, after all skips), never a change. Exception: a field normalized to `null` (bad date, unsafe poster) notices from the raw cell. Quote / delimiter errors are fatal. A row with an invalid or duplicate `TV ID` is skipped. If every row is skipped, that's fatal.
 - `CSV_COLUMNS` is the one column table. Keep it in sync with `series-search.py`'s `FIELDNAMES`.
 - **Unknown = `null`**, normalized only here. Consumers check `!= null` (never `> 0` or truthiness), render `'–'` or hide the element, and sort with `compareAscNullsLast` / `compareDescNullsLast` (never negate one to get the other).
 - **Never reword a warning's `message`:** it is hashed for `dismissedWarnings`; values that change go in `detail` (not hashed). Warnings say `record N`, never a line number.
-- Parsing goes through `parseCsvAsync(string | Blob)` (worker at ≥ `workerThreshold()`: `WORKER_MIN_CHARS`, a quarter on low-end devices). One driver: `parseSeriesCsv`; its header pre-scan reads only `firstRecordText`, never the whole text. A local file is passed as its `File`, never read into a string on the main thread first.
+- Parsing goes through `parseCsvAsync(string | Blob)` (worker at ≥ `workerThreshold()`). One driver: `parseSeriesCsv`; its header pre-scan reads only `firstRecordText`. A local file is passed as its `File`, never read into a string on the main thread first.
 
 ## Styling
 
@@ -50,11 +50,11 @@ Lean rules only. Details, rationale, past bugs, tests: **`Claude_History.md`** (
 - A new storage key must be added to `resetSettings()`. **Exception:** personal data (`tvdash-personal` + IndexedDB `tvdash-notes`) survives a reset.
 - Cross-tab sync: `subscribeSetting(key, …)` (raw `subscribeSettings` is lint-fenced). Shows filters are intentionally not live.
 - Delayed saves: `useDebouncedSave` / `useKeyedDebouncedSave` only. They flush on unmount **and** `pagehide`. Never hand-roll `setTimeout`.
-- IndexedDB `tvdash` (saved CSV copy + local file) goes through `utils/idb.ts`; plumbing never throws. A confirmation (304 / same text) writes only the record (`confirmCachedCsv`); never rewrite the text to move `savedAt`, and never treat a text as stored before `writeCachedCsv` resolved `true`. A local file is remembered only through `rememberLocalFile` (it owns the fallbacks). All IndexedDB goes through `runTx` (`op` gets the transaction).
+- IndexedDB `tvdash` (CSV copy + local file): `utils/idb.ts`, always via `runTx`; plumbing never throws. A 304 / same text writes only the record (`confirmCachedCsv`), never the text; a text isn't stored until `writeCachedCsv` resolved `true`. A local file is remembered only via `rememberLocalFile`.
 
 ## Components & data flow
 
-- Pages read the contexts; components get data through props. The intentional exceptions (`useTheme()` in a few components, `usePersonal()` in `PersonalDataActions`, etc.) are listed in `Claude_History.md`. Don't add new ones casually.
+- Pages read the contexts; components get data through props. Exceptions are listed in `Claude_History.md`; don't add more casually.
 - Data pages use `<DataGate state={useTvData()} fallback={<PageSkeleton/>}>{data => …}</DataGate>`. Memos that need `data` go in an inner content component.
 - Shared state UIs: `LoadingState`, `ErrorState`, `useCopyToClipboard`. Never inline Spin / Alert patterns. Empty / not-found states use antd `Empty` inline.
 - **Every element that opens a show is a `<ShowLink>`.** Clickable non-links spread `activateOnKey(fn)` (`utils/a11y.ts`: `onKeyDown` + `onKeyUp`).
@@ -67,7 +67,7 @@ Lean rules only. Details, rationale, past bugs, tests: **`Claude_History.md`** (
 ## Security (CSV text is untrusted)
 
 - Render CSV text only as React text or a poster `<img src>` (parser allow-list `isAllowedPosterUrl`: https `image.tmdb.org` only). Never use `dangerouslySetInnerHTML`, and never build an `href` from a CSV field.
-- Allowed link targets: `showsLink({...})`, `/shows/${tvId}` (an integer), and the TMDB link `https://www.themoviedb.org/tv/${tvId}`. Nothing else is built from data.
+- Allowed link targets: `showsLink({...})`, `showPath(tvId)` (`routes/paths.ts`), and the TMDB link `https://www.themoviedb.org/tv/${tvId}`. Nothing else is built from data.
 - Downloads use `downloadBlob()`. Export text cells go through `safeCell`.
 
 ## Routing, URLs, shortcuts
@@ -75,7 +75,7 @@ Lean rules only. Details, rationale, past bugs, tests: **`Claude_History.md`** (
 - Shows view state lives in the URL (codec in `showFilters.ts`). Search typing replaces history entries; other changes push. Statistics scope + tab are URL only.
 - `Content` (`#app-content`) scrolls, not the window: `useScrollRestoration`, no `ScrollRestoration`.
 - Keys: `useHotkeys` only (never a raw `keydown` listener). The list is `SHORTCUTS` / `PAGE_SHORTCUTS`. A modal with focusable content calls `useSuspendShortcuts(open)`.
-- Show-detail matching: `useMatch('/shows/:id')`. Path compares: `normalizePath`.
+- Navigate with `useGo()` (targets typed `AppTo`; raw `useNavigate` and hand-built `/shows/…` are lint-fenced). Show-detail matching: `useMatch('/shows/:id')`. Path compares: `normalizePath`.
 
 ## Motion, a11y, lint
 
@@ -86,15 +86,15 @@ Lean rules only. Details, rationale, past bugs, tests: **`Claude_History.md`** (
 
 ## CSV order
 
-Last CSV rows = most recently watched. There is no timestamp. "Recent" = `.reverse()`.
+Last CSV rows = most recently watched (no timestamp): "recent" = `recentFirst()`.
 
 ## CSV generator (`series-search.py`)
 
-Writes `public/tv_series.csv`. TMDB calls run in workers only (`run_bg` / `post`), never touching Tk. Key from `TMDB_API_KEY` (never hardcoded). Writes go to a temp file + `os.replace`. Test: `npm run test:gen` (local only).
+Writes `public/tv_series.csv`. TMDB calls run in workers only (`run_bg` / `post`), never touching Tk. Key from `TMDB_API_KEY` (never hardcoded). Writes go to a temp file + `os.replace`.
 
 ## Tests
 
-- Unit: Vitest. The default env is **node**; DOM tests need `// @vitest-environment jsdom`. There is no setup file. Shared fakes live in `src/**/*.fixture.ts(x)` (list: `Claude_History.md` § Tests). Never re-declare them in a test.
+- Unit: Vitest. The default env is **node**; DOM tests need `// @vitest-environment jsdom`. There is no setup file. Shared fakes live in `src/**/*.fixture.ts(x)`. Never re-declare them in a test.
 - Data-layer tests drive `createTvDataStore()` directly (`src/data/tvDataStore*.test.ts`: `start()`, snapshot waits, `dispose()`). No React wrapper. Wait with `store.whenIdle()`, never a fixed sleep.
 - A hand-rolled `matchMedia` stub calls `resetBreakpointStores()` (`stubMatchMedia` does). Test-only helpers are lint-fenced from app code (`eslint.config.js`); `whenIdle` is only on `TestableTvDataStore`.
 - `App.test.tsx` is slow: run it around root refactors; add no more full-`<App />` renders.

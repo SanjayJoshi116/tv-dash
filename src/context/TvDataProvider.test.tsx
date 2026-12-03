@@ -7,6 +7,7 @@ import { createTvDataStore, type TvDataStore } from '../data/tvDataStore'
 import { VALID_CSV, VALID_ROW, csv, withId } from '../utils/parseSeriesCsv.fixture'
 import { getTvIndex } from '../utils/tvIndex'
 import { fakeResponse, stubFetch } from '../utils/csvFetch.fixture'
+import { tvId } from '../utils/series.fixture'
 
 // Each test gets its own store (the app's page-wide one would carry data between tests)
 const stores: TvDataStore[] = []
@@ -54,7 +55,7 @@ it('a changed refresh changes the data value too, with a new index', async () =>
   await act(async () => { await probe.last().meta.refresh() })
   const after = probe.last().data
   expect(after).not.toBe(before)
-  expect(after.status === 'ready' && getTvIndex(after.data).byId.has(2)).toBe(true)
+  expect(after.status === 'ready' && getTvIndex(after.data).byId.has(tvId(2))).toBe(true)
 })
 
 it('a changed refresh changes the meta value as well (new loadedAt, same actions)', async () => {

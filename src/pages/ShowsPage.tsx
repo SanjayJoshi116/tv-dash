@@ -1,5 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import type { TvId } from '../types/series'
+import { useSearchParams } from 'react-router-dom'
 import { Button, Pagination, Segmented, Select, Typography } from 'antd'
 import { AppstoreOutlined, TableOutlined } from '@ant-design/icons'
 import { readyData, useTvData } from '../context/useTvDataContext'
@@ -40,6 +41,8 @@ import { downloadBlob } from '../utils/download'
 import type { Filters, SortDir, SortKey } from '../types/filters'
 import { countLabel, formatCount } from '../utils/format'
 import { TIMING } from '../constants/motion'
+import { useGo } from '../routes/useGo'
+import { showPath } from '../routes/paths'
 
 // Page sizes in the size select: the fixed sizes, then All (size=all — every match, windowed grid)
 const SIZE_OPTIONS: { label: string; value: PageSize }[] = [
@@ -123,8 +126,8 @@ export function ShowsPage() {
   }, [setSearchParams, pageSize, filtersSave])
 
   // The search's "Did you mean <name>?" suggestion, chosen with the keyboard (v0.4.129)
-  const navigate = useNavigate()
-  const openShow = useCallback((tvId: number) => { navigate(`/shows/${tvId}`) }, [navigate])
+  const go = useGo()
+  const openShow = useCallback((tvId: TvId) => { go(showPath(tvId)) }, [go])
 
   // Per-data sets / search index, so a keystroke doesn't rescan or re-lowercase every row
   const filterSets = useMemo(() => buildFilterSets(data), [data])

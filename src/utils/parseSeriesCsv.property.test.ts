@@ -139,10 +139,10 @@ describe('parseSeriesCsv properties', () => {
     }))
   })
 
-  it('posters: always "" or an allowed URL', () => {
+  it('posters: always null or an allowed URL', () => {
     fc.assert(fc.property(rowCellsArb(1), cells => {
       const { posterUrl } = parseOne(cells)
-      expect(posterUrl === '' || (isAllowedPosterUrl(posterUrl) && posterUrl === posterUrl.trim())).toBe(true)
+      expect(posterUrl === null || (isAllowedPosterUrl(posterUrl) && posterUrl === posterUrl.trim())).toBe(true)
     }))
   })
 })

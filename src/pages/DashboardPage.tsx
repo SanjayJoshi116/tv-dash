@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+
 import { Button, Col, Empty, Row, Typography } from 'antd'
 import { CheckCircleOutlined, ClockCircleOutlined, PlayCircleOutlined, SettingOutlined, StarOutlined, VideoCameraOutlined } from '@ant-design/icons'
-import type { TvSeries } from '../types/series'
+import type { TvSeries, TvData } from '../types/series'
 import { useTvData } from '../context/useTvDataContext'
 import { useTheme } from '../ThemeContext'
 import { useRatingScale } from '../hooks/useRatingScale'
@@ -33,6 +33,7 @@ import { InsightsCard } from '../components/InsightsCard'
 import { buildInsights } from '../utils/insights'
 import { milestoneProgress } from '../utils/milestones'
 import { Milestones } from './dashboard/Milestones'
+import { useGo } from '../routes/useGo'
 
 const { Text } = Typography
 
@@ -47,8 +48,8 @@ export function DashboardPage() {
 
 // Rendered only with loaded data, so the memos never run during loading. Holds every derived list
 // and the layout; the sections in ./dashboard/ only receive props.
-function DashboardContent({ data, refetch }: { data: TvSeries[]; refetch: () => void }) {
-  const navigate = useNavigate()
+function DashboardContent({ data, refetch }: { data: TvData; refetch: () => void }) {
+  const go = useGo()
   const theme = useTheme()
   const ratingScale = useRatingScale()
 
@@ -158,20 +159,20 @@ function DashboardContent({ data, refetch }: { data: TvSeries[]; refetch: () => 
     ),
     picker: (
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <WatchPickerLauncher data={toWatch} theme={theme} ratingScale={ratingScale} navigate={navigate} isFavorite={isFavoriteShow} hasDropped={hasDroppedUnfinished} />
+        <WatchPickerLauncher data={toWatch} theme={theme} ratingScale={ratingScale} go={go} isFavorite={isFavoriteShow} hasDropped={hasDroppedUnfinished} />
       </div>
     ),
     milestones: <Milestones milestones={milestones} theme={theme} />,
     highlights: <Highlights topShow={topShow} topRated={topRated} newestShow={newestShow} theme={theme} ratingScale={ratingScale} />,
     continue: inProgress.length > 0
-      ? <ContinueWatching shows={inProgress} order={continueOrder} onOrderChange={setContinueOrder} theme={theme} navigate={navigate} />
+      ? <ContinueWatching shows={inProgress} order={continueOrder} onOrderChange={setContinueOrder} theme={theme} go={go} />
       : null,
     recent: <RecentlyWatched shows={recentlyWatched} theme={theme} />,
-    favorites: favorites.length > 0 ? <FavoritesSection shows={favorites} personal={personal} theme={theme} navigate={navigate} /> : null,
+    favorites: favorites.length > 0 ? <FavoritesSection shows={favorites} personal={personal} theme={theme} go={go} /> : null,
     insights: insights.length > 0 ? <InsightsCard insights={insights} theme={theme} /> : null,
     tabs: <SidebarTabs topGenres={topGenres} statuses={statuses} ratingDist={ratingDist} theme={theme} />,
-    notStarted: <NotStartedList shows={notStarted} theme={theme} navigate={navigate} />,
-    explore: <ExploreCards theme={theme} navigate={navigate} />,
+    notStarted: <NotStartedList shows={notStarted} theme={theme} go={go} />,
+    explore: <ExploreCards theme={theme} go={go} />,
   }
 
   const shown = (column: DashboardColumn) => columnEntries(layout, column).filter(e => e.visible && sections[e.id] != null)

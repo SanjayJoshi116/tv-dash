@@ -93,4 +93,9 @@ export default defineConfig({
   server: {
     host: true,
   },
+  // Browser floor = first versions with ES2023 array methods (toSorted / toReversed / findLast),
+  // which the app calls at runtime. esbuild transpiles syntax only and adds no polyfills.
+  build: {
+    target: ['es2022', 'chrome110', 'edge110', 'firefox115', 'safari16'],
+  },
 })

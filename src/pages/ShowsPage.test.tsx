@@ -14,7 +14,7 @@ afterEach(restoreBrowser)
 const GENRES = ['Drama', 'Crime', 'Comedy']
 // 30 shows, Show 01 … Show 30; genres cycle Drama / Crime / Comedy
 const rows = Array.from({ length: 30 }, (_, i) =>
-  makeSeries({ tvId: i + 1, name: `Show ${String(i + 1).padStart(2, '0')}`, genres: [GENRES[i % 3]], posterUrl: '' }))
+  makeSeries({ tvId: i + 1, name: `Show ${String(i + 1).padStart(2, '0')}`, genres: [GENRES[i % 3]], posterUrl: null }))
 
 const at = (route: string, spec = {}, options = {}) =>
   renderWithTvData(<ShowsPage />, { rows, ...spec }, { path: '/shows', route, ...options })

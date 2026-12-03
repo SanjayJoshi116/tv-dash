@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { TvId } from '../types/series'
+import { parseTvId } from '../utils/tvId'
 import { message } from 'antd'
 import type { PersonalData, PersonalPatch } from '../types/personal'
 import {
@@ -72,7 +74,7 @@ export function PersonalProvider({ children }: { children: ReactNode }) {
   // localStorage write of one show (read-merge-write: another tab's edit of a different show
   // survives). Notes go with it while they're stored there — 'local', and while 'loading' (old
   // format; the load moves them to IndexedDB afterwards).
-  const saveLocal = useCallback((tvId: number) => {
+  const saveLocal = useCallback((tvId: TvId) => {
     const stored = parsePersonal(readPersonalRaw())
     const key = String(tvId)
     const m = lookup(marksRef.current, key)
@@ -82,7 +84,7 @@ export function PersonalProvider({ children }: { children: ReactNode }) {
   }, [])
 
   // Runs when a show's delayed save is due (or flushed) — it's no longer pending by then
-  const saveNote = useCallback(async (tvId: number) => {
+  const saveNote = useCallback(async (tvId: TvId) => {
     if (backendRef.current !== 'idb') {
       saveLocal(tvId)
       return
@@ -99,7 +101,7 @@ export function PersonalProvider({ children }: { children: ReactNode }) {
 
   // On unload IndexedDB may not finish, so the pending notes are also written synchronously to the
   // small pending key (folded in on the next load); the hook then saves each one as usual
-  const writePendingCopy = useCallback((ids: number[]) => {
+  const writePendingCopy = useCallback((ids: TvId[]) => {
     if (backendRef.current !== 'idb') return
     const pending = parseNotesById(readNotesPendingRaw())
     for (const tvId of ids) {
@@ -112,9 +114,9 @@ export function PersonalProvider({ children }: { children: ReactNode }) {
 
   // Notes: one delayed save per show, flushed on unmount and pagehide (closing / reloading the tab
   // within the delay never runs an unmount)
-  const notesSave = useKeyedDebouncedSave<number>(tvId => void saveNote(tvId), TIMING.notesSave /* after typing stops; flushed on unmount / pagehide */, { onPageHide: writePendingCopy })
+  const notesSave = useKeyedDebouncedSave<TvId>(tvId => void saveNote(tvId), TIMING.notesSave /* after typing stops; flushed on unmount / pagehide */, { onPageHide: writePendingCopy })
 
-  const update = useCallback((tvId: number, patch: PersonalPatch) => {
+  const update = useCallback((tvId: TvId, patch: PersonalPatch) => {
     const now = Date.now()
     const current = combinedEntry(marksRef.current, notesRef.current, tvId)
     const next = applyPatch(current, patch, now)
@@ -217,9 +219,11 @@ export function PersonalProvider({ children }: { children: ReactNode }) {
     if (typeof BroadcastChannel === 'undefined') return
     const channel = new BroadcastChannel(NOTES_CHANNEL)
     channelRef.current = channel
-    channel.onmessage = (e: MessageEvent<{ tvId: number; note: StoredNote | null }>) => {
-      const { tvId, note } = e.data ?? {}
-      if (typeof tvId !== 'number' || notesSave.isPending(tvId)) return
+    channel.onmessage = (e: MessageEvent<{ tvId?: unknown; note?: StoredNote | null } | null>) => {
+      const { tvId: raw, note } = e.data ?? {}
+      // Another tab's message: re-checked like any outside value, through the one TV ID parser
+      const tvId = typeof raw === 'number' ? parseTvId(String(raw)) : null
+      if (tvId == null || notesSave.isPending(tvId)) return
       commitNotes(withNote(notesRef.current, tvId, note && typeof note.text === 'string' ? note : null))
     }
     return () => {

@@ -10,6 +10,7 @@ import { personalProbe } from './personal.fixture'
 import { NOTES_PENDING_KEY, PERSONAL_KEY, readPersonalRaw } from '../utils/settings'
 import { personalEntry } from '../utils/personal'
 import { readAllNotes, writeNote } from '../utils/notesStore'
+import { tvId } from '../utils/series.fixture'
 
 const { seen, Probe, api } = personalProbe()
 const storedRaw = () => readPersonalRaw() as Record<string, Record<string, unknown>>
@@ -48,8 +49,8 @@ it('migrates old-format notes to IndexedDB and strips them from localStorage', a
     '2': { notes: 'two', updatedAt: 11 },
   }))
   await mount()
-  expect(personalEntry(api.entries, 1)).toMatchObject({ favorite: true, notes: 'one' })
-  expect(personalEntry(api.entries, 2)?.notes).toBe('two')
+  expect(personalEntry(api.entries, tvId(1))).toMatchObject({ favorite: true, notes: 'one' })
+  expect(personalEntry(api.entries, tvId(2))?.notes).toBe('two')
   expect(await readAllNotes()).toEqual({ '1': { text: 'one', updatedAt: 10 }, '2': { text: 'two', updatedAt: 11 } })
   expect(storedRaw()).toEqual({ '1': { favorite: true, updatedAt: 10 } })
 })
@@ -58,7 +59,7 @@ it('a failed move keeps the notes in localStorage and shows them', async () => {
   localStorage.setItem(PERSONAL_KEY, JSON.stringify({ '1': { notes: 'one', updatedAt: 10 } }))
   vi.stubGlobal('indexedDB', undefined)
   await mount()
-  expect(personalEntry(api.entries, 1)?.notes).toBe('one')
+  expect(personalEntry(api.entries, tvId(1))?.notes).toBe('one')
   expect(storedRaw()['1'].notes).toBe('one')
 })
 
@@ -66,17 +67,17 @@ it('an older IndexedDB note loses to a newer old-format one; a second run change
   await writeNote(1, { text: 'older', updatedAt: 5 })
   localStorage.setItem(PERSONAL_KEY, JSON.stringify({ '1': { notes: 'newer', updatedAt: 9 } }))
   await mount()
-  expect(personalEntry(api.entries, 1)?.notes).toBe('newer')
+  expect(personalEntry(api.entries, tvId(1))?.notes).toBe('newer')
   cleanup()
   seen.length = 0
   await mount()
-  expect(personalEntry(api.entries, 1)?.notes).toBe('newer')
+  expect(personalEntry(api.entries, tvId(1))?.notes).toBe('newer')
   expect((await readAllNotes())?.['1']).toEqual({ text: 'newer', updatedAt: 9 })
 })
 
 it('notes save to IndexedDB after the delay; marks stay in localStorage without notes', async () => {
   await mount()
-  act(() => api.update(3, { favorite: true, notes: 'hello' }))
+  act(() => api.update(tvId(3), { favorite: true, notes: 'hello' }))
   await act(async () => { await new Promise(r => setTimeout(r, TIMING.notesSave + 50)) })
   await waitFor(async () => expect((await readAllNotes())?.['3']?.text).toBe('hello'))
   expect(storedRaw()['3']).toEqual({ favorite: true, updatedAt: expect.any(Number) })
@@ -84,13 +85,13 @@ it('notes save to IndexedDB after the delay; marks stay in localStorage without 
 
 it('pagehide writes pending notes to the pending key; the next load folds them in', async () => {
   await mount()
-  act(() => api.update(4, { notes: 'quick' }))
+  act(() => api.update(tvId(4), { notes: 'quick' }))
   window.dispatchEvent(new Event('pagehide'))
   expect(JSON.parse(localStorage.getItem(NOTES_PENDING_KEY)!)['4'].text).toBe('quick')
   cleanup()
   seen.length = 0
   await mount()
-  expect(personalEntry(api.entries, 4)?.notes).toBe('quick')
+  expect(personalEntry(api.entries, tvId(4))?.notes).toBe('quick')
   await waitFor(() => expect(localStorage.getItem(NOTES_PENDING_KEY)).toBeNull())
 })
 
@@ -98,10 +99,10 @@ it("another tab's note arrives via the channel, except while this tab's note is 
   await mount()
   const other = new FakeChannel('tvdash-notes')
   act(() => other.postMessage({ tvId: 7, note: { text: 'from B', updatedAt: 1 } }))
-  expect(personalEntry(api.entries, 7)?.notes).toBe('from B')
-  act(() => api.update(8, { notes: 'typing' }))
+  expect(personalEntry(api.entries, tvId(7))?.notes).toBe('from B')
+  act(() => api.update(tvId(8), { notes: 'typing' }))
   act(() => other.postMessage({ tvId: 8, note: { text: 'theirs', updatedAt: 1 } }))
-  expect(personalEntry(api.entries, 8)?.notes).toBe('typing')
+  expect(personalEntry(api.entries, tvId(8))?.notes).toBe('typing')
   other.close()
 })
 
@@ -109,10 +110,10 @@ it('a note that cannot be saved is reported and kept on screen', async () => {
   await mount()
   // IndexedDB goes away after the load (e.g. storage evicted / blocked)
   vi.stubGlobal('indexedDB', undefined)
-  act(() => api.update(9, { notes: 'lost?' }))
+  act(() => api.update(tvId(9), { notes: 'lost?' }))
   await act(async () => { await new Promise(r => setTimeout(r, TIMING.notesSave + 50)) })
   await waitFor(() => expect(document.body.textContent).toContain("Couldn't save your note"))
-  expect(personalEntry(api.entries, 9)?.notes).toBe('lost?')
+  expect(personalEntry(api.entries, tvId(9))?.notes).toBe('lost?')
 })
 
 it('export-style import splits marks and notes; clearAll empties both stores', async () => {

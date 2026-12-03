@@ -1,16 +1,17 @@
 import { useMemo } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { Button, Empty, Typography } from 'antd'
 import { ArrowLeftOutlined } from '@ant-design/icons'
 import { NAV_PAGES } from '../routes/pages'
 import { closestPath } from '../utils/fuzzy'
 import { SearchShowsForm } from '../components/SearchShowsForm'
 import { SPACING } from '../constants/layout'
+import { useGo } from '../routes/useGo'
 
 const { Text } = Typography
 
 export function NotFoundPage() {
-  const navigate = useNavigate()
+  const go = useGo()
   const { pathname } = useLocation()
   // A page whose path is a typo away ("/stat" → Statistics). The link target comes from the page
   // table, never from the URL; the URL itself is not echoed.
@@ -37,7 +38,7 @@ export function NotFoundPage() {
         </Text>
       )}
       <SearchShowsForm />
-      <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/')}>
+      <Button icon={<ArrowLeftOutlined />} onClick={() => go('/')}>
         Back to Dashboard
       </Button>
     </div>

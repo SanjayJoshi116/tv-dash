@@ -27,19 +27,19 @@ import {
   sanitizeFilters,
   withShowParams,
 } from './showFilters'
-import type { TvSeries } from '../types/series'
+import type { TvSeries, TvData } from '../types/series'
 import { makeSeries as baseSeries } from './series.fixture'
 import { buildSuggestionIndex, suggest } from './suggestions'
 import { parsePersonal } from './personal'
 import type { Filters, NumericSortKey, SortKey } from '../types/filters'
 
 // Empty name lists by default, so search / genre tests only match what they set
-const makeSeries = (overrides: Partial<TvSeries> = {}): TvSeries =>
+const makeSeries = (overrides: Parameters<typeof baseSeries>[0] = {}): TvSeries =>
   baseSeries({ genres: [], creators: [], networks: [], actors: [], ...overrides })
 
 const filters = (f: Partial<Filters> = {}): Filters => ({ ...DEFAULT_FILTERS, sortBy: 'name', ...f })
-const run = (data: TvSeries[], f: Partial<Filters>) => filterAndSortShows(data, filters(f), buildSearchIndex(data)).shows
-const names = (rows: TvSeries[]) => rows.map(s => s.name)
+const run = (data: TvData, f: Partial<Filters>) => filterAndSortShows(data, filters(f), buildSearchIndex(data)).shows
+const names = (rows: TvData) => rows.map(s => s.name)
 
 describe('parseFilters', () => {
   it('returns the defaults for non-objects', () => {
@@ -555,7 +555,7 @@ describe('continueWatching', () => {
   const done = makeSeries({ tvId: 5, episodesWatched: 10 })
   const negative = makeSeries({ tvId: 7, episodesWatched: -1, totalEpisodes: 0 }) // hand-edited row
   const data = [a, notStarted, b, done, c, negative]
-  const ids = (list: TvSeries[]) => list.map(s => s.tvId)
+  const ids = (list: TvData) => list.map(s => s.tvId)
 
   it('lists only in-progress shows, most watched first', () => {
     expect(ids(continueWatching(data, 'mostWatched', 6))).toEqual([3, 2, 1])

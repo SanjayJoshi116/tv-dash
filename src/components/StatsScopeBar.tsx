@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { Badge, Button, Card, Col, Popover, Row, Segmented, Select } from 'antd'
 import { FilterOutlined } from '@ant-design/icons'
-import type { TvSeries } from '../types/series'
+import type { TvData } from '../types/series'
 import { uniqueGenres, yearBounds } from '../utils/derive'
 import { GENRE_MODE_OPTIONS, PROGRESS_OPTIONS } from '../constants/labels'
 import { SECTION_GAP, cardStyle, GUTTER } from '../constants/layout'
@@ -13,7 +13,7 @@ import { useBreakpoints } from '../hooks/useBreakpoints'
 
 interface Props {
   // The whole library — options come from it, not from the scoped subset, so a scope can widen
-  data: TvSeries[]
+  data: TvData
   scope: Scope
   onChange: (scope: Scope) => void
 }

@@ -1,7 +1,6 @@
-import type { NavigateFunction } from 'react-router-dom'
 import { Button, Card, Typography } from 'antd'
 import { CheckCircleOutlined, StarFilled } from '@ant-design/icons'
-import type { TvSeries } from '../../types/series'
+import type { TvData } from '../../types/series'
 import type { Theme } from '../../themes'
 import { showAccessibleName } from '../../utils/derive'
 import { formatRating } from '../../utils/format'
@@ -9,17 +8,18 @@ import { STATUSES } from '../../constants/colors'
 import { FONT, cardStyle } from '../../constants/layout'
 import { showsLink } from '../../utils/showsLink'
 import { CompactShowRow } from './CompactShowRow'
+import type { Go } from '../../routes/useGo'
 
 const { Text } = Typography
 
 interface Props {
-  shows: TvSeries[]
+  shows: TvData
   theme: Theme
-  navigate: NavigateFunction
+  go: Go
 }
 
 // Compact list of unstarted shows, or "All caught up" when there are none
-export function NotStartedList({ shows, theme, navigate }: Props) {
+export function NotStartedList({ shows, theme, go }: Props) {
   const baseCard = cardStyle(theme)
   if (shows.length === 0) {
     return (
@@ -38,7 +38,7 @@ export function NotStartedList({ shows, theme, navigate }: Props) {
       title="Not Started"
       size="small"
       style={baseCard}
-      extra={<Button type="link" size="small" style={{ padding: 0 }} onClick={() => navigate(showsLink({ progress: 'notStarted' }))}>View all</Button>}
+      extra={<Button type="link" size="small" style={{ padding: 0 }} onClick={() => go(showsLink({ progress: 'notStarted' }))}>View all</Button>}
     >
       {shows.map((series, i) => (
         <CompactShowRow key={series.tvId} series={series} theme={theme} ariaLabel={showAccessibleName(series)} divided={i > 0}>

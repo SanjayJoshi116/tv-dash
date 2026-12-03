@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom'
+import { Outlet, useLocation, useMatch } from 'react-router-dom'
 import { Button, Grid, Layout, Typography } from 'antd'
 import { MenuFoldOutlined, MenuUnfoldOutlined } from '@ant-design/icons'
 import { ThemeToggle } from './ThemeToggle'
@@ -25,6 +25,7 @@ import { SCROLL_CONTAINER_ID } from '../hooks/useGridWindow'
 import { APP_NAME, normalizePath, pageTitleFor } from '../utils/pageTitle'
 import { useSidebarCollapsed } from '../hooks/useSidebarCollapsed'
 import { NAV_PAGES } from '../routes/pages'
+import { useGo } from '../routes/useGo'
 
 const { Sider, Header, Content } = Layout
 const { Title } = Typography
@@ -48,7 +49,7 @@ export function AppLayout() {
   const data = readyData(tvData)
   const loading = tvData.status === 'loading'
   const location = useLocation()
-  const navigate = useNavigate()
+  const go = useGo()
   const screens = Grid.useBreakpoint()
 
   const [collapsed, handleCollapse] = useSidebarCollapsed()
@@ -107,7 +108,7 @@ export function AppLayout() {
             {!collapsed && <Title level={4} aria-hidden="true" style={{ margin: 0, whiteSpace: 'nowrap' }}>TV</Title>}
           </div>
         </div>
-        <SidebarMenu collapsed={broken || collapsed} selectedKey={selectedKey} isDark={theme.isDark} onNavigate={navigate} />
+        <SidebarMenu collapsed={broken || collapsed} selectedKey={selectedKey} isDark={theme.isDark} onNavigate={go} />
         <div style={{
           display: 'flex',
           justifyContent: 'center',
@@ -193,7 +194,7 @@ export function AppLayout() {
           pathname={location.pathname}
           search={location.search}
           scrollRef={contentRef}
-          onNavigate={navigate}
+          onNavigate={go}
         />
       )}
     </Layout>

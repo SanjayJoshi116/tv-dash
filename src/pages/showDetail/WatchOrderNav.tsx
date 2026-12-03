@@ -1,4 +1,4 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { Tag, Typography } from 'antd'
 import { LeftOutlined, RightOutlined } from '@ant-design/icons'
 import type { TvSeries } from '../../types/series'
@@ -7,6 +7,8 @@ import type { ShowDetailShortcutKey } from '../../constants/shortcuts'
 import { useHotkeys, type HotkeyMap } from '../../hooks/useHotkeys'
 import { prefetchShowDetail } from '../../routes/pageLoaders'
 import { FONT, SPACING } from '../../constants/layout'
+import { useGo } from '../../routes/useGo'
+import { showPath } from '../../routes/paths'
 
 const { Text } = Typography
 
@@ -16,7 +18,7 @@ function NeighborLink({ show, dir }: { show: TvSeries; dir: 'before' | 'after' }
   const label = dir === 'before' ? 'Watched before' : 'Watched after'
   return (
     <Link
-      to={`/shows/${show.tvId}`}
+      to={showPath(show.tvId)}
       id={`watch-order-${dir}`}
       aria-label={`${label}: ${name}`}
       onMouseEnter={prefetchShowDetail}
@@ -43,13 +45,13 @@ function NeighborLink({ show, dir }: { show: TvSeries; dir: 'before' | 'after' }
 // typing targets, modifiers and open dialogs). Mounted only for a found show, so the keys exist on
 // Show Detail only.
 export function WatchOrderNav({ neighbors }: { neighbors: WatchOrderNeighbors }) {
-  const navigate = useNavigate()
+  const go = useGo()
   const { position, total, before, after } = neighbors
 
   // Record<ShowDetailShortcutKey, …>: an entry in PAGE_SHORTCUTS.showDetail without a handler fails to compile
   const handlers: Record<ShowDetailShortcutKey, () => void> = {
-    '[': () => { if (before) navigate(`/shows/${before.tvId}`) },
-    ']': () => { if (after) navigate(`/shows/${after.tvId}`) },
+    '[': () => { if (before) go(showPath(before.tvId)) },
+    ']': () => { if (after) go(showPath(after.tvId)) },
   }
   useHotkeys(handlers as HotkeyMap)
 

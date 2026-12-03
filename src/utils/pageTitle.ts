@@ -1,4 +1,4 @@
-import type { TvSeries } from '../types/series'
+import type { TvData } from '../types/series'
 import { findShow, showName } from './derive'
 
 export const APP_NAME = 'TV Dashboard'
@@ -8,7 +8,7 @@ export interface PageTitleInput {
   path: string
   // `id` from the `/shows/:id` match; null when not on Show Detail
   showId: string | null
-  data: TvSeries[]
+  data: TvData
   loading: boolean
   // Routes with a fixed title (AppLayout's NAV_ITEMS)
   navItems: readonly { key: string; label: string }[]

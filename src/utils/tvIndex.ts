@@ -1,12 +1,12 @@
-import type { TvSeries } from '../types/series'
+import type { TvId, TvSeries, TvData } from '../types/series'
 import { distinctWords, normalizeText } from './fuzzy'
 
 // Lookups derived once per loaded data array, shared by every page and the page title.
 export interface TvIndex {
   // TV ID → show (ids are unique after parseSeriesCsv)
-  byId: ReadonlyMap<number, TvSeries>
+  byId: ReadonlyMap<TvId, TvSeries>
   // TV ID → 0-based CSV position (= watch order)
-  position: ReadonlyMap<number, number>
+  position: ReadonlyMap<TvId, number>
   // Show → search text: name / actors / keywords / genres / creators / networks, normalized (case,
   // accents, punctuation folded — like the suggestions), one line per field (showSearchText). A
   // normalized query never contains '\n', so it can't match across two fields
@@ -25,9 +25,9 @@ const showSearchText = (s: TvSeries): string =>
 
 // Keyed by the array itself: data arrays are never mutated, and an unchanged refresh keeps the same
 // array — so every caller (and every re-render) gets the same index without provider state
-const cache = new WeakMap<TvSeries[], TvIndex>()
+const cache = new WeakMap<TvData, TvIndex>()
 
-export function getTvIndex(data: TvSeries[]): TvIndex {
+export function getTvIndex(data: TvData): TvIndex {
   let index = cache.get(data)
   if (!index) {
     // The search text is built on first use (only the Shows search needs it)

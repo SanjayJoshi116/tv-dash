@@ -1,11 +1,10 @@
-import type { TvSeries } from '../types/series'
+import type { TvSeries, TvId } from '../types/series'
 import { PERSONAL_NOTES_MAX, type MineFilter, type PersonalData, type PersonalEntry, type PersonalPatch } from '../types/personal'
 import { lookup } from './lookup'
+import { parseTvId } from './tvId'
 
 // Pure helpers for personal data: validation of untrusted stored / imported values, edits, merge,
 // export. Storage lives in settings.ts (raw JSON), state in PersonalProvider.
-
-const CANONICAL_ID = /^[1-9]\d*$/
 
 const empty = (): Record<string, PersonalEntry> => Object.create(null) as Record<string, PersonalEntry>
 
@@ -31,7 +30,7 @@ export function parsePersonal(raw: unknown): PersonalData {
   const out = empty()
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
   for (const [key, value] of Object.entries(raw)) {
-    if (!CANONICAL_ID.test(key)) continue
+    if (parseTvId(key) == null) continue
     const entry = parseEntry(value)
     if (entry) out[key] = entry
   }
@@ -39,7 +38,7 @@ export function parsePersonal(raw: unknown): PersonalData {
 }
 
 // The entry for a show (undefined when it has none)
-export function personalEntry(data: PersonalData, tvId: number): PersonalEntry | undefined {
+export function personalEntry(data: PersonalData, tvId: TvId): PersonalEntry | undefined {
   return lookup(data, String(tvId))
 }
 
@@ -67,7 +66,7 @@ export function applyPatch(current: PersonalEntry | undefined, patch: PersonalPa
 }
 
 // A copy of `data` with one show's entry replaced (null = removed)
-export function withEntry(data: PersonalData, tvId: number, entry: PersonalEntry | null): PersonalData {
+export function withEntry(data: PersonalData, tvId: TvId, entry: PersonalEntry | null): PersonalData {
   const out = Object.assign(empty(), data)
   if (entry) out[String(tvId)] = entry
   else delete out[String(tvId)]
@@ -171,7 +170,7 @@ export function combineNotes(marks: PersonalData, notes: NotesById): PersonalDat
 }
 
 // The combined entry of one show, without combining everything
-export function combinedEntry(marks: PersonalData, notes: NotesById, tvId: number): PersonalEntry | undefined {
+export function combinedEntry(marks: PersonalData, notes: NotesById, tvId: TvId): PersonalEntry | undefined {
   const key = String(tvId)
   const m = lookup(marks, key)
   const note = lookup(notes, key)
@@ -179,7 +178,7 @@ export function combinedEntry(marks: PersonalData, notes: NotesById, tvId: numbe
 }
 
 // A copy of `notes` with one show's note replaced (null = removed)
-export function withNote(notes: NotesById, tvId: number, note: StoredNote | null): NotesById {
+export function withNote(notes: NotesById, tvId: TvId, note: StoredNote | null): NotesById {
   const out = Object.assign(emptyNotes(), notes)
   if (note) out[String(tvId)] = note
   else delete out[String(tvId)]
@@ -214,7 +213,7 @@ export function parsePendingNotes(raw: unknown): PendingNotes {
   const deletions = new Map<string, number>()
   if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
     for (const [key, v] of Object.entries(raw)) {
-      if (!CANONICAL_ID.test(key) || !v || typeof v !== 'object') continue
+      if (parseTvId(key) == null || !v || typeof v !== 'object') continue
       const n = v as Record<string, unknown>
       if (n.text === '' && typeof n.updatedAt === 'number' && Number.isFinite(n.updatedAt)) deletions.set(key, n.updatedAt)
     }
@@ -244,7 +243,7 @@ export function parseNotesById(raw: unknown): NotesById {
   const out = emptyNotes()
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
   for (const [key, v] of Object.entries(raw)) {
-    if (!CANONICAL_ID.test(key) || !v || typeof v !== 'object') continue
+    if (parseTvId(key) == null || !v || typeof v !== 'object') continue
     const n = v as Record<string, unknown>
     if (typeof n.text === 'string' && n.text.trim() !== '' && typeof n.updatedAt === 'number' && Number.isFinite(n.updatedAt)) {
       out[key] = { text: n.text.slice(0, PERSONAL_NOTES_MAX), updatedAt: n.updatedAt }

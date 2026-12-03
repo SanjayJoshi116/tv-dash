@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import type { TvSeries } from '../types/series'
 import { getTvIndex, searchFields } from './tvIndex'
 import { normalizeText } from './fuzzy'
-import { makeSeries, seededRandom } from './series.fixture'
+import { makeSeries, seededRandom, tvId } from './series.fixture'
 
 const data = [
   makeSeries({ tvId: 7, name: 'Alpha', actors: ['Ann Actor'], keywords: ['heist'] }),
@@ -17,10 +17,10 @@ describe('getTvIndex', () => {
 
   it('maps TV ID → show and → CSV position', () => {
     const { byId, position } = getTvIndex(data)
-    expect(byId.get(3)?.name).toBe('Beta')
-    expect(byId.get(99)).toBeUndefined()
-    expect(position.get(7)).toBe(0)
-    expect(position.get(3)).toBe(1)
+    expect(byId.get(tvId(3))?.name).toBe('Beta')
+    expect(byId.get(tvId(99))).toBeUndefined()
+    expect(position.get(tvId(7))).toBe(0)
+    expect(position.get(tvId(3))).toBe(1)
   })
 
   it('search text is normalized per field (case, accents, punctuation) and newline-joined', () => {

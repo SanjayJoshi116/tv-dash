@@ -1,6 +1,6 @@
 import { Col, Row, Typography } from 'antd'
 import { HistoryOutlined, StarFilled } from '@ant-design/icons'
-import type { TvSeries } from '../../types/series'
+import type { TvData } from '../../types/series'
 import type { Theme } from '../../themes'
 import { showName } from '../../utils/derive'
 import { formatRating } from '../../utils/format'
@@ -10,7 +10,7 @@ import { FONT, GUTTER, SPACING } from '../../constants/layout'
 const { Title, Text } = Typography
 
 interface Props {
-  shows: TvSeries[]
+  shows: TvData
   theme: Theme
 }
 

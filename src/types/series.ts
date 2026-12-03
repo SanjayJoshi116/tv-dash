@@ -11,39 +11,51 @@ export const KNOWN_GENRES = [
 ] as const
 export type TvGenre = (typeof KNOWN_GENRES)[number]
 
+// A TMDB TV ID: a positive integer the parser (kind 'id') or parseTvId (utils/tvId.ts) produced.
+// Tests use tvId() from series.fixture.ts
+export type TvId = number & { readonly __brand: 'TvId' }
+
+// A real calendar date as YYYY-MM-DD (format.ts isIsoDate). Only parseSeriesCsv's `date` column
+// kind creates one; tests use isoDate() from series.fixture.ts
+export type IsoDate = string & { readonly __brand: 'IsoDate' }
+
 // Missing values are normalized once in parseSeriesCsv: `null` means "unknown" (blank, 0 or
-// 'N/A' in the CSV) — consumers check `!= null`, never `> 0` or `=== 'N/A'`
+// 'N/A' in the CSV; for dates also anything not YYYY-MM-DD) — consumers check `!= null`, never `> 0` or `=== 'N/A'`
 export interface TvSeries {
-  tvId: number
-  name: string
-  language: string | null
-  seasons: number | null
-  episodeRuntime: number | null
-  firstAirYear: number | null
+  readonly tvId: TvId
+  readonly name: string
+  readonly language: string | null
+  readonly seasons: number | null
+  readonly episodeRuntime: number | null
+  readonly firstAirYear: number | null
   // Known TV genres autocomplete; any other CSV value is still accepted
-  genres: (TvGenre | (string & {}))[]
-  creators: string[]
-  networks: string[]
+  readonly genres: readonly (TvGenre | (string & {}))[]
+  readonly creators: readonly string[]
+  readonly networks: readonly string[]
   // Known TMDB statuses autocomplete; any other CSV value is still accepted
   // (`string & {}` stops TS collapsing the union to plain `string`)
-  status: KnownStatus | (string & {})
-  totalEpisodes: number
-  lastEpisodeAirDate: string
-  popularity: number
-  voteCount: number
-  voteAverage: number | null
-  actors: string[]
-  keywords: string[]
-  firstAirDate: string
-  overview: string
-  tagline: string
-  posterUrl: string
-  ageRating: string | null
+  readonly status: KnownStatus | (string & {})
+  readonly totalEpisodes: number
+  readonly lastEpisodeAirDate: IsoDate | null
+  readonly popularity: number
+  readonly voteCount: number
+  readonly voteAverage: number | null
+  readonly actors: readonly string[]
+  readonly keywords: readonly string[]
+  readonly firstAirDate: IsoDate | null
+  readonly overview: string | null
+  readonly tagline: string | null
+  readonly posterUrl: string | null
+  readonly ageRating: string | null
   // Unique positive season numbers (deduped at parse time) — .length is the count watched
-  seasonsWatched: number[]
-  episodesWatched: number
-  totalRuntimeWatched: number
+  readonly seasonsWatched: readonly number[]
+  readonly episodesWatched: number
+  readonly totalRuntimeWatched: number
 }
+
+// The published library: read-only, so no page can reorder or edit the shared rows (CSV order =
+// watch order, and getTvIndex caches per array identity)
+export type TvData = readonly TvSeries[]
 
 // Shared { name, value } / { name, count } rows for derive.ts distributions and AnimatedPie.
 // Bucketed helpers (ratingBuckets, showsByYear, …) keep their own field names.

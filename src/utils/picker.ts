@@ -1,4 +1,4 @@
-import type { TvSeries } from '../types/series'
+import type { TvSeries, TvData } from '../types/series'
 import { avgRating, rankedValues } from './derive'
 import { progressOf } from './showFilters'
 
@@ -27,10 +27,10 @@ export const FAVORITE_WEIGHT = 2
 
 // Library mean rating for unrated shows; 7 when nothing is rated
 export const FALLBACK_MEAN_RATING = 7
-export const pickerMean = (data: TvSeries[]): number => avgRating(data) ?? FALLBACK_MEAN_RATING
+export const pickerMean = (data: TvData): number => avgRating(data) ?? FALLBACK_MEAN_RATING
 
 // Not started / in progress shows for the mode, before genre narrowing (the chips' source)
-export function pickerPool(data: TvSeries[], mode: PickerMode): TvSeries[] {
+export function pickerPool(data: TvData, mode: PickerMode): TvData {
   return data.filter(s => {
     const p = progressOf(s)
     if (p === 'completed') return false
@@ -38,7 +38,7 @@ export function pickerPool(data: TvSeries[], mode: PickerMode): TvSeries[] {
   })
 }
 
-export function pickerCandidates(data: TvSeries[], { mode, genres, favoritesOnly }: PickerOptions, isFavorite: IsFavorite = noFavorites): TvSeries[] {
+export function pickerCandidates(data: TvData, { mode, genres, favoritesOnly }: PickerOptions, isFavorite: IsFavorite = noFavorites): TvData {
   const pool = pickerChipPool(data, mode, favoritesOnly, isFavorite)
   if (!genres.length) return pool
   const wanted = new Set(genres)
@@ -46,19 +46,19 @@ export function pickerCandidates(data: TvSeries[], { mode, genres, favoritesOnly
 }
 
 // The pool the mood chips come from: the mode's pool, narrowed to favorites with Favorites only on
-export function pickerChipPool(data: TvSeries[], mode: PickerMode, favoritesOnly: boolean, isFavorite: IsFavorite = noFavorites): TvSeries[] {
+export function pickerChipPool(data: TvData, mode: PickerMode, favoritesOnly: boolean, isFavorite: IsFavorite = noFavorites): TvData {
   const pool = pickerPool(data, mode)
   return favoritesOnly ? pool.filter(isFavorite) : pool
 }
 
 // Genres present in a pool, most shows first then by name
-export const pickerGenres = (pool: TvSeries[]): string[] => rankedValues(pool, s => s.genres)
+export const pickerGenres = (pool: TvData): string[] => rankedValues(pool, s => s.genres)
 
 // Options with nothing the dialog can't show: Favorites only is dropped when the mode's pool has no
 // favorite (its toggle hides — e.g. another tab un-favorited the last one), and selected genres the
 // chip pool lacks are dropped (their chips disappear, so they would keep narrowing the pick with no
 // visible way to turn them off). Same object when nothing changed.
-export function normalizePickerOptions(data: TvSeries[], options: PickerOptions, isFavorite: IsFavorite = noFavorites): PickerOptions {
+export function normalizePickerOptions(data: TvData, options: PickerOptions, isFavorite: IsFavorite = noFavorites): PickerOptions {
   const favoritesOnly = options.favoritesOnly && pickerPool(data, options.mode).some(isFavorite)
   const available = new Set(pickerGenres(pickerChipPool(data, options.mode, favoritesOnly, isFavorite)))
   const genres = options.genres.filter(g => available.has(g))
@@ -68,7 +68,7 @@ export function normalizePickerOptions(data: TvSeries[], options: PickerOptions,
 }
 
 // Switch mode, normalized for the new mode's pool
-export function withPickerMode(data: TvSeries[], options: PickerOptions, mode: PickerMode, isFavorite: IsFavorite = noFavorites): PickerOptions {
+export function withPickerMode(data: TvData, options: PickerOptions, mode: PickerMode, isFavorite: IsFavorite = noFavorites): PickerOptions {
   return normalizePickerOptions(data, { ...options, mode }, isFavorite)
 }
 
@@ -82,7 +82,7 @@ export function pickerWeight(s: TvSeries, mean: number, favorite = false): numbe
 // One weighted draw. `exclude` (the current suggestion) is skipped while there's an alternative,
 // so "Pick again" always changes the show. Empty pool → null.
 export function pickWeighted(
-  candidates: readonly TvSeries[],
+  candidates: TvData,
   mean: number,
   random: () => number = Math.random,
   exclude?: TvSeries | null,

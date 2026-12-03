@@ -1,4 +1,4 @@
-import type { To } from 'react-router-dom'
+import type { ShowsTo } from '../routes/paths'
 import type { Filters, Progress, Range } from '../types/filters'
 import type { MineFilter } from '../types/personal'
 import { DEFAULT_FILTERS, DEFAULT_PAGE_SIZE, filtersToParams, scopeFilters, type Scope } from './showFilters'
@@ -51,7 +51,7 @@ function withGenre(base: Filters, genre: string): Pick<Filters, 'genres' | 'genr
   return { genres: [genre], genreMode: DEFAULT_FILTERS.genreMode }
 }
 
-export function showsLink(filter: ShowsLinkInput, scope?: Scope): To {
+export function showsLink(filter: ShowsLinkInput, scope?: Scope): ShowsTo {
   const base: Filters = scope ? scopeFilters(scope) : DEFAULT_FILTERS
   const filters: Filters = {
     ...base,

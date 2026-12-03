@@ -37,8 +37,8 @@ export interface Filters {
   // First-air years, integers; clamped to the library span by sanitizeFilters
   years: Range | null
   // ISO codes (TvSeries.language)
-  languages: string[]
-  networks: string[]
+  languages: readonly string[]
+  networks: readonly string[]
   genreMode: GenreMode
   // The user's own marks (personal data): favorites / rated by me / dropped; null = inactive
   mine: MineFilter | null

@@ -37,8 +37,8 @@ interface Props {
 function PreviewContent({ series }: { series: TvSeries }) {
   return (
     <div style={{ maxWidth: 300 }}>
-      {series.tagline && <Text italic style={{ display: 'block', marginBottom: 6 }}>{series.tagline}</Text>}
-      {series.overview
+      {series.tagline != null && <Text italic style={{ display: 'block', marginBottom: 6 }}>{series.tagline}</Text>}
+      {series.overview != null
         ? <Paragraph ellipsis={{ rows: 5 }} style={{ marginBottom: 8, fontSize: FONT.body }}>{series.overview}</Paragraph>
         : <Text type="secondary" style={{ display: 'block', marginBottom: 8, fontSize: FONT.body }}>No overview</Text>}
       {series.status && <StatusTag status={series.status} plain style={{ margin: 0 }} />}

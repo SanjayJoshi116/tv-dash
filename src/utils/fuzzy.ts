@@ -1,4 +1,4 @@
-import type { TvSeries } from '../types/series'
+import type { TvData } from '../types/series'
 
 // Dependency-free fuzzy matching for the not-found screens. Pure; inputs may come straight from
 // the URL, so nothing here throws and the results are only ever rendered as text.
@@ -60,7 +60,7 @@ const SHOW_MATCH_THRESHOLD = 0.5
 // 0.9, else bigram Dice; below SHOW_MATCH_THRESHOLD dropped. Ties → the more recently watched
 // (later CSV row) first. `text` must already be decoded (useParams decodes): decoding it again
 // would turn a literal `%41` into `A`.
-export function bestShowMatches(text: string, data: readonly TvSeries[], n = 3): TvSeries[] {
+export function bestShowMatches(text: string, data: TvData, n = 3): TvData {
   const q = normalizeText(text)
   if (!q) return []
   return data

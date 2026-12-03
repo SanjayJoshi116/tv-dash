@@ -1,7 +1,7 @@
 import { memo, useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Empty, Table, Tag, type TableColumnsType } from 'antd'
-import type { TvSeries } from '../types/series'
+import type { TvSeries, TvData } from '../types/series'
 import type { RatingScale } from '../constants/colors'
 import type { SortDir, SortKey } from '../types/filters'
 import { FONT, VISUALLY_HIDDEN } from '../constants/layout'
@@ -17,6 +17,7 @@ import { RatingBadge } from './RatingBadge'
 import { HeartFilled } from '@ant-design/icons'
 import type { PersonalData } from '../types/personal'
 import { personalEntry } from '../utils/personal'
+import { showPath } from '../routes/paths'
 
 const MAX_GENRES = 3
 // Wide content scrolls inside the table, never the page
@@ -27,7 +28,7 @@ const toOrder = (dir: SortDir): SortOrder => (dir === 'asc' ? 'ascend' : 'descen
 
 interface Props {
   // The current page of the filtered, sorted list (same rows as the grid)
-  data: TvSeries[]
+  data: TvData
   sortBy: SortKey
   sortDir: SortDir | null
   // A sortable header was activated — stable callback (memo)
@@ -73,7 +74,7 @@ export const ShowTable = memo(function ShowTable({ data, sortBy, sortDir, onSort
           const mine = personal && personalEntry(personal, s.tvId)
           return (
             <>
-              <Link to={`/shows/${s.tvId}`} onMouseEnter={prefetchShowDetail} onFocus={prefetchShowDetail} style={{ fontWeight: 500 }}>
+              <Link to={showPath(s.tvId)} onMouseEnter={prefetchShowDetail} onFocus={prefetchShowDetail} style={{ fontWeight: 500 }}>
                 {showName(s)}
                 {/* The marks below are decorative; the link's name carries them */}
                 {mine?.favorite && <span style={VISUALLY_HIDDEN}>, favorite</span>}

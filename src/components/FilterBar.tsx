@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AutoComplete, Badge, Button, Card, Col, Drawer, Dropdown, Grid, Input, Row, Segmented, Select, Space, Tag, Typography } from 'antd'
 import { CloseCircleOutlined, DownOutlined, DownloadOutlined, FilterOutlined, SortAscendingOutlined, SortDescendingOutlined } from '@ant-design/icons'
-import type { TvSeries } from '../types/series'
+import type { TvData, TvId } from '../types/series'
 import type { Filters } from '../types/filters'
 import { RangeFilter, YearRangeFilter, formatRange, isYearSpan } from './RangeFilter'
 import { ShowLink } from './ShowLink'
@@ -26,7 +26,7 @@ export interface FilterChangeOptions {
 }
 
 interface Props {
-  data: TvSeries[]
+  data: TvData
   filters: Filters
   onChange: (f: Filters, options?: FilterChangeOptions) => void
   resultCount: number
@@ -43,7 +43,7 @@ interface Props {
   actions?: ReactNode
   // Opens a show (the "Did you mean <name>?" suggestion chosen with the keyboard; a click follows
   // its link). Without it, no "Did you mean" is offered
-  onOpenShow?: (tvId: number) => void
+  onOpenShow?: (tvId: TvId) => void
 }
 
 export function FilterBar({ data, filters, onChange, resultCount, closeMatches = false, onExport, hasPersonal = false, notesLoaded = true, actions, onOpenShow }: Props) {
@@ -132,7 +132,7 @@ export function FilterBar({ data, filters, onChange, resultCount, closeMatches =
 
   // One removable chip per active filter value; closing one applies its patch. Keys: fixed names
   // have no ':', per-value keys are `<field>:<value>` — a CSV value can't collide with either
-  const without = (list: string[], v: string) => list.filter(x => x !== v)
+  const without = <T,>(list: readonly T[], v: T) => list.filter(x => x !== v)
   const chips: { key: string; label: ReactNode; patch: Partial<Filters> }[] = [
     ...(searchActive(filters) ? [{ key: 'search', label: <>Search: &quot;{filters.search}&quot;</>, patch: { search: '' } }] : []),
     ...filters.genres.map(g => ({ key: `genre:${g}`, label: g, patch: { genres: without(filters.genres, g) } })),

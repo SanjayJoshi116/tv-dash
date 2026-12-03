@@ -1,9 +1,15 @@
-import type { TvSeries } from '../types/series'
+import type { IsoDate, TvId, TvSeries } from '../types/series'
 
-// A complete TvSeries for unit tests — override only the fields a test is about
-export function makeSeries(overrides: Partial<TvSeries> = {}): TvSeries {
+// A test TV ID (app code gets one only from the parser or parseTvId)
+export const tvId = (n: number): TvId => n as TvId
+
+// A YYYY-MM-DD test date (the parser is the only app code that makes an IsoDate)
+export const isoDate = (s: string): IsoDate => s as IsoDate
+
+// A complete TvSeries for unit tests — override only the fields a test is about (`tvId` as a plain
+// number: it's branded here)
+export function makeSeries(overrides: Partial<Omit<TvSeries, 'tvId'>> & { tvId?: number } = {}): TvSeries {
   return {
-    tvId: 1,
     name: 'Test Show',
     language: 'en',
     seasons: 1,
@@ -14,21 +20,22 @@ export function makeSeries(overrides: Partial<TvSeries> = {}): TvSeries {
     networks: ['Netflix'],
     status: 'Ended',
     totalEpisodes: 10,
-    lastEpisodeAirDate: '2021-01-01',
+    lastEpisodeAirDate: isoDate('2021-01-01'),
     popularity: 100,
     voteCount: 500,
     voteAverage: 7.5,
     actors: ['Actor A'],
     keywords: [],
-    firstAirDate: '2020-01-01',
-    overview: '',
-    tagline: '',
-    posterUrl: '',
+    firstAirDate: isoDate('2020-01-01'),
+    overview: null,
+    tagline: null,
+    posterUrl: null,
     ageRating: 'TV-14',
     seasonsWatched: [1],
     episodesWatched: 10,
     totalRuntimeWatched: 450,
     ...overrides,
+    tvId: tvId(overrides.tvId ?? 1),
   }
 }
 

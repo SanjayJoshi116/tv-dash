@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import type { TvSeries } from '../types/series'
+import type { TvData } from '../types/series'
 import type { TvDataValue } from '../context/useTvDataContext'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
 import { describeDataError, errorCause } from '../utils/dataError'
@@ -17,7 +17,7 @@ interface Props {
   tip?: string
   // Shown while loading — the page's skeleton; default the generic spinner (with `tip`)
   fallback?: ReactNode
-  children: (data: TvSeries[]) => ReactNode
+  children: (data: TvData) => ReactNode
 }
 
 // The one loading → error → data prelude for data pages; the state's `status` makes the order a

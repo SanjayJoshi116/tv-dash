@@ -1,4 +1,4 @@
-import type { TvSeries } from '../../types/series'
+import type { TvData } from '../../types/series'
 import {
   ageRatingDistribution,
   completionByGenre,
@@ -20,7 +20,7 @@ import {
 // Every Statistics chart's rows from one data set (pure). Rows keep full names — drill-down needs
 // them; labels are truncated at the tick only. ChartsSection memoizes this on `data`, so each chart
 // gets a stable array (Recharts re-lays-out and replays the animation on a new one).
-export function chartRows(data: TvSeries[]) {
+export function chartRows(data: TvData) {
   return {
     genres: genreDistribution(data).slice(0, 10),
     statuses: statusDistribution(data),

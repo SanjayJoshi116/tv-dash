@@ -1,4 +1,4 @@
-import type { TvSeries } from '../types/series'
+import type { TvData } from '../types/series'
 import { countBy, sumMinutesWatched, totalEpisodesWatched } from './derive'
 import { summarize } from './summary'
 import { countLabel } from './format'
@@ -17,18 +17,18 @@ export interface MilestoneTrack {
   unit: readonly [string, string]
   // Ascending
   thresholds: readonly number[]
-  value: (data: TvSeries[]) => number
+  value: (data: TvData) => number
 }
 
 // A genre counts as explored with at least this many shows, every one of them completed
 export const EXPLORED_GENRE_MIN_SHOWS = 5
 
 // Floored: 999.9 hours is not the 1,000-hours badge
-export function hoursWatchedFloor(data: TvSeries[]): number {
+export function hoursWatchedFloor(data: TvData): number {
   return Math.max(0, Math.floor(sumMinutesWatched(data) / 60))
 }
 
-export function exploredGenres(data: TvSeries[]): number {
+export function exploredGenres(data: TvData): number {
   // Shows per genre (the cached summary) vs completed shows per genre — a show counts once per genre
   const completed = new Map(countBy(data.filter(s => progressOf(s) === 'completed'), s => s.genres).map(r => [r.name, r.value]))
   return [...summarize(data).genres].filter(([g, n]) => n >= EXPLORED_GENRE_MIN_SHOWS && completed.get(g) === n).length
@@ -57,14 +57,14 @@ export interface MilestoneProgress {
   next: number | null
 }
 
-export function milestoneProgress(data: TvSeries[]): MilestoneProgress[] {
+export function milestoneProgress(data: TvData): MilestoneProgress[] {
   return MILESTONE_TRACKS.map(track => {
     const value = track.value(data)
     const reached = track.thresholds.filter(t => value >= t)
     return {
       track,
       value,
-      earned: reached.length ? reached[reached.length - 1] : null,
+      earned: reached.at(-1) ?? null,
       next: track.thresholds.find(t => value < t) ?? null,
     }
   })

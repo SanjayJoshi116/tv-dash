@@ -1,13 +1,15 @@
 import { forwardRef, type AnchorHTMLAttributes, type CSSProperties, type ReactNode } from 'react'
+import type { TvId } from '../types/series'
 import { Link } from 'react-router-dom'
 import { prefetchShowDetail } from '../routes/pageLoaders'
 import { PLAIN_LINK } from '../constants/layout'
+import { showPath } from '../routes/paths'
 
 type AnchorProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href' | 'aria-label' | 'style' | 'children'>
 
 interface Props extends AnchorProps {
   // Validated positive integer (parseSeriesCsv) — the href is /shows/<tvId>, never CSV text
-  tvId: number
+  tvId: TvId
   ariaLabel: string
   children: ReactNode
   style?: CSSProperties
@@ -28,7 +30,7 @@ export const ShowLink = forwardRef<HTMLAnchorElement, Props>(function ShowLink(
     <Link
       {...rest}
       ref={ref}
-      to={`/shows/${tvId}`}
+      to={showPath(tvId)}
       aria-label={ariaLabel}
       data-grid-index={gridIndex}
       onMouseEnter={e => {

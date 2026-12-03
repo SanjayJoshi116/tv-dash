@@ -3,6 +3,7 @@
 // (the UI is English throughout). Never call toLocaleString() / toLocaleDateString() elsewhere.
 // Counts inside labels go through countLabel (v0.4.122) — never `${n} ${n === 1 ? … : …}` inline.
 import type { LoadTiming } from './loadTiming'
+import type { IsoDate } from '../types/series'
 
 export const LOCALE = 'en-US'
 
@@ -91,18 +92,17 @@ export function truncate(s: string, max = 20): string {
 }
 
 // A real YYYY-MM-DD calendar date (UTC; 2021-02-30 doesn't round-trip). The one date rule: the
-// parser's bad-date notice and formatDate both use it
-export function isIsoDate(s: string): boolean {
+// parser's `date` column kind uses it, so an IsoDate is always valid
+export function isIsoDate(s: string): s is IsoDate {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false
   const d = new Date(`${s}T00:00:00Z`)
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s
 }
 
-// A YYYY-MM-DD date, read and shown in UTC (so never a day off). Anything else — blank, 'N/A',
-// '2021-5-3', '20/01/2008' — → '–': a loose Date parse would read it in local time and shift it
-export function formatDate(iso: string): string {
-  const s = iso.trim()
-  return isIsoDate(s) ? getDateFormat().format(new Date(`${s}T00:00:00Z`)) : '–'
+// A parsed date, read and shown in UTC (so never a day off — a loose Date parse would read it in
+// local time and shift it); unknown → '–'. The parser already rejected anything that isn't YYYY-MM-DD
+export function formatDate(iso: IsoDate | null): string {
+  return iso == null ? '–' : getDateFormat().format(new Date(`${iso}T00:00:00Z`))
 }
 
 // "Loaded …" age (Refresh tooltip, data-source / stale notices): "just now" under 45 s, then

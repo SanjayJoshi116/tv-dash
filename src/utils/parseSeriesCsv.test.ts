@@ -54,6 +54,12 @@ describe('parseSeriesCsv', () => {
     expect(warnings[0].message).toBe('tv_series.csv: skipped record 2 (Breaking Bad) — invalid TV ID')
   })
 
+  it('skips a TV ID past 2^53 (parseTvId could never open it)', () => {
+    const { rows, warnings } = parseSeriesCsv(csv(VALID_ROW, withId('9007199254740993')))
+    expect(rows.map(s => s.tvId)).toEqual([1])
+    expect(warnings.map(w => w.reason)).toEqual(['invalid-id'])
+  })
+
   it('numbers records by data row, not file line, when an earlier field spans lines', () => {
     const multiline = VALID_ROW.replace('A chemistry teacher', '"A chemistry\nteacher"')
     const { rows, warnings } = parseSeriesCsv(csv(multiline, '2,Broken Row,en'))
@@ -146,7 +152,7 @@ const field = (row: string, from: string, to: string) => {
 
 describe('notices (kept rows that look inconsistent)', () => {
   it('checkRow flags each contradiction once, and nothing for a consistent row', () => {
-    expect(checkRow(makeSeries({ totalEpisodes: 10, episodesWatched: 10, seasons: 2, seasonsWatched: [1, 2], firstAirDate: '2020-02-29' }))).toEqual([])
+    expect(checkRow(makeSeries({ totalEpisodes: 10, episodesWatched: 10, seasons: 2, seasonsWatched: [1, 2] }))).toEqual([])
     expect(checkRow(makeSeries({ totalEpisodes: 100, episodesWatched: 110 }))).toEqual([
       { reason: 'episodes-over-total', why: 'episodes watched exceed total episodes', detail: '110 watched, 100 total' },
     ])
@@ -156,16 +162,33 @@ describe('notices (kept rows that look inconsistent)', () => {
     expect(checkRow(makeSeries({ popularity: -3, voteCount: -1 }))).toEqual([
       { reason: 'negative-value', why: 'negative Popularity', detail: '-3' },
     ])
-    expect(checkRow(makeSeries({ firstAirDate: '2021-02-30' }))).toEqual([
-      { reason: 'bad-date', why: 'unreadable First Air Date', detail: '2021-02-30' },
-    ])
   })
 
-  it('checkRow ignores what is unknown: total 0, seasons null, blank or N/A date', () => {
+  it('checkRow ignores what is unknown: total 0, seasons null', () => {
     expect(checkRow(makeSeries({ totalEpisodes: 0, episodesWatched: 12 }))).toEqual([])
     expect(checkRow(makeSeries({ seasons: null, seasonsWatched: [9] }))).toEqual([])
-    expect(checkRow(makeSeries({ firstAirDate: '' }))).toEqual([])
-    expect(checkRow(makeSeries({ firstAirDate: 'N/A' }))).toEqual([])
+  })
+
+  it('dates: a real YYYY-MM-DD is kept; blank / N/A → null quietly; anything else → null + a bad-date notice (v0.4.150)', () => {
+    expect(parseSeriesCsv(csv(field(VALID_ROW, '2008-01-20', '2020-02-29'))).rows[0].firstAirDate).toBe('2020-02-29')
+    for (const quiet of ['', 'N/A']) {
+      const { rows, warnings } = parseSeriesCsv(csv(field(VALID_ROW, '2008-01-20', quiet)))
+      expect(rows[0].firstAirDate, quiet).toBeNull()
+      expect(warnings, quiet).toEqual([])
+    }
+    const { rows, warnings } = parseSeriesCsv(csv(field(VALID_ROW, '2008-01-20', '2021-02-30')))
+    expect(rows[0].firstAirDate).toBeNull()
+    expect(warnings).toEqual([{
+      record: 1, name: 'Breaking Bad', tvId: 1, reason: 'bad-date',
+      message: 'tv_series.csv: record 1 (Breaking Bad) — unreadable First Air Date', detail: '2021-02-30',
+    }])
+    // An older export's guarded cell ("'-2021") reads back unguarded, like every text cell
+    const guarded = parseSeriesCsv(csv(field(VALID_ROW, '2008-01-20', "'-2021")))
+    expect(guarded.warnings[0]).toMatchObject({ reason: 'bad-date', detail: '-2021' })
+    // Last Episode Air Date: unreadable → null, no notice (it never had one)
+    const last = parseSeriesCsv(csv(field(VALID_ROW, '2013-09-29', 'soon')))
+    expect(last.rows[0].lastEpisodeAirDate).toBeNull()
+    expect(last.warnings).toEqual([])
   })
 
   it('keeps the row unchanged and adds a notice that does not say "skipped"', () => {
@@ -209,17 +232,17 @@ describe('poster URL allow-list (v0.4.113)', () => {
     expect(warnings).toEqual([])
   })
 
-  it('a blank poster stays blank, without a warning', () => {
+  it('a blank poster is unknown (null), without a warning', () => {
     const { rows, warnings } = parseSeriesCsv(csv(withPoster('')))
-    expect(rows[0].posterUrl).toBe('')
+    expect(rows[0].posterUrl).toBeNull()
     expect(warnings).toEqual([])
   })
 
-  it('a foreign / http / data: poster becomes "" with an unsafe-poster notice that does not echo the URL', () => {
+  it('a foreign / http / data: poster becomes null with an unsafe-poster notice that does not echo the URL', () => {
     for (const url of ['https://tracker.example/pixel.gif', 'http://image.tmdb.org/t/p/w500/bb.jpg', '"data:image/png;base64,AAAA"', 'javascript:alert(1)']) {
       const { rows, warnings } = parseSeriesCsv(csv(withPoster(url)))
       expect(rows, url).toHaveLength(1)
-      expect(rows[0].posterUrl, url).toBe('')
+      expect(rows[0].posterUrl, url).toBeNull()
       expect(warnings, url).toEqual([{
         record: 1, name: 'Breaking Bad', tvId: 1, reason: 'unsafe-poster',
         message: 'tv_series.csv: record 1 (Breaking Bad) — poster URL not allowed, placeholder shown',

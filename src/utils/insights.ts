@@ -1,4 +1,4 @@
-import type { TvSeries } from '../types/series'
+import type { TvData } from '../types/series'
 import { avgRating, watchTimeByDecade } from './derive'
 import { rank, summarize } from './summary'
 import { progressOf } from './showFilters'
@@ -23,12 +23,12 @@ export type Insight =
   | { kind: 'ratingByProgress'; completed: number; notStarted: number }
   | { kind: 'topDecade'; decade: string; from: number; to: number; hours: number }
 
-const totalMinutes = (data: TvSeries[]) => data.reduce((sum, s) => sum + Math.max(0, s.totalRuntimeWatched), 0)
+const totalMinutes = (data: TvData) => data.reduce((sum, s) => sum + Math.max(0, s.totalRuntimeWatched), 0)
 
 // The genre whose shows hold the most watch time, as a whole-number % of all watch time. A
 // multi-genre show counts fully for each of its genres (like the charts), so this is "Drama shows
 // make up N%", never a breakdown. Ties → alphabetical.
-export function genreShareOfWatchTime(data: TvSeries[]): { genre: string; pct: number } | null {
+export function genreShareOfWatchTime(data: TvData): { genre: string; pct: number } | null {
   const total = totalMinutes(data)
   if (total < INSIGHT_MIN.totalWatchMinutes) return null
   // The same ranking as topGenreByWatchTime (the StatsBar tile), so both always name one genre
@@ -38,7 +38,7 @@ export function genreShareOfWatchTime(data: TvSeries[]): { genre: string; pct: n
 
 // Episode completion per genre (watched / total episodes, whole %), genres with ≥ genreShows shows
 // that have a known episode count; the highest vs the lowest when the gap is big enough
-export function completionGap(data: TvSeries[]): Extract<Insight, { kind: 'completionGap' }> | null {
+export function completionGap(data: TvData): Extract<Insight, { kind: 'completionGap' }> | null {
   const acc = new Map<string, { shows: number; watched: number; total: number }>()
   for (const s of data) {
     if (s.totalEpisodes <= 0) continue
@@ -61,7 +61,7 @@ export function completionGap(data: TvSeries[]): Extract<Insight, { kind: 'compl
 }
 
 // Average rating of completed vs not-started shows, each from ≥ ratedPerGroup rated shows
-export function ratingByProgress(data: TvSeries[]): { completed: number; notStarted: number } | null {
+export function ratingByProgress(data: TvData): { completed: number; notStarted: number } | null {
   const rated = (p: 'completed' | 'notStarted') => data.filter(s => s.voteAverage != null && progressOf(s) === p)
   const completed = rated('completed')
   const notStarted = rated('notStarted')
@@ -70,7 +70,7 @@ export function ratingByProgress(data: TvSeries[]): { completed: number; notStar
 }
 
 // The first-air decade with the most watch time (earliest on a tie)
-export function topDecadeByWatchTime(data: TvSeries[]): Omit<Extract<Insight, { kind: 'topDecade' }>, 'kind'> | null {
+export function topDecadeByWatchTime(data: TvData): Omit<Extract<Insight, { kind: 'topDecade' }>, 'kind'> | null {
   if (totalMinutes(data) < INSIGHT_MIN.totalWatchMinutes) return null
   const top = watchTimeByDecade(data).reduce<ReturnType<typeof watchTimeByDecade>[number] | null>(
     (best, d) => (best == null || d.hours > best.hours ? d : best), null
@@ -79,7 +79,7 @@ export function topDecadeByWatchTime(data: TvSeries[]): Omit<Extract<Insight, { 
 }
 
 // Every insight that meets its minimum data, in a fixed order
-export function buildInsights(data: TvSeries[]): Insight[] {
+export function buildInsights(data: TvData): Insight[] {
   const out: Insight[] = []
   const share = genreShareOfWatchTime(data)
   if (share) out.push({ kind: 'genreShare', ...share })

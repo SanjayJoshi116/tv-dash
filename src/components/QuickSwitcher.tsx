@@ -1,8 +1,7 @@
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { useNavigate, type To } from 'react-router-dom'
 import { Input, Modal, Typography } from 'antd'
 import { QuestionCircleOutlined, SearchOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons'
-import type { TvSeries } from '../types/series'
+import type { TvData, TvId } from '../types/series'
 import { useTheme } from '../ThemeContext'
 import { useSuspendShortcuts } from '../hooks/useShortcutsSuspended'
 import { buildSuggestionIndex, suggest } from '../utils/suggestions'
@@ -12,6 +11,8 @@ import { PosterThumb } from './PosterThumb'
 import { ShowLink } from './ShowLink'
 import { FONT, SPACING } from '../constants/layout'
 import { focusOnOpen } from '../utils/a11y'
+import { useGo } from '../routes/useGo'
+import { showPath, type AppTo } from '../routes/paths'
 
 const { Text } = Typography
 
@@ -23,16 +24,16 @@ interface Item {
   group: 'Shows' | 'Actors' | 'Creators' | null
   label: string
   // Only /shows/<integer id> or showsLink({ q }) — never a URL built from CSV text
-  to: To
+  to: AppTo
   // Set on a row that opens a show: its label is a <ShowLink> (new tab, copy link, prefetch)
-  tvId?: number
+  tvId?: TvId
   icon: ReactNode
 }
 
 interface Props {
   open: boolean
   onClose: () => void
-  data: TvSeries[]
+  data: TvData
 }
 
 // Ctrl/⌘ K dialog: one search field (combobox) over a grouped listbox — shows, actors, creators,
@@ -59,8 +60,8 @@ export function QuickSwitcher({ open, onClose, data }: Props) {
   )
 }
 
-function SwitcherBody({ data, onClose }: { data: TvSeries[]; onClose: () => void }) {
-  const navigate = useNavigate()
+function SwitcherBody({ data, onClose }: { data: TvData; onClose: () => void }) {
+  const goTo = useGo()
   const theme = useTheme()
   const index = useMemo(() => buildSuggestionIndex(data), [data])
   const [text, setText] = useState('')
@@ -72,7 +73,7 @@ function SwitcherBody({ data, onClose }: { data: TvSeries[]; onClose: () => void
     const q = query
     const list: Item[] = [
       ...r.shows.map((s): Item => ({
-        key: `show-${s.tvId}`, group: 'Shows', label: showName(s), to: `/shows/${s.tvId}`, tvId: s.tvId,
+        key: `show-${s.tvId}`, group: 'Shows', label: showName(s), to: showPath(s.tvId), tvId: s.tvId,
         icon: <PosterThumb series={s} width={24} height={36} iconSize={12} bg={theme.posterFallbackBg} radius={3} />,
       })),
       ...r.actors.map((name): Item => ({ key: `actor-${name}`, group: 'Actors', label: name, to: showsLink({ q: name }), icon: <UserOutlined /> })),
@@ -81,7 +82,7 @@ function SwitcherBody({ data, onClose }: { data: TvSeries[]; onClose: () => void
     if (q) list.push({ key: 'search-all', group: null, label: `Search all shows for '${q}'`, to: showsLink({ q }), icon: <SearchOutlined /> })
     // A typo (no show name matched): the closest show, last (v0.4.129)
     const dym = r.didYouMean
-    if (dym) list.push({ key: `did-you-mean-${dym.tvId}`, group: null, label: `Did you mean ${showName(dym)}?`, to: `/shows/${dym.tvId}`, tvId: dym.tvId, icon: <QuestionCircleOutlined /> })
+    if (dym) list.push({ key: `did-you-mean-${dym.tvId}`, group: null, label: `Did you mean ${showName(dym)}?`, to: showPath(dym.tvId), tvId: dym.tvId, icon: <QuestionCircleOutlined /> })
     return list
   }, [index, text, query, theme.posterFallbackBg])
 
@@ -91,7 +92,7 @@ function SwitcherBody({ data, onClose }: { data: TvSeries[]; onClose: () => void
   const go = (item: Item | undefined) => {
     if (!item) return
     onClose()
-    navigate(item.to)
+    goTo(item.to)
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {

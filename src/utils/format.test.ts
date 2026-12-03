@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { countLabel, formatAxisValue, formatBytes, formatCompact, formatCount, formatDate, formatDuration, formatDurationAxis, formatLoadTiming, formatRating, formatRuntime, relativeTime, truncate } from './format'
+import { countLabel, formatAxisValue, formatBytes, formatCompact, formatCount, formatDate, formatDuration, formatDurationAxis, formatLoadTiming, formatRating, formatRuntime, isIsoDate, relativeTime, truncate } from './format'
+import { isoDate } from './series.fixture'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -74,12 +75,12 @@ describe('numbers', () => {
   it('ignores the browser language (formatters are built with a pinned locale)', () => {
     vi.stubGlobal('navigator', { language: 'de-DE', languages: ['de-DE'] })
     expect(formatCount(1234)).toBe('1,234')
-    expect(formatDate('2020-01-05')).toBe('Jan 5, 2020')
+    expect(formatDate(isoDate('2020-01-05'))).toBe('Jan 5, 2020')
   })
 
-  it('formatDate shows only strict YYYY-MM-DD dates; anything else is a dash, never a shifted day', () => {
-    expect(formatDate(' 2021-05-03 ')).toBe('May 3, 2021')
-    for (const s of ['', 'N/A', '2021-5-3', '20/01/2008', '2021-02-30', 'March 5, 2020']) expect(formatDate(s), s).toBe('–')
+  it('isIsoDate accepts only real YYYY-MM-DD dates (the parser turns anything else into null)', () => {
+    expect(isIsoDate('2021-05-03')).toBe(true)
+    for (const s of ['', 'N/A', ' 2021-05-03 ', '2021-5-3', '20/01/2008', '2021-02-30', 'March 5, 2020']) expect(isIsoDate(s), s).toBe(false)
   })
 
   it('formatCompact and the axis rule (compact from 10,000)', () => {
@@ -91,10 +92,9 @@ describe('numbers', () => {
 })
 
 describe('formatDate', () => {
-  it('formats YYYY-MM-DD in UTC; blank / garbage → dash', () => {
-    expect(formatDate('2008-01-20')).toBe('Jan 20, 2008')
-    expect(formatDate('')).toBe('–')
-    expect(formatDate('soon')).toBe('–')
+  it('formats a parsed date in UTC (never a shifted day); unknown → dash', () => {
+    expect(formatDate(isoDate('2008-01-20'))).toBe('Jan 20, 2008')
+    expect(formatDate(null)).toBe('–')
   })
 })
 
@@ -177,7 +177,7 @@ describe('lazy Intl formatters', () => {
     expect(fresh.formatCount(1234)).toBe('1,234')
     expect(fresh.formatCount(5)).toBe('5')
     expect(made).toEqual(['NumberFormat'])
-    expect(fresh.formatDate('2021-05-03')).toBe(formatDate('2021-05-03'))
+    expect(fresh.formatDate(isoDate('2021-05-03'))).toBe(formatDate(isoDate('2021-05-03')))
     expect(made).toEqual(['NumberFormat', 'DateTimeFormat'])
   })
 })

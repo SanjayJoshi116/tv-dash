@@ -4,7 +4,7 @@
 // started in main.tsx before React renders (the CSV / IndexedDB reads begin at once, and StrictMode's
 // double effects can't restart the boot); components read it through TvDataProvider. The site CSV's
 // fetch lifecycle is a CSV resource (utils/csvResource.ts).
-import type { TvSeries } from '../types/series'
+import type { TvData } from '../types/series'
 import type { CsvWarning } from '../utils/parseSeriesCsv'
 import { parseCsvAsync, type ParseResult } from '../utils/parseCsvAsync'
 import { csvSize, type CsvInput } from '../utils/csvInput'
@@ -60,7 +60,7 @@ export interface TestableTvDataStore extends TvDataStore {
 
 // The published fields (everything in TvDataState that isn't an action)
 interface Fields {
-  data: TvSeries[]
+  data: TvData
   loading: boolean
   error: TvDataError | null
   // Skipped-row warnings from the last successful parse — surfaced as a banner by AppLayout

@@ -1,4 +1,4 @@
-import type { TvSeries } from '../types/series'
+import type { TvId, TvSeries, TvData } from '../types/series'
 
 // Field-by-field equality of two rows (list fields element-wise — the parser builds new arrays)
 function sameRow(a: TvSeries, b: TvSeries): boolean {
@@ -18,9 +18,9 @@ function sameRow(a: TvSeries, b: TvSeries): boolean {
 // the previous object — per-show consumers (useShow, memoized cards, per-row memos) then skip shows
 // that didn't change. Order and membership follow `next`. Nothing changed at all → `prev` itself.
 // Never mutates either array.
-export function reuseRows(prev: readonly TvSeries[], next: TvSeries[]): TvSeries[] {
+export function reuseRows(prev: TvData, next: TvData): TvData {
   if (prev.length === 0) return next
-  const byId = new Map<number, TvSeries>()
+  const byId = new Map<TvId, TvSeries>()
   for (const row of prev) byId.set(row.tvId, row)
   let allSame = prev.length === next.length
   const out = next.map((row, i) => {
@@ -29,5 +29,5 @@ export function reuseRows(prev: readonly TvSeries[], next: TvSeries[]): TvSeries
     if (kept !== prev[i]) allSame = false
     return kept
   })
-  return allSame ? (prev as TvSeries[]) : out
+  return allSame ? prev : out
 }
