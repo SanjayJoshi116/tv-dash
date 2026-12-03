@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AutoComplete, Badge, Button, Card, Col, Drawer, Dropdown, Grid, Input, Row, Segmented, Select, Space, Tag, Typography } from 'antd'
 import { CloseCircleOutlined, DownOutlined, DownloadOutlined, FilterOutlined, SortAscendingOutlined, SortDescendingOutlined } from '@ant-design/icons'
 import type { TvSeries } from '../types/series'
 import type { Filters } from '../types/filters'
 import { RangeFilter, YearRangeFilter, formatRange, isYearSpan } from './RangeFilter'
+import { ShowLink } from './ShowLink'
 import { languageName, showName, uniqueGenres, uniqueNetworks, yearBounds } from '../utils/derive'
 import { GENRE_MODE_OPTIONS, MINE_LABELS, MINE_OPTIONS, PROGRESS_LABELS, PROGRESS_OPTIONS, SECTION_GAP, SORT_OPTIONS, cardStyle, sortStatuses } from '../constants/ui'
 import { useTheme } from '../ThemeContext'
@@ -38,9 +39,12 @@ interface Props {
   notesLoaded?: boolean
   // Extra buttons in the count / export row (ShowsPage: Save view)
   actions?: ReactNode
+  // Opens a show (the "Did you mean <name>?" suggestion chosen with the keyboard; a click follows
+  // its link). Without it, no "Did you mean" is offered
+  onOpenShow?: (tvId: number) => void
 }
 
-export function FilterBar({ data, filters, onChange, resultCount, closeMatches = false, onExport, hasPersonal = false, notesLoaded = true, actions }: Props) {
+export function FilterBar({ data, filters, onChange, resultCount, closeMatches = false, onExport, hasPersonal = false, notesLoaded = true, actions, onOpenShow }: Props) {
   const genreOptions = useMemo(() => uniqueGenres(data).map(g => ({ label: g, value: g })), [data])
   // From the loaded data (like genres): no options that always give 0 results, and unknown
   // statuses stay selectable
@@ -58,17 +62,49 @@ export function FilterBar({ data, filters, onChange, resultCount, closeMatches =
   const yearSpan = useMemo(() => yearBounds(data), [data])
   // Search suggestions (show names, actors, creators) from 2 characters; text only
   const suggestionIndex = useMemo(() => buildSuggestionIndex(data), [data])
+  const suggestions = useMemo(
+    () => (filters.search.trim().length < 2 ? null : suggest(suggestionIndex, filters.search, { perGroup: 4 })),
+    [suggestionIndex, filters.search]
+  )
+  const didYouMean = onOpenShow ? suggestions?.didYouMean ?? null : null
+  const dymLabel = didYouMean ? `Did you mean ${showName(didYouMean)}?` : null
+  // The option's value: readable (rc-select's hidden a11y list reads it out) and never search text
+  // (the trailing NUL can't be typed), so choosing it opens the show instead of filling the field
+  const dymValue = dymLabel && `${dymLabel}\u0000`
   const searchOptions = useMemo(() => {
-    if (filters.search.trim().length < 2) return []
-    const r = suggest(suggestionIndex, filters.search, { perGroup: 4 })
+    if (!suggestions) return []
     const group = (label: string, options: { key: string; value: string }[]) =>
       options.length ? [{ label, options: options.map(o => ({ ...o, label: o.value })) }] : []
     return [
-      ...group('Shows', r.shows.map(s => ({ key: `show-${s.tvId}`, value: showName(s) }))),
-      ...group('Actors', r.actors.map(name => ({ key: `actor-${name}`, value: name }))),
-      ...group('Creators', r.creators.map(name => ({ key: `creator-${name}`, value: name }))),
+      ...group('Shows', suggestions.shows.map(s => ({ key: `show-${s.tvId}`, value: showName(s) }))),
+      ...group('Actors', suggestions.actors.map(name => ({ key: `actor-${name}`, value: name }))),
+      ...group('Creators', suggestions.creators.map(name => ({ key: `creator-${name}`, value: name }))),
+      // A typo (nothing matched), after the other groups (v0.4.129): a link to the show. A click
+      // follows the link (stopPropagation: the option isn't also "selected"); the link fills the
+      // option (its padding moved onto the link — antd's default 5px 12px), so every click lands on
+      // it. Enter on the active option goes through onSelect, which opens the show only when the
+      // arrow keys made it active (v0.4.132)
+      ...(didYouMean && dymLabel && dymValue ? [{
+        key: `did-you-mean-${didYouMean.tvId}`,
+        value: dymValue,
+        style: { paddingTop: 0, paddingInline: 0, paddingBottom: 0 },
+        label: (
+          <ShowLink
+            tvId={didYouMean.tvId}
+            ariaLabel={dymLabel}
+            onClick={e => e.stopPropagation()}
+            style={{ display: 'block', paddingTop: 5, paddingInline: 12, paddingBottom: 5 }}
+          >
+            Did you mean <strong>{showName(didYouMean)}</strong>?
+          </ShowLink>
+        ),
+      }] : []),
     ]
-  }, [suggestionIndex, filters.search])
+  }, [suggestions, didYouMean, dymLabel, dymValue])
+  // Whether the arrow keys last moved rc-select's active option (not the pointer, which activates the
+  // option under a moving mouse; not typing, which resets it). Enter opens the "Did you mean" show only
+  // then — with the pointer merely resting there, Enter keeps the search (v0.4.132)
+  const arrowed = useRef(false)
   const theme = useTheme()
 
   const filtersActive = hasActiveFilters(filters)
@@ -119,7 +155,18 @@ export function FilterBar({ data, filters, onChange, resultCount, closeMatches =
       value={filters.search}
       options={searchOptions}
       filterOption={false}
-      onChange={value => onChange({ ...filters, search: value ?? '' }, { replace: true })}
+      onKeyDown={e => {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') arrowed.current = true
+      }}
+      popupRender={menu => <div onMouseMove={() => { arrowed.current = false }}>{menu}</div>}
+      onChange={value => {
+        if (value === dymValue) return
+        arrowed.current = false
+        onChange({ ...filters, search: value ?? '' }, { replace: true })
+      }}
+      onSelect={value => {
+        if (didYouMean && value === dymValue && arrowed.current) onOpenShow?.(didYouMean.tvId)
+      }}
       style={{ width: '100%' }}
     >
       <Input.Search name="search" placeholder="Search by title, person, genre, keyword…" allowClear />

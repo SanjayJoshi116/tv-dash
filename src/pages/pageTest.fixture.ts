@@ -9,8 +9,9 @@ export function stubBrowser(): void {
   // antd's Grid.useBreakpoint (legacy addListener included)
   stubMatchMedia(false)
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
-  // Content scroll reset / restoration
+  // Content scroll reset / restoration; the quick switcher's active row
   Element.prototype.scrollTo = () => {}
+  Element.prototype.scrollIntoView = () => {}
 }
 
 export function restoreBrowser(): void {

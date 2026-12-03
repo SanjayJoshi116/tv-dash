@@ -38,3 +38,14 @@ Arrow keys SHALL move through results and Enter (or a click) SHALL open the sele
 #### Scenario: Actor
 - **WHEN** the user selects the actor "Bryan Cranston"
 - **THEN** the Shows page opens searching for "Bryan Cranston"
+
+### Requirement: Close match on a typo
+When the quick switcher's text matches no show name, actor or creator but is close to a show name, its results SHALL end with that show offered as "Did you mean <name>?", which opens the show when chosen.
+
+#### Scenario: Misspelled title
+- **WHEN** the user types "brekaing bad" in the quick switcher
+- **THEN** the results end with "Did you mean Breaking Bad?"
+
+#### Scenario: A person matches
+- **WHEN** the user types "vince" and the creator "Vince Gilligan" matches it
+- **THEN** no "Did you mean" entry is shown, even if a show name is one letter away

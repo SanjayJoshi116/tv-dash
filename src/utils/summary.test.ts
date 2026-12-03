@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { NameValue, TvSeries } from '../types/series'
-import { makeSeries } from './series.fixture'
+import { makeSeries, seededRandom } from './series.fixture'
 import { rank, summarize } from './summary'
 import {
   ageRatingDistribution, avgEpisodeRuntime, avgRating, completionRate, genreDistribution, languageDistribution,
@@ -86,10 +86,7 @@ const FIXTURE: TvSeries[] = [
 
 // Deterministic 2k-row library (xorshift), values drawn from small pools so counts tie and collide
 function generated(n: number): TvSeries[] {
-  let x = 2463534242
-  const rnd = () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return (x >>> 0) / 4294967296 }
-  const pick = <T,>(pool: readonly T[]) => pool[Math.floor(rnd() * pool.length)]
-  const some = (pool: readonly string[]) => Array.from({ length: Math.floor(rnd() * 4) }, () => pick(pool))
+  const { rnd, pick, some } = seededRandom()
   const GENRES = ['Drama', 'Crime', 'Comedy', 'Sci-Fi & Fantasy', 'Animation', 'Éclair']
   const PEOPLE = ['Ann', 'Bob', 'Cleo', 'Dev', 'Émile', 'Zoë', 'ann']
   return Array.from({ length: n }, (_, i) => makeSeries({

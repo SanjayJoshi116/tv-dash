@@ -2,7 +2,7 @@
 
 ## Open
 
-Found during the 0.4.14 ideas pass, the Entry / root OpenSpec proposals and later reviews (not fixed yet — each points to its `IDEAS.md` entry; IDEAS → Utils: 0.4.104–0.4.111 applied, verified and archived; 0.4.112–0.4.119 applied and verified 2026-12-02 — unit 92 files / 1417 tests, e2e 324 / 327 with 2 `personal.spec` 30 s timeouts passing on rerun and 1 stale `show-detail` poster expectation fixed, pwa 5, subpath 9, generator 38 / 38, lint / typecheck green; archived under `openspec/changes/archive/2026-12-02-*`, delta specs synced (new `poster-urls`, `shows-filters`); Utils follow-ups 0.4.120–0.4.124 applied and verified 2026-12-02 — lint green, unit 93 files / 1438 tests after one test-side fix (Fixed in 0.4.124), targeted e2e 146 / 146 after rerunning 4 cold-start failures; archived, delta specs synced (`number-formatting`, `csv-warnings`, `insights`)). Contrast ratios are WCAG relative-luminance values against the theme's `contentBg` unless stated.
+Found during the 0.4.14 ideas pass, the Entry / root OpenSpec proposals and later reviews (not fixed yet — each points to its `IDEAS.md` entry; IDEAS → Utils: 0.4.104–0.4.111 applied, verified and archived; 0.4.112–0.4.119 applied and verified 2026-12-02 — unit 92 files / 1417 tests, e2e 324 / 327 with 2 `personal.spec` 30 s timeouts passing on rerun and 1 stale `show-detail` poster expectation fixed, pwa 5, subpath 9, generator 38 / 38, lint / typecheck green; archived under `openspec/changes/archive/2026-12-02-*`, delta specs synced (new `poster-urls`, `shows-filters`); Utils follow-ups 0.4.120–0.4.124 applied and verified 2026-12-02 — lint green, unit 93 files / 1438 tests after one test-side fix (Fixed in 0.4.124), targeted e2e 146 / 146 after rerunning 4 cold-start failures; archived, delta specs synced (`number-formatting`, `csv-warnings`, `insights`); 0.4.125–0.4.131 (`exact-header-wins`, `exports-round-trip-property`, `fold-chart-passes`, `one-pass-search-index`, `close-match-suggestions`, `adaptive-worker-threshold`, `lazy-intl-formatters`) applied and verified 2026-12-03 — lint green, unit 95 files / 1467 tests after three fixes (duplicate headers: first column now really wins; did-you-mean option value readable for screen readers; jsdom `scrollIntoView` stub in a test), `FC_RUNS=2000` export property green, targeted e2e 127 / 127 after two test-side fixes and a cold-start rerun of `dashboard.spec`, build green; `fold-chart-passes` reverted by its bench gate (≈ 12–19 % < 30 %); archived under `openspec/changes/archive/2026-12-03-*`, delta specs synced (`csv-headers`, `quick-switcher`, `shows-filters`)). Contrast ratios are WCAG relative-luminance values against the theme's `contentBg` unless stated.
 
 _0.4.89–0.4.95 (seven OpenSpec refactors) verified 2026-12-02: unit 88 files / 1309 tests, e2e 323 / 324 (+ pwa 5, subpath 9). The four first-run failures were test-side; the code review found two app bugs (see Fixed in 0.4.95), now fixed — unit 1312 tests._
 
@@ -18,6 +18,16 @@ _0.4.89–0.4.95 (seven OpenSpec refactors) verified 2026-12-02: unit 88 files /
 - [ ] Dashboard Continue Watching / Not Started — dropped shows are left out of the cards, but **View all** (`?progress=…`) still lists them, so the list can be longer than the card suggests. No "not dropped" filter exists yet (IDEAS → Open follow-ups). Found 2026-12-02 in the 0.4.77 code review
 - [ ] e2e `cross-navigation` — four tests (genre tag, Sci-Fi & Fantasy, actor, status) timed out at 30s in one full run on 2026-12-02 (0.4.87 verification); **repeated in the 0.4.95 run** (genre tag only, 8 / 8 when the file runs alone); the page in the failure snapshot was already correct, and all 8 pass when the file runs alone. Likely cold dev-server compiles under parallel load; the next full run (2 workers) passed 321 / 321 — capture the trace if it repeats with the default workers
 - [ ] e2e `dashboard` CSV warning banner — all four tests (skipped rows, Copy, Show all, poster allow-list) failed in the first targeted run of the 0.4.124 verification, when they were the first tests against a cold dev server; 4 / 4 alone and 76 / 76 with `shows` on rerun. Same cold-compile pattern as `cross-navigation` above; a warm-up request (global setup) would cover both
+
+## Fixed in 0.4.132
+
+Found by the code review of 0.4.125–0.4.131.
+
+- [x] A CSV starting with an empty line threw "CSV missing required columns: TV ID" (0.4.125 header pre-scan read the empty line as the header, and Papa only skips that line when `transformHeader` returns `''`)
+- [x] Shows search: Enter with the pointer resting on "Did you mean …?" opened the show (rc-select activates the option under the pointer); it now opens only after ↓ / ↑ chose it
+- [x] "Did you mean …?" appeared under a correct actor / creator match
+- [x] Quick switcher show rows (and Did you mean) opened shows from a plain div, not a `ShowLink` (no new tab / copy link / prefetch)
+- [x] The header pre-scan ran Papa over the whole text (its no-quotes fast path splits everything before `preview: 1`); it now reads only the first record
 
 ## Fixed in 0.4.124
 

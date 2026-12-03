@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { TvSeries } from '../types/series'
 import { makeSeries } from './series.fixture'
 import { parseSeriesCsv } from './parseSeriesCsv'
-import { VALID_CSV } from './parseSeriesCsv.fixture'
 import { PERSONAL_EXPORT_COLUMNS, exportFileName, safeCell, statsExport, toSeriesCsv } from './exportData'
 import { parsePersonal } from './personal'
 import { DEFAULT_FILTERS } from './showFilters'
-
-const roundTrip = (rows: TvSeries[]) => parseSeriesCsv(toSeriesCsv(rows))
 
 describe('safeCell', () => {
   it.each(['=1+1', '+1', '-1', '@SUM(A1)', '\tx', '\rx', '=HYPERLINK("http://x")'])('%j gets an apostrophe', s => {
@@ -43,39 +39,18 @@ describe('toSeriesCsv', () => {
     expect(out).toContain(`"'=HYPERLINK(""http://x"")"`)
   })
 
-  it('round trip: parsing the export gives the same shows', () => {
-    const rows = [
-      makeSeries({ tvId: 1 }),
-      // Unknowns everywhere
-      makeSeries({
-        tvId: 2, name: '', language: null, seasons: null, episodeRuntime: null, firstAirYear: null, voteAverage: null,
-        ageRating: null, genres: [], creators: [], networks: [], actors: [], keywords: [], seasonsWatched: [],
-        totalEpisodes: 0, episodesWatched: 0, totalRuntimeWatched: 0, popularity: 0, voteCount: 0,
-      }),
-      // Commas, quotes, newlines, unicode
-      makeSeries({
-        tvId: 3, name: 'Law & Order: "SVU", Part 2', overview: 'Line one,\nline "two"\r\nline three', tagline: 'Ça va',
-        genres: ['Sci-Fi & Fantasy', 'Drama'], keywords: ['a, b'.replace(', ', ' '), 'javascript:alert(1)'],
-      }),
-      // Formula-like text in every text kind (a poster URL can't be one: the allow-list, v0.4.113)
-      makeSeries({
-        tvId: 4, name: '=HYPERLINK("http://x")', status: '+Returning', ageRating: '-TV', overview: '@cmd',
-        genres: ['=Drama', 'Crime'], posterUrl: 'https://image.tmdb.org/t/p/w500/x.jpg',
-      }),
-    ]
-    const { rows: back, warnings } = roundTrip(rows)
-    expect(warnings).toEqual([])
-    expect(back).toEqual(rows)
-  })
-
-  it('round trip of the parsed fixture CSV', () => {
-    const { rows } = parseSeriesCsv(VALID_CSV)
-    expect(roundTrip(rows).rows).toEqual(rows)
+  // Round trips in general: exportData.property.test.ts (v0.4.126). The documented lossy case stays
+  // here, since the property's generator excludes it
+  it("a text that already starts with ' + a formula character loses that apostrophe on re-import", () => {
+    const rows = [makeSeries({ tvId: 1, name: "'=not a formula", tagline: "'quoted stays" })]
+    const [back] = parseSeriesCsv(toSeriesCsv(rows)).rows
+    expect(back.name).toBe('=not a formula')
+    expect(back.tagline).toBe("'quoted stays")
   })
 
   it('no rows → just the header', () => {
     expect(toSeriesCsv([]).replace('﻿', '').split('\r\n')).toHaveLength(1)
-    expect(roundTrip([]).rows).toEqual([])
+    expect(parseSeriesCsv(toSeriesCsv([])).rows).toEqual([])
   })
 })
 
@@ -126,10 +101,8 @@ describe('toSeriesCsv with personal columns', () => {
     expect(lines[2].endsWith(',,,,')).toBe(true)
   })
 
-  it('re-imports as the same shows (extra columns ignored); no personal → unchanged output', () => {
-    const back = parseSeriesCsv(toSeriesCsv(rows, personal))
-    expect(back.warnings).toEqual([])
-    expect(back.rows.map(s => s.name)).toEqual(['A', 'B'])
+  // Re-import with personal columns: exportData.property.test.ts
+  it('no personal → unchanged output', () => {
     expect(toSeriesCsv(rows, undefined)).toBe(toSeriesCsv(rows))
   })
 

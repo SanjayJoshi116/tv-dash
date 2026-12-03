@@ -1,5 +1,5 @@
 TV Dashboard — Feature List
-Version 0.4.124
+Version 0.4.132
 
 ═══════════════════════════════════════
 DASHBOARD PAGE
@@ -71,7 +71,8 @@ SHOWS PAGE
   (shows "Loading notes…" until your notes are read)
 - Responsive poster grid: 2–8 columns based on viewport width
 - Search suggestions while typing (show names, actors, creators — pick
-  one to search for it)
+  one to search for it); on a typo that matches no show name, "Did you
+  mean <name>?" after them opens the closest show
 - Keyboard: the grid is one Tab stop; arrow keys move between cards (↑ / ↓
   by row), Home / End the row's ends, Ctrl+Home / End the page's first /
   last card, Enter opens; Tab back in returns to the last card
@@ -419,7 +420,8 @@ HEADER
   the site's data"; a file that can't be
   used keeps the current data and says why (opening another file before
   the first finished just uses the newer one, with no error). "Data file not found" offers
-  the same. Big files (1 MB+) are parsed in a background worker, with a
+  the same. Big files (500 KB+, or 125 KB+ on devices with ≤ 4 CPU cores or
+  ≤ 4 GB memory) are parsed in a background worker, with a
   "Reading <name>… N%" chip while they load (screen readers hear the file
   name once; on phones it sits above the bottom bar)
 - Chrome / Edge: an opened file is followed — back to the tab re-reads it
@@ -437,7 +439,8 @@ KEYBOARD SHORTCUTS
 - Ctrl+K (⌘K on macOS), also while typing or over another dialog, or the
   header Search button:
   quick switcher — recently watched shows, then matching shows / actors /
-  creators as you type (accents ignored) and "Search all shows for '…'";
+  creators as you type (accents ignored) and "Search all shows for '…'",
+  then "Did you mean <name>?" on a typo that matches no show name;
   arrows + Enter open a show's page or the Shows search for a person
 - g then d / s / t: go to Dashboard / Shows / Statistics (second key
   within 1 second), from any page incl. Show Detail
@@ -522,8 +525,9 @@ TECHNICAL
   would swallow later rows), and so is every row being skipped
 - Column headers match loosely: extra spaces and letter case are ignored
   (a spreadsheet round trip still loads), and a few short names work too —
-  "Actors" / "Cast", "Keywords" / "Tags", "Runtime Watched". Two
-  columns for the same field: the first one is used
+  "Actors" / "Cast", "Keywords" / "Tags", "Runtime Watched". The
+  standard name always beats a short name, wherever it is; otherwise,
+  for two columns naming the same field, the first one is used
 - Skipped rows show a warning banner above every page: first 3 listed,
   "Show all N" lists every one in a scroll box, Copy copies the list for
   a bug report. Dismissing it is remembered until the set of skipped rows

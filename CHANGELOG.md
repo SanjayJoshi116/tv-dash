@@ -1,5 +1,82 @@
 # Changelog
 
+## [0.4.132] — 2026-12-03
+
+Code-review fixes for 0.4.125–0.4.131 (uncommitted batch). Verified 2026-12-03 (lint, unit 1472, build, e2e `shows` / `quick-switcher` / `data-source`; 5 cases that failed in one parallel run passed alone).
+
+### Fixed
+
+- A data file that starts with an empty line loads again. Since 0.4.125 it failed with "CSV missing required columns: TV ID"
+- Shows search: pressing Enter while the mouse pointer happened to rest on "Did you mean …?" opened that show instead of keeping the search. Now Enter opens it only after you move to it with the arrow keys (a click still opens it)
+- "Did you mean …?" no longer appears when the text matches an actor or creator (typing "vince" for Vince Gilligan offered "Da Vinci's Demons")
+- Quick switcher (Ctrl/⌘ K): show results and "Did you mean …?" are real links now: middle-click or Ctrl-click opens them in a new tab, and you can copy the link
+
+### Changed
+
+- Internal: reading the header row no longer scans the whole file a second time, so large files load a little faster
+
+## [0.4.131] — 2026-12-03
+
+Last of twelve Utils follow-up changes from IDEAS → Utils (`lazy-intl-formatters`). Applied and verified 2026-12-03 (lint, unit, build). Open changes: 1 (this one included).
+
+### Changed
+
+- Internal: the number, compact-number, relative-time and date formatters are created the first time they're needed instead of when the app starts, so start-up skips the ones a page never uses (relative time is the costly one). Same output everywhere
+
+## [0.4.130] — 2026-12-03
+
+Eleventh of twelve Utils follow-up changes from IDEAS → Utils (`adaptive-worker-threshold`). Applied and verified 2026-12-03 (lint, unit, e2e `data-source`). Open changes: 2 (this one included).
+
+### Changed
+
+- Internal: big CSV files move to the background parser sooner on low-end devices (4 or fewer CPU cores, or 4 GB of memory or less, where the browser reports it): from about 125k characters instead of 500k, so opening a file doesn't freeze slower phones. A local file's size is compared in bytes, so files in non-Latin scripts reach the background parser a little earlier still. No other change
+
+## [0.4.129] — 2026-12-03
+
+Tenth of twelve Utils follow-up changes from IDEAS → Utils (`close-match-suggestions`). Applied and verified 2026-12-03 (lint, unit, e2e `shows` / `quick-switcher`). Open changes: 3 (this one included).
+
+### Added
+
+- Search suggestions on Shows and the quick switcher (Ctrl/⌘ K) no longer go blank on a typo: when no show name matches, they offer the closest show as "Did you mean Breaking Bad?" after the other suggestions. Choosing it (click or Enter) opens the show; the Shows search keeps what you typed. Not offered when a show name matches, or for fewer than 3 letters
+
+### Fixed (found in verification)
+
+- Screen readers no longer announce an internal code for the "Did you mean …?" suggestion on Shows; it reads "Did you mean <name>?"
+
+## [0.4.128] — 2026-12-03
+
+Ninth of twelve Utils follow-up changes from IDEAS → Utils (`one-pass-search-index`; planned as 0.4.126, numbered in apply order). Applied and verified 2026-12-03 (lint, unit, e2e `shows`); the bench shows no measurable speed-up at 50k rows (kept: same results, simpler). Open changes: 4 (this one included).
+
+### Changed
+
+- Internal: the Shows search index normalizes each show's searchable text in one step instead of once per name / actor / keyword / genre / creator / network. Same matches (a search still never spans two fields); faster first search on very large opened files
+
+## [0.4.127] — 2026-12-03
+
+Eighth of twelve Utils follow-up changes from IDEAS → Utils (`fold-chart-passes`). Applied, then **reverted** 2026-12-03: it had to make Statistics `chartRows` at 50k rows ≥ 30 % faster and measured only ≈ 12–19 %, while making the shared library summary slower for every page. Open changes: 5 (this one included).
+
+### Changed
+
+- Nothing: the code is back as it was in 0.4.126 (the attempt and its numbers are recorded in `Claude_History.md`)
+
+## [0.4.126] — 2026-12-03
+
+Seventh of twelve Utils follow-up changes from IDEAS → Utils (`exports-round-trip-property`; planned as 0.4.128, numbered in apply order). Applied and verified 2026-12-03 (lint, unit, plus one run at `FC_RUNS=2000`). Open changes: 6 (this one included).
+
+### Changed
+
+- Internal: a property test now checks, for generated libraries (formula-like text, quotes, commas, newlines, unicode, unknowns, lists, watched seasons), that opening an exported CSV gives back exactly the same shows with no warnings — with and without the personal columns. The hand-picked round-trip cases it covers were removed; the one documented lossy case (a text already starting with `'=`) stays as an example. No visible change
+
+## [0.4.125] — 2026-12-03
+
+Sixth of twelve Utils follow-up changes from IDEAS → Utils (`exact-header-wins`). Applied and verified 2026-12-03 (lint, unit, e2e `local-csv` / `data-source`). Open changes: 7 (this one included).
+
+### Fixed
+
+- Loading a file with both a `Cast` (or `Actors`) column and an `Actors/Actresses` column now always reads actors from `Actors/Actresses`, even when `Cast` comes first; the same holds for every column's alternative names. Between two alternative names, the first still wins
+- Internal: the header lookup tables are private; their tests check parse results instead of re-deriving the table
+- Two columns for the same field (two alias names, or the standard name twice) now really keep the first column, as documented; the later one used to win (found in verification)
+
 ## [0.4.124] — 2026-12-02
 
 Fifth of twelve Utils follow-up changes from IDEAS → Utils (`notice-volume-cap`). 0.4.120–0.4.124 verified: lint green, unit 93 files / 1438 tests (first run 1437: the new boot-script check identified the painted theme by background alone, and OLED Black and High Contrast share `#000000` — the test now also matches the theme-color; the boot script was right), e2e `shows` / `statistics` / `show-detail` / `dashboard` / `theme` / `settings-sync` / `real-csv` 146 / 146 (first run 142: the four CSV warning banner tests ran first against a cold dev server; all passed on two reruns). Archived under `openspec/changes/archive/2026-12-02-*`; delta specs synced (`number-formatting`, `csv-warnings`, `insights`). The other seven follow-ups are proposed, not applied.

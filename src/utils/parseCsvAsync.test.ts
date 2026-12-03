@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { parseCsvAsync, WORKER_MIN_CHARS } from './parseCsvAsync'
+import { parseCsvAsync, WORKER_MIN_CHARS, workerThreshold } from './parseCsvAsync'
 import { parseSeriesCsv } from './parseSeriesCsv'
 import { VALID_CSV } from './parseSeriesCsv.fixture'
 import { bigCsv as big, fakeParseWorker } from './parseWorker.fixture'
@@ -26,6 +26,24 @@ describe('parseCsvAsync', () => {
     const result = await parseCsvAsync(text, { createWorker: workerOf(fakeParseWorker()) })
     expect(result.rows[0].tvId).toBe(1)
     expect(result.warnings).toEqual([])
+  })
+
+  // v0.4.125: the header pre-scan runs wherever parseSeriesCsv does
+  const castFirst = (text: string) => {
+    const nl = text.indexOf('\n')
+    return 'Cast,' + text.slice(0, nl) + text.slice(nl).replace(/\n/g, '\nSomebody Else,')
+  }
+
+  it('the worker path: the standard header beats an alias before it', async () => {
+    const result = await parseCsvAsync(castFirst(big()), { createWorker: workerOf(fakeParseWorker()) })
+    expect(result.rows[0].actors).toEqual(['Bryan Cranston'])
+  })
+
+  it('a Blob, small or big: the standard header beats an alias before it', async () => {
+    const small = await parseCsvAsync(new Blob([castFirst(VALID_CSV)]), { createWorker: vi.fn() })
+    expect(small.rows[0].actors).toEqual(['Bryan Cranston'])
+    const bigResult = await parseCsvAsync(new Blob([castFirst(big())]), { createWorker: workerOf(fakeParseWorker()) })
+    expect(bigResult.rows[0].actors).toEqual(['Bryan Cranston'])
   })
 
   it('small text rejects with the parser error', async () => {
@@ -120,5 +138,51 @@ describe('parseCsvAsync', () => {
     const text = big()
     await parseCsvAsync(text, { createWorker: workerOf(w) })
     expect(w.created[0].received).toBe(text)
+  })
+})
+
+// v0.4.130: the size threshold per device
+describe('workerThreshold', () => {
+  it('WORKER_MIN_CHARS by default; a quarter on ≤ 4 cores or ≤ 4 GB', () => {
+    expect(workerThreshold({ cores: 8, memoryGb: 8 })).toBe(WORKER_MIN_CHARS)
+    expect(workerThreshold({ cores: 4, memoryGb: 8 })).toBe(WORKER_MIN_CHARS / 4)
+    expect(workerThreshold({ cores: 8, memoryGb: 4 })).toBe(WORKER_MIN_CHARS / 4)
+    expect(workerThreshold({ cores: 2, memoryGb: 2 })).toBe(WORKER_MIN_CHARS / 4)
+  })
+
+  it('an absent value does not count; both absent → the default', () => {
+    expect(workerThreshold({ cores: 8 })).toBe(WORKER_MIN_CHARS)
+    expect(workerThreshold({ cores: 4 })).toBe(WORKER_MIN_CHARS / 4)
+    expect(workerThreshold({ memoryGb: 2 })).toBe(WORKER_MIN_CHARS / 4)
+    expect(workerThreshold({})).toBe(WORKER_MIN_CHARS)
+    expect(workerThreshold()).toBe(WORKER_MIN_CHARS)
+  })
+})
+
+describe('parseCsvAsync threshold', () => {
+  // true = the worker parsed it
+  const viaWorker = async (input: string | Blob, threshold: number) => {
+    const w = fake()
+    await parseCsvAsync(input, { createWorker: workerOf(w), threshold })
+    return w.created.length > 0
+  }
+
+  it('a string: its length just below the threshold → main thread; at it → the worker', async () => {
+    expect(await viaWorker(VALID_CSV, VALID_CSV.length + 1)).toBe(false)
+    expect(await viaWorker(VALID_CSV, VALID_CSV.length)).toBe(true)
+  })
+
+  it('a Blob: its byte size just below the threshold → main thread; at it → the worker', async () => {
+    const blob = new Blob([VALID_CSV])
+    expect(await viaWorker(blob, blob.size + 1)).toBe(false)
+    expect(await viaWorker(blob, blob.size)).toBe(true)
+  })
+
+  it('non-Latin text: a Blob counts bytes (more than characters), so it reaches the worker first', async () => {
+    const text = VALID_CSV.replace('Breaking Bad', 'Во все тяжкие')
+    const blob = new Blob([text])
+    expect(blob.size).toBeGreaterThan(text.length)
+    expect(await viaWorker(text, blob.size)).toBe(false)
+    expect(await viaWorker(blob, blob.size)).toBe(true)
   })
 })

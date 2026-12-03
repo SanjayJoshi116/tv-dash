@@ -1,5 +1,5 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Button, Pagination, Segmented, Select, Typography } from 'antd'
 import { AppstoreOutlined, TableOutlined } from '@ant-design/icons'
 import { readyData, useTvData } from '../context/useTvDataContext'
@@ -122,6 +122,10 @@ export function ShowsPage() {
     filtersSave.schedule(f)
   }, [setSearchParams, pageSize, filtersSave])
 
+  // The search's "Did you mean <name>?" suggestion, chosen with the keyboard (v0.4.129)
+  const navigate = useNavigate()
+  const openShow = useCallback((tvId: number) => { navigate(`/shows/${tvId}`) }, [navigate])
+
   // Per-data sets / search index, so a keystroke doesn't rescan or re-lowercase every row
   const filterSets = useMemo(() => buildFilterSets(data), [data])
   // The shared per-data index (computed once per data array, not per Shows mount)
@@ -225,7 +229,7 @@ export function ShowsPage() {
     <DataGate state={tvData} fallback={<ShowsSkeleton />}>
       {loaded => (
         <>
-          <FilterBar data={loaded} filters={validFilters} onChange={handleFiltersChange} resultCount={filtered.length} closeMatches={fuzzy} onExport={handleExport} hasPersonal={Object.keys(entries).length > 0} notesLoaded={notesLoaded} actions={saveViewAction} />
+          <FilterBar data={loaded} filters={validFilters} onChange={handleFiltersChange} resultCount={filtered.length} closeMatches={fuzzy} onExport={handleExport} hasPersonal={Object.keys(entries).length > 0} notesLoaded={notesLoaded} actions={saveViewAction} onOpenShow={openShow} />
           <FilterPresets presets={presets} onApply={applyPreset} onDelete={name => updatePresets(removePreset(presets, name))} />
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -12, marginBottom: 12 }}>
             <Segmented id="shows-view" aria-label="View" value={view} onChange={changeView} options={VIEW_OPTIONS} />

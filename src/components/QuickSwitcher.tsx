@@ -1,7 +1,7 @@
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useNavigate, type To } from 'react-router-dom'
 import { Input, Modal, Typography } from 'antd'
-import { SearchOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons'
+import { QuestionCircleOutlined, SearchOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons'
 import type { TvSeries } from '../types/series'
 import { useTheme } from '../ThemeContext'
 import { useSuspendShortcuts } from '../hooks/useShortcutsSuspended'
@@ -9,6 +9,7 @@ import { buildSuggestionIndex, suggest } from '../utils/suggestions'
 import { showName } from '../utils/derive'
 import { showsLink } from '../utils/showsLink'
 import { PosterThumb } from './PosterThumb'
+import { ShowLink } from './ShowLink'
 import { SPACING } from '../constants/ui'
 import { focusOnOpen } from '../utils/a11y'
 
@@ -23,6 +24,8 @@ interface Item {
   label: string
   // Only /shows/<integer id> or showsLink({ q }) — never a URL built from CSV text
   to: To
+  // Set on a row that opens a show: its label is a <ShowLink> (new tab, copy link, prefetch)
+  tvId?: number
   icon: ReactNode
 }
 
@@ -33,9 +36,9 @@ interface Props {
 }
 
 // Ctrl/⌘ K dialog: one search field (combobox) over a grouped listbox — shows, actors, creators,
-// then "Search all shows for '…'". ↑ ↓ / Home / End move the active row, Enter opens it. Mounted
-// content is destroyed on close (fresh query each time); antd restores focus on close. Shortcuts
-// are suspended while it's open.
+// then "Search all shows for '…'", then (a typo, no show name matched) "Did you mean <name>?".
+// ↑ ↓ / Home / End move the active row, Enter opens it. Mounted content is destroyed on close
+// (fresh query each time); antd restores focus on close. Shortcuts are suspended while it's open.
 export function QuickSwitcher({ open, onClose, data }: Props) {
   useSuspendShortcuts(open)
   return (
@@ -69,13 +72,16 @@ function SwitcherBody({ data, onClose }: { data: TvSeries[]; onClose: () => void
     const q = query
     const list: Item[] = [
       ...r.shows.map((s): Item => ({
-        key: `show-${s.tvId}`, group: 'Shows', label: showName(s), to: `/shows/${s.tvId}`,
+        key: `show-${s.tvId}`, group: 'Shows', label: showName(s), to: `/shows/${s.tvId}`, tvId: s.tvId,
         icon: <PosterThumb series={s} width={24} height={36} iconSize={12} bg={theme.posterFallbackBg} radius={3} />,
       })),
       ...r.actors.map((name): Item => ({ key: `actor-${name}`, group: 'Actors', label: name, to: showsLink({ q: name }), icon: <UserOutlined /> })),
       ...r.creators.map((name): Item => ({ key: `creator-${name}`, group: 'Creators', label: name, to: showsLink({ q: name }), icon: <TeamOutlined /> })),
     ]
     if (q) list.push({ key: 'search-all', group: null, label: `Search all shows for '${q}'`, to: showsLink({ q }), icon: <SearchOutlined /> })
+    // A typo (no show name matched): the closest show, last (v0.4.129)
+    const dym = r.didYouMean
+    if (dym) list.push({ key: `did-you-mean-${dym.tvId}`, group: null, label: `Did you mean ${showName(dym)}?`, to: `/shows/${dym.tvId}`, tvId: dym.tvId, icon: <QuestionCircleOutlined /> })
     return list
   }, [index, text, query, theme.posterFallbackBg])
 
@@ -155,7 +161,25 @@ function SwitcherBody({ data, onClose }: { data: TvSeries[]; onClose: () => void
               }}
             >
               <span style={{ width: 24, display: 'inline-flex', justifyContent: 'center', flexShrink: 0 }}>{item.icon}</span>
-              <Text ellipsis style={{ flex: 1, minWidth: 0 }}>{item.label}</Text>
+              {item.tvId != null ? (
+                // A real link (v0.4.132): the link itself navigates (stopPropagation: the row's click
+                // doesn't too); a plain click also closes the dialog, a modified one (new tab) leaves it
+                // open. tabIndex -1: focus stays in the combobox, which handles the keys
+                <ShowLink
+                  tvId={item.tvId}
+                  ariaLabel={item.label}
+                  tabIndex={-1}
+                  onClick={e => {
+                    e.stopPropagation()
+                    if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) onClose()
+                  }}
+                  style={{ flex: 1, minWidth: 0 }}
+                >
+                  <Text ellipsis style={{ display: 'block' }}>{item.label}</Text>
+                </ShowLink>
+              ) : (
+                <Text ellipsis style={{ flex: 1, minWidth: 0 }}>{item.label}</Text>
+              )}
             </div>
           </div>
         ))}

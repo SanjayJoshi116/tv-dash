@@ -59,17 +59,59 @@ void EVERY_FIELD_HAS_A_COLUMN
 const HEADER = Object.fromEntries(CSV_COLUMNS.map(c => [c.field, c.header])) as Record<keyof TvSeries, string>
 
 // Loose header matching: trimmed, inner whitespace collapsed, case ignored ("  tv  id " = "TV ID")
-export const headerKey = (h: string): string => h.trim().replace(/\s+/g, ' ').toLowerCase()
+const headerKey = (h: string): string => h.trim().replace(/\s+/g, ' ').toLowerCase()
 
 // headerKey of every header and alias → its canonical header (CSV_COLUMNS is the one source)
-export const CANONICAL_HEADER: ReadonlyMap<string, string> = new Map(
+const CANONICAL_HEADER: ReadonlyMap<string, string> = new Map(
   CSV_COLUMNS.flatMap(c => [c.header, ...('aliases' in c ? c.aliases : [])].map(name => [headerKey(name), c.header] as const)),
 )
 
-// Papa's transformHeader: a recognized header → its canonical name, anything else → trimmed.
-// Stateless and idempotent — Papa may call it more than once per header. When two columns resolve
-// to the same name, Papa itself renames the later one (`Name_1`), so the first column wins.
+// A recognized header → its canonical name, anything else → trimmed. Stateless and idempotent —
+// only the fallback when resolveHeaderRow couldn't read the header row
 const canonicalHeader = (header: string): string => CANONICAL_HEADER.get(headerKey(header)) ?? header.trim()
+
+/**
+ * The header row, resolved per column index before Papa sees it (v0.4.125): each column's canonical
+ * name (unknown → trimmed). Exact headers claim their field first, wherever they are; then the other
+ * columns in order. A column whose name is already taken — an alias beaten by an exact header, a
+ * second alias, a repeated name — becomes `__ignored_<i>`, which nothing reads. (Papa's own `Name_1`
+ * rename runs on the raw text first, so it can't do this.) null = the first record couldn't be read
+ * on its own (fall back to canonicalHeader).
+ */
+function resolveHeaderRow(chunk: string): string[] | null {
+  const first = Papa.parse<string[]>(firstRecordText(chunk), { preview: 1, delimiter: ',' })
+  const row = first.data[0]
+  // [''] = no header text at all (empty file): nothing to resolve
+  if (!row || first.errors.length > 0 || (row.length === 1 && row[0] === '')) return null
+  const keys = row.map(h => headerKey(h))
+  const canon = keys.map(k => CANONICAL_HEADER.get(k))
+  const exact = (i: number) => canon[i] != null && headerKey(canon[i]) === keys[i]
+  const names: string[] = []
+  const taken = new Set<string>()
+  const claim = (i: number) => {
+    const name = canon[i] ?? row[i].trim()
+    names[i] = taken.has(name) ? `__ignored_${i}` : name
+    taken.add(name)
+  }
+  row.forEach((_, i) => { if (exact(i)) claim(i) })
+  row.forEach((_, i) => { if (!exact(i)) claim(i) })
+  return names
+}
+
+// Longest header row read in full by the pre-scan (a quoted header with a line break in it); a longer
+// one fails to parse there and falls back to canonicalHeader
+const HEADER_SCAN_MAX_CHARS = 64 * 1024
+
+// Only the text resolveHeaderRow needs, so the pre-scan never splits the whole file (Papa's no-quotes
+// fast path splits all of it before applying `preview`). Leading empty lines are dropped, as Papa's
+// `skipEmptyLines` drops them before the real header — otherwise row 1 would be [''] and column 0
+// would be renamed ''. Up to the first line break when no quote comes before it, else a bounded prefix
+function firstRecordText(chunk: string): string {
+  const text = chunk.replace(/^(?:\r\n|\r|\n)+/, '')
+  const end = text.search(/[\r\n]/)
+  const line = end < 0 ? text : text.slice(0, end)
+  return line.includes('"') ? text.slice(0, HEADER_SCAN_MAX_CHARS) : line
+}
 
 // TV ID is required: it's the React key and the /shows/:id route param
 const REQUIRED_COLUMNS = (['tvId', 'name', 'voteAverage', 'genres', 'status'] as const).map(f => HEADER[f])
@@ -251,9 +293,18 @@ export function parseSeriesCsv(text: string, onProgress?: (fraction: number) => 
   let fields: string[] = []
   let index = 0
   let fatal: unknown = null
+  // Set by beforeFirstChunk for this parse only; read by index, so Papa calling transformHeader
+  // more than once per header is harmless
+  let resolved: string[] | null = null
   Papa.parse<RawRow>(input, {
     ...PAPA_OPTIONS,
-    transformHeader: canonicalHeader,
+    beforeFirstChunk: chunk => {
+      resolved = resolveHeaderRow(chunk)
+    },
+    // An empty header stays empty: Papa passes a leading empty line through here too and skips it only
+    // when it comes back empty (a resolved name there would make that line the header). A genuinely
+    // blank column resolves to '' or an ignored name anyway — nothing reads either
+    transformHeader: (header, i) => (header === '' ? '' : resolved?.[i] ?? canonicalHeader(header)),
     step: (results, parser) => {
       if (fatal) return
       try {

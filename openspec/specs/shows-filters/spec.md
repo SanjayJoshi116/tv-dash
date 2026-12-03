@@ -156,3 +156,18 @@ When the Shows search, combined with the other active filters, matches no show, 
 #### Scenario: Other filters still apply
 - **WHEN** the genre filter is Comedy and the user searches "breking bad"
 - **THEN** "Breaking Bad" (Drama) is not listed and the empty state is shown
+
+### Requirement: Suggestions offer a close match on a typo
+When the search text matches no show name, actor or creator but is close to a show name, the suggestion list SHALL offer that show as "Did you mean <name>?", after any other suggestions. Clicking it, or pressing Enter after moving to it with the arrow keys, SHALL open the show; pressing Enter while it is only under the mouse pointer SHALL keep the search text and stay on the page. It SHALL NOT appear when some show name, actor or creator matches the text.
+
+#### Scenario: Misspelled title
+- **WHEN** the user types "braking bad" and no show name contains it
+- **THEN** the suggestions include "Did you mean Breaking Bad?", which opens Breaking Bad
+
+#### Scenario: Exact match present
+- **WHEN** the user types "breaking"
+- **THEN** no "Did you mean" entry is shown
+
+#### Scenario: Enter with the pointer resting on it
+- **WHEN** the "Did you mean" entry is highlighted only because the mouse pointer is over it, and the user presses Enter
+- **THEN** the search text is kept and the Shows page stays open

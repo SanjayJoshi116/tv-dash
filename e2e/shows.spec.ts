@@ -443,6 +443,35 @@ test.describe('search suggestions', () => {
     await expect(page.locator('#shows-search')).toHaveValue('Someone')
   })
 
+  // v0.4.129
+  test('a typo offers "Did you mean …?"; ↓ + Enter opens the show', async ({ page }) => {
+    await page.goto('/shows')
+    await page.locator('#shows-search').click()
+    await page.keyboard.type('fractoin')
+    await expect(option(page, 'Did you mean Fraction?')).toBeVisible()
+    // The only option; AutoComplete has none active until an arrow key picks it
+    await expect(page.locator('.ant-select-dropdown:visible .ant-select-item-option')).toHaveCount(1)
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/\/shows\/3$/)
+  })
+
+  test('clicking "Did you mean …?" opens the show', async ({ page }) => {
+    await page.goto('/shows')
+    await page.locator('#shows-search').click()
+    await page.keyboard.type('fractoin')
+    await page.getByRole('link', { name: 'Did you mean Fraction?' }).click()
+    await expect(page).toHaveURL(/\/shows\/3$/)
+  })
+
+  test('an exact name match offers no "Did you mean"', async ({ page }) => {
+    await page.goto('/shows')
+    await page.locator('#shows-search').click()
+    await page.keyboard.type('fract')
+    await expect(page.locator('.ant-select-dropdown:visible')).toContainText('Shows')
+    await expect(page.locator('.ant-select-dropdown:visible')).not.toContainText('Did you mean')
+  })
+
   test('typing on without picking keeps exactly the typed text', async ({ page }) => {
     await page.goto('/shows')
     await page.locator('#shows-search').click()

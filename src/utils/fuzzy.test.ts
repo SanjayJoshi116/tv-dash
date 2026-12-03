@@ -30,6 +30,20 @@ describe('normalizeForMatch', () => {
     expect(normalizeText('a%41')).toBe('a 41')
     expect(normalizeText('Pokémon')).toBe('pokemon')
   })
+
+  // v0.4.128: the search index normalizes all of a show's fields in one call
+  it('keepNewlines: "\\n" stays a separator, inner whitespace / punctuation collapses, empty lines are kept', () => {
+    expect(normalizeText('a\nb', { keepNewlines: true })).toBe('a\nb')
+    expect(normalizeText('a\nb')).toBe('a b')
+    expect(normalizeText('  Zoë  Doe-Smith \n\t Pokémon: The Série!  ', { keepNewlines: true })).toBe('zoe doe smith\npokemon the serie')
+    expect(normalizeText('a\n!!\n\nb', { keepNewlines: true })).toBe('a\n\n\nb')
+    expect(normalizeText('\n', { keepNewlines: true })).toBe('\n')
+  })
+
+  it('keepNewlines: each line equals normalizeText of that line', () => {
+    const lines = ['  Breaking ', 'Bad!', '', '— ', 'ΟΔΟΣ', 'Σ', "it's", 'Ça\tva', 'x\r', '1,000']
+    expect(normalizeText(lines.join('\n'), { keepNewlines: true })).toBe(lines.map(l => normalizeText(l)).join('\n'))
+  })
 })
 
 describe('similarity', () => {

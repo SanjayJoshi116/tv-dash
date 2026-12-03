@@ -47,6 +47,59 @@ describe('suggest', () => {
   })
 
   it('no match → empty groups', () => {
-    expect(suggest(index, 'zzz')).toEqual({ shows: [], actors: [], creators: [] })
+    expect(suggest(index, 'zzz')).toEqual({ shows: [], actors: [], creators: [], didYouMean: null })
+  })
+})
+
+// v0.4.129
+describe('suggest — did you mean', () => {
+  const dym = (text: string, idx = index) => suggest(idx, text).didYouMean?.name ?? null
+
+  it('a typo with no show-name match → the closest name', () => {
+    expect(suggest(index, 'braking bad').shows).toEqual([])
+    expect(dym('braking bad')).toBe('Breaking Bad')
+    expect(dym('brekaing bad')).toBe('Breaking Bad')
+    expect(dym('Beter Call')).toBe('Better Call Saul')
+  })
+
+  it('never when a show name matches', () => {
+    expect(dym('breaking')).toBeNull()
+    expect(dym('break')).toBeNull()
+  })
+
+  it('never under 3 normalized characters, or for blank text', () => {
+    expect(dym('bx')).toBeNull()
+    expect(dym('  ')).toBeNull()
+    expect(dym('!!!')).toBeNull()
+  })
+
+  it('name words only: an actor-name typo suggests no show', () => {
+    expect(dym('odenkrik')).toBeNull()
+  })
+
+  it('nothing close → null; people suggestions are unaffected', () => {
+    expect(dym('zzzzzz')).toBeNull()
+    const r = suggest(index, 'aaron')
+    expect(r.actors).toEqual(['Aaron Paul'])
+    expect(r.didYouMean).toBeNull()
+  })
+
+  // v0.4.132: a correct person name is not a typo of a show name one edit away
+  it('never when an actor or creator matches', () => {
+    const people = buildSuggestionIndex([
+      makeSeries({ tvId: 1, name: 'Da Vinci', actors: ['Tom Riley'], creators: ['Vince Gilligan'] }),
+      makeSeries({ tvId: 2, name: 'Riles', actors: ['Tom Riley'] }),
+    ])
+    expect(suggest(people, 'vince').creators).toEqual(['Vince Gilligan'])
+    expect(dym('vince', people)).toBeNull()
+    expect(suggest(people, 'riley').actors).toEqual(['Tom Riley'])
+    expect(dym('riley', people)).toBeNull()
+    expect(dym('vinci', people)).toBeNull() // a show name matches
+    expect(dym('vincy', people)).toBe('Da Vinci')
+  })
+
+  it('equal scores → the more recently watched (later) show', () => {
+    const twins = buildSuggestionIndex([makeSeries({ tvId: 1, name: 'Dark' }), makeSeries({ tvId: 2, name: 'Dart' })])
+    expect(suggest(twins, 'darx').didYouMean?.tvId).toBe(2)
   })
 })

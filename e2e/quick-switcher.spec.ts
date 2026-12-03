@@ -57,6 +57,27 @@ test('"Search all" → Shows search', async ({ page }) => {
   await expect(page).toHaveURL(/\/shows\?q=bad$/)
 })
 
+// v0.4.129
+test('a typo → "Did you mean …?" last; choosing it opens the show', async ({ page }) => {
+  await page.goto('/')
+  await open(page)
+  await input(page).fill('brekaing bad')
+  // "Search all shows for '…'", then the close match
+  await expect(options(page)).toHaveText(["Search all shows for 'brekaing bad'", 'Did you mean Breaking Bad?'])
+  await page.keyboard.press('ArrowDown')
+  await expect(options(page).last()).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/shows\/1$/)
+})
+
+test('an exact name match → no "Did you mean"', async ({ page }) => {
+  await page.goto('/')
+  await open(page)
+  await input(page).fill('breaking')
+  await expect(options(page).first()).toHaveText('Breaking Bad')
+  await expect(page.getByRole('listbox', { name: 'Results' })).not.toContainText('Did you mean')
+})
+
 test('show names render as text, not markup', async ({ page }) => {
   await page.goto('/')
   await open(page)

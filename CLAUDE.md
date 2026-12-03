@@ -20,7 +20,7 @@ Lean rules only. Details, rationale, past bugs, tests: **`Claude_History.md`** (
 - `CSV_COLUMNS` is the one column table. Keep it in sync with `series-search.py`'s `FIELDNAMES`.
 - **Unknown = `null`**, normalized only here. Consumers check `!= null` (never `> 0` or truthiness), render `'–'` or hide the element, and sort with `compareAscNullsLast` / `compareDescNullsLast` (never negate one to get the other).
 - **Never reword a warning's `message`:** it is hashed for `dismissedWarnings`; values that change go in `detail` (not hashed). Warnings say `record N`, never a line number.
-- Parsing goes through `parseCsvAsync(string | Blob)` (worker at ≥ `WORKER_MIN_CHARS`). One driver: `parseSeriesCsv`. A local file is passed as its `File`, never read into a string on the main thread first.
+- Parsing goes through `parseCsvAsync(string | Blob)` (worker at ≥ `workerThreshold()`: `WORKER_MIN_CHARS`, a quarter on low-end devices). One driver: `parseSeriesCsv`; its header pre-scan reads only `firstRecordText`, never the whole text. A local file is passed as its `File`, never read into a string on the main thread first.
 
 ## Styling
 

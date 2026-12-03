@@ -16,14 +16,17 @@ export function decodeSafe(s: string): string {
 export const normalizeForMatch = (s: string): string => normalizeText(decodeSafe(s))
 
 // Lowercased, diacritics stripped (NFKD), every run of non-letters / digits → one space. No
-// decoding: for text that is already decoded (route params, show names)
-export function normalizeText(s: string): string {
-  return s
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/\p{M}+/gu, '')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim()
+// decoding: for text that is already decoded (route params, show names).
+// `keepNewlines` (v0.4.128, the search index): '\n' is a hard field separator — each line comes out
+// exactly as normalizeText(line) would (empty lines kept), so one call over fields joined with '\n'
+// equals normalizing each field and joining. A normalized query never contains '\n'.
+export function normalizeText(s: string, { keepNewlines = false }: { keepNewlines?: boolean } = {}): string {
+  const folded = s.toLowerCase().normalize('NFKD').replace(/\p{M}+/gu, '')
+  if (!keepNewlines) return folded.replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  return folded
+    .replace(/[^\p{L}\p{N}\n]+/gu, ' ')
+    .replace(/ ?\n ?/g, '\n')
+    .replace(/^ | $/g, '')
 }
 
 function bigrams(s: string): Map<string, number> {
@@ -118,6 +121,9 @@ function wordScore(q: string, w: string): number | null {
   const d = editDistance(q, w)
   return d <= max ? d : null
 }
+
+// The distinct words of a normalized text (first-seen order) — what closeMatchScore matches against
+export const distinctWords = (norm: string): string[] => [...new Set(norm.split(/\s+/).filter(Boolean))]
 
 /**
  * How closely a show's words match a search, for the Shows fallback when nothing matches exactly:

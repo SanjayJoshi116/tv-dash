@@ -1,12 +1,13 @@
 import type { TvSeries } from '../types/series'
 import { showName, topActors, topCreators } from './derive'
-import { normalizeText } from './fuzzy'
+import { closeMatchScore, distinctWords, normalizeText } from './fuzzy'
 
 // Name suggestions for the quick switcher and the Shows search field: shows (by name), actors and
 // creators. Pure; one index per data array (cached — both UIs share it, and the switcher's dialog
 // content is destroyed on close).
 
-interface ShowEntry { series: TvSeries; norm: string; order: number }
+// words: the normalized name's distinct words (the "Did you mean" close match, v0.4.129)
+interface ShowEntry { series: TvSeries; norm: string; order: number; words: readonly string[] }
 interface PersonEntry { name: string; norm: string; count: number }
 
 export interface SuggestionIndex {
@@ -21,7 +22,13 @@ export interface Suggestions {
   shows: TvSeries[]
   actors: string[]
   creators: string[]
+  // v0.4.129: when no show name matches, the show whose name is closest to the text (a typo,
+  // "braking bad"; v0.4.132: and no actor or creator matches either) — offered as "Did you mean <name>?" after the other suggestions; else null
+  didYouMean: TvSeries | null
 }
+
+// Shortest normalized text that gets a "Did you mean" (shorter prefixes are too noisy)
+const DID_YOU_MEAN_MIN_CHARS = 3
 
 const RECENT_COUNT = 5
 const DEFAULT_PER_GROUP = 5
@@ -36,7 +43,10 @@ export function buildSuggestionIndex(data: TvSeries[]): SuggestionIndex {
   let index = cache.get(data)
   if (!index) {
     index = {
-      shows: data.map((series, order) => ({ series, norm: normalizeText(showName(series)), order })),
+      shows: data.map((series, order) => {
+        const norm = normalizeText(showName(series))
+        return { series, norm, order, words: distinctWords(norm) }
+      }),
       actors: people(topActors(data, Infinity)),
       creators: people(topCreators(data, Infinity)),
       recent: data.slice(-RECENT_COUNT).reverse(),
@@ -69,11 +79,35 @@ function best<T extends { norm: string }>(entries: T[], q: string, n: number, ti
 // watched shows and no people.
 export function suggest(index: SuggestionIndex, text: string, { perGroup = DEFAULT_PER_GROUP } = {}): Suggestions {
   const q = normalizeText(text)
-  if (!q) return { shows: index.recent.slice(0, perGroup), actors: [], creators: [] }
+  if (!q) return { shows: index.recent.slice(0, perGroup), actors: [], creators: [], didYouMean: null }
   const byPeople = (a: PersonEntry, b: PersonEntry) => b.count - a.count || a.name.localeCompare(b.name)
+  const shows = best(index.shows, q, perGroup, (a, b) => b.order - a.order).map(e => e.series)
+  const actors = best(index.actors, q, perGroup, byPeople).map(e => e.name)
+  const creators = best(index.creators, q, perGroup, byPeople).map(e => e.name)
+  // A typo only when nothing matched: a correct person name is not a misspelled show name
+  const nothing = shows.length === 0 && actors.length === 0 && creators.length === 0
   return {
-    shows: best(index.shows, q, perGroup, (a, b) => b.order - a.order).map(e => e.series),
-    actors: best(index.actors, q, perGroup, byPeople).map(e => e.name),
-    creators: best(index.creators, q, perGroup, byPeople).map(e => e.name),
+    shows,
+    actors,
+    creators,
+    didYouMean: nothing && q.length >= DID_YOU_MEAN_MIN_CHARS ? closestName(index.shows, q) : null,
   }
+}
+
+// The show whose name words match every query word most closely (closeMatchScore, the Shows
+// fallback's rule, over name words only — "Did you mean" must name what was plausibly typed);
+// ties → the later CSV row (more recently watched), like the show suggestions. null when no name is close
+function closestName(entries: readonly ShowEntry[], q: string): TvSeries | null {
+  const queryWords = q.split(' ')
+  let found: TvSeries | null = null
+  let bestScore = Infinity
+  // Latest row first, so the first strict improvement keeps the later row on ties; 0 can't be beaten
+  for (let i = entries.length - 1; i >= 0 && bestScore > 0; i--) {
+    const score = closeMatchScore(queryWords, entries[i].words)
+    if (score != null && score < bestScore) {
+      bestScore = score
+      found = entries[i].series
+    }
+  }
+  return found
 }

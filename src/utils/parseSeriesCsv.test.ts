@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, it, expect } from 'vitest'
-import { CANONICAL_HEADER, CSV_COLUMNS, checkRow, headerKey, parseSeriesCsv, summarizeWarnings, unguardCell, warningLevel } from './parseSeriesCsv'
+import { CSV_COLUMNS, checkRow, parseSeriesCsv, summarizeWarnings, unguardCell, warningLevel } from './parseSeriesCsv'
 import { makeSeries } from './series.fixture'
 import { VALID_CSV, VALID_ROW, csv, withId } from './parseSeriesCsv.fixture'
 
@@ -272,9 +272,70 @@ describe('forgiving headers', () => {
     expect(parseSeriesCsv(text).rows[0].actors).toEqual(['Bryan Cranston'])
   })
 
+  // v0.4.125: the standard header beats an alias wherever it is
+  it('an alias column before the standard header loses to it', () => {
+    const text = withHeaders(h => ['Cast', ...h], 'Somebody Else,' + VALID_ROW)
+    const { rows, warnings } = parseSeriesCsv(text)
+    expect(rows[0].actors).toEqual(['Bryan Cranston'])
+    expect(warnings).toEqual([])
+  })
+
+  it('a padded, differently cased standard header still beats an alias before it', () => {
+    const text = withHeaders(h => ['Cast', ...rename('Actors/Actresses', '  actors/ACTRESSES ')(h)], 'Somebody Else,' + VALID_ROW)
+    expect(parseSeriesCsv(text).rows[0].actors).toEqual(['Bryan Cranston'])
+  })
+
+  it('two aliases for one column: the first wins', () => {
+    const text = withHeaders(h => ['Cast', ...rename('Actors/Actresses', 'Actors')(h)], 'Somebody Else,' + VALID_ROW)
+    expect(parseSeriesCsv(text).rows[0].actors).toEqual(['Somebody Else'])
+  })
+
+  it('the standard header twice: the first wins', () => {
+    const text = withHeaders(h => ['Actors/Actresses', ...h], 'Somebody Else,' + VALID_ROW)
+    expect(parseSeriesCsv(text).rows[0].actors).toEqual(['Somebody Else'])
+  })
+
+  // v0.4.132: Papa skips empty lines before the header; the pre-scan must too (it read row 1 as [''])
+  it('empty lines before the header (LF / CRLF) still resolve the header row', () => {
+    const text = withHeaders(h => ['Cast', ...h], 'Somebody Else,' + VALID_ROW)
+    // Same line ending throughout: Papa takes the newline from the first line break
+    const crlf = (s: string) => s.replace(/\n/g, '\r\n')
+    for (const input of ['\n' + text, '\n\n' + text, crlf('\n' + text), crlf('\n\n' + text)]) {
+      const lead = input.slice(0, 4)
+      const { rows, warnings } = parseSeriesCsv(input)
+      expect(rows.map(s => s.tvId), JSON.stringify(lead)).toEqual([1])
+      expect(rows[0].actors).toEqual(['Bryan Cranston'])
+      expect(warnings).toEqual([])
+    }
+    expect(parseSeriesCsv('\n' + VALID_CSV).rows.map(s => s.tvId)).toEqual([1])
+  })
+
+  it('a quoted header with a line break in it still resolves (the pre-scan reads past the first line)', () => {
+    const text = withHeaders(h => ['"No\nte"', 'Cast', ...h], 'x,Somebody Else,' + VALID_ROW)
+    expect(parseSeriesCsv(text).rows[0].actors).toEqual(['Bryan Cranston'])
+  })
+
+  // Replaces the old CANONICAL_HEADER map test: a name resolving to two columns would fail here
+  it('every standard header beats every one of its aliases, and every alias alone fills its field', () => {
+    const base = parseSeriesCsv(VALID_CSV).rows[0]
+    for (const c of CSV_COLUMNS) {
+      for (const alias of 'aliases' in c ? c.aliases : []) {
+        const before = parseSeriesCsv(withHeaders(h => [alias, ...h], '999,' + VALID_ROW)).rows[0]
+        expect(before[c.field], `${alias} before ${c.header}`).toEqual(base[c.field])
+        const alone = parseSeriesCsv(withHeaders(rename(c.header, alias))).rows[0]
+        expect(alone[c.field], `${alias} for ${c.header}`).toEqual(base[c.field])
+      }
+    }
+  })
+
   it('a BOM before padded headers is still stripped', () => {
     const text = '\uFEFF' + withHeaders(h => h.map(x => ` ${x} `))
     expect(parseSeriesCsv(text).rows[0].tvId).toBe(1)
+  })
+
+  it('a BOM before a padded alias header: the standard header still wins', () => {
+    const text = '﻿' + withHeaders(h => [' Cast ', ...h.map(x => ` ${x} `)], 'Somebody Else,' + VALID_ROW)
+    expect(parseSeriesCsv(text).rows[0]).toMatchObject({ tvId: 1, actors: ['Bryan Cranston'] })
   })
 
   it('a missing required column is still named by its standard header', () => {
@@ -284,12 +345,6 @@ describe('forgiving headers', () => {
   it('"ID" is not an alias: a row-number "ID" column never stands in for TV ID', () => {
     const text = withHeaders(h => ['ID', ...h], '7,' + VALID_ROW)
     expect(parseSeriesCsv(text).rows[0].tvId).toBe(1)
-  })
-
-  it('no header or alias resolves to two columns', () => {
-    const keys = CSV_COLUMNS.flatMap(c => [c.header, ...('aliases' in c ? c.aliases : [])].map(headerKey))
-    expect(new Set(keys).size).toBe(keys.length)
-    expect(CANONICAL_HEADER.size).toBe(keys.length)
   })
 })
 

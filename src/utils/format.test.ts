@@ -159,3 +159,25 @@ describe('formatLoadTiming', () => {
     expect(formatLoadTiming({ origin: 'network', fetchMs: 12, parseMs: null, worker: false })).toBe('fetch 12 ms')
   })
 })
+
+// v0.4.131: the Intl formatters are created on first use, never at import
+describe('lazy Intl formatters', () => {
+  it('importing the module constructs no formatter; each is constructed once, on first use', async () => {
+    const made: string[] = []
+    const counted = <T extends object>(name: string, ctor: T): T =>
+      new Proxy(ctor, { construct: (target, args) => { made.push(name); return Reflect.construct(target as never, args) } })
+    vi.stubGlobal('Intl', Object.create(Intl, {
+      NumberFormat: { value: counted('NumberFormat', Intl.NumberFormat) },
+      RelativeTimeFormat: { value: counted('RelativeTimeFormat', Intl.RelativeTimeFormat) },
+      DateTimeFormat: { value: counted('DateTimeFormat', Intl.DateTimeFormat) },
+    }))
+    vi.resetModules()
+    const fresh = await import('./format')
+    expect(made).toEqual([])
+    expect(fresh.formatCount(1234)).toBe('1,234')
+    expect(fresh.formatCount(5)).toBe('5')
+    expect(made).toEqual(['NumberFormat'])
+    expect(fresh.formatDate('2021-05-03')).toBe(formatDate('2021-05-03'))
+    expect(made).toEqual(['NumberFormat', 'DateTimeFormat'])
+  })
+})

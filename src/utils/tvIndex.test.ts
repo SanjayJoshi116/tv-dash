@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { getTvIndex } from './tvIndex'
-import { makeSeries } from './series.fixture'
+import type { TvSeries } from '../types/series'
+import { getTvIndex, searchFields } from './tvIndex'
+import { normalizeText } from './fuzzy'
+import { makeSeries, seededRandom } from './series.fixture'
 
 const data = [
   makeSeries({ tvId: 7, name: 'Alpha', actors: ['Ann Actor'], keywords: ['heist'] }),
@@ -36,6 +38,31 @@ describe('getTvIndex', () => {
     const index = getTvIndex([s])
     expect(index.searchWords.get(s)).toEqual(['doctor', 'who', 'jodie', 'whittaker'])
     expect(index.searchWords).toBe(index.searchWords)
+  })
+
+  // v0.4.128: one normalizeText call per show — the same text as the former per-field build
+  it('one-pass search text equals normalizing each field and joining', () => {
+    const perField = (s: TvSeries) => searchFields(s).map(f => normalizeText(f)).join('\n')
+    const odd = [
+      makeSeries({ tvId: 1, name: '', actors: ['  ', 'Zoë\nDoe'], keywords: ['!!'], genres: ['Sci-Fi & Fantasy'], creators: ['ΟΔΟΣ'], networks: ['Σ', "it's"] }),
+      makeSeries({ tvId: 2, name: 'Breaking\r\nBad', actors: [], keywords: [], genres: [], creators: [], networks: [] }),
+      makeSeries({ tvId: 3, name: ' — ', actors: ['Ça\tva', 'İstanbul'], keywords: ['ﬁre', '①'], genres: ['', ''], creators: [], networks: ['1,000'] }),
+    ]
+    const pool = ['Ann', 'Émile Zoë', 'Doe-Smith', ' x ', '', '!', 'Σοφία', 'İ', 'ﬀ', 'a\nb', '\t', "O'Brien", '日本', '١٢٣']
+    const { some } = seededRandom()
+    const generated = Array.from({ length: 500 }, (_, i) => makeSeries({
+      tvId: 10 + i, name: some(pool).join(' '), actors: some(pool), keywords: some(pool), genres: some(pool), creators: some(pool), networks: some(pool),
+    }))
+    for (const s of [...data, ...odd, ...generated]) {
+      expect(getTvIndex([s]).search.get(s), JSON.stringify(searchFields(s))).toBe(perField(s))
+    }
+  })
+
+  it('a query never matches across two fields', () => {
+    const s = makeSeries({ name: 'Breaking', actors: ['Bad Actor'], keywords: [], genres: [], creators: [], networks: [] })
+    const text = getTvIndex([s]).search.get(s) ?? ''
+    expect(text.includes(normalizeText('breaking bad'))).toBe(false)
+    expect(text.includes(normalizeText('bad actor'))).toBe(true)
   })
 
   it('handles an empty library', () => {

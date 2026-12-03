@@ -31,3 +31,13 @@ export function makeSeries(overrides: Partial<TvSeries> = {}): TvSeries {
     ...overrides,
   }
 }
+
+// A deterministic random source for generated test libraries (xorshift32): `rnd()` in [0, 1),
+// `pick(pool)`, and `some(pool)` = 0–3 picks
+export function seededRandom(seed = 2463534242) {
+  let x = seed
+  const rnd = () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return (x >>> 0) / 4294967296 }
+  const pick = <T,>(pool: readonly T[]): T => pool[Math.floor(rnd() * pool.length)]
+  const some = <T,>(pool: readonly T[]): T[] => Array.from({ length: Math.floor(rnd() * 4) }, () => pick(pool))
+  return { rnd, pick, some }
+}

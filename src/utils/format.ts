@@ -6,10 +6,16 @@ import type { LoadTiming } from './loadTiming'
 
 export const LOCALE = 'en-US'
 
-const countFormat = new Intl.NumberFormat(LOCALE)
-const compactFormat = new Intl.NumberFormat(LOCALE, { notation: 'compact', maximumFractionDigits: 1 })
-const relativeFormat = new Intl.RelativeTimeFormat(LOCALE, { numeric: 'always' })
-const dateFormat = new Intl.DateTimeFormat(LOCALE, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+// Created on first use, then kept (v0.4.131): nothing is built at import, and the rarely used compact /
+// relative formatters never are on most visits
+let countFormat: Intl.NumberFormat | undefined
+let compactFormat: Intl.NumberFormat | undefined
+let relativeFormat: Intl.RelativeTimeFormat | undefined
+let dateFormat: Intl.DateTimeFormat | undefined
+const getCountFormat = () => (countFormat ??= new Intl.NumberFormat(LOCALE))
+const getCompactFormat = () => (compactFormat ??= new Intl.NumberFormat(LOCALE, { notation: 'compact', maximumFractionDigits: 1 }))
+const getRelativeFormat = () => (relativeFormat ??= new Intl.RelativeTimeFormat(LOCALE, { numeric: 'always' }))
+const getDateFormat = () => (dateFormat ??= new Intl.DateTimeFormat(LOCALE, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }))
 
 // The rating as displayed (one decimal, half up). The one rounding rule: formatRating, the rating
 // chart's bands and the Shows rating filter all use it, so a band's count equals its drill-down
@@ -22,7 +28,7 @@ export function formatRating(v: number | null): string {
 }
 
 // "1,234" — grouped, pinned locale
-export const formatCount = (n: number): string => countFormat.format(n)
+export const formatCount = (n: number): string => getCountFormat().format(n)
 
 // "1,234 shows" / "1 show": a grouped count with its singular (exactly 1) or plural word. Verb
 // agreement ("looks" / "look") stays with the caller
@@ -30,7 +36,7 @@ export const countLabel = (n: number, [one, many]: readonly [string, string]): s
   `${formatCount(n)} ${n === 1 ? one : many}`
 
 // "12.3K" — for tight spots (axis ticks); tooltips and tables keep formatCount
-export const formatCompact = (n: number): string => compactFormat.format(n)
+export const formatCompact = (n: number): string => getCompactFormat().format(n)
 
 // Chart axis tick: compact from 10,000 up, grouped below
 const COMPACT_FROM = 10_000
@@ -96,7 +102,7 @@ export function isIsoDate(s: string): boolean {
 // '2021-5-3', '20/01/2008' — → '–': a loose Date parse would read it in local time and shift it
 export function formatDate(iso: string): string {
   const s = iso.trim()
-  return isIsoDate(s) ? dateFormat.format(new Date(`${s}T00:00:00Z`)) : '–'
+  return isIsoDate(s) ? getDateFormat().format(new Date(`${s}T00:00:00Z`)) : '–'
 }
 
 // "Loaded …" age (Refresh tooltip, data-source / stale notices): "just now" under 45 s, then
@@ -107,8 +113,8 @@ export function relativeTime(then: number | null, now: number): string | null {
   const s = Math.max(0, Math.round((now - then) / 1000))
   if (s < 45) return 'just now'
   const m = Math.max(1, Math.round(s / 60))
-  if (m < 60) return relativeFormat.format(-m, 'minute')
+  if (m < 60) return getRelativeFormat().format(-m, 'minute')
   const h = Math.round(m / 60)
-  if (h < 24) return relativeFormat.format(-h, 'hour')
-  return relativeFormat.format(-Math.round(h / 24), 'day')
+  if (h < 24) return getRelativeFormat().format(-h, 'hour')
+  return getRelativeFormat().format(-Math.round(h / 24), 'day')
 }

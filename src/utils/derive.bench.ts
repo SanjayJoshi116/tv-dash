@@ -6,6 +6,7 @@ import type { TvSeries } from '../types/series'
 import { parseSeriesCsv } from './parseSeriesCsv'
 import { rowsCsv } from './parseWorker.fixture'
 import { summarize } from './summary'
+import { getTvIndex } from './tvIndex'
 import { chartRows } from '../components/charts/chartRows'
 import {
   avgEpisodeRuntime, avgRating, completionRate, genreDistribution, maxBy, networkDistribution, ratingBuckets, recentFirst,
@@ -34,6 +35,10 @@ for (const n of [1_000, 10_000, 50_000]) {
     })
     bench('Statistics chartRows', () => {
       chartRows(rows.slice())
+    })
+    // v0.4.128: the Shows search index (first search on a new array)
+    bench('search index build', () => {
+      void getTvIndex(rows.slice()).search
     })
   })
 }
