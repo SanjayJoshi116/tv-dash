@@ -5,7 +5,8 @@ import type { TvSeries } from '../../types/series'
 import type { Theme } from '../../themes'
 import { showAccessibleName } from '../../utils/derive'
 import { formatRating } from '../../utils/format'
-import { STATUSES, cardStyle } from '../../constants/ui'
+import { STATUSES } from '../../constants/colors'
+import { FONT, cardStyle } from '../../constants/layout'
 import { showsLink } from '../../utils/showsLink'
 import { CompactShowRow } from './CompactShowRow'
 
@@ -25,8 +26,8 @@ export function NotStartedList({ shows, theme, navigate }: Props) {
       <Card size="small" style={baseCard}>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', padding: '20px 8px' }}>
           <CheckCircleOutlined style={{ fontSize: 28, color: STATUSES['Returning Series'].hex, marginBottom: 8 }} />
-          <Text strong style={{ fontSize: 13 }}>All caught up</Text>
-          <Text type="secondary" style={{ fontSize: 12, marginTop: 2 }}>Every show in your list has been started</Text>
+          <Text strong style={{ fontSize: FONT.body }}>All caught up</Text>
+          <Text type="secondary" style={{ fontSize: FONT.small, marginTop: 2 }}>Every show in your list has been started</Text>
         </div>
       </Card>
     )
@@ -42,7 +43,7 @@ export function NotStartedList({ shows, theme, navigate }: Props) {
       {shows.map((series, i) => (
         <CompactShowRow key={series.tvId} series={series} theme={theme} ariaLabel={showAccessibleName(series)} divided={i > 0}>
           {series.firstAirYear ?? '–'}
-          {series.voteAverage != null && <> · <StarFilled style={{ color: theme.star, fontSize: 10 }} /> {formatRating(series.voteAverage)}</>}
+          {series.voteAverage != null && <> · <StarFilled style={{ color: theme.star, fontSize: FONT.micro }} /> {formatRating(series.voteAverage)}</>}
         </CompactShowRow>
       ))}
     </Card>

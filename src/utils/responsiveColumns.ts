@@ -5,7 +5,7 @@ export type Breakpoint = (typeof BREAKPOINTS)[number]
 // Breakpoint → matches (what useBreakpoints() returns; every key present)
 export type Screens = Record<Breakpoint, boolean>
 
-// Column-count tiers by breakpoint (the named tables live in constants/ui.ts: SHOW_GRID_COLUMNS, STATS_BAR_COLUMNS)
+// Column-count tiers by breakpoint (the named tables live in constants/layout.ts: SHOW_GRID_COLUMNS, STATS_BAR_COLUMNS)
 export interface ColumnTiers {
   xxl?: number
   xl?: number

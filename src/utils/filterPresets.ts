@@ -1,6 +1,6 @@
 import type { Filters } from '../types/filters'
 import { parseFilters } from './showFilters'
-import { PROGRESS_LABELS } from '../constants/ui'
+import { PROGRESS_LABELS } from '../constants/labels'
 import { languageName } from './derive'
 
 // Named Shows views (filters + sort) — the saved setting `filterPresets`. Pure: parse an untrusted

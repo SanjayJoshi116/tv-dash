@@ -16,7 +16,7 @@ import { exportFileName, statsExport } from '../utils/exportData'
 import { downloadBlob } from '../utils/download'
 import { useTheme } from '../ThemeContext'
 import { KEEP_SCROLL_STATE } from '../hooks/useScrollRestoration'
-import { SECTION_GAP } from '../constants/ui'
+import { SECTION_GAP } from '../constants/layout'
 import { DEFAULT_CHART_TAB, drillTo, isChartTab, type ChartTab, type DrillTarget } from '../utils/statsNav'
 import { countLabel, formatCount } from '../utils/format'
 import {

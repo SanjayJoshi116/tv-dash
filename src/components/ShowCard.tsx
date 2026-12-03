@@ -3,13 +3,14 @@ import { Badge, Card, Popover, Tag, Typography } from 'antd'
 import { CheckCircleFilled, HeartFilled } from '@ant-design/icons'
 import type { TvSeries } from '../types/series'
 import type { PersonalEntry } from '../types/personal'
-import { completionColor, genreTagColor, statusTagColor, STATUSES } from '../constants/ui'
+import { completionColor, genreTagColor, statusTagColor, STATUSES } from '../constants/colors'
 import { useTheme } from '../ThemeContext'
 import { episodesLabel, showAccessibleName, showName } from '../utils/derive'
 import { progressOf } from '../utils/showFilters'
 import { PosterThumb } from './PosterThumb'
 import { RatingBadge } from './RatingBadge'
 import { ShowLink } from './ShowLink'
+import { FONT } from '../constants/layout'
 
 const { Text, Title, Paragraph } = Typography
 
@@ -34,8 +35,8 @@ function PreviewContent({ series }: { series: TvSeries }) {
     <div style={{ maxWidth: 300 }}>
       {series.tagline && <Text italic style={{ display: 'block', marginBottom: 6 }}>{series.tagline}</Text>}
       {series.overview
-        ? <Paragraph ellipsis={{ rows: 5 }} style={{ marginBottom: 8, fontSize: 13 }}>{series.overview}</Paragraph>
-        : <Text type="secondary" style={{ display: 'block', marginBottom: 8, fontSize: 13 }}>No overview</Text>}
+        ? <Paragraph ellipsis={{ rows: 5 }} style={{ marginBottom: 8, fontSize: FONT.body }}>{series.overview}</Paragraph>
+        : <Text type="secondary" style={{ display: 'block', marginBottom: 8, fontSize: FONT.body }}>No overview</Text>}
       {series.status && <Tag color={statusTagColor(series.status)} style={{ margin: 0 }}>{series.status}</Tag>}
     </div>
   )
@@ -82,7 +83,7 @@ export const ShowCard = memo(function ShowCard({ series, gridIndex, tabStop = tr
               />
             )}
             {series.status === 'Returning Series' && (
-              <span style={{ position: 'absolute', top: 8, left: 8, background: STATUSES['Returning Series'].hex, color: '#fff', borderRadius: 4, padding: '2px 6px', fontSize: 11 }}>
+              <span style={{ position: 'absolute', top: 8, left: 8, background: STATUSES['Returning Series'].hex, color: '#fff', borderRadius: 4, padding: '2px 6px', fontSize: FONT.caption }}>
                 Ongoing
               </span>
             )}
@@ -98,7 +99,7 @@ export const ShowCard = memo(function ShowCard({ series, gridIndex, tabStop = tr
               <span
                 aria-hidden="true"
                 className="show-card-dropped"
-                style={{ position: 'absolute', bottom: 10, left: 8, background: theme.headerBg, color: theme.chartText, border: `1px solid ${theme.borderColor}`, borderRadius: 4, padding: '2px 6px', fontSize: 11 }}
+                style={{ position: 'absolute', bottom: 10, left: 8, background: theme.headerBg, color: theme.chartText, border: `1px solid ${theme.borderColor}`, borderRadius: 4, padding: '2px 6px', fontSize: FONT.caption }}
               >
                 Dropped
               </span>
@@ -109,7 +110,7 @@ export const ShowCard = memo(function ShowCard({ series, gridIndex, tabStop = tr
                 className="show-card-completed"
                 style={{
                   position: 'absolute', bottom: 10, left: 8, display: 'inline-flex', alignItems: 'center', gap: 4,
-                  background: theme.tiers.success.fill, color: theme.tiers.success.onFill, borderRadius: 4, padding: '2px 6px', fontSize: 11,
+                  background: theme.tiers.success.fill, color: theme.tiers.success.onFill, borderRadius: 4, padding: '2px 6px', fontSize: FONT.caption,
                 }}
               >
                 <CheckCircleFilled /> Completed
@@ -126,12 +127,12 @@ export const ShowCard = memo(function ShowCard({ series, gridIndex, tabStop = tr
         <Title level={5} ellipsis={{ rows: 2 }} style={{ marginBottom: 4, marginTop: 0 }}>
           {showName(series)}
         </Title>
-        <Text type="secondary" style={{ fontSize: 12 }} className="show-card-meta">
+        <Text type="secondary" style={{ fontSize: FONT.small }} className="show-card-meta">
           {series.firstAirYear ?? '–'} · {episodesLabel(watched, total)}
         </Text>
         <div style={{ marginTop: 'auto', paddingTop: 8, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
           {series.genres.slice(0, 2).map(g => (
-            <Tag key={g} color={genreTagColor(g)} style={{ fontSize: 11, margin: 0 }}>
+            <Tag key={g} color={genreTagColor(g)} style={{ fontSize: FONT.caption, margin: 0 }}>
               {g}
             </Tag>
           ))}

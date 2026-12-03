@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { Empty, Table, Tag, type TableColumnsType } from 'antd'
 import type { TvSeries } from '../types/series'
 import type { SortDir, SortKey } from '../types/filters'
-import { VISUALLY_HIDDEN, genreTagColor, statusTagColor } from '../constants/ui'
+import { FONT, VISUALLY_HIDDEN } from '../constants/layout'
+import { genreTagColor, statusTagColor } from '../constants/colors'
 import { showName } from '../utils/derive'
 import { formatDuration } from '../utils/format'
 import { SORT_VALUE, defaultSortDir, effectiveSortDir } from '../utils/showFilters'
@@ -123,9 +124,9 @@ export const ShowTable = memo(function ShowTable({ data, sortBy, sortDir, onSort
         render: (_, s) => s.genres.length ? (
           <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 4 }}>
             {s.genres.slice(0, MAX_GENRES).map(g => (
-              <Tag key={g} color={genreTagColor(g)} style={{ fontSize: 11, margin: 0 }}>{g}</Tag>
+              <Tag key={g} color={genreTagColor(g)} style={{ fontSize: FONT.caption, margin: 0 }}>{g}</Tag>
             ))}
-            {s.genres.length > MAX_GENRES && <Tag style={{ fontSize: 11, margin: 0 }}>+{s.genres.length - MAX_GENRES}</Tag>}
+            {s.genres.length > MAX_GENRES && <Tag style={{ fontSize: FONT.caption, margin: 0 }}>+{s.genres.length - MAX_GENRES}</Tag>}
           </span>
         ) : '–',
       },

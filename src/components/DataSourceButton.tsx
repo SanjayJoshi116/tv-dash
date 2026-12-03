@@ -8,6 +8,7 @@ import { announceOpen, canFollowFiles, onOpenFileRequest } from '../utils/dataSo
 import { formatBytes, relativeTime } from '../utils/format'
 import { CSV_FILE } from '../constants/csvFile'
 import { PersonalDataActions } from './PersonalDataActions'
+import { FONT } from '../constants/layout'
 
 const { Text } = Typography
 
@@ -103,10 +104,10 @@ export function DataSourceButton({ source, opening, openFile, switchToSiteData, 
   const panel = (
     <Space direction="vertical" size={8} style={{ maxWidth: 280 }}>
       <div>
-        <Text type="secondary" style={{ fontSize: 12 }}>Showing</Text>
+        <Text type="secondary" style={{ fontSize: FONT.small }}>Showing</Text>
         <div id="data-source-current">{description}</div>
         {source.kind === 'local' && (
-          <Text id="data-source-follow" type="secondary" style={{ fontSize: 12 }}>
+          <Text id="data-source-follow" type="secondary" style={{ fontSize: FONT.small }}>
             {source.follow === 'active'
               ? 'Updates when the file changes'
               : source.follow === 'needs-permission'
@@ -115,7 +116,7 @@ export function DataSourceButton({ source, opening, openFile, switchToSiteData, 
           </Text>
         )}
       </div>
-      <Text type="secondary" style={{ fontSize: 12 }}>
+      <Text type="secondary" style={{ fontSize: FONT.small }}>
         Files are read in your browser only — nothing is uploaded.
       </Text>
       <Space wrap>

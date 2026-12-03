@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Slider, Typography } from 'antd'
 import type { Range } from '../types/filters'
+import { FONT } from '../constants/layout'
 
 const { Text } = Typography
 
@@ -25,7 +26,7 @@ export function RangeFilter({ id, label, span, value, step, digits, handleLabels
   const shown = draft ?? value ?? span
   return (
     <div>
-      <Text type="secondary" style={{ fontSize: 12 }} id={`${id}-label`}>
+      <Text type="secondary" style={{ fontSize: FONT.small }} id={`${id}-label`}>
         {label}: {formatRange(shown, digits)}
       </Text>
       <Slider

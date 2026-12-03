@@ -16,7 +16,7 @@ import {
   YAxis,
 } from 'recharts'
 import { countLabel, formatAxisValue, formatCount, formatDuration, formatDurationAxis, formatRating, truncate } from '../../utils/format'
-import { completionColor } from '../../constants/ui'
+import { completionColor } from '../../constants/colors'
 import type { Theme } from '../../themes'
 import type { ChartTab, DrillTarget } from '../../utils/statsNav'
 import { AnimatedPie } from './AnimatedPie'
@@ -27,6 +27,7 @@ import type { ChartRows } from './chartRows'
 import type { ChartTooltipProps } from './tooltipProps'
 import type { PersonalRatingRows } from '../../utils/personalStats'
 import { ShowLink } from '../ShowLink'
+import { FONT } from '../../constants/layout'
 
 const { Text } = Typography
 
@@ -100,7 +101,7 @@ const MARGIN = { top: 5, right: 10, bottom: 5, left: 0 }
 const HALF = { xs: 24, md: 12 }
 const FULL = { xs: 24, md: 24 }
 
-const axisTick = (ctx: ChartContext) => ({ fill: ctx.theme.chartText, fontSize: 11 })
+const axisTick = (ctx: ChartContext) => ({ fill: ctx.theme.chartText, fontSize: FONT.caption })
 const showsTip = (v: number) => [countLabel(v, ['show', 'shows']), 'Count']
 const hoursLabel = (v: number) => [`${formatCount(v)}h`, 'Hours watched']
 
@@ -340,7 +341,7 @@ export const CHARTS: readonly ChartDef[] = [
                 <Bar isAnimationActive={!ctx.reducedMotion} dataKey="mins" name="Watch time" fill={ctx.theme.chartColors[4]} radius={[0, 3, 3, 0]} />
               </BarChart>
             </ResponsiveContainer>
-            <Text type="secondary" style={{ fontSize: 11 }}>Sorted by total runtime watched</Text>
+            <Text type="secondary" style={{ fontSize: FONT.caption }}>Sorted by total runtime watched</Text>
           </>
         ),
       }
@@ -479,7 +480,7 @@ export const CHARTS: readonly ChartDef[] = [
                 name="Rating"
                 domain={[0, 10]}
                 tick={tick}
-                label={{ value: 'Rating', position: 'insideBottom', offset: -10, fill: ctx.theme.chartText, fontSize: 11 }}
+                label={{ value: 'Rating', position: 'insideBottom', offset: -10, fill: ctx.theme.chartText, fontSize: FONT.caption }}
               />
               <YAxis
                 type="number"
@@ -533,7 +534,7 @@ export const CHARTS: readonly ChartDef[] = [
                 name="TMDB"
                 domain={[0, 10]}
                 tick={tick}
-                label={{ value: 'TMDB rating', position: 'insideBottom', offset: -10, fill: ctx.theme.chartText, fontSize: 11 }}
+                label={{ value: 'TMDB rating', position: 'insideBottom', offset: -10, fill: ctx.theme.chartText, fontSize: FONT.caption }}
               />
               <YAxis type="number" dataKey="y" name="You" domain={[0, 10]} tick={tick} />
               <ReferenceLine segment={[{ x: 0, y: 0 }, { x: 10, y: 10 }]} stroke={ctx.theme.chartGrid} strokeDasharray="4 4" ifOverflow="hidden" />
@@ -581,7 +582,7 @@ export const CHARTS: readonly ChartDef[] = [
                 <ShowLink tvId={r.tvId} ariaLabel={`${r.name}: you ${r.mine}, TMDB ${formatRating(r.tmdb)}, ${formatRating(r.gap)} apart`}>
                   <span style={{ fontWeight: 500 }}>{r.name}</span>
                 </ShowLink>
-                <span style={{ color: ctx.theme.chartText, marginLeft: 8, fontSize: 12 }}>
+                <span style={{ color: ctx.theme.chartText, marginLeft: 8, fontSize: FONT.small }}>
                   You {r.mine} · TMDB {formatRating(r.tmdb)} · {r.mine > r.tmdb ? '+' : '−'}{formatRating(r.gap)}
                 </span>
               </li>

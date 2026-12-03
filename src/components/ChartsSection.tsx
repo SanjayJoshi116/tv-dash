@@ -1,7 +1,8 @@
 import { memo, useCallback, useMemo, useState, type ReactNode } from 'react'
 import { Col, Row, Tabs } from 'antd'
 import type { TvSeries } from '../types/series'
-import { chartHeight as chartHeightFor, statusHex } from '../constants/ui'
+import { chartHeight as chartHeightFor, GUTTER } from '../constants/layout'
+import { statusHex } from '../constants/colors'
 import { useTheme } from '../ThemeContext'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import { CHART_TABS, isChartTab, type ChartTab, type DrillTarget } from '../utils/statsNav'
@@ -103,7 +104,7 @@ export const ChartsSection = memo(function ChartsSection({ data, activeTab, onTa
   )
 
   const tabBody = () => (
-    <Row gutter={[16, 16]}>
+    <Row gutter={GUTTER.outer}>
       {tabCharts.map(c => {
         const { empty, emptyText, height, node } = rendered.get(c.id)!
         const table = tables.get(c.id)

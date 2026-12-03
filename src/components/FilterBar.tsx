@@ -6,7 +6,9 @@ import type { Filters } from '../types/filters'
 import { RangeFilter, YearRangeFilter, formatRange, isYearSpan } from './RangeFilter'
 import { ShowLink } from './ShowLink'
 import { languageName, showName, uniqueGenres, uniqueNetworks, yearBounds } from '../utils/derive'
-import { GENRE_MODE_OPTIONS, MINE_LABELS, MINE_OPTIONS, PROGRESS_LABELS, PROGRESS_OPTIONS, SECTION_GAP, SORT_OPTIONS, cardStyle, sortStatuses } from '../constants/ui'
+import { GENRE_MODE_OPTIONS, MINE_LABELS, MINE_OPTIONS, PROGRESS_LABELS, PROGRESS_OPTIONS, SORT_OPTIONS } from '../constants/labels'
+import { FONT, SECTION_GAP, cardStyle, GUTTER } from '../constants/layout'
+import { sortStatuses } from '../constants/colors'
 import { useTheme } from '../ThemeContext'
 import { useSuspendShortcuts } from '../hooks/useShortcutsSuspended'
 import { SHOWS_SEARCH_ID } from '../utils/searchFocus'
@@ -308,7 +310,7 @@ export function FilterBar({ data, filters, onChange, resultCount, closeMatches =
   // result, so once typing settles), focus stays where it is
   const countEl = (
     <span id="shows-result-count" aria-live="polite" aria-atomic="true">
-      <Text type="secondary" style={{ fontSize: 12 }}>{countText}</Text>
+      <Text type="secondary" style={{ fontSize: FONT.small }}>{countText}</Text>
     </span>
   )
   // Main action = the plain export; the menu adds the personal columns
@@ -363,7 +365,7 @@ export function FilterBar({ data, filters, onChange, resultCount, closeMatches =
   if (phone) {
     const labelled = (label: string, el: ReactNode) => (
       <div>
-        <Text type="secondary" style={{ display: 'block', fontSize: 12, marginBottom: 4 }}>{label}</Text>
+        <Text type="secondary" style={{ display: 'block', fontSize: FONT.small, marginBottom: 4 }}>{label}</Text>
         {el}
       </div>
     )
@@ -391,7 +393,7 @@ export function FilterBar({ data, filters, onChange, resultCount, closeMatches =
           height="85vh"
           open={drawerOpen}
           onClose={() => setDrawerOpen(false)}
-          extra={<Text type="secondary" style={{ fontSize: 12 }}>{countText}</Text>}
+          extra={<Text type="secondary" style={{ fontSize: FONT.small }}>{countText}</Text>}
         >
           <Space direction="vertical" size={16} style={{ width: '100%' }}>
             {labelled('Genres', genreEl)}
@@ -413,7 +415,7 @@ export function FilterBar({ data, filters, onChange, resultCount, closeMatches =
 
   return (
     <Card size="small" style={{ marginBottom: SECTION_GAP, ...cardStyle(theme.isDark) }}>
-      <Row gutter={[16, 16]}>
+      <Row gutter={GUTTER.outer}>
         {/* sm–xl: 12 / 12, then 8 / 8 / 8; xxl+: one row 6 / 6 / 4 / 4 / 4 (one row below xxl — e.g.
             1280px with the sidebar open — truncated the sort label) */}
         <Col xs={24} sm={12} xxl={6}>{searchEl}</Col>
@@ -424,7 +426,7 @@ export function FilterBar({ data, filters, onChange, resultCount, closeMatches =
       </Row>
 
       {moreOpen && (
-        <Row id={MORE_FILTERS_PANEL_ID} gutter={[16, 16]} style={{ marginTop: 16 }} align="bottom">
+        <Row id={MORE_FILTERS_PANEL_ID} gutter={GUTTER.outer} style={{ marginTop: 16 }} align="bottom">
           <Col xs={24} md={12} xxl={6}>{ratingEl}</Col>
           {yearEl && <Col xs={24} md={12} xxl={6}>{yearEl}</Col>}
           <Col xs={24} sm={12} xl={8} xxl={4}>{languageEl}</Col>

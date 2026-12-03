@@ -1,5 +1,5 @@
 import { Alert } from 'antd'
-import { SECTION_GAP } from '../constants/ui'
+import { SECTION_GAP } from '../constants/layout'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
 
 interface Props {

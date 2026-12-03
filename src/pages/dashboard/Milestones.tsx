@@ -10,7 +10,7 @@ import {
   VideoCameraOutlined,
 } from '@ant-design/icons'
 import type { Theme } from '../../themes'
-import { SPACING, cardStyle } from '../../constants/ui'
+import { FONT, SPACING, cardStyle } from '../../constants/layout'
 import { formatMilestone, milestonePercent, type MilestoneProgress, type MilestoneTrackId } from '../../utils/milestones'
 import { formatCount } from '../../utils/format'
 
@@ -55,7 +55,7 @@ export function Milestones({ milestones, theme }: Props) {
               gap: SPACING.xs,
             }}
           >
-            <Text type="secondary" style={{ fontSize: 12 }}>
+            <Text type="secondary" style={{ fontSize: FONT.small }}>
               <span style={{ marginRight: 6 }}>{TRACK_ICONS[track.id]}</span>
               {track.label}
             </Text>
@@ -67,7 +67,7 @@ export function Milestones({ milestones, theme }: Props) {
             )}
             {next != null && (
               <div className="milestone-next">
-                <Text style={{ fontSize: 12 }}>
+                <Text style={{ fontSize: FONT.small }}>
                   {formatCount(value)} / {formatMilestone(next, track.unit)}
                 </Text>
                 <Progress

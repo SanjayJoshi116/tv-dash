@@ -6,7 +6,8 @@ import { BarChartOutlined, StarOutlined, TagsOutlined } from '@ant-design/icons'
 import type { NameValue } from '../../types/series'
 import type { Theme } from '../../themes'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
-import { cardStyle, statusHex } from '../../constants/ui'
+import { FONT, cardStyle } from '../../constants/layout'
+import { statusHex } from '../../constants/colors'
 import { showsLink } from '../../utils/showsLink'
 import { FilterLink } from '../../components/FilterLink'
 import { tooltipProps } from '../../components/charts/tooltipProps'
@@ -29,8 +30,8 @@ function RatingsChart({ ratingDist, theme, reducedMotion }: Pick<Props, 'ratingD
     <ResponsiveContainer width="100%" height={180} debounce={200}>
       <BarChart data={ratingDist} margin={{ top: 5, right: 10, bottom: 5, left: 0 }}>
         <CartesianGrid strokeDasharray="3 3" stroke={theme.chartGrid} />
-        <XAxis dataKey="range" tick={{ fill: theme.chartText, fontSize: 11 }} />
-        <YAxis tick={{ fill: theme.chartText, fontSize: 11 }} allowDecimals={false} />
+        <XAxis dataKey="range" tick={{ fill: theme.chartText, fontSize: FONT.caption }} />
+        <YAxis tick={{ fill: theme.chartText, fontSize: FONT.caption }} allowDecimals={false} />
         <Tooltip {...tooltipProps(theme)} formatter={(v: number) => [countLabel(v, ['show', 'shows']), 'Count']} />
         <Bar isAnimationActive={!reducedMotion} dataKey="count" name="Shows" fill={theme.token.colorPrimary} radius={[3, 3, 0, 0]} />
       </BarChart>
@@ -50,8 +51,8 @@ export const SidebarTabs = memo(function SidebarTabs({ topGenres, statuses, rati
     <div key={name} style={{ marginBottom: 8 }}>
       <FilterLink to={link.to} ariaLabel={link.label} block>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}>
-          <Text style={{ fontSize: 13 }}>{name}</Text>
-          <Text type="secondary" style={{ fontSize: 12 }}>{value}</Text>
+          <Text style={{ fontSize: FONT.body }}>{name}</Text>
+          <Text type="secondary" style={{ fontSize: FONT.small }}>{value}</Text>
         </div>
         <Progress percent={percent} showInfo={false} size="small" strokeColor={strokeColor} />
       </FilterLink>

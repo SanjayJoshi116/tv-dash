@@ -73,7 +73,7 @@ export function FileDropOverlay({ openFile }: Props) {
             background: withAlpha(theme.contentBg, 0.8),
             border: `3px dashed ${theme.token.colorPrimary}`,
             color: theme.chartText,
-            fontSize: 20,
+            fontSize: 20, // overlay headline (one-off)
             pointerEvents: 'none',
           }}
         >

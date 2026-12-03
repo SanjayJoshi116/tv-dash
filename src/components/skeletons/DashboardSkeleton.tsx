@@ -1,6 +1,6 @@
 import { Col, Row } from 'antd'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
-import { SECTION_STACK as STACK, SPACING } from '../../constants/ui'
+import { SECTION_STACK as STACK, SPACING, GUTTER } from '../../constants/layout'
 import { SkeletonBox, SkeletonCard, SkeletonFrame, SkeletonLine, StatTileSkeleton } from './SkeletonFrame'
 
 
@@ -16,7 +16,7 @@ export function DashboardSkeleton() {
         <SkeletonBox active={active} height={24} width={100} />
       </div>
       <div style={STACK}>
-        <Row gutter={[16, 16]}>
+        <Row gutter={GUTTER.outer}>
           {Array.from({ length: 5 }, (_, i) => (
             <Col key={i} flex="1 1 180px"><StatTileSkeleton /></Col>
           ))}
@@ -35,12 +35,12 @@ export function DashboardSkeleton() {
             ))}
           </div>
         </SkeletonCard>
-        <Row gutter={[16, 16]}>
+        <Row gutter={GUTTER.outer}>
           <Col xs={24} lg={16}>
             <div style={STACK}>
               <div>
                 {sectionTitle}
-                <Row gutter={[10, 10]} style={{ marginTop: 10 }}>
+                <Row gutter={GUTTER.inner} style={{ marginTop: SPACING.inner }}>
                   {Array.from({ length: 3 }, (_, i) => (
                     <Col key={i} xs={24} sm={8}><SkeletonBox active={active} height={112} radius={10} /></Col>
                   ))}
@@ -48,7 +48,7 @@ export function DashboardSkeleton() {
               </div>
               <div>
                 {sectionTitle}
-                <Row gutter={[10, 10]} style={{ marginTop: 10 }}>
+                <Row gutter={GUTTER.inner} style={{ marginTop: SPACING.inner }}>
                   {Array.from({ length: 4 }, (_, i) => (
                     <Col key={i} xs={24} md={12}><SkeletonBox active={active} height={96} radius={10} /></Col>
                   ))}

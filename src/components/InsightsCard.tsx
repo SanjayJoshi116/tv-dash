@@ -6,7 +6,7 @@ import type { Insight } from '../utils/insights'
 import type { Scope } from '../utils/showFilters'
 import { formatRating } from '../utils/format'
 import { showsLink, type ShowsLinkInput } from '../utils/showsLink'
-import { cardStyle } from '../constants/ui'
+import { cardStyle } from '../constants/layout'
 import { FilterLink } from './FilterLink'
 
 const { Text } = Typography

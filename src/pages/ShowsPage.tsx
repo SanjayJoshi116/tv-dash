@@ -33,7 +33,7 @@ import {
   sanitizeFilters,
   withShowParams,
 } from '../utils/showFilters'
-import { SECTION_GAP } from '../constants/ui'
+import { SECTION_GAP } from '../constants/layout'
 import { exportFileName, toSeriesCsv } from '../utils/exportData'
 import { downloadBlob } from '../utils/download'
 import type { Filters, SortDir, SortKey } from '../types/filters'

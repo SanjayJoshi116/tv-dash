@@ -7,7 +7,9 @@ import { useTvData } from '../context/useTvDataContext'
 import { useTheme } from '../ThemeContext'
 import { compareDescNullsLast, avgRating, maxBy, completionRate, genreDistribution, ratingBuckets, recentFirst, statusDistribution, topByWatchTime, totalEpisodesWatched, totalHoursWatched } from '../utils/derive'
 import { formatRating } from '../utils/format'
-import { SECTION_GAP, SECTION_STACK as STACK, SPACING, STATS_TILE_INFO, cardShadow, completionColor, ratingColor } from '../constants/ui'
+import { SECTION_GAP, SECTION_STACK as STACK, SPACING, cardShadow, GUTTER } from '../constants/layout'
+import { STATS_TILE_INFO } from '../constants/labels'
+import { completionColor, ratingColor } from '../constants/colors'
 import { readSetting, writeSetting } from '../utils/settingsSchema'
 import { columnEntries, moveSection, setVisible } from '../utils/dashboardLayout'
 import { DEFAULT_LAYOUT, type DashboardColumn, type DashboardLayout, type LayoutEntry, type SectionId } from './dashboard/sections'
@@ -144,7 +146,7 @@ function DashboardContent({ data, refetch }: { data: TvSeries[]; refetch: () => 
   // Record<SectionId, …>: a section added to the table without a renderer fails to compile.
   const sections: Record<SectionId, ReactNode> = {
     stats: (
-      <Row gutter={[16, 16]}>
+      <Row gutter={GUTTER.outer}>
         {statCards.map(({ title, ...card }) => (
           <Col key={title} flex="1 1 180px">
             <StatCard title={title} {...card} shadow={shadow} />
@@ -218,7 +220,7 @@ function DashboardContent({ data, refetch }: { data: TvSeries[]; refetch: () => 
           {render(top)}
           {(main.length > 0 || side.length > 0) && (
             // Two columns from lg; one alone takes the full width
-            <Row gutter={[16, 16]}>
+            <Row gutter={GUTTER.outer}>
               {main.length > 0 && (
                 <Col xs={24} lg={side.length ? 16 : 24}><div style={STACK}>{render(main)}</div></Col>
               )}

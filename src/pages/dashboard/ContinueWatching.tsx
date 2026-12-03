@@ -7,9 +7,10 @@ import { completionRate, minutesLeft, showName } from '../../utils/derive'
 import { formatDuration } from '../../utils/format'
 import type { ContinueOrder } from '../../utils/showFilters'
 import { showsLink } from '../../utils/showsLink'
-import { STATUSES } from '../../constants/ui'
+import { STATUSES } from '../../constants/colors'
 import { ShowRowCard } from './ShowRowCard'
 import { CONTINUE_ORDER_OPTIONS } from './continueOrder'
+import { FONT, GUTTER, SPACING } from '../../constants/layout'
 
 const { Title, Text } = Typography
 
@@ -25,7 +26,7 @@ interface Props {
 export function ContinueWatching({ shows, order, onOrderChange, theme, navigate }: Props) {
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: SPACING.inner }}>
         <Title level={5} style={{ margin: 0, marginRight: 'auto' }}><PlayCircleOutlined style={{ marginRight: 6 }} />Continue Watching</Title>
         <Segmented<ContinueOrder>
           size="small"
@@ -36,7 +37,7 @@ export function ContinueWatching({ shows, order, onOrderChange, theme, navigate 
         />
         <Button type="link" size="small" style={{ padding: 0 }} onClick={() => navigate(showsLink({ progress: 'inProgress' }))}>View all</Button>
       </div>
-      <Row gutter={[10, 10]}>
+      <Row gutter={GUTTER.inner}>
         {shows.map(series => {
           const pct = completionRate([series])
           const left = minutesLeft(series)
@@ -44,13 +45,13 @@ export function ContinueWatching({ shows, order, onOrderChange, theme, navigate 
             <Col key={series.tvId} xs={24} sm={12} xl={8}>
               <ShowRowCard series={series} bg={theme.posterFallbackBg}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                  <Text strong ellipsis style={{ display: 'block', fontSize: 13, flex: 1, minWidth: 0 }}>{showName(series)}</Text>
+                  <Text strong ellipsis style={{ display: 'block', fontSize: FONT.body, flex: 1, minWidth: 0 }}>{showName(series)}</Text>
                   {series.status === 'Returning Series' && (
-                    <Tag color={STATUSES['Returning Series'].tag} style={{ fontSize: 10, margin: 0, lineHeight: '16px', padding: '0 4px' }}>New eps</Tag>
+                    <Tag color={STATUSES['Returning Series'].tag} style={{ fontSize: FONT.micro, margin: 0, lineHeight: '16px', padding: '0 4px' }}>New eps</Tag>
                   )}
                 </div>
                 <Progress percent={pct} size="small" strokeColor={theme.token.colorPrimary} showInfo={false} style={{ marginBottom: 3 }} />
-                <Text type="secondary" ellipsis style={{ display: 'block', fontSize: 11 }}>{series.episodesWatched}/{series.totalEpisodes} eps · {pct}%{left != null && ` · ${formatDuration(left)} left`}</Text>
+                <Text type="secondary" ellipsis style={{ display: 'block', fontSize: FONT.caption }}>{series.episodesWatched}/{series.totalEpisodes} eps · {pct}%{left != null && ` · ${formatDuration(left)} left`}</Text>
               </ShowRowCard>
             </Col>
           )

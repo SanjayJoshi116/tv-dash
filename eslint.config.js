@@ -28,6 +28,27 @@ const RAW_SETTINGS_IMPORT = {
   message: 'Read / write / subscribe with readSetting / writeSetting / subscribeSetting (utils/settingsSchema.ts) — a new setting is a SETTINGS_SCHEMA row.',
 }
 
+// Layout conventions as constants (constants/layout.ts): a value on the scale must use its name.
+// FONT_SCALE mirrors FONT's values except `stat` (20 is also a one-off icon / headline size) —
+// keep the two in sync. Flat config replaces a rule's options per block, so every src block that
+// uses no-restricted-syntax must spread LAYOUT_SYNTAX too.
+const FONT_SCALE = [10, 11, 12, 13, 14]
+const ON_SCALE = FONT_SCALE.map(v => `[value=${v}]`).join(', ')
+const LAYOUT_SYNTAX = [
+  {
+    selector: `Property:matches([key.name='fontSize'], [key.value='fontSize']) Literal:matches(${ON_SCALE})`,
+    message: 'Use FONT.* (constants/layout.ts) for a font size on the scale.',
+  },
+  {
+    selector: `JSXAttribute[name.name='fontSize'] Literal:matches(${ON_SCALE})`,
+    message: 'Use FONT.* (constants/layout.ts) for a font size on the scale.',
+  },
+  {
+    selector: "JSXAttribute[name.name='gutter'] Literal",
+    message: 'Use GUTTER.outer / GUTTER.inner (constants/layout.ts) for a Row gutter.',
+  },
+]
+
 export default ts.config(
   js.configs.recommended,
   ...ts.configs.recommended,
@@ -60,6 +81,12 @@ export default ts.config(
   {
     files: ['src/utils/settingsSchema.ts'],
     rules: { 'no-restricted-imports': ['error', { patterns: TEST_ONLY_IMPORTS }] },
+  },
+  // Layout constants: font sizes on the scale come from FONT (v0.4.136), Row gutters from GUTTER (v0.4.137)
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/**/*.test.{ts,tsx}', 'src/**/*.fixture.{ts,tsx}', 'src/**/*.bench.{ts,tsx}', 'src/constants/layout.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...LAYOUT_SYNTAX] },
   },
   // node_modules is ignored by default, dist/ is not (matters for `eslint .` / editor plugins)
   { ignores: ['dist/'] }

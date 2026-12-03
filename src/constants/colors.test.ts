@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { STATUSES, completionColor, genreTagColor, ratingColor, ratingTierColors, sortStatuses, statusHex, statusTagColor, tier } from './ui'
+import { COMMON_GENRES, STATUSES, completionColor, genreTagColor, ratingColor, ratingTierColors, sortStatuses, statusHex, statusTagColor, tier } from './colors'
 import { THEMES, THEME_NAMES } from '../themes'
+import { KNOWN_GENRES } from '../types/series'
 
 describe('tier / ratingTierColors / ratingColor / completionColor', () => {
   it('tier maps thresholds to success / warning / danger', () => {
@@ -50,5 +51,31 @@ describe('status colors', () => {
 describe('sortStatuses', () => {
   it('orders known statuses first, unknown ones alphabetically, deduped', () => {
     expect(sortStatuses(['Zeta', 'Ended', 'Hiatus', 'Returning Series', 'Ended'])).toEqual(['Returning Series', 'Ended', 'Hiatus', 'Zeta'])
+  })
+})
+
+describe('genre colors', () => {
+  it.each(KNOWN_GENRES)('colors the TV genre %s', genre => {
+    expect(genreTagColor(genre)).not.toBe('default')
+  })
+
+  it('gives each common genre its own color', () => {
+    const colors = COMMON_GENRES.map(genreTagColor)
+    expect(new Set(colors).size).toBe(COMMON_GENRES.length)
+  })
+
+  it('never uses the Returning Series / Canceled status colors for a common genre', () => {
+    const statusTags: string[] = [STATUSES['Returning Series'].tag, STATUSES.Canceled.tag]
+    for (const genre of COMMON_GENRES) expect(statusTags).not.toContain(genreTagColor(genre))
+  })
+
+  it('keeps Action & Adventure off the reddish presets (it often sits next to a Canceled tag)', () => {
+    expect(['red', 'volcano', 'magenta']).not.toContain(genreTagColor('Action & Adventure'))
+  })
+
+  it('falls back to default for unknown and movie-only genres', () => {
+    expect(genreTagColor('Telenovela')).toBe('default')
+    expect(genreTagColor('Thriller')).toBe('default')
+    expect(genreTagColor('__proto__')).toBe('default')
   })
 })

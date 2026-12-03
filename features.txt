@@ -1,5 +1,5 @@
 TV Dashboard — Feature List
-Version 0.4.132
+Version 0.4.137
 
 ═══════════════════════════════════════
 DASHBOARD PAGE
@@ -158,7 +158,8 @@ SHOW DETAIL PAGE
 - Tagline display
 - Overview with 4-line clamp + expand/collapse toggle — toggle shown only
   when text actually overflows (ResizeObserver); resets on show change
-- Genre tags
+- Genre tags — a color for every TMDB TV genre (Crime, Documentary,
+  Family, Kids, … no longer grey); unknown genres neutral
 - Stat cards (shared StatCard tiles, same look as Dashboard): episodes
   watched, total watch time, seasons watched, first air year
 - Numbers and dates always use US English formatting ("1,234", "Jan 5,
@@ -584,7 +585,7 @@ TECHNICAL
   bar) or a show card / Dashboard show row loads that page's code first,
   each chunk at most once
 - Recharts ResponsiveContainer debounce={200} on all 14 charts
-- cardShadow(isDark) shared helper in constants/ui.ts — one shadow
+- cardShadow(isDark) shared helper in constants/layout.ts — one shadow
   formula used by Dashboard, FilterBar, ChartsSection, StatsBar, and
   Show Detail cards instead of 5x duplicated inline style objects
 - Catch-all 404 route (NotFoundPage): "Did you mean Statistics?" for a

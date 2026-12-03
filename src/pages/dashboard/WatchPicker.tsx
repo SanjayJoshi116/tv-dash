@@ -6,7 +6,7 @@ import type { TvSeries } from '../../types/series'
 import type { Theme } from '../../themes'
 import { minutesLeft, showName, showAccessibleName } from '../../utils/derive'
 import { countLabel, formatCount, formatDuration } from '../../utils/format'
-import { genreTagColor } from '../../constants/ui'
+import { genreTagColor } from '../../constants/colors'
 import { RatingBadge } from '../../components/RatingBadge'
 import { progressOf } from '../../utils/showFilters'
 import {
@@ -25,6 +25,7 @@ import {
 } from '../../utils/picker'
 import { useSuspendShortcuts } from '../../hooks/useShortcutsSuspended'
 import { PosterThumb } from '../../components/PosterThumb'
+import { FONT } from '../../constants/layout'
 
 const { Text, Title } = Typography
 
@@ -171,7 +172,7 @@ function PickerBody({ data, theme, isFavorite, hasDropped, onOpenShow }: { data:
       )}
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <Text type="secondary" style={{ fontSize: 12, marginRight: 'auto' }}>Favours higher-rated shows</Text>
+        <Text type="secondary" style={{ fontSize: FONT.small, marginRight: 'auto' }}>Favours higher-rated shows</Text>
         <Button
           id="picker-again"
           icon={<ReloadOutlined />}
@@ -217,7 +218,7 @@ function Suggestion({ series, theme, favorite }: { series: TvSeries; theme: Them
         {left != null && left > 0 && <Text type="secondary">{formatDuration(left)} left</Text>}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
           {series.genres.map(g => (
-            <Tag key={g} color={genreTagColor(g)} style={{ margin: 0, fontSize: 11 }}>{g}</Tag>
+            <Tag key={g} color={genreTagColor(g)} style={{ margin: 0, fontSize: FONT.caption }}>{g}</Tag>
           ))}
         </div>
       </div>

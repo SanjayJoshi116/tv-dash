@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { Card, Skeleton } from 'antd'
 import { useTheme } from '../../ThemeContext'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
-import { VISUALLY_HIDDEN, cardStyle } from '../../constants/ui'
+import { VISUALLY_HIDDEN, cardStyle } from '../../constants/layout'
 
 // Shared pieces of the page skeletons. They render before the page chunk (route HydrateFallback),
 // so they live in the main bundle and use only antd pieces already there. Shapes are antd

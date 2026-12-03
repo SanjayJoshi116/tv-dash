@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Card, Empty, Typography } from 'antd'
-import { cardStyle } from '../../constants/ui'
+import { FONT, cardStyle } from '../../constants/layout'
 import { useFirstChartMark } from '../../hooks/useFirstChartMark'
 
 const { Text } = Typography
@@ -35,7 +35,7 @@ export function ChartCard({ title, isDark, subtitle, extra, empty, emptyText, he
   const header = subtitle || extra
     ? (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-          {subtitle && <Text type="secondary" style={{ fontSize: 11 }}>{subtitle}</Text>}
+          {subtitle && <Text type="secondary" style={{ fontSize: FONT.caption }}>{subtitle}</Text>}
           {extra}
         </span>
       )

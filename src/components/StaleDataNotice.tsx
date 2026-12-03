@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Alert, Button } from 'antd'
-import { SECTION_GAP } from '../constants/ui'
+import { SECTION_GAP } from '../constants/layout'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
 import { relativeTime } from '../utils/format'
 

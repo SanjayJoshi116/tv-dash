@@ -6,7 +6,7 @@ import { themeForPreference } from '../customTheme'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useBreakpoints } from '../hooks/useBreakpoints'
 import { useThemeSetting } from '../ThemeContext'
-import { SPACING } from '../constants/ui'
+import { SPACING } from '../constants/layout'
 
 // The built-in primaries as one-click presets (deduped: OLED Black shares Default Dark's)
 const PRESETS = [{ label: 'Theme colors', colors: [...new Set(Object.values(THEMES).map(t => t.token.colorPrimary))] }]

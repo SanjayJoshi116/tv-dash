@@ -3,6 +3,7 @@ import { SearchOutlined } from '@ant-design/icons'
 import { formatKeys, isMac } from '../utils/platform'
 import { requestQuickSwitcher } from '../utils/quickSwitcherEvents'
 import { useBreakpoints } from '../hooks/useBreakpoints'
+import { FONT } from '../constants/layout'
 
 // Header search button: opens the quick switcher (GlobalShortcuts owns it). "Search" + the
 // shortcut hint from md, icon only below.
@@ -20,7 +21,7 @@ export function QuickSwitcherButton() {
     >
       {screens.md && (
         <>
-          Search <span style={{ opacity: 0.55, fontSize: 12, marginLeft: 4 }}>{hint}</span>
+          Search <span style={{ opacity: 0.55, fontSize: FONT.small, marginLeft: 4 }}>{hint}</span>
         </>
       )}
     </Button>

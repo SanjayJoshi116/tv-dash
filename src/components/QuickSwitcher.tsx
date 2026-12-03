@@ -10,7 +10,7 @@ import { showName } from '../utils/derive'
 import { showsLink } from '../utils/showsLink'
 import { PosterThumb } from './PosterThumb'
 import { ShowLink } from './ShowLink'
-import { SPACING } from '../constants/ui'
+import { FONT, SPACING } from '../constants/layout'
 import { focusOnOpen } from '../utils/a11y'
 
 const { Text } = Typography
@@ -115,7 +115,7 @@ function SwitcherBody({ data, onClose }: { data: TvSeries[]; onClose: () => void
   }
 
   const heading = (label: string) => (
-    <div role="presentation" style={{ padding: `${SPACING.sm}px ${SPACING.md}px ${SPACING.xs}px`, fontSize: 12, opacity: 0.65, fontWeight: 600 }}>
+    <div role="presentation" style={{ padding: `${SPACING.sm}px ${SPACING.md}px ${SPACING.xs}px`, fontSize: FONT.small, opacity: 0.65, fontWeight: 600 }}>
       {label}
     </div>
   )

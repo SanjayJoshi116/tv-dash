@@ -1,5 +1,55 @@
 # Changelog
 
+## [0.4.137] — 2026-12-03
+
+Fourth of 13 Constants changes (`gutter-constants`). Applied and verified 2026-12-03 (lint, unit 95 files / 1491 tests, build). Open changes: 10 (this one included).
+
+### Changed
+
+- Internal: grid gutters are named constants (`GUTTER.outer` = 16, `GUTTER.inner` = 10) and the 10px step joins `SPACING` as `SPACING.inner`; a lint rule rejects a literal Row gutter. No visible change
+
+### Review (0.4.134–0.4.137)
+
+- `/simplify` and `/code-review` passes over the four changes, folded into the entries above: Action & Adventure moved from volcano (still close to Canceled's red) to orange, Family / Kids took volcano; 20px stays a one-off size outside the font scale (no `FONT.icon`); Show Detail's hero spacing keeps literal 10s (not inner-gutter spacing); the font-size lint rule also catches JSX props, quoted keys and ternaries, and the gutter rule any number in a gutter. Typecheck, lint and the constants tests green after the fixes (one new test); full unit suite last run before them (1491)
+
+## [0.4.136] — 2026-12-03
+
+Third of 13 Constants changes (`typography-scale`). Applied and verified 2026-12-03 (lint, unit 95 files / 1491 tests, build). Open changes: 11 (this one included).
+
+### Changed
+
+- Internal: one named font-size scale, `FONT` (`micro` 10 · `caption` 11 · `small` 12 · `body` 13 · `emphasis` 14 · `stat` 20), replaces 84 inline sizes; a lint rule rejects a raw 10–14 size (style or JSX prop). One-off sizes (icons, hero, overlay) stay literal. No visible change
+
+## [0.4.135] — 2026-12-03
+
+Second of 13 Constants changes (`tv-genre-colors`). Applied and verified 2026-12-03 (lint, unit 95 files / 1491 tests, build). Open changes: 12 (this one included).
+
+### Fixed
+
+- Genre tags: Crime, Documentary, Family, Kids, War & Politics, Reality, News, Talk, Soap and Western now have colors (they were grey). Colors follow TMDB's TV genre list instead of its movie genres
+- Action & Adventure is orange instead of red, so it no longer looks like the Canceled status tag
+
+## [0.4.134] — 2026-12-03
+
+First of 13 Constants changes from IDEAS → Constants (`split-ui-constants`). Applied and verified 2026-12-03 (lint, unit 95 files / 1491 tests, build). Open changes: 13 (this one included).
+
+### Changed
+
+- Internal: `src/constants/ui.ts` split into `layout.ts` (spacing, grid columns, chart height, card style), `colors.ts` (genre / status tables, tier colors) and `labels.ts` (menu and filter option labels, stat tile info). Every import moved; no re-export file left behind. `ui.test.ts` is now `colors.test.ts`. No visible change
+
+## [0.4.133] — 2026-12-03
+
+Docs only — no app or generator code changed.
+
+### OpenSpec proposals
+
+- 13 changes proposed for IDEAS → Constants (`openspec/changes/`), planned 0.4.134–0.4.146, to be applied in this order: `split-ui-constants` (P3, first on purpose so the rest land in the new `layout.ts` / `colors.ts` / `labels.ts`), then P1 `tv-genre-colors`, `typography-scale`, `gutter-constants`, `status-labels`; P2 `colorblind-safe-tiers`, `theme-card-style`, `status-icons`, `palette-collision-check`; P3 `dashboard-limits`, `genre-icons`, `relative-rating-tiers`, `motion-constants`. Five are refactors with no spec change (`skip_specs`); the rest add delta specs (new `genre-display`, `status-display`; `semantic-colors`, `theming`)
+- Decisions recorded in the designs: Returning Series badges say "Airing" (replaces "Ongoing" and the inaccurate "New eps"); colorblind fix keeps green / amber / red but requires tier colors to differ in lightness; status / genre icons live in components, not `constants/`; relative rating cutoffs come from the whole library, never the current filter; the quick switcher has no genre rows, so genre icons are for tags only
+
+### Changed
+
+- `BUG_BACKLOG.md`: new open bug — the grid card's Returning Series badge has white text on green (~2.3:1); `GENRE_COLORS` bug now points to `tv-genre-colors`
+
 ## [0.4.132] — 2026-12-03
 
 Code-review fixes for 0.4.125–0.4.131 (uncommitted batch). Verified 2026-12-03 (lint, unit 1472, build, e2e `shows` / `quick-switcher` / `data-source`; 5 cases that failed in one parallel run passed alone).

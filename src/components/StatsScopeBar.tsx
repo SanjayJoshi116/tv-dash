@@ -3,7 +3,9 @@ import { Badge, Button, Card, Col, Popover, Row, Segmented, Select } from 'antd'
 import { FilterOutlined } from '@ant-design/icons'
 import type { TvSeries } from '../types/series'
 import { uniqueGenres, yearBounds } from '../utils/derive'
-import { GENRE_MODE_OPTIONS, PROGRESS_OPTIONS, SECTION_GAP, cardStyle, sortStatuses } from '../constants/ui'
+import { GENRE_MODE_OPTIONS, PROGRESS_OPTIONS } from '../constants/labels'
+import { SECTION_GAP, cardStyle, GUTTER } from '../constants/layout'
+import { sortStatuses } from '../constants/colors'
 import { useTheme } from '../ThemeContext'
 import { activeFilterCount, scopeFilters, type Scope } from '../utils/showFilters'
 import { YearRangeFilter, isYearSpan } from './RangeFilter'
@@ -30,7 +32,7 @@ export function StatsScopeBar({ data, scope, onChange }: Props) {
   const inline = screens.md
 
   const controls = (
-    <Row gutter={[16, 16]} align="bottom" style={inline ? undefined : { width: 'min(320px, 80vw)' }}>
+    <Row gutter={GUTTER.outer} align="bottom" style={inline ? undefined : { width: 'min(320px, 80vw)' }}>
       <Col xs={24} md={12} xl={7}>
         <Select
           id="stats-scope-genre"

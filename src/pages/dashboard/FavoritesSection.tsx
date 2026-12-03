@@ -6,7 +6,7 @@ import type { Theme } from '../../themes'
 import type { PersonalData } from '../../types/personal'
 import { episodesLabel, showAccessibleName } from '../../utils/derive'
 import { personalEntry } from '../../utils/personal'
-import { cardStyle } from '../../constants/ui'
+import { cardStyle } from '../../constants/layout'
 import { showsLink } from '../../utils/showsLink'
 import { CompactShowRow } from './CompactShowRow'
 

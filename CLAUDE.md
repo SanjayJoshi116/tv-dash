@@ -37,10 +37,10 @@ Lean rules only. Details, rationale, past bugs, tests: **`Claude_History.md`** (
 - `?theme=` overrides the theme for the visit and is never saved.
 - Color math lives in `src/utils/color.ts` only. Never append alpha digits to a color string; use `withAlpha`.
 
-## Shared helpers (`src/constants/ui.ts`, `src/utils/derive.ts`)
+## Shared helpers (`src/constants/{layout,colors,labels}.ts`, `src/utils/derive.ts`)
 
 - Display formatting lives in `utils/format.ts` (pinned `en-US`; never a bare `toLocaleString`). Counts in labels: `countLabel(n, [one, many])`. Ratings: `formatRating(v)` (never `toFixed`) and `<RatingBadge>`. Names: `showName(s)`. Progress: `progressOf(s)`. Statuses: the `STATUSES` table, `statusHex` / `statusTagColor`.
-- Cards: `cardShadow` / `cardStyle`. Spacing: `SECTION_GAP` (24), `SPACING`, outer gutter `[16, 16]`, inner `[10, 10]`. Chart axis ticks use `fontSize: 11`.
+- Cards: `cardShadow` / `cardStyle`. Spacing: `SECTION_GAP` (24), `SPACING` (`SPACING.inner` = 10), Row gutters `GUTTER.outer` / `GUTTER.inner` (lint-fenced). Font sizes: `FONT` (lint-fenced on the scale); chart axis ticks use `FONT.caption`.
 - **Never index a plain object with a CSV string.** CSV-keyed runtime maps are `Map`s; `lookup()` (own-key) + `Object.create(null)` only for static config and persisted records. Counts / weighted sums: `countBy` / `sumBy` / `summarize`.
 - Dates are `YYYY-MM-DD` and parse as UTC; display them with `formatDate`.
 

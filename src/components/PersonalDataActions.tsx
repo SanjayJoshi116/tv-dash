@@ -6,6 +6,7 @@ import { exportPersonal, parsePersonalExport } from '../utils/personal'
 import { downloadBlob } from '../utils/download'
 import { exportFileName } from '../utils/exportData'
 import { showCount } from '../utils/derive'
+import { FONT } from '../constants/layout'
 
 const { Text } = Typography
 
@@ -40,7 +41,7 @@ export function PersonalDataActions() {
   return (
     <Space direction="vertical" size={6}>
       {holder}
-      <Text type="secondary" style={{ fontSize: 12 }}>
+      <Text type="secondary" style={{ fontSize: FONT.small }}>
         Your notes · {showCount(count)} (this browser only)
       </Text>
       <Space wrap>

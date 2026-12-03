@@ -5,6 +5,7 @@ import type { Theme } from '../../themes'
 import { showName } from '../../utils/derive'
 import { PosterThumb } from '../../components/PosterThumb'
 import { ShowLink } from '../../components/ShowLink'
+import { FONT, SPACING } from '../../constants/layout'
 
 const { Text } = Typography
 
@@ -23,11 +24,11 @@ export function CompactShowRow({ series, theme, ariaLabel, children, divided }: 
   return (
     <div>
       {divided && <Divider style={{ margin: '8px 0' }} />}
-      <ShowLink tvId={series.tvId} ariaLabel={ariaLabel} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      <ShowLink tvId={series.tvId} ariaLabel={ariaLabel} style={{ display: 'flex', alignItems: 'center', gap: SPACING.inner }}>
         <PosterThumb series={series} width={36} height={54} iconSize={14} bg={theme.posterFallbackBg} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <Text strong ellipsis style={{ display: 'block', fontSize: 13 }}>{showName(series)}</Text>
-          <Text type="secondary" style={{ fontSize: 11 }}>{children}</Text>
+          <Text strong ellipsis style={{ display: 'block', fontSize: FONT.body }}>{showName(series)}</Text>
+          <Text type="secondary" style={{ fontSize: FONT.caption }}>{children}</Text>
         </div>
       </ShowLink>
     </div>

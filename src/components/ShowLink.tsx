@@ -1,7 +1,7 @@
 import { forwardRef, type AnchorHTMLAttributes, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { prefetchShowDetail } from '../routes/pageLoaders'
-import { PLAIN_LINK } from '../constants/ui'
+import { PLAIN_LINK } from '../constants/layout'
 
 type AnchorProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href' | 'aria-label' | 'style' | 'children'>
 

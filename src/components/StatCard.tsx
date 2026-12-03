@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Link, type To } from 'react-router-dom'
 import { Card, Statistic, Tooltip, type StatisticProps } from 'antd'
 import { InfoCircleOutlined } from '@ant-design/icons'
-import { PLAIN_LINK, VISUALLY_HIDDEN } from '../constants/ui'
+import { FONT, PLAIN_LINK, VISUALLY_HIDDEN } from '../constants/layout'
 import { withAlpha } from '../utils/color'
 import { useCountUp } from '../hooks/useCountUp'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
@@ -60,7 +60,7 @@ function TileValue({ title, value, suffix, precision, formatter, color, compact 
         precision={precision}
         formatter={formatter}
         valueStyle={compact
-          ? { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color, fontWeight: 700, fontSize: 20 }
+          ? { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color, fontWeight: 700, fontSize: FONT.stat }
           : { color, fontWeight: 700 }}
       />
     </div>

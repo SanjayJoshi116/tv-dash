@@ -5,7 +5,8 @@ import type { TvSeries } from '../../types/series'
 import type { Theme } from '../../themes'
 import { showAccessibleName, showName } from '../../utils/derive'
 import { formatDuration, formatRating } from '../../utils/format'
-import { cardStyle, ratingColor } from '../../constants/ui'
+import { FONT, cardStyle, GUTTER, SPACING } from '../../constants/layout'
+import { ratingColor } from '../../constants/colors'
 import { HIGHLIGHT_THUMB, ShowRowCard } from './ShowRowCard'
 
 const { Title, Text } = Typography
@@ -23,33 +24,33 @@ export function Highlights({ topShow, topRated, newestShow, theme }: Props) {
       label: 'Most Watched',
       icon: <PlayCircleOutlined />,
       series: topShow && topShow.totalRuntimeWatched > 0 ? topShow : undefined,
-      detail: s => <Text type="secondary" style={{ fontSize: 12 }}><ClockCircleOutlined /> {formatDuration(s.totalRuntimeWatched)} watched</Text>,
+      detail: s => <Text type="secondary" style={{ fontSize: FONT.small }}><ClockCircleOutlined /> {formatDuration(s.totalRuntimeWatched)} watched</Text>,
     },
     {
       label: 'Top Rated',
       icon: <StarFilled />,
       series: topRated,
-      detail: s => s.voteAverage != null && <Text style={{ fontSize: 12, color: ratingColor(s.voteAverage, theme) }}><StarFilled style={{ fontSize: 11 }} /> {formatRating(s.voteAverage)} rating</Text>,
+      detail: s => s.voteAverage != null && <Text style={{ fontSize: FONT.small, color: ratingColor(s.voteAverage, theme) }}><StarFilled style={{ fontSize: FONT.caption }} /> {formatRating(s.voteAverage)} rating</Text>,
     },
     {
       label: 'Newest Release',
       icon: <CalendarOutlined />,
       series: newestShow,
-      detail: s => <Text type="secondary" style={{ fontSize: 12 }}><CalendarOutlined /> {s.firstAirYear ?? '–'}</Text>,
+      detail: s => <Text type="secondary" style={{ fontSize: FONT.small }}><CalendarOutlined /> {s.firstAirYear ?? '–'}</Text>,
     },
   ]
 
   const highlightStyle: CSSProperties = { ...cardStyle(theme.isDark), borderTop: `3px solid ${theme.token.colorPrimary}`, height: '100%' }
   const highlightHeader = (icon: ReactNode, label: string) => (
-    <Text type="secondary" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.5, display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10 }}>
+    <Text type="secondary" style={{ fontSize: FONT.caption, textTransform: 'uppercase', letterSpacing: 0.5, display: 'flex', alignItems: 'center', gap: 6, marginBottom: SPACING.inner }}>
       {icon}{label}
     </Text>
   )
 
   return (
     <div>
-      <Title level={5} style={{ marginBottom: 10 }}><TrophyOutlined style={{ marginRight: 6 }} />Highlights</Title>
-      <Row gutter={[10, 10]}>
+      <Title level={5} style={{ marginBottom: SPACING.inner }}><TrophyOutlined style={{ marginRight: 6 }} />Highlights</Title>
+      <Row gutter={GUTTER.inner}>
         {highlights.map(({ label, icon, series, detail }) => (
           <Col key={label} xs={24} sm={8}>
             {series ? (
@@ -62,7 +63,7 @@ export function Highlights({ topShow, topRated, newestShow, theme }: Props) {
                 style={highlightStyle}
                 padding={14}
               >
-                <Text strong ellipsis style={{ display: 'block', fontSize: 14, marginBottom: 4 }}>{showName(series)}</Text>
+                <Text strong ellipsis style={{ display: 'block', fontSize: FONT.emphasis, marginBottom: 4 }}>{showName(series)}</Text>
                 {detail(series)}
               </ShowRowCard>
             ) : (

@@ -1,6 +1,6 @@
 import type { TvSeries } from '../types/series'
 import type { Filters, GenreMode, Progress, Range, SortDir, SortKey } from '../types/filters'
-import { PROGRESS_LABELS, SORT_OPTIONS } from '../constants/ui'
+import { PROGRESS_LABELS, SORT_OPTIONS } from '../constants/labels'
 import { compareAscNullsLast, compareDescNullsLast, minutesLeft, recentFirst, showName, uniqueGenres, yearBounds } from './derive'
 import { displayedRating } from './format'
 import { getTvIndex } from './tvIndex'

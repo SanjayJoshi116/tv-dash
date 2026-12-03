@@ -4,6 +4,7 @@ import type { TvSeries } from '../../types/series'
 import { showAccessibleName } from '../../utils/derive'
 import { ShowLink } from '../../components/ShowLink'
 import { PosterThumb } from '../../components/PosterThumb'
+import { SPACING } from '../../constants/layout'
 
 interface ShowRowCardProps {
   series: TvSeries
@@ -31,7 +32,7 @@ export function ShowRowCard({ series, bg, children, thumb = DEFAULT_THUMB, heade
       styles={{ body: { padding } }}
     >
       {header}
-      <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+      <div style={{ display: 'flex', gap: SPACING.inner, alignItems: 'center' }}>
         <PosterThumb series={series} {...thumb} bg={bg} />
         <div style={{ flex: 1, minWidth: 0 }}>{children}</div>
       </div>

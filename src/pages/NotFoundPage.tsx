@@ -5,7 +5,7 @@ import { ArrowLeftOutlined } from '@ant-design/icons'
 import { NAV_PAGES } from '../routes/pages'
 import { closestPath } from '../utils/fuzzy'
 import { SearchShowsForm } from '../components/SearchShowsForm'
-import { SPACING } from '../constants/ui'
+import { SPACING } from '../constants/layout'
 
 const { Text } = Typography
 

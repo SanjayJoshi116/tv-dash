@@ -1,6 +1,6 @@
 import { useTheme } from '../ThemeContext'
 import { useOpenProgress } from '../context/useTvDataContext'
-import { VISUALLY_HIDDEN, cardShadow } from '../constants/ui'
+import { FONT, VISUALLY_HIDDEN, cardShadow } from '../constants/layout'
 import { BOTTOM_NAV_HEIGHT } from './BottomNav'
 
 interface Props {
@@ -30,7 +30,7 @@ export function OpenProgressChip({ aboveBottomNav }: Props) {
         background: theme.headerBg,
         border: `1px solid ${theme.borderColor}`,
         color: theme.chartText,
-        fontSize: 13,
+        fontSize: FONT.body,
         boxShadow: cardShadow(theme.isDark),
         pointerEvents: 'none',
       }}

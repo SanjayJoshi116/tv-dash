@@ -6,7 +6,7 @@ import { useBreakpoints, useResponsiveColumns } from './useBreakpoints'
 import { stubMatchMedia } from './matchMedia.fixture'
 import { responsiveColumns } from '../utils/responsiveColumns'
 import { getBreakpointStore, resetBreakpointStores, type BreakpointQueries } from '../utils/breakpointStore'
-import { SHOW_GRID_COLUMNS, STATS_BAR_COLUMNS } from '../constants/ui'
+import { SHOW_GRID_COLUMNS, STATS_BAR_COLUMNS } from '../constants/layout'
 
 afterEach(() => { vi.unstubAllGlobals() })
 

@@ -1,7 +1,7 @@
 import { Button, Drawer, Switch, Typography } from 'antd'
 import { ArrowDownOutlined, ArrowUpOutlined } from '@ant-design/icons'
 import type { Theme } from '../../themes'
-import { SPACING } from '../../constants/ui'
+import { SPACING } from '../../constants/layout'
 import { useSuspendShortcuts } from '../../hooks/useShortcutsSuspended'
 import { useBreakpoints } from '../../hooks/useBreakpoints'
 import { columnEntries } from '../../utils/dashboardLayout'

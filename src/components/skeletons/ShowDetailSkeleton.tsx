@@ -1,6 +1,6 @@
 import { Col, Row } from 'antd'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
-import { SECTION_GAP, SPACING } from '../../constants/ui'
+import { SECTION_GAP, SPACING, GUTTER } from '../../constants/layout'
 import { SkeletonBox, SkeletonCard, SkeletonFrame, SkeletonLine, StatTileSkeleton } from './SkeletonFrame'
 import { useBreakpoints } from '../../hooks/useBreakpoints'
 import { heroLayout } from '../../pages/showDetail/heroLayout'
@@ -38,14 +38,14 @@ export function ShowDetailSkeleton() {
             {[70, 90, 60].map(w => <SkeletonBox key={w} active={active} height={22} width={w} radius={4} />)}
           </div>
           {[100, 95, 70].map(w => <SkeletonLine key={w} active={active} width={`${w}%`} />)}
-          <Row gutter={[16, 16]}>
+          <Row gutter={GUTTER.outer}>
             {Array.from({ length: 4 }, (_, i) => (
               <Col key={i} xs={12} xl={6}><StatTileSkeleton compact /></Col>
             ))}
           </Row>
         </div>
       </div>
-      <Row gutter={[16, 16]}>
+      <Row gutter={GUTTER.outer}>
         {[0, 1].map(i => (
           <Col key={i} xs={24} md={12}>
             <SkeletonCard title>

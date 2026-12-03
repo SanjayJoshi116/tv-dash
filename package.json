@@ -1,7 +1,7 @@
 {
   "name": "tv-dash",
   "private": true,
-  "version": "0.4.132",
+  "version": "0.4.137",
   "type": "module",
   "scripts": {
     "dev": "vite",

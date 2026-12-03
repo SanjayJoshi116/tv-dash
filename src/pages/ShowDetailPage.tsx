@@ -16,7 +16,8 @@ import { readyData, useShow, useTvData } from '../context/useTvDataContext'
 import { completionRate, episodesLeft, isTopTenth, languageName, libraryRank, minutesLeft, nextSeason, showAccessibleName, showName, similarShows, watchOrderNeighbors, type LibraryRank } from '../utils/derive'
 import { countLabel, formatCount, formatDate, formatDuration, formatRating } from '../utils/format'
 import { useTheme } from '../ThemeContext'
-import { SECTION_GAP, SPACING, cardStyle as baseCardStyle, completionColor, genreTagColor, ratingTierColors, statusTagColor } from '../constants/ui'
+import { FONT, SECTION_GAP, SPACING, cardStyle as baseCardStyle, GUTTER } from '../constants/layout'
+import { completionColor, genreTagColor, ratingTierColors, statusTagColor } from '../constants/colors'
 import { StatCard } from '../components/StatCard'
 import { DataGate } from '../components/DataGate'
 import { ShowDetailSkeleton } from '../components/skeletons/ShowDetailSkeleton'
@@ -243,7 +244,7 @@ export function ShowDetailPage() {
                 border: `1px solid ${theme.borderColor}`,
               }}>
                 <VideoCameraOutlined style={{ fontSize: 48, opacity: 0.4 }} />
-                <Text type="secondary" style={{ fontSize: 12, textAlign: 'center', padding: '0 12px' }}>
+                <Text type="secondary" style={{ fontSize: FONT.small, textAlign: 'center', padding: '0 12px' }}>
                   No Poster
                 </Text>
               </div>
@@ -255,7 +256,7 @@ export function ShowDetailPage() {
                 <Title level={3} style={{ margin: 0, lineHeight: 1.2 }}>{showName(series)}</Title>
                 {series.status && (
                   <FilterLink to={showsLink({ status: series.status })} ariaLabel={`Shows with status ${series.status}`}>
-                    <Tag color={statusTagColor(series.status)} style={{ fontSize: 12 }}>
+                    <Tag color={statusTagColor(series.status)} style={{ fontSize: FONT.small }}>
                       {series.status}
                     </Tag>
                   </FilterLink>
@@ -264,7 +265,7 @@ export function ShowDetailPage() {
 
               {/* Top-10% highlight — one line, rating preferred over watch time */}
               {highlight && (
-                <Text id="library-highlight" style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8, fontSize: 13 }}>
+                <Text id="library-highlight" style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8, fontSize: FONT.body }}>
                   <TrophyOutlined style={{ color: theme.star }} />{highlight}
                 </Text>
               )}
@@ -281,7 +282,7 @@ export function ShowDetailPage() {
                     padding: '3px 9px',
                     borderRadius: 6,
                     fontWeight: 700,
-                    fontSize: 14,
+                    fontSize: FONT.emphasis,
                   }}>
                     <StarFilled />{formatRating(series.voteAverage)}
                   </span>
@@ -289,7 +290,7 @@ export function ShowDetailPage() {
                 {series.firstAirYear != null && <Text type="secondary">{series.firstAirYear}</Text>}
                 {series.ageRating && <Tag>{series.ageRating}</Tag>}
                 {series.language != null && (
-                  <Text type="secondary" style={{ fontSize: 12 }} title={series.language}>
+                  <Text type="secondary" style={{ fontSize: FONT.small }} title={series.language}>
                     {languageName(series.language)}
                   </Text>
                 )}
@@ -297,7 +298,7 @@ export function ShowDetailPage() {
 
               {/* Tagline */}
               {series.tagline && (
-                <Text italic type="secondary" style={{ display: 'block', marginBottom: 8, fontSize: 13 }}>
+                <Text italic type="secondary" style={{ display: 'block', marginBottom: 8, fontSize: FONT.body }}>
                   &ldquo;{series.tagline}&rdquo;
                 </Text>
               )}
@@ -306,7 +307,7 @@ export function ShowDetailPage() {
               <p ref={overviewRef} style={{
                 margin: '0 0 4px',
                 lineHeight: 1.65,
-                fontSize: 14,
+                fontSize: FONT.emphasis,
                 ...(overviewExpanded ? {} : {
                   overflow: 'hidden',
                   display: '-webkit-box',
@@ -339,7 +340,7 @@ export function ShowDetailPage() {
               </Space>
 
               {/* Stat cards inline */}
-              <Row gutter={[16, 16]}>
+              <Row gutter={GUTTER.outer}>
                 {[
                   { title: 'Episodes Watched', value: series.episodesWatched, suffix: `/ ${series.totalEpisodes}`, prefix: <PlayCircleOutlined />, color: theme.chartColors[0] },
                   { title: 'Watch Time', value: formatDuration(series.totalRuntimeWatched), prefix: <ClockCircleOutlined />, color: theme.chartColors[3] },
@@ -358,7 +359,7 @@ export function ShowDetailPage() {
         </ConfigProvider>
 
         {/* Show Details + Watch History */}
-        <Row gutter={[16, 16]} style={{ marginBottom: SECTION_GAP }}>
+        <Row gutter={GUTTER.outer} style={{ marginBottom: SECTION_GAP }}>
           <Col xs={24} md={12}>
             <Card title="Show Details" size="small" style={{ ...cardStyle, height: '100%' }}>
               <Descriptions column={2}>
@@ -411,20 +412,20 @@ export function ShowDetailPage() {
             <Card title="Watch History" size="small" style={{ ...cardStyle, height: '100%' }}>
               <div style={{ marginBottom: 12 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                  <Text type="secondary" style={{ fontSize: 14 }}>Episode Completion</Text>
-                  <Text strong style={{ fontSize: 14 }}>{completion}%</Text>
+                  <Text type="secondary" style={{ fontSize: FONT.emphasis }}>Episode Completion</Text>
+                  <Text strong style={{ fontSize: FONT.emphasis }}>{completion}%</Text>
                 </div>
                 <Progress percent={completion} strokeColor={completionColor(completion, theme)} showInfo={false} size="small" />
-                <Text type="secondary" style={{ fontSize: 13 }}>
+                <Text type="secondary" style={{ fontSize: FONT.body }}>
                   {formatCount(series.episodesWatched)} of {countLabel(series.totalEpisodes, ['episode', 'episodes'])}
                 </Text>
                 {leftMins != null && leftEps > 0 && (
-                  <Text type="secondary" style={{ display: 'block', fontSize: 13 }}>
+                  <Text type="secondary" style={{ display: 'block', fontSize: FONT.body }}>
                     Time left · <Text strong>{formatDuration(leftMins)}</Text> · {countLabel(leftEps, ['episode', 'episodes'])}
                   </Text>
                 )}
                 {next != null && (
-                  <Text type="secondary" style={{ display: 'block', fontSize: 13 }}>
+                  <Text type="secondary" style={{ display: 'block', fontSize: FONT.body }}>
                     Next · <Text strong>Season {next}</Text>
                   </Text>
                 )}
@@ -432,7 +433,7 @@ export function ShowDetailPage() {
 
               {allSeasons.length > 0 && (
                 <div>
-                  <Text type="secondary" style={{ fontSize: 13 }}>Seasons</Text>
+                  <Text type="secondary" style={{ fontSize: FONT.body }}>Seasons</Text>
                   <div style={{ marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                     {allSeasons.map(s => {
                       const watched = series.seasonsWatched.includes(s)
@@ -464,7 +465,7 @@ export function ShowDetailPage() {
         />
 
         {/* Cast + Keywords side by side */}
-        <Row gutter={[16, 16]}>
+        <Row gutter={GUTTER.outer}>
           {series.actors.length > 0 && (
             <Col xs={24} md={12}>
               <Card title="Cast" size="small" style={cardStyle}>
@@ -482,7 +483,7 @@ export function ShowDetailPage() {
               <Card title="Keywords" size="small" style={cardStyle}>
                 <Space wrap size={4}>
                   {series.keywords.slice(0, 20).map(k => (
-                    <SearchTagLink key={k} value={k} fontSize={13} />
+                    <SearchTagLink key={k} value={k} fontSize={FONT.body} />
                   ))}
                 </Space>
               </Card>
@@ -493,19 +494,19 @@ export function ShowDetailPage() {
         {/* More like this — hidden when no other show overlaps */}
         {similar.length > 0 && (
           <Card title="More like this" size="small" style={{ ...cardStyle, marginTop: SECTION_GAP }} id="more-like-this">
-            <Row gutter={[10, 10]}>
+            <Row gutter={GUTTER.inner}>
               {similar.map(s => (
                 <Col key={s.tvId} xs={12} md={8} xl={4}>
                   <ShowLink
                     tvId={s.tvId}
                     ariaLabel={showAccessibleName(s)}
-                    style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}
+                    style={{ display: 'flex', alignItems: 'center', gap: SPACING.inner, minWidth: 0 }}
                   >
                     <PosterThumb series={s} width={48} height={72} iconSize={16} bg={theme.posterFallbackBg} />
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <Text strong ellipsis={{ tooltip: showName(s) }} style={{ display: 'block', fontSize: 13 }}>{showName(s)}</Text>
-                      <Text type="secondary" style={{ fontSize: 12 }}>
-                        <StarFilled style={{ color: theme.star, fontSize: 11 }} /> {formatRating(s.voteAverage)}
+                      <Text strong ellipsis={{ tooltip: showName(s) }} style={{ display: 'block', fontSize: FONT.body }}>{showName(s)}</Text>
+                      <Text type="secondary" style={{ fontSize: FONT.small }}>
+                        <StarFilled style={{ color: theme.star, fontSize: FONT.caption }} /> {formatRating(s.voteAverage)}
                       </Text>
                     </div>
                   </ShowLink>

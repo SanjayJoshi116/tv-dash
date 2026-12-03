@@ -1,6 +1,6 @@
 import { Col, Row } from 'antd'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
-import { SECTION_GAP, SPACING, STATS_BAR_COLUMNS, chartHeight } from '../../constants/ui'
+import { SECTION_GAP, SPACING, STATS_BAR_COLUMNS, chartHeight, GUTTER } from '../../constants/layout'
 import { SkeletonBox, SkeletonCard, SkeletonFrame, SkeletonLine, StatTileSkeleton } from './SkeletonFrame'
 import { useBreakpoints, useResponsiveColumns } from '../../hooks/useBreakpoints'
 
@@ -15,7 +15,7 @@ export function StatisticsSkeleton() {
     <SkeletonFrame label="Loading statistics…">
       {screens.md ? (
         <SkeletonCard style={{ marginBottom: SECTION_GAP }}>
-          <Row gutter={[16, 16]}>
+          <Row gutter={GUTTER.outer}>
             {Array.from({ length: 4 }, (_, i) => <Col key={i} xs={24} md={12} xl={6}><SkeletonBox active={active} height={32} /></Col>)}
           </Row>
         </SkeletonCard>
@@ -32,7 +32,7 @@ export function StatisticsSkeleton() {
       <div style={{ display: 'flex', gap: SPACING.xl, marginBottom: SPACING.lg }}>
         {[80, 100, 70, 130].map(w => <SkeletonLine key={w} active={active} width={w} height={18} />)}
       </div>
-      <Row gutter={[16, 16]}>
+      <Row gutter={GUTTER.outer}>
         {[0, 1].map(i => (
           <Col key={i} xs={24} md={12}>
             <SkeletonCard title>

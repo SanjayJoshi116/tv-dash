@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { Empty } from 'antd'
 import type { TvSeries } from '../types/series'
-import { SHOW_GRID_COLUMNS, SPACING, VISUALLY_HIDDEN } from '../constants/ui'
+import { SHOW_GRID_COLUMNS, SPACING, VISUALLY_HIDDEN } from '../constants/layout'
 import { nextIndex } from '../utils/gridNav'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useGridWindow } from '../hooks/useGridWindow'

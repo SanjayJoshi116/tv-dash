@@ -7,6 +7,7 @@ import { prefetchPage } from '../routes/pageLoaders'
 import type { PageKey } from '../routes/pages'
 import { normalizePath } from '../utils/pageTitle'
 import { THEME_PARAM } from '../themes'
+import { FONT } from '../constants/layout'
 
 const { Text } = Typography
 
@@ -86,12 +87,12 @@ export function BottomNav({ items, selectedKey, pathname, search, scrollRef, onN
               border: 'none',
               background: 'transparent',
               color: active ? token.colorPrimary : token.colorTextSecondary,
-              fontSize: 20,
+              fontSize: 20, // icon size (one-off, not a text role)
               cursor: 'pointer',
             }}
           >
             {item.icon}
-            <Text style={{ fontSize: 11, color: 'inherit' }}>{item.label}</Text>
+            <Text style={{ fontSize: FONT.caption, color: 'inherit' }}>{item.label}</Text>
           </button>
         )
       })}

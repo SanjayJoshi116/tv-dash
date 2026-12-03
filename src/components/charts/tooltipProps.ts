@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import type { Theme } from '../../themes'
+import { FONT } from '../../constants/layout'
 
 // Recharts <Tooltip> props in theme colors — spread into every chart tooltip (Statistics and the
 // Dashboard Ratings chart) alongside its own formatter / labelFormatter. chartText on headerBg is
@@ -18,7 +19,7 @@ export function tooltipProps(theme: Theme): ChartTooltipProps {
       border: `1px solid ${theme.chartGrid}`,
       padding: '8px 12px',
       borderRadius: 6,
-      fontSize: 12,
+      fontSize: FONT.small,
       color: theme.chartText,
     },
     labelStyle: { color: theme.chartText, fontWeight: 600 },

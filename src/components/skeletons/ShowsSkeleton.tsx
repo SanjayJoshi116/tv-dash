@@ -1,6 +1,6 @@
 import { Col, Row } from 'antd'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
-import { SECTION_GAP, SHOW_GRID_COLUMNS, SPACING } from '../../constants/ui'
+import { SECTION_GAP, SHOW_GRID_COLUMNS, SPACING, GUTTER } from '../../constants/layout'
 import { SkeletonBox, SkeletonCard, SkeletonFrame, SkeletonLine } from './SkeletonFrame'
 import { useResponsiveColumns } from '../../hooks/useBreakpoints'
 
@@ -13,7 +13,7 @@ export function ShowsSkeleton() {
     <SkeletonFrame label="Loading shows…">
       <SkeletonCard style={{ marginBottom: SECTION_GAP }}>
         {/* Same columns as FilterBar's main row */}
-        <Row gutter={[16, 16]}>
+        <Row gutter={GUTTER.outer}>
           <Col xs={24} sm={12} xxl={6}>{field}</Col>
           <Col xs={24} sm={12} xxl={6}>{field}</Col>
           <Col xs={24} sm={8} xxl={4}>{field}</Col>

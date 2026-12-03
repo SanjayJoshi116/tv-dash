@@ -6,7 +6,7 @@ import { showName, type WatchOrderNeighbors } from '../../utils/derive'
 import type { ShowDetailShortcutKey } from '../../constants/shortcuts'
 import { useHotkeys, type HotkeyMap } from '../../hooks/useHotkeys'
 import { prefetchShowDetail } from '../../routes/pageLoaders'
-import { SPACING } from '../../constants/ui'
+import { FONT, SPACING } from '../../constants/layout'
 
 const { Text } = Typography
 
@@ -32,8 +32,8 @@ function NeighborLink({ show, dir }: { show: TvSeries; dir: 'before' | 'after' }
     >
       {dir === 'before' ? <LeftOutlined /> : <RightOutlined />}
       <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, textAlign: dir === 'before' ? 'left' : 'right' }}>
-        <Text type="secondary" style={{ fontSize: 11, lineHeight: 1.3 }}>{label}</Text>
-        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '28ch', fontSize: 13 }}>{name}</span>
+        <Text type="secondary" style={{ fontSize: FONT.caption, lineHeight: 1.3 }}>{label}</Text>
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '28ch', fontSize: FONT.body }}>{name}</span>
       </span>
     </Link>
   )

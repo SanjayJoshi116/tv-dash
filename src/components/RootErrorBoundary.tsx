@@ -2,6 +2,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { resetSettings } from '../utils/settings'
 import { errorMessage } from '../utils/errorMessage'
 import { activateWaitingServiceWorker } from '../utils/serviceWorker'
+import { FONT } from '../constants/layout'
 
 interface Props {
   children: ReactNode
@@ -65,7 +66,7 @@ export class RootErrorBoundary extends Component<Props, State> {
             happening, resetting saved settings (theme, Shows filters, sidebar) may fix it.
           </p>
           {/* React text — escaped, never HTML */}
-          <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', margin: '0 0 16px', padding: 12, border: '1px solid GrayText', borderRadius: 6, fontSize: 13 }}>
+          <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', margin: '0 0 16px', padding: 12, border: '1px solid GrayText', borderRadius: 6, fontSize: FONT.body }}>
             {errorMessage(error)}
           </pre>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
