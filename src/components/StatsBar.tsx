@@ -64,7 +64,7 @@ export const StatsBar = memo(function StatsBar({ data, scope }: Props) {
     }
   }, [data])
 
-  const shadow = cardShadow(theme.isDark)
+  const shadow = cardShadow(theme)
   const { chartColors } = theme
   // A progress tile links only when its list is exactly what it counts: something to list, and no
   // other progress already in the scope (showsLink replaces the scope's progress with the tile's)

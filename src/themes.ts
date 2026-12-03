@@ -12,10 +12,13 @@ type ThemeDef = {
   chartColors: readonly string[]
   chartGrid: string
   chartText: string
-  // Good / medium / poor values (ratings, completion): fill ≥ 3:1 vs contentBg, onFill ≥ 4.5:1 vs fill
+  // Good / medium / poor values (ratings, completion): fill ≥ 3:1 vs contentBg, onFill ≥ 4.5:1 vs fill,
+  // and every pair of fills ≥ 1.4:1 apart in luminance (tiers readable without color vision / in grayscale)
   tiers: Record<Tier, { fill: string; onFill: string }>
   // Star icon next to ratings in compact lists (same for every rating) — ≥ 3:1 vs contentBg
   star: string
+  // Card look (layout.ts cardStyle / cardShadow): corner radius in px + a CSS box-shadow
+  card: { radius: number; shadow: string }
 }
 
 export type Tier = 'success' | 'warning' | 'danger'
@@ -35,11 +38,12 @@ const THEME_DEFS = {
     chartGrid: '#333',
     chartText: '#ccc',
     tiers: {
-      success: { fill: '#52c41a', onFill: '#141414' },
-      warning: { fill: '#faad14', onFill: '#141414' },
-      danger: { fill: '#f5222d', onFill: '#141414' },
+      success: { fill: '#4eb031', onFill: '#141414' },
+      warning: { fill: '#fbb84d', onFill: '#141414' },
+      danger: { fill: '#e5413f', onFill: '#141414' },
     },
-    star: '#faad14',
+    star: '#fbb84d',
+    card: { radius: 10, shadow: '0 6px 20px rgba(0,0,0,0.35)' },
   },
   'Default Light': {
     isDark: false,
@@ -52,11 +56,12 @@ const THEME_DEFS = {
     chartGrid: '#e0e0e0',
     chartText: '#1a1a1a',
     tiers: {
-      success: { fill: '#237804', onFill: '#ffffff' },
-      warning: { fill: '#a05e00', onFill: '#ffffff' },
-      danger: { fill: '#cf1322', onFill: '#ffffff' },
+      success: { fill: '#2fa005', onFill: '#000000' },
+      warning: { fill: '#a46100', onFill: '#ffffff' },
+      danger: { fill: '#b0101d', onFill: '#ffffff' },
     },
     star: '#a05e00',
+    card: { radius: 10, shadow: '0 4px 16px rgba(30,30,63,0.08)' },
   },
   'Dracula': {
     isDark: true,
@@ -69,11 +74,12 @@ const THEME_DEFS = {
     chartGrid: '#44475a',
     chartText: '#f8f8f2',
     tiers: {
-      success: { fill: '#50fa7b', onFill: '#21222c' },
+      success: { fill: '#07ea40', onFill: '#21222c' },
       warning: { fill: '#f1fa8c', onFill: '#21222c' },
       danger: { fill: '#ff5555', onFill: '#21222c' },
     },
     star: '#f1fa8c',
+    card: { radius: 10, shadow: '0 6px 20px rgba(25,15,45,0.55)' },
   },
   // Accessibility-focused: AAA text (≥ 7:1), chart colors + border ≥ 4.5:1 (extra test assertions)
   'High Contrast': {
@@ -87,11 +93,12 @@ const THEME_DEFS = {
     chartGrid: '#5c5c5c',
     chartText: '#ffffff',
     tiers: {
-      success: { fill: '#7cff6b', onFill: '#000000' },
+      success: { fill: '#18d300', onFill: '#000000' },
       warning: { fill: '#ffd60a', onFill: '#000000' },
       danger: { fill: '#ff5c5c', onFill: '#000000' },
     },
     star: '#ffd60a',
+    card: { radius: 10, shadow: '0 6px 20px rgba(0,0,0,0.35)' },
   },
   // Default Dark on true black (#000) surfaces — OLED phones
   'OLED Black': {
@@ -105,11 +112,12 @@ const THEME_DEFS = {
     chartGrid: '#262626',
     chartText: '#cccccc',
     tiers: {
-      success: { fill: '#52c41a', onFill: '#000000' },
-      warning: { fill: '#faad14', onFill: '#000000' },
-      danger: { fill: '#f5222d', onFill: '#000000' },
+      success: { fill: '#4eb031', onFill: '#000000' },
+      warning: { fill: '#fbb84d', onFill: '#000000' },
+      danger: { fill: '#e5413f', onFill: '#000000' },
     },
-    star: '#faad14',
+    star: '#fbb84d',
+    card: { radius: 10, shadow: '0 6px 20px rgba(0,0,0,0.35)' },
   },
   // Nord (nordtheme.com, MIT): Polar Night surfaces, Frost + Aurora accents
   'Nord': {
@@ -123,11 +131,12 @@ const THEME_DEFS = {
     chartGrid: '#4c566a',
     chartText: '#eceff4',
     tiers: {
-      success: { fill: '#a3be8c', onFill: '#2e3440' },
+      success: { fill: '#97b67d', onFill: '#2e3440' },
       warning: { fill: '#ebcb8b', onFill: '#2e3440' },
-      danger: { fill: '#e0828a', onFill: '#2e3440' },
+      danger: { fill: '#da6c75', onFill: '#000000' },
     },
     star: '#ebcb8b',
+    card: { radius: 10, shadow: '0 6px 20px rgba(20,28,40,0.40)' },
   },
   // Solarized (ethanschoonover.com/solarized, MIT) light; accents darkened where < 3:1 on base3
   'Solarized Light': {
@@ -141,11 +150,12 @@ const THEME_DEFS = {
     chartGrid: '#e4ddc8',
     chartText: '#073642',
     tiers: {
-      success: { fill: '#5c7300', onFill: '#fdf6e3' },
-      warning: { fill: '#8a6500', onFill: '#fdf6e3' },
-      danger: { fill: '#c0281f', onFill: '#fdf6e3' },
+      success: { fill: '#789700', onFill: '#000000' },
+      warning: { fill: '#926a00', onFill: '#fdf6e3' },
+      danger: { fill: '#aa231b', onFill: '#fdf6e3' },
     },
     star: '#8a6500',
+    card: { radius: 10, shadow: '0 4px 16px rgba(30,30,63,0.08)' },
   },
 } as const satisfies Record<string, ThemeDef>
 

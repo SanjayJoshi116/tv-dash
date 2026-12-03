@@ -37,7 +37,7 @@ export function Milestones({ milestones, theme }: Props) {
       id="milestones"
       size="small"
       title={<><TrophyOutlined style={{ marginRight: 8 }} />Milestones</>}
-      style={cardStyle(theme.isDark)}
+      style={cardStyle(theme)}
     >
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: SPACING.md }}>
         {milestones.map(({ track, value, earned, next }) => (

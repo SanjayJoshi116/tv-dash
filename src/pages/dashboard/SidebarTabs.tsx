@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, type ReactNode } from 'react'
 import type { To } from 'react-router-dom'
 import { Card, Progress, Tabs, Typography } from 'antd'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -8,6 +8,7 @@ import type { Theme } from '../../themes'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { FONT, cardStyle } from '../../constants/layout'
 import { statusHex } from '../../constants/colors'
+import { statusIcon } from '../../components/StatusTag'
 import { showsLink } from '../../utils/showsLink'
 import { FilterLink } from '../../components/FilterLink'
 import { tooltipProps } from '../../components/charts/tooltipProps'
@@ -47,11 +48,11 @@ export const SidebarTabs = memo(function SidebarTabs({ topGenres, statuses, rati
   const statusTotal = statuses.reduce((s, d) => s + d.value, 0)
 
   // `link` (from showsLink): the whole row — name, count, bar — is one link, a big hit area on mobile
-  const renderBar = (name: string, value: number, percent: number, strokeColor: string, link: { to: To; label: string }) => (
+  const renderBar = (name: string, value: number, percent: number, strokeColor: string, link: { to: To; label: string }, icon?: ReactNode) => (
     <div key={name} style={{ marginBottom: 8 }}>
       <FilterLink to={link.to} ariaLabel={link.label} block>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}>
-          <Text style={{ fontSize: FONT.body }}>{name}</Text>
+          <Text style={{ fontSize: FONT.body }}>{icon}{name}</Text>
           <Text type="secondary" style={{ fontSize: FONT.small }}>{value}</Text>
         </div>
         <Progress percent={percent} showInfo={false} size="small" strokeColor={strokeColor} />
@@ -60,7 +61,7 @@ export const SidebarTabs = memo(function SidebarTabs({ topGenres, statuses, rati
   )
 
   return (
-    <Card size="small" style={cardStyle(theme.isDark)} styles={{ body: { paddingTop: 0 } }}>
+    <Card size="small" style={cardStyle(theme)} styles={{ body: { paddingTop: 0 } }}>
       <Tabs
         size="small"
         items={[
@@ -72,7 +73,7 @@ export const SidebarTabs = memo(function SidebarTabs({ topGenres, statuses, rati
           {
             key: 'status',
             label: <><BarChartOutlined style={{ marginRight: 6 }} />Watch Status</>,
-            children: statuses.map(({ name, value }, i) => renderBar(name, value, Math.round((value / statusTotal) * 100), statusHex(name, theme.chartColors[i % theme.chartColors.length]), { to: showsLink({ status: name }), label: `${countLabel(value, ['show', 'shows'])} with status ${name}` })),
+            children: statuses.map(({ name, value }, i) => renderBar(name, value, Math.round((value / statusTotal) * 100), statusHex(name, theme.chartColors[i % theme.chartColors.length]), { to: showsLink({ status: name }), label: `${countLabel(value, ['show', 'shows'])} with status ${name}` }, statusIcon(name, { marginRight: 6 }))),
           },
           {
             key: 'ratings',

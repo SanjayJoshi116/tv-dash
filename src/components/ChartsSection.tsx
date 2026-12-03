@@ -121,7 +121,7 @@ export const ChartsSection = memo(function ChartsSection({ data, activeTab, onTa
         )
         return (
           <Col key={c.id} xs={c.span.xs} md={c.span.md}>
-            <ChartCard title={c.title} subtitle={c.subtitle} extra={actions} isDark={theme.isDark} empty={empty} emptyText={emptyText} height={height}>
+            <ChartCard title={c.title} subtitle={c.subtitle} extra={actions} theme={theme} empty={empty} emptyText={emptyText} height={height}>
               {table
                 ? <ChartTableView data={table} ariaLabel={`${c.title} table`} height={height} scope={scope} />
                 : node}

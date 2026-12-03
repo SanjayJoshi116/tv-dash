@@ -10,7 +10,8 @@ import type { Theme, Tier } from '../themes'
 // Returning Series), and Action & Adventure (the most common next to a Canceled tag) stays clear of
 // the reddish presets. With 11 presets and 5 taken by statuses, some common genres still share a
 // preset with a rare status (Drama / In Production blue, Animation / Planned purple, Action /
-// Pilot orange) — palette-collision-check decides whether that matters. Unknown genres: 'default'.
+// Pilot orange) — allowed: those statuses are rare (colors.test.ts 'palette collisions' keeps the
+// frequent ones disjoint and every color ΔE ≥ 15 from tier fills / star). Unknown genres: 'default'.
 const GENRE_COLORS = {
   'Drama': 'blue',
   'Sci-Fi & Fantasy': 'geekblue',
@@ -50,20 +51,23 @@ export const ratingTierColors = (v: number | null, theme: Theme): Theme['tiers']
 export const ratingColor = (v: number | null, theme: Theme): string | undefined => ratingTierColors(v, theme)?.fill
 export const completionColor = (v: number, theme: Theme): string => theme.tiers[tier(v, 75, 40)].fill
 
-// Colors for every KNOWN_STATUSES entry (types/series.ts) — a missing one fails to compile: hex (Progress strokeColor, Status donut/bars) +
+// Style for every KNOWN_STATUSES entry (types/series.ts) — a missing one fails to compile: hex (Progress strokeColor, Status donut/bars) +
 // antd Tag color. Each hex is its tag preset's -6 shade (Ended: neutral grey for 'default'),
 // so a status looks the same as a bar and as a Tag.
+// label = full display name (TMDB's text today; filters / URL keep the raw status), short = badge word,
+// onHex = text color on a solid `hex` badge (≥ 4.5:1, colors.test.ts), description = one-line tooltip (StatusTag). Not theme-dependent: the badge
+// background is the fixed status hex.
 // Literal-key access only (`STATUSES['Returning Series'].hex`) — a typo fails to compile.
-// For a status read from the CSV, use statusHex / statusTagColor (own-key lookup).
-type StatusStyle = { hex: string; tag: string }
+// For a status read from the CSV, use statusHex / statusTagColor / statusLabel / statusShort (own-key lookup).
+type StatusStyle = { hex: string; tag: string; label: string; short: string; onHex: string; description: string }
 
 export const STATUSES = {
-  'Returning Series': { hex: '#52c41a', tag: 'green' },
-  'Ended': { hex: '#8c8c8c', tag: 'default' },
-  'Canceled': { hex: '#f5222d', tag: 'red' },
-  'In Production': { hex: '#1677ff', tag: 'blue' },
-  'Planned': { hex: '#722ed1', tag: 'purple' },
-  'Pilot': { hex: '#fa8c16', tag: 'orange' },
+  'Returning Series': { hex: '#52c41a', tag: 'green', label: 'Returning Series', short: 'Airing', onHex: '#141414', description: 'More seasons expected' },
+  'Ended': { hex: '#8c8c8c', tag: 'default', label: 'Ended', short: 'Ended', onHex: '#141414', description: 'Finished its run — no new episodes' },
+  'Canceled': { hex: '#f5222d', tag: 'red', label: 'Canceled', short: 'Canceled', onHex: '#000000', description: 'No further seasons planned' },
+  'In Production': { hex: '#1677ff', tag: 'blue', label: 'In Production', short: 'In production', onHex: '#000000', description: 'Being made — not aired yet' },
+  'Planned': { hex: '#722ed1', tag: 'purple', label: 'Planned', short: 'Planned', onHex: '#ffffff', description: 'Announced, not yet in production' },
+  'Pilot': { hex: '#fa8c16', tag: 'orange', label: 'Pilot', short: 'Pilot', onHex: '#141414', description: 'Only a pilot episode so far' },
 } as const satisfies Record<KnownStatus, StatusStyle>
 
 // Unknown statuses get the caller's fallback (a theme chart color) — same rule on every page
@@ -73,6 +77,20 @@ export function statusHex(status: string, fallback: string): string {
 
 export function statusTagColor(status: string): string {
   return lookup<StatusStyle>(STATUSES, status)?.tag ?? 'default'
+}
+
+// Display name / badge word for a CSV status; an unknown status shows as itself
+export function statusLabel(status: string): string {
+  return lookup<StatusStyle>(STATUSES, status)?.label ?? status
+}
+
+export function statusShort(status: string): string {
+  return lookup<StatusStyle>(STATUSES, status)?.short ?? status
+}
+
+// One-line explanation of a known status; unknown → undefined (no tooltip)
+export function statusDescription(status: string): string | undefined {
+  return lookup<StatusStyle>(STATUSES, status)?.description
 }
 
 // Known statuses in STATUSES order, then unknown ones alphabetically (deduped)

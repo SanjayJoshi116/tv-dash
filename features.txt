@@ -1,5 +1,5 @@
 TV Dashboard — Feature List
-Version 0.4.137
+Version 0.4.143
 
 ═══════════════════════════════════════
 DASHBOARD PAGE
@@ -42,7 +42,7 @@ DASHBOARD PAGE
   completionColor() for the 2 value-driven ones, flex-wrap layout
 - Highlights row (3 cards): Most Watched, Top Rated, Newest Release —
   poster + name + detail, click through to Show Detail
-- Continue Watching: shows with partial completion (< 100%); "New eps"
+- Continue Watching: shows with partial completion (< 100%); "Airing"
   tag on cards whose show status is "Returning Series"; "View all" opens
   every in-progress show on Shows; time left per row ("· 3h 20m left",
   "· 2d 4h left" from a day up; hidden when the runtime is unknown); Most watched / Least time left
@@ -50,7 +50,8 @@ DASHBOARD PAGE
 - Recently Watched: last 3 entries from CSV (row-order based)
 - Sidebar tabs: Top Genres / Watch Status / Ratings (rating-distribution
   mini bar chart), icon-labeled; each Top Genres / Watch Status bar is a
-  link to Shows filtered to that genre / status (count matches)
+  link to Shows filtered to that genre / status (count matches); status
+  bars show the status icon
 - Not Started: compact clickable list, unwatched sorted by rating;
   "View all" opens Shows filtered to Not started;
   "All caught up" fallback card when every show has been started
@@ -81,7 +82,7 @@ SHOWS PAGE
 - Each card: progress bar along the poster's bottom (completion color),
   "12 / 62 eps", a "Completed" mark for finished shows
 - Mouse hover (½ s) on a card: preview with tagline, overview excerpt and
-  status (not on touch screens or keyboard focus)
+  status tag with its icon (not on touch screens or keyboard focus)
 - TMDB posters load a size close to how big they're drawn (srcset)
 - Default sort: Recently Watched (CSV row order, newest first)
 - Sort options: Recently watched, Rating, Popularity, Year, Watch time,
@@ -90,7 +91,7 @@ SHOWS PAGE
   with the filters); unknown values are always listed last
 - Grid / Table view toggle (saved, not in the URL). Table: small poster,
   name (opens the show), year, rating badge, progress (watched / total · %),
-  watch time, status, genres (up to 3 + "+n"); unknowns show "–". Clicking
+  watch time, status (icon tag, explanation on hover), genres (up to 3 + "+n"); unknowns show "–". Clicking
   a sortable header sorts by it, again flips the direction — the sort menu
   follows. Same filters, pages and URL as the grid; on a phone the table
   scrolls sideways inside its area, never the page
@@ -142,7 +143,8 @@ SHOWS PAGE
   data load and Retry
 - Back / Forward returns to the scroll position of that page (e.g. page 3 →
   a show → Back lands where you were); other navigation starts at the top
-- Show cards: poster image, rating badge, status indicator, genre tags,
+- Show cards: poster image, rating badge, an "Airing" badge on returning
+  shows (dark text on green, ≥ 4.5:1), genre tags,
   rounded corners (radius 10) for visual consistency with other pages;
   poster falls back to placeholder on empty OR broken/404 URL
 
@@ -153,7 +155,7 @@ SHOW DETAIL PAGE
   next to TMDB's), dropped, notes — saved in this browser (never in the
   CSV), synced across open tabs, not cleared by ?reset. Notes are kept in
   IndexedDB (no size squeeze); a note that can't be saved says so
-- Hero section: poster, title, status tag, rating badge, year, age rating, language
+- Hero section: poster, title, status tag (icon + explanation on hover), rating badge, year, age rating, language
   (English name for any ISO code, code on hover)
 - Tagline display
 - Overview with 4-line clamp + expand/collapse toggle — toggle shown only
@@ -296,7 +298,8 @@ Pie/donut legends fade in after the slice animation, including on
 returning to the Overview tab (and stay visible if reduced motion is
 switched off mid-visit). Status donut has fixed colors for
 Returning Series, Ended, Canceled, In Production, Planned, Pilot; each
-status uses the same color as a bar/slice and as a tag. Unknown
+status uses the same color as a bar/slice and as a tag, and its legend
+entry shows the same icon as the status tag. Unknown
 statuses get a theme chart color on every page (not Ended grey).
 Watch-time tooltips formatted as "Xh Ym" (whole minutes).
 
@@ -353,6 +356,16 @@ THEMES
   come from each theme — Dracula uses its own green / yellow / red,
   Default Light darker readable shades; rating badge text meets 4.5:1
   on its fill in every theme (dark text on bright fills in dark themes)
+- Good / medium / poor colors differ in lightness in every theme (at least
+  1.4:1 apart), so they stay distinguishable with red-green color blindness
+  and in grayscale; every tier-colored element also shows its number
+- Status, common-genre, tier and star colors never coincide in a theme
+  (Default Dark / OLED Black use a softer amber for medium ratings and the
+  star, so they no longer match the Comedy gold or the Canceled red)
+- Status tags: an icon per status (airing, ended, canceled, in production,
+  planned, pilot) and a one-line explanation on hover / keyboard focus
+- Card corner radius and shadow come from the theme (Dracula purple-tinted,
+  Nord blue-grey shadows; Custom uses its base's)
 - Browser / installed-app title bar color follows the active theme
   (theme-color), already correct on first paint
 

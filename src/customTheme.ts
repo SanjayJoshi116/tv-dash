@@ -55,6 +55,7 @@ export function customChartColors(accent: string, base: CustomBase): string[] {
 export function buildCustomTheme(accent: string, base: CustomBase): Theme {
   const baseTheme = THEMES[CUSTOM_BASES[base]]
   const chartColors = customChartColors(accent, base)
+  // Everything not overridden (tiers, star, card look…) comes from the base
   return {
     ...baseTheme,
     name: CUSTOM_THEME,

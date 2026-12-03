@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { COMMON_GENRES, STATUSES, completionColor, genreTagColor, ratingColor, ratingTierColors, sortStatuses, statusHex, statusTagColor, tier } from './colors'
+import { COMMON_GENRES, STATUSES, completionColor, genreTagColor, ratingColor, ratingTierColors, sortStatuses, statusDescription, statusHex, statusLabel, statusShort, statusTagColor, tier } from './colors'
+import { contrastRatio, deltaE } from '../utils/color'
+import { presetPrimaryColors } from '@ant-design/colors'
 import { THEMES, THEME_NAMES } from '../themes'
 import { KNOWN_GENRES } from '../types/series'
 
@@ -29,7 +31,7 @@ describe('tier / ratingTierColors / ratingColor / completionColor', () => {
 
 describe('status colors', () => {
   it('exposes literal-key hex + tag per status', () => {
-    expect(STATUSES['Returning Series']).toEqual({ hex: '#52c41a', tag: 'green' })
+    expect(STATUSES['Returning Series']).toMatchObject({ hex: '#52c41a', tag: 'green' })
   })
   it('returns known colors, with Canceled matching its red tag preset', () => {
     expect(statusHex('Canceled', '#000')).toBe('#f5222d')
@@ -39,11 +41,32 @@ describe('status colors', () => {
   it('falls back for unknown statuses', () => {
     expect(statusHex('Hiatus', '#123456')).toBe('#123456')
     expect(statusTagColor('Hiatus')).toBe('default')
+    expect(statusLabel('Hiatus')).toBe('Hiatus')
+    expect(statusShort('Hiatus')).toBe('Hiatus')
+    expect(statusDescription('Hiatus')).toBeUndefined()
+  })
+
+  it('describes every known status in one line', () => {
+    expect(statusDescription('Canceled')).toBe('No further seasons planned')
+    for (const s of Object.values(STATUSES)) expect(s.description).toMatch(/^[^\n]+$/)
+  })
+
+  it('labels known statuses from the table (Returning Series badges as "Airing")', () => {
+    expect(statusLabel('Returning Series')).toBe('Returning Series')
+    expect(statusShort('Returning Series')).toBe('Airing')
+    expect(statusShort('In Production')).toBe('In production')
+  })
+
+  it.each(Object.entries(STATUSES))('%s badge text (onHex) is ≥ 4.5:1 on its hex', (_, s) => {
+    expect(contrastRatio(s.onHex, s.hex)).toBeGreaterThanOrEqual(4.5)
   })
 
   it('ignores inherited Object.prototype keys', () => {
     expect(statusHex('constructor', '#123456')).toBe('#123456')
     expect(statusTagColor('toString')).toBe('default')
+    expect(statusLabel('constructor')).toBe('constructor')
+    expect(statusShort('toString')).toBe('toString')
+    expect(statusDescription('constructor')).toBeUndefined()
     expect(genreTagColor('constructor')).toBe('default')
   })
 })
@@ -64,10 +87,6 @@ describe('genre colors', () => {
     expect(new Set(colors).size).toBe(COMMON_GENRES.length)
   })
 
-  it('never uses the Returning Series / Canceled status colors for a common genre', () => {
-    const statusTags: string[] = [STATUSES['Returning Series'].tag, STATUSES.Canceled.tag]
-    for (const genre of COMMON_GENRES) expect(statusTags).not.toContain(genreTagColor(genre))
-  })
 
   it('keeps Action & Adventure off the reddish presets (it often sits next to a Canceled tag)', () => {
     expect(['red', 'volcano', 'magenta']).not.toContain(genreTagColor('Action & Adventure'))
@@ -77,5 +96,44 @@ describe('genre colors', () => {
     expect(genreTagColor('Telenovela')).toBe('default')
     expect(genreTagColor('Thriller')).toBe('default')
     expect(genreTagColor('__proto__')).toBe('default')
+  })
+})
+
+// Palettes that meet on one screen must stay apart (Show Detail: status tag + genre tags + rating
+// badge + completion; cards / tables: status + genres + rating). Rules table: Claude_History.md.
+describe('palette collisions', () => {
+  const MIN_DELTA_E = 15
+  // The statuses that actually occur in libraries; In Production / Planned / Pilot are rare and may
+  // share a preset with a common genre (Drama blue, Animation purple, Action orange) — the text tells them apart
+  const FREQUENT_STATUSES = ['Returning Series', 'Ended', 'Canceled'] as const
+  // A genre tag's closest single hex: its antd preset's -6 shade
+  const genreHex = (genre: string) => {
+    const preset = genreTagColor(genre)
+    const hex = (presetPrimaryColors as Record<string, string | undefined>)[preset]
+    if (!hex) throw new Error(`no preset hex for ${genre} (${preset})`)
+    return hex
+  }
+
+  it('no common genre uses a frequent status tag preset', () => {
+    const statusTags: string[] = FREQUENT_STATUSES.map(s => STATUSES[s].tag)
+    const clashes = COMMON_GENRES.filter(g => statusTags.includes(genreTagColor(g)))
+    expect(clashes, `common genres on a status preset: ${clashes.join(', ')}`).toEqual([])
+  })
+
+  it.each(THEME_NAMES)('%s: status and common-genre colors differ from tier fills and star (ΔE ≥ 15)', name => {
+    const theme = THEMES[name]
+    const targets = { ...Object.fromEntries(Object.entries(theme.tiers).map(([tier, c]) => [`${tier} tier`, c.fill])), star: theme.star }
+    const sources = [
+      ...Object.entries(STATUSES).map(([status, s]) => [`status ${status}`, s.hex] as const),
+      ...COMMON_GENRES.map(g => [`genre ${g}`, genreHex(g)] as const),
+    ]
+    const close: string[] = []
+    for (const [label, hex] of sources) {
+      for (const [target, fill] of Object.entries(targets)) {
+        const d = deltaE(hex, fill)
+        if (d < MIN_DELTA_E) close.push(`${label} ${hex} vs ${target} ${fill} (ΔE ${d.toFixed(1)})`)
+      }
+    }
+    expect(close, close.join('; ')).toEqual([])
   })
 })

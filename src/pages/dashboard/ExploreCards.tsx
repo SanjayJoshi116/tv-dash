@@ -18,7 +18,7 @@ interface Props {
 }
 
 export function ExploreCards({ theme, navigate }: Props) {
-  const baseCard = cardStyle(theme.isDark)
+  const baseCard = cardStyle(theme)
   return (
     <Row gutter={GUTTER.outer}>
       {EXPLORE_CARDS.map(({ title, subtitle, button, icon, to, primary }) => (

@@ -31,7 +31,7 @@ export function OpenProgressChip({ aboveBottomNav }: Props) {
         border: `1px solid ${theme.borderColor}`,
         color: theme.chartText,
         fontSize: FONT.body,
-        boxShadow: cardShadow(theme.isDark),
+        boxShadow: cardShadow(theme),
         pointerEvents: 'none',
       }}
     >

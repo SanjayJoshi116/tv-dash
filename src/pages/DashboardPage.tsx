@@ -12,7 +12,7 @@ import { STATS_TILE_INFO } from '../constants/labels'
 import { completionColor, ratingColor } from '../constants/colors'
 import { readSetting, writeSetting } from '../utils/settingsSchema'
 import { columnEntries, moveSection, setVisible } from '../utils/dashboardLayout'
-import { DEFAULT_LAYOUT, type DashboardColumn, type DashboardLayout, type LayoutEntry, type SectionId } from './dashboard/sections'
+import { DEFAULT_LAYOUT, type DashboardColumn, type DashboardLayout, type LayoutEntry, type SectionId, sectionLimit } from './dashboard/sections'
 import { CustomizeDrawer } from './dashboard/CustomizeDrawer'
 import { continueWatching, progressOf, type ContinueOrder } from '../utils/showFilters'
 import { StatCard } from '../components/StatCard'
@@ -63,7 +63,7 @@ function DashboardContent({ data, refetch }: { data: TvSeries[]; refetch: () => 
   const ratingDist = useMemo(() => ratingBuckets(data), [data])
 
   const recentlyWatched = useMemo(
-    () => recentFirst(data).slice(0, 3),
+    () => recentFirst(data).slice(0, sectionLimit('recent')),
     [data]
   )
 
@@ -83,21 +83,21 @@ function DashboardContent({ data, refetch }: { data: TvSeries[]; refetch: () => 
   )
 
   // Favorites, most recently watched first
-  const favorites = useMemo(() => recentFirst(data).filter(s => isFavorite(personal, s)).slice(0, 6), [data, personal])
+  const favorites = useMemo(() => recentFirst(data).filter(s => isFavorite(personal, s)).slice(0, sectionLimit('favorites')), [data, personal])
 
   // Stable while the marks don't change (the picker's memos depend on it)
   const isFavoriteShow = useCallback((s: TvSeries) => isFavorite(personal, s), [personal])
 
-  // Per visit, not saved. Sorted before slicing so "least time left" picks the right six.
+  // Per visit, not saved. Sorted before slicing so "least time left" picks the right ones.
   const [continueOrder, setContinueOrder] = useState<ContinueOrder>('mostWatched')
-  const inProgress = useMemo(() => continueWatching(toWatch, continueOrder, 6), [toWatch, continueOrder])
+  const inProgress = useMemo(() => continueWatching(toWatch, continueOrder, sectionLimit('continue')), [toWatch, continueOrder])
 
   const notStarted = useMemo(
     () =>
       toWatch
         .filter(s => progressOf(s) === 'notStarted')
         .sort((a, b) => compareDescNullsLast(a.voteAverage, b.voteAverage))
-        .slice(0, 8),
+        .slice(0, sectionLimit('notStarted')),
     [toWatch]
   )
 
@@ -112,7 +112,7 @@ function DashboardContent({ data, refetch }: { data: TvSeries[]; refetch: () => 
     setLayout(next)
     writeSetting('dashboardLayout', next)
   }
-  const topGenres = useMemo(() => genreDistribution(data).slice(0, 6), [data])
+  const topGenres = useMemo(() => genreDistribution(data).slice(0, sectionLimit('tabs')), [data])
   const statuses = useMemo(() => statusDistribution(data), [data])
 
   if (data.length === 0) {
@@ -133,7 +133,7 @@ function DashboardContent({ data, refetch }: { data: TvSeries[]; refetch: () => 
   }
 
   const { totalEpisodes, completion, avg, hours } = stats
-  const shadow = cardShadow(theme.isDark)
+  const shadow = cardShadow(theme)
   const statCards = [
     { title: 'Shows Watched', value: data.length, prefix: <VideoCameraOutlined />, color: theme.chartColors[0], to: '/shows' },
     { title: 'Hours Watched', value: hours, suffix: 'h', prefix: <ClockCircleOutlined />, color: theme.chartColors[3], info: STATS_TILE_INFO.hours },

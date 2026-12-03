@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { contrastRatio, hexToHsl, withAlpha, hslToHex, parseHex, readableTextOn, rgbToHex, rgbToHsl, relativeLuminance, withContrast } from './color'
+import { contrastRatio, deltaE, hexToHsl, hexToLab, withAlpha, hslToHex, parseHex, readableTextOn, rgbToHex, rgbToHsl, relativeLuminance, withContrast } from './color'
 import { contrast } from './contrast.fixture'
 
 describe('parseHex / rgbToHex', () => {
@@ -113,5 +113,32 @@ describe('withAlpha', () => {
 
   it('unparseable input comes back unchanged', () => {
     for (const bad of ['red', 'rgb(1, 2, 3)', '#12', '', 'constructor']) expect(withAlpha(bad, 0.5)).toBe(bad)
+  })
+})
+
+describe('hexToLab / deltaE (CIE76)', () => {
+  it('maps black and white to L 0 / 100 with neutral a, b', () => {
+    const [l0, a0, b0] = hexToLab('#000000')
+    const [l1, a1, b1] = hexToLab('#ffffff')
+    expect(l0).toBeCloseTo(0, 5)
+    expect(l1).toBeCloseTo(100, 1)
+    for (const v of [a0, b0, a1, b1]) expect(Math.abs(v)).toBeLessThan(0.05)
+  })
+
+  it('matches a reference value (sRGB red ≈ L 53.24, a 80.09, b 67.20)', () => {
+    const [l, a, b] = hexToLab('#ff0000')
+    expect(l).toBeCloseTo(53.24, 1)
+    expect(a).toBeCloseTo(80.09, 0)
+    expect(b).toBeCloseTo(67.2, 0)
+  })
+
+  it('identical → 0, black / white → 100, symmetric', () => {
+    expect(deltaE('#52c41a', '#52C41A')).toBe(0)
+    expect(deltaE('#000000', '#ffffff')).toBeCloseTo(100, 1)
+    expect(deltaE('#1677ff', '#722ed1')).toBeCloseTo(deltaE('#722ed1', '#1677ff'), 10)
+  })
+
+  it('throws on a non-hex color', () => {
+    expect(() => deltaE('red', '#000000')).toThrow(/not a hex color/)
   })
 })

@@ -47,7 +47,7 @@ export function ContinueWatching({ shows, order, onOrderChange, theme, navigate 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
                   <Text strong ellipsis style={{ display: 'block', fontSize: FONT.body, flex: 1, minWidth: 0 }}>{showName(series)}</Text>
                   {series.status === 'Returning Series' && (
-                    <Tag color={STATUSES['Returning Series'].tag} style={{ fontSize: FONT.micro, margin: 0, lineHeight: '16px', padding: '0 4px' }}>New eps</Tag>
+                    <Tag color={STATUSES['Returning Series'].tag} style={{ fontSize: FONT.micro, margin: 0, lineHeight: '16px', padding: '0 4px' }}>{STATUSES['Returning Series'].short}</Tag>
                   )}
                 </div>
                 <Progress percent={pct} size="small" strokeColor={theme.token.colorPrimary} showInfo={false} style={{ marginBottom: 3 }} />

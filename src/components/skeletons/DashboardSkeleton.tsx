@@ -1,6 +1,7 @@
 import { Col, Row } from 'antd'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { SECTION_STACK as STACK, SPACING, GUTTER } from '../../constants/layout'
+import { sectionLimit } from '../../pages/dashboard/sections'
 import { SkeletonBox, SkeletonCard, SkeletonFrame, SkeletonLine, StatTileSkeleton } from './SkeletonFrame'
 
 
@@ -62,7 +63,7 @@ export function DashboardSkeleton() {
                 {[90, 75, 85].map(w => <div key={w} style={{ marginBottom: SPACING.sm }}><SkeletonLine active={active} width={`${w}%`} /></div>)}
               </SkeletonCard>
               <SkeletonCard>
-                {Array.from({ length: 6 }, (_, i) => (
+                {Array.from({ length: sectionLimit('tabs') }, (_, i) => (
                   <div key={i} style={{ marginBottom: SPACING.sm }}>
                     <SkeletonLine active={active} width="40%" height={12} />
                     <div style={{ marginTop: 4 }}><SkeletonLine active={active} width="100%" height={8} /></div>

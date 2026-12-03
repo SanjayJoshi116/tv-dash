@@ -77,6 +77,30 @@ export function contrastRatio(a: string, b: string): number {
   return contrastRgb(ra, rb)
 }
 
+export type Lab = [l: number, a: number, b: number]
+
+// sRGB hex → CIE L*a*b* (D65); throws on invalid input like contrastRatio
+export function hexToLab(hex: string): Lab {
+  const rgb = parseHex(hex)
+  if (!rgb) throw new Error(`hexToLab: not a hex color: ${hex}`)
+  const [r, g, b] = rgb.map(v => {
+    const c = v / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  const f = (t: number) => (t > 216 / 24389 ? Math.cbrt(t) : ((24389 / 27) * t + 16) / 116)
+  const fx = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047)
+  const fy = f(0.2126 * r + 0.7152 * g + 0.0722 * b)
+  const fz = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883)
+  return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)]
+}
+
+// CIE76 color difference (Lab distance): ~2 just noticeable, ≥ 15 clearly different colors at tag size
+export function deltaE(a: string, b: string): number {
+  const [l1, a1, b1] = hexToLab(a)
+  const [l2, a2, b2] = hexToLab(b)
+  return Math.hypot(l1 - l2, a1 - a2, b1 - b2)
+}
+
 export const AA_TEXT_CONTRAST = 4.5
 
 // `color` with its lightness moved away from the backgrounds (lighter on dark, darker on light) in

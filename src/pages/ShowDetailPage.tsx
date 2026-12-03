@@ -16,8 +16,9 @@ import { readyData, useShow, useTvData } from '../context/useTvDataContext'
 import { completionRate, episodesLeft, isTopTenth, languageName, libraryRank, minutesLeft, nextSeason, showAccessibleName, showName, similarShows, watchOrderNeighbors, type LibraryRank } from '../utils/derive'
 import { countLabel, formatCount, formatDate, formatDuration, formatRating } from '../utils/format'
 import { useTheme } from '../ThemeContext'
-import { FONT, SECTION_GAP, SPACING, cardStyle as baseCardStyle, GUTTER } from '../constants/layout'
-import { completionColor, genreTagColor, ratingTierColors, statusTagColor } from '../constants/colors'
+import { FONT, SECTION_GAP, SHOW_DETAIL_LIMITS, SPACING, cardStyle as baseCardStyle, GUTTER } from '../constants/layout'
+import { completionColor, genreTagColor, ratingTierColors } from '../constants/colors'
+import { StatusTag } from '../components/StatusTag'
 import { StatCard } from '../components/StatCard'
 import { DataGate } from '../components/DataGate'
 import { ShowDetailSkeleton } from '../components/skeletons/ShowDetailSkeleton'
@@ -169,7 +170,7 @@ export function ShowDetailPage() {
     const leftMins = minutesLeft(series)
     const next = nextSeason(series)
     const allSeasons = Array.from({ length: series.seasons ?? 0 }, (_, i) => i + 1)
-    const cardStyle = baseCardStyle(theme.isDark)
+    const cardStyle = baseCardStyle(theme)
     const showPoster = series.posterUrl && failedPosterUrl !== series.posterUrl
     const highlight = isTopTenth(ranks?.rating ?? null)
       ? 'Top 10% rated in your library'
@@ -256,9 +257,7 @@ export function ShowDetailPage() {
                 <Title level={3} style={{ margin: 0, lineHeight: 1.2 }}>{showName(series)}</Title>
                 {series.status && (
                   <FilterLink to={showsLink({ status: series.status })} ariaLabel={`Shows with status ${series.status}`}>
-                    <Tag color={statusTagColor(series.status)} style={{ fontSize: FONT.small }}>
-                      {series.status}
-                    </Tag>
+                    <StatusTag status={series.status} plain style={{ fontSize: FONT.small }} />
                   </FilterLink>
                 )}
               </div>
@@ -470,9 +469,9 @@ export function ShowDetailPage() {
             <Col xs={24} md={12}>
               <Card title="Cast" size="small" style={cardStyle}>
                 <Space wrap size={4}>
-                  {series.actors.slice(0, 15).map(a => <SearchTagLink key={a} value={a} />)}
-                  {series.actors.length > 15 && (
-                    <Text type="secondary">+{series.actors.length - 15} more</Text>
+                  {series.actors.slice(0, SHOW_DETAIL_LIMITS.actors).map(a => <SearchTagLink key={a} value={a} />)}
+                  {series.actors.length > SHOW_DETAIL_LIMITS.actors && (
+                    <Text type="secondary">+{series.actors.length - SHOW_DETAIL_LIMITS.actors} more</Text>
                   )}
                 </Space>
               </Card>
@@ -482,7 +481,7 @@ export function ShowDetailPage() {
             <Col xs={24} md={series.actors.length > 0 ? 12 : 24}>
               <Card title="Keywords" size="small" style={cardStyle}>
                 <Space wrap size={4}>
-                  {series.keywords.slice(0, 20).map(k => (
+                  {series.keywords.slice(0, SHOW_DETAIL_LIMITS.keywords).map(k => (
                     <SearchTagLink key={k} value={k} fontSize={FONT.body} />
                   ))}
                 </Space>

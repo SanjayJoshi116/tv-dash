@@ -45,3 +45,36 @@ The small star icon next to ratings in compact lists SHALL use the active theme'
 #### Scenario: Compact list star
 - **WHEN** the Dashboard "Recently Watched" list is shown in Dracula
 - **THEN** every rating star uses Dracula's star color
+
+### Requirement: Tiers are distinguishable without color vision
+In every theme, the good, medium and poor tier colors SHALL differ from each other in lightness by at least a 1.4:1 luminance contrast ratio, so they remain distinguishable for viewers who cannot tell red, amber and green apart and in grayscale.
+
+#### Scenario: Every theme
+- **WHEN** the theme definitions are checked
+- **THEN** every pair of tier colors in each theme has a luminance contrast ratio of at least 1.4:1
+
+#### Scenario: Grayscale badges
+- **WHEN** Default Light is viewed in grayscale with a 8.4, a 6.8 and a 5.2 rating on screen
+- **THEN** the three rating badges are three visibly different grays
+
+### Requirement: Tier color never stands alone
+Every element colored by a rating or completion tier SHALL also display the value it represents (the rating number or the percentage).
+
+#### Scenario: Rating badge
+- **WHEN** a show card shows a tier-colored rating badge
+- **THEN** the badge displays the rating number
+
+### Requirement: Different meanings never share a color on one screen
+Colors that carry different meanings and appear together SHALL be visibly different in every theme: known-status colors versus rating / completion tier colors and the rating star color; common-genre colors versus the colors of frequent statuses (Returning Series, Ended, Canceled), tier colors and the star color. A rare status (In Production, Planned, Pilot) MAY share a color with a common genre.
+
+#### Scenario: Returning show rated highly
+- **WHEN** Show Detail shows a Returning Series rated 8.5 in Default Dark
+- **THEN** the status tag's green and the rating badge's color are visibly different
+
+#### Scenario: Comedy next to a star
+- **WHEN** a Comedy show's genre tag and a rating star are both shown in any theme
+- **THEN** the genre tag's color and the star color are visibly different
+
+#### Scenario: Every theme checked
+- **WHEN** the color definitions are checked
+- **THEN** no pair listed above is closer than the minimum color difference in any theme

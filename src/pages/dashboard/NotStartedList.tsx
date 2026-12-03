@@ -20,7 +20,7 @@ interface Props {
 
 // Compact list of unstarted shows, or "All caught up" when there are none
 export function NotStartedList({ shows, theme, navigate }: Props) {
-  const baseCard = cardStyle(theme.isDark)
+  const baseCard = cardStyle(theme)
   if (shows.length === 0) {
     return (
       <Card size="small" style={baseCard}>

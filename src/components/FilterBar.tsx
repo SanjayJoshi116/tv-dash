@@ -370,7 +370,7 @@ export function FilterBar({ data, filters, onChange, resultCount, closeMatches =
       </div>
     )
     return (
-      <Card size="small" style={{ marginBottom: SECTION_GAP, ...cardStyle(theme.isDark) }}>
+      <Card size="small" style={{ marginBottom: SECTION_GAP, ...cardStyle(theme) }}>
         <div style={{ display: 'flex', gap: 8 }}>
           <div style={{ flex: 1, minWidth: 0 }}>{searchEl}</div>
           <Button
@@ -414,7 +414,7 @@ export function FilterBar({ data, filters, onChange, resultCount, closeMatches =
   }
 
   return (
-    <Card size="small" style={{ marginBottom: SECTION_GAP, ...cardStyle(theme.isDark) }}>
+    <Card size="small" style={{ marginBottom: SECTION_GAP, ...cardStyle(theme) }}>
       <Row gutter={GUTTER.outer}>
         {/* sm–xl: 12 / 12, then 8 / 8 / 8; xxl+: one row 6 / 6 / 4 / 4 / 4 (one row below xxl — e.g.
             1280px with the sidebar open — truncated the sort label) */}

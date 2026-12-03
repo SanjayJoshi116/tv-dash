@@ -25,7 +25,7 @@ export function FavoritesSection({ shows, personal, theme, navigate }: Props) {
     <Card
       title={<span><HeartFilled aria-hidden="true" style={{ color: theme.star, marginRight: 6 }} />Favorites</span>}
       size="small"
-      style={cardStyle(theme.isDark)}
+      style={cardStyle(theme)}
       extra={<Button type="link" size="small" style={{ padding: 0 }} onClick={() => navigate(showsLink({ mine: 'favorites' }))}>View all</Button>}
     >
       {shows.map((series, i) => {

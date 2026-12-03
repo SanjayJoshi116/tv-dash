@@ -40,7 +40,7 @@ export function Highlights({ topShow, topRated, newestShow, theme }: Props) {
     },
   ]
 
-  const highlightStyle: CSSProperties = { ...cardStyle(theme.isDark), borderTop: `3px solid ${theme.token.colorPrimary}`, height: '100%' }
+  const highlightStyle: CSSProperties = { ...cardStyle(theme), borderTop: `3px solid ${theme.token.colorPrimary}`, height: '100%' }
   const highlightHeader = (icon: ReactNode, label: string) => (
     <Text type="secondary" style={{ fontSize: FONT.caption, textTransform: 'uppercase', letterSpacing: 0.5, display: 'flex', alignItems: 'center', gap: 6, marginBottom: SPACING.inner }}>
       {icon}{label}

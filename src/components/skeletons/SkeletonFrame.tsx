@@ -53,7 +53,7 @@ export function SkeletonCard({ title, children, style }: { title?: boolean; chil
     <Card
       size="small"
       title={title ? <SkeletonLine active={active} width={120} /> : undefined}
-      style={{ ...cardStyle(theme.isDark), ...style }}
+      style={{ ...cardStyle(theme), ...style }}
     >
       {children}
     </Card>

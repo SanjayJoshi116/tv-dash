@@ -21,6 +21,7 @@ import type { Theme } from '../../themes'
 import type { ChartTab, DrillTarget } from '../../utils/statsNav'
 import { AnimatedPie } from './AnimatedPie'
 import { ChartEmpty } from './ChartCard'
+import { statusIcon } from '../StatusTag'
 import { listLabel, pointer, showLabel } from './chartHints'
 import type { ChartId } from './chartCount'
 import type { ChartRows } from './chartRows'
@@ -186,6 +187,7 @@ const statusPieLabel = ({ percent }: { percent: number }) => `${(percent * 100).
 // Per-row drill targets — shared by each chart's click handler and its table links
 type Row<K extends keyof ChartRows> = ChartRows[K][number]
 const genreTarget = (r: { name: string }): DrillTarget => ({ kind: 'shows', link: { genre: r.name } })
+const statusLegendIcon = (name: string) => statusIcon(name, { marginRight: 4 })
 const statusTarget = (r: Row<'statuses'>): DrillTarget => ({ kind: 'shows', link: { status: r.name } })
 const languageTarget = (r: Row<'languages'>): DrillTarget => ({ kind: 'shows', link: { language: r.code } })
 const yearTarget = (r: { year: number }): DrillTarget => ({ kind: 'shows', link: { years: [r.year, r.year] } })
@@ -260,6 +262,7 @@ export const CHARTS: readonly ChartDef[] = [
           innerRadius={ctx.md ? 55 : 40}
           outerRadius={ctx.md ? 95 : 75}
           label={statusPieLabel}
+          legendIcon={statusLegendIcon}
           tooltip={ctx.tooltip}
           onSliceClick={i => ctx.rows.statuses[i] && ctx.onDrill(statusTarget(ctx.rows.statuses[i]))}
         />

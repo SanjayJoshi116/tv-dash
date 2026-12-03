@@ -4,7 +4,8 @@ import { Empty, Table, Tag, type TableColumnsType } from 'antd'
 import type { TvSeries } from '../types/series'
 import type { SortDir, SortKey } from '../types/filters'
 import { FONT, VISUALLY_HIDDEN } from '../constants/layout'
-import { genreTagColor, statusTagColor } from '../constants/colors'
+import { genreTagColor } from '../constants/colors'
+import { StatusTag } from './StatusTag'
 import { showName } from '../utils/derive'
 import { formatDuration } from '../utils/format'
 import { SORT_VALUE, defaultSortDir, effectiveSortDir } from '../utils/showFilters'
@@ -116,7 +117,7 @@ export const ShowTable = memo(function ShowTable({ data, sortBy, sortDir, onSort
       {
         key: 'status',
         title: 'Status',
-        render: (_, s) => (s.status ? <Tag color={statusTagColor(s.status)} style={{ margin: 0 }}>{s.status}</Tag> : '–'),
+        render: (_, s) => (s.status ? <StatusTag status={s.status} plain style={{ margin: 0 }} /> : '–'),
       },
       {
         key: 'genres',

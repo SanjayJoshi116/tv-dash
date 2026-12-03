@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
 import type { NameValue } from '../../types/series'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
@@ -22,8 +22,10 @@ interface Props {
   tooltip: ChartTooltipProps
   // Slice index → drill-down (the tooltip then carries the hint)
   onSliceClick: (index: number) => void
+  // Optional decorative icon before a legend entry's name (status icons)
+  legendIcon?: (name: string) => ReactNode
 }
-export function AnimatedPie({ data, colors, height, ariaLabel, innerRadius, outerRadius, label, tooltip, onSliceClick }: Props) {
+export function AnimatedPie({ data, colors, height, ariaLabel, innerRadius, outerRadius, label, tooltip, onSliceClick, legendIcon }: Props) {
   const reducedMotion = usePrefersReducedMotion()
   const [animDone, setAnimDone] = useState(false)
   // Latch: a legend shown under reduced motion stays shown if the preference is switched off
@@ -56,7 +58,10 @@ export function AnimatedPie({ data, colors, height, ariaLabel, innerRadius, oute
           ))}
         </Pie>
         <Tooltip {...tooltip} formatter={(v: number, name: string) => [`${countLabel(v, ['show', 'shows'])} · ${DRILL_HINT}`, name]} />
-        <Legend wrapperStyle={reducedMotion ? undefined : { opacity: animDone ? 1 : 0, transition: 'opacity 0.3s' }} />
+        <Legend
+          wrapperStyle={reducedMotion ? undefined : { opacity: animDone ? 1 : 0, transition: 'opacity 0.3s' }}
+          formatter={legendIcon ? (value: string) => <>{legendIcon(value)}{value}</> : undefined}
+        />
       </PieChart>
     </ResponsiveContainer>
   )

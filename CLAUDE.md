@@ -31,7 +31,7 @@ Lean rules only. Details, rationale, past bugs, tests: **`Claude_History.md`** (
 ## Theme system
 
 - Built-in themes: `THEME_DEFS` (`src/themes.ts`). A new theme is data only and must pass the contract test (`themes.test.ts`).
-- **Every theme-dependent color comes from the `Theme` object.** Never hardcode dark / light hexes. Access it with `useTheme()`. Tier colors come from `ratingTierColors` / `ratingColor` / `completionColor`.
+- **Every theme-dependent color comes from the `Theme` object.** Never hardcode dark / light hexes. Access it with `useTheme()`. Tier colors come from `ratingTierColors` / `ratingColor` / `completionColor`. Tier fills stay ≥ 1.4:1 apart; status / genre / tier / star colors ΔE ≥ 15 (`colors.test.ts`).
 - **`src/themes.ts` and `src/utils/settings.ts` must stay import-free**: the theme boot script imports them.
 - Validate input with `isThemeName` / `parseThemePreference` / `parseCustomTheme`, never `THEMES[x] ?? fallback`.
 - `?theme=` overrides the theme for the visit and is never saved.
@@ -39,8 +39,8 @@ Lean rules only. Details, rationale, past bugs, tests: **`Claude_History.md`** (
 
 ## Shared helpers (`src/constants/{layout,colors,labels}.ts`, `src/utils/derive.ts`)
 
-- Display formatting lives in `utils/format.ts` (pinned `en-US`; never a bare `toLocaleString`). Counts in labels: `countLabel(n, [one, many])`. Ratings: `formatRating(v)` (never `toFixed`) and `<RatingBadge>`. Names: `showName(s)`. Progress: `progressOf(s)`. Statuses: the `STATUSES` table, `statusHex` / `statusTagColor`.
-- Cards: `cardShadow` / `cardStyle`. Spacing: `SECTION_GAP` (24), `SPACING` (`SPACING.inner` = 10), Row gutters `GUTTER.outer` / `GUTTER.inner` (lint-fenced). Font sizes: `FONT` (lint-fenced on the scale); chart axis ticks use `FONT.caption`.
+- Display formatting lives in `utils/format.ts` (pinned `en-US`; never a bare `toLocaleString`). Counts in labels: `countLabel(n, [one, many])`. Ratings: `formatRating(v)` (never `toFixed`) and `<RatingBadge>`. Names: `showName(s)`. Progress: `progressOf(s)`. Statuses: the `STATUSES` table + its helpers; a status tag is `<StatusTag>`.
+- Cards: `cardStyle(theme)` / `cardShadow(theme)` (`theme.card`). Spacing: `SECTION_GAP` (24), `SPACING` (`SPACING.inner` = 10), Row gutters `GUTTER.outer` / `GUTTER.inner` (lint-fenced). Font sizes: `FONT` (lint-fenced on the scale); chart axis ticks use `FONT.caption`.
 - **Never index a plain object with a CSV string.** CSV-keyed runtime maps are `Map`s; `lookup()` (own-key) + `Object.create(null)` only for static config and persisted records. Counts / weighted sums: `countBy` / `sumBy` / `summarize`.
 - Dates are `YYYY-MM-DD` and parse as UTC; display them with `formatDate`.
 
@@ -59,7 +59,7 @@ Lean rules only. Details, rationale, past bugs, tests: **`Claude_History.md`** (
 - Shared state UIs: `LoadingState`, `ErrorState`, `useCopyToClipboard`. Never inline Spin / Alert patterns. Empty / not-found states use antd `Empty` inline.
 - **Every element that opens a show is a `<ShowLink>`.** Clickable non-links spread `activateOnKey(fn)` (`utils/a11y.ts`: `onKeyDown` + `onKeyUp`).
 - **A new page = one `PAGES` row** (`src/routes/pages.ts`). Page titles come only from `pageTitleFor`.
-- A new Dashboard section = a row in `pages/dashboard/sections.ts` + a renderer file. A new chart = an id + a `CHARTS` row + rows in `chartRows.ts`.
+- A new Dashboard section = a row in `pages/dashboard/sections.ts` + a renderer file; a list cap is its row's `limit` (`sectionLimit`). A new chart = an id + a `CHARTS` row + rows in `chartRows.ts`.
 - A page layout change must update its skeleton (`src/components/skeletons/`).
 - Breakpoints: `useBreakpoints()` / `useResponsiveColumns()` for every layout. Only `AppLayout` / `FilterBar` keep antd's `Grid.useBreakpoint()`. Show Detail hero + its skeleton: `heroLayout()`.
 - `React.memo` is on `ShowCard`, `ShowGrid`, `ShowTable`, `StatsBar`, `ChartsSection`.
@@ -108,9 +108,9 @@ Writes `public/tv_series.csv`. TMDB calls run in workers only (`run_bg` / `post`
 
 ## Project docs
 
-`IDEAS.md` (open ideas only, each in one place), `BUG_BACKLOG.md`, `CHANGELOG.md`, `features.txt`, `openspec/` (propose / apply / archive; when a change ships, update the docs above), `Claude_History.md` (detailed reference).
+`IDEAS.md` (open ideas only, each in one place), `BUG_BACKLOG.md`, `CHANGELOG.md`, `features.txt`, `openspec/` (when a change ships, update the docs above), `Claude_History.md` (reference).
 
-**Keeping the two files apart:** `CLAUDE.md` gets a line only for a *rule* (must / never, one-place helper or table). How it works, versions, rationale, tests → matching `Claude_History.md` section, even when a task says "update `CLAUDE.md`". Keep `CLAUDE.md` under ~12 KB.
+**Keeping the two files apart:** `CLAUDE.md` gets only *rules* (must / never, one-place helper or table); how it works, versions, rationale, tests → `Claude_History.md`, even when a task says "update `CLAUDE.md`". Keep it under ~12 KB.
 
 ## Commands
 

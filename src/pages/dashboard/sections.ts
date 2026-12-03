@@ -15,20 +15,22 @@ export const COLUMN_LABELS: Record<DashboardColumn, string> = {
   bottom: 'Bottom',
 }
 
+// `limit` = how many shows a list section shows at most (tabs: Top Genres bars). Sections without a
+// list (stats, picker, milestones, highlights, insights, explore) have none.
 export const DASHBOARD_SECTIONS = [
   { id: 'stats', label: 'Summary', column: 'top' },
   { id: 'picker', label: 'What should I watch?', column: 'top' },
   { id: 'milestones', label: 'Milestones', column: 'top' },
   { id: 'highlights', label: 'Highlights', column: 'main' },
-  { id: 'continue', label: 'Continue Watching', column: 'main' },
-  { id: 'recent', label: 'Recently Watched', column: 'main' },
+  { id: 'continue', label: 'Continue Watching', column: 'main', limit: 6 },
+  { id: 'recent', label: 'Recently Watched', column: 'main', limit: 3 },
   // Shown only with favorites (personal data); older saved layouts get it here (parseDashboardLayout)
-  { id: 'favorites', label: 'Favorites', column: 'main' },
+  { id: 'favorites', label: 'Favorites', column: 'main', limit: 6 },
   { id: 'insights', label: 'Insights', column: 'side' },
-  { id: 'tabs', label: 'Top Genres / Status / Ratings', column: 'side' },
-  { id: 'notStarted', label: 'Not Started', column: 'side' },
+  { id: 'tabs', label: 'Top Genres / Status / Ratings', column: 'side', limit: 6 },
+  { id: 'notStarted', label: 'Not Started', column: 'side', limit: 8 },
   { id: 'explore', label: 'Explore', column: 'bottom' },
-] as const satisfies readonly { id: string; label: string; column: DashboardColumn }[]
+] as const satisfies readonly { id: string; label: string; column: DashboardColumn; limit?: number }[]
 
 export type SectionId = (typeof DASHBOARD_SECTIONS)[number]['id']
 type SectionDef = (typeof DASHBOARD_SECTIONS)[number]
@@ -50,3 +52,8 @@ export const isSectionId = (x: unknown): x is SectionId =>
 // Built once: moves / column filters look sections up per entry
 const SECTION_BY_ID = new Map<SectionId, SectionDef>(DASHBOARD_SECTIONS.map(s => [s.id, s]))
 export const sectionDef = (id: SectionId): SectionDef => SECTION_BY_ID.get(id) as SectionDef
+
+// Sections that cap a list — sectionLimit() only takes these, so a missing limit fails to compile
+type ListSectionDef = Extract<SectionDef, { limit: number }>
+export type ListSectionId = ListSectionDef['id']
+export const sectionLimit = (id: ListSectionId): number => (sectionDef(id) as ListSectionDef).limit

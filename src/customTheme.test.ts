@@ -61,6 +61,7 @@ describe('buildCustomTheme', () => {
     expect(theme.contentBg).toBe(baseTheme.contentBg)
     expect(theme.tiers).toBe(baseTheme.tiers)
     expect(theme.star).toBe(baseTheme.star)
+    expect(theme.card).toBe(baseTheme.card)
     expect(theme.chartColors).toEqual(customChartColors('#e11d48', base))
   })
 

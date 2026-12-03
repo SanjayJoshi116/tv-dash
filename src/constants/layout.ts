@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import type { Screens } from '../utils/responsiveColumns'
+import type { Theme } from '../themes'
 
 // Layout constants: sizes, spacing, grid columns and the shared card look
 
@@ -19,6 +20,9 @@ export const VISUALLY_HIDDEN = {
 
 // Shows grid columns per breakpoint — ShowGrid and ShowsSkeleton (so the placeholder grid has the
 // loaded column count). Here, not in ShowGrid: the skeleton is in the main bundle, ShowGrid isn't.
+// Show Detail list caps: Cast tags (then "+N more") and Keyword tags
+export const SHOW_DETAIL_LIMITS = { actors: 15, keywords: 20 } as const
+
 export const SHOW_GRID_COLUMNS = { xxl: 8, xl: 6, lg: 6, md: 4, sm: 3, base: 2 } as const
 // A router link wrapping a card / row: block, the content's own color, no underline (ShowLink,
 // linked StatCards). Focus ring stays the browser's default <a> outline.
@@ -58,11 +62,11 @@ export const SECTION_GAP = 24
 // A vertical run of sections spaced by SECTION_GAP (Dashboard groups and their skeleton)
 export const SECTION_STACK = { display: 'flex', flexDirection: 'column', gap: SECTION_GAP } as const
 
-export function cardShadow(isDark: boolean): string {
-  return isDark ? '0 6px 20px rgba(0,0,0,0.35)' : '0 4px 16px rgba(30,30,63,0.08)'
+export function cardShadow(theme: Pick<Theme, 'card'>): string {
+  return theme.card.shadow
 }
 
-// Standard card look (radius + shadow) — spread into a Card's style
-export function cardStyle(isDark: boolean): { borderRadius: number; boxShadow: string } {
-  return { borderRadius: 10, boxShadow: cardShadow(isDark) }
+// Standard card look (radius + shadow, owned by the theme) — spread into a Card's style
+export function cardStyle(theme: Pick<Theme, 'card'>): { borderRadius: number; boxShadow: string } {
+  return { borderRadius: theme.card.radius, boxShadow: theme.card.shadow }
 }

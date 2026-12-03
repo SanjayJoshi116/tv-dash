@@ -91,7 +91,7 @@ export function StatsScopeBar({ data, scope, onChange }: Props) {
 
   if (inline) {
     return (
-      <Card size="small" style={{ marginBottom: SECTION_GAP, ...cardStyle(theme.isDark) }}>
+      <Card size="small" style={{ marginBottom: SECTION_GAP, ...cardStyle(theme) }}>
         {controls}
       </Card>
     )

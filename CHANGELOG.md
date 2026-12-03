@@ -1,5 +1,70 @@
 # Changelog
 
+## [0.4.143] — 2026-12-03
+
+Tenth of 13 Constants changes (`dashboard-limits`). 0.4.138–0.4.143 archived under `openspec/changes/archive/2026-12-03-*`, delta specs synced (new main spec `status-display`; `semantic-colors` +3, `theming` +1). Applied and verified 2026-12-03 (typecheck, lint, unit 97 files / 1574 tests, build; targeted e2e 176 / 176 — `custom-theme.spec` had 2 failures in the batch run, green on two reruns alone). Open changes: 4 (this one included).
+
+### Changed
+
+- Internal: Dashboard list caps (Continue Watching 6, Recently Watched 3, Favorites 6, Top Genres 6, Not Started 8) live on their section rows (`limit`, read with `sectionLimit`), and Show Detail's Cast / Keywords caps are `SHOW_DETAIL_LIMITS` (15 / 20). No visible change
+
+### Review (0.4.138–0.4.143)
+
+- First test run fixed three test-side / missed spots: Show Detail still called `cardStyle(theme.isDark)` through an alias (crashed the page), a one-line regex in `colors.test.ts` was written with a raw newline, the Lab black/white neutrality tolerance was too tight (0.0104 vs 0.01); `StatusTag`'s icon table typed as `typeof SyncOutlined`
+
+## [0.4.142] — 2026-12-03
+
+Ninth of 13 Constants changes (`palette-collision-check`). Applied and verified 2026-12-03 (typecheck, lint, unit 97 files / 1574 tests, build; targeted e2e 176 / 176 — `custom-theme.spec` had 2 failures in the batch run, green on two reruns alone). Open changes: 5 (this one included).
+
+### Fixed
+
+- Default Dark / OLED Black: the poor-rating red was the same as the Canceled status red, the medium-rating amber and the rating star were the same gold as the Comedy genre tag, and the good-rating green was close to the Returning Series green. The tier colors and star are now a softer amber (`#fbb84d`), a deeper green and a slightly different red, clearly apart from every status and common genre color
+
+### Changed
+
+- Internal: a test keeps status, genre, tier and star colors apart in every theme (CIE76 ΔE ≥ 15, new `deltaE` / `hexToLab` in `utils/color.ts`); the rare statuses In Production / Planned / Pilot may still share a color with Drama / Animation / Action & Adventure
+
+## [0.4.141] — 2026-12-03
+
+Eighth of 13 Constants changes (`status-icons`). Applied and verified 2026-12-03 (typecheck, lint, unit 97 files / 1574 tests, build; targeted e2e 176 / 176 — `custom-theme.spec` had 2 failures in the batch run, green on two reruns alone). Open changes: 6 (this one included).
+
+### Added
+
+- Status tags show an icon for each known status (airing, ended, canceled, in production, planned, pilot) and a one-line explanation on hover (and on keyboard focus where the tag is not inside a link), so the status no longer relies on color alone
+- The Dashboard Watch Status bars and the Status Breakdown chart legend show the same icons
+
+### Changed
+
+- Internal: one `<StatusTag>` component replaces the hand-built status tags on show cards, the Shows table and Show Detail; `STATUSES` entries gain `description`
+
+## [0.4.140] — 2026-12-03
+
+Seventh of 13 Constants changes (`theme-card-style`). Applied and verified 2026-12-03 (typecheck, lint, unit 97 files / 1574 tests, build; targeted e2e 176 / 176 — `custom-theme.spec` had 2 failures in the batch run, green on two reruns alone). Open changes: 7 (this one included).
+
+### Changed
+
+- Cards take their shadow and corner radius from the theme: Dracula's card shadow is now purple-tinted and Nord's blue-grey; other themes look the same
+- Internal: `Theme.card = { radius, shadow }`; `cardStyle(theme)` / `cardShadow(theme)` replace the `isDark` versions; the Custom theme uses its base's card look
+
+## [0.4.139] — 2026-12-03
+
+Sixth of 13 Constants changes (`colorblind-safe-tiers`). Applied and verified 2026-12-03 (typecheck, lint, unit 97 files / 1574 tests, build; targeted e2e 176 / 176 — `custom-theme.spec` had 2 failures in the batch run, green on two reruns alone). Open changes: 8 (this one included).
+
+### Changed
+
+- Rating and completion colors (good / medium / poor) now differ in lightness in every theme, so they stay distinguishable with red-green color blindness and in grayscale. Hues are unchanged; the greens got darker in the dark themes, and in Default Light / Solarized Light the good tier is now the lightest (with dark text) and the poor tier the darkest
+- Internal: theme contract test requires every pair of tier colors to be at least 1.4:1 apart in luminance
+
+## [0.4.138] — 2026-12-03
+
+Fifth of 13 Constants changes (`status-labels`). Applied and verified 2026-12-03 (typecheck, lint, unit 97 files / 1574 tests, build; targeted e2e 176 / 176 — `custom-theme.spec` had 2 failures in the batch run, green on two reruns alone). Open changes: 9 (this one included).
+
+### Changed
+
+- Returning Series shows are badged "Airing" everywhere: the show-card poster badge (was "Ongoing") and the Dashboard Continue Watching tag (was "New eps", which appeared on every unfinished returning show whether or not new episodes existed)
+- The poster badge text is dark on the green badge, so it meets 4.5:1 contrast (white was 2.3:1)
+- Internal: each `STATUSES` entry has `label`, `short` (badge word) and `onHex` (badge text color, contrast-tested); `statusLabel` / `statusShort` for CSV text
+
 ## [0.4.137] — 2026-12-03
 
 Fourth of 13 Constants changes (`gutter-constants`). Applied and verified 2026-12-03 (lint, unit 95 files / 1491 tests, build). Open changes: 10 (this one included).

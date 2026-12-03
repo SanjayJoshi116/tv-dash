@@ -60,7 +60,7 @@ export const InsightsCard = memo(function InsightsCard({ insights, theme, scope 
       id="insights"
       size="small"
       title={<><BulbOutlined style={{ marginRight: 8 }} />Insights</>}
-      style={cardStyle(theme.isDark)}
+      style={cardStyle(theme)}
     >
       <ul style={{ margin: 0, paddingInlineStart: 18, display: 'flex', flexDirection: 'column', gap: 6 }}>
         {insights.map(i => (

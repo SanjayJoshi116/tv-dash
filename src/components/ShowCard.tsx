@@ -3,7 +3,8 @@ import { Badge, Card, Popover, Tag, Typography } from 'antd'
 import { CheckCircleFilled, HeartFilled } from '@ant-design/icons'
 import type { TvSeries } from '../types/series'
 import type { PersonalEntry } from '../types/personal'
-import { completionColor, genreTagColor, statusTagColor, STATUSES } from '../constants/colors'
+import { completionColor, genreTagColor, STATUSES } from '../constants/colors'
+import { StatusTag } from './StatusTag'
 import { useTheme } from '../ThemeContext'
 import { episodesLabel, showAccessibleName, showName } from '../utils/derive'
 import { progressOf } from '../utils/showFilters'
@@ -37,7 +38,7 @@ function PreviewContent({ series }: { series: TvSeries }) {
       {series.overview
         ? <Paragraph ellipsis={{ rows: 5 }} style={{ marginBottom: 8, fontSize: FONT.body }}>{series.overview}</Paragraph>
         : <Text type="secondary" style={{ display: 'block', marginBottom: 8, fontSize: FONT.body }}>No overview</Text>}
-      {series.status && <Tag color={statusTagColor(series.status)} style={{ margin: 0 }}>{series.status}</Tag>}
+      {series.status && <StatusTag status={series.status} plain style={{ margin: 0 }} />}
     </div>
   )
 }
@@ -83,8 +84,8 @@ export const ShowCard = memo(function ShowCard({ series, gridIndex, tabStop = tr
               />
             )}
             {series.status === 'Returning Series' && (
-              <span style={{ position: 'absolute', top: 8, left: 8, background: STATUSES['Returning Series'].hex, color: '#fff', borderRadius: 4, padding: '2px 6px', fontSize: FONT.caption }}>
-                Ongoing
+              <span style={{ position: 'absolute', top: 8, left: 8, background: STATUSES['Returning Series'].hex, color: STATUSES['Returning Series'].onHex, borderRadius: 4, padding: '2px 6px', fontSize: FONT.caption }}>
+                {STATUSES['Returning Series'].short}
               </span>
             )}
             {/* Decorative — the link's accessible name carries the progress and the marks */}

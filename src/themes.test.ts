@@ -161,6 +161,16 @@ describe.each(CONTRACT_CASES)('theme contract: %s', (label, theme) => {
     expect(contrast(onFill, fill)).toBeGreaterThanOrEqual(4.5)
   })
 
+  it('has a card look (radius > 0, non-empty shadow)', () => {
+    expect(theme.card.radius).toBeGreaterThan(0)
+    expect(theme.card.shadow.trim()).not.toBe('')
+  })
+
+  // Colorblind / grayscale: tiers must differ in lightness, not only hue (green / amber / red)
+  it.each([['success', 'warning'], ['success', 'danger'], ['warning', 'danger']] as const)('tiers %s / %s ≥ 1.4:1 apart in luminance', (a, b) => {
+    expect(contrast(theme.tiers[a].fill, theme.tiers[b].fill)).toBeGreaterThanOrEqual(1.4)
+  })
+
   it('star ≥ 3:1 vs contentBg (AA graphics)', () => {
     expect(contrast(theme.star, theme.contentBg)).toBeGreaterThanOrEqual(3)
   })

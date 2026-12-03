@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Card, Empty, Typography } from 'antd'
 import { FONT, cardStyle } from '../../constants/layout'
 import { useFirstChartMark } from '../../hooks/useFirstChartMark'
+import type { Theme } from '../../themes'
 
 const { Text } = Typography
 
@@ -16,7 +17,7 @@ export function ChartEmpty({ text, height }: { text: string; height: number }) {
 
 interface Props {
   title: string
-  isDark: boolean
+  theme: Theme
   // Short secondary line in the header (what the chart measures)
   subtitle?: string
   // Header actions (per-chart buttons)
@@ -29,7 +30,7 @@ interface Props {
 }
 
 // One Statistics chart card: title, optional subtitle / actions, the chart or its empty state
-export function ChartCard({ title, isDark, subtitle, extra, empty, emptyText, height, children }: Props) {
+export function ChartCard({ title, theme, subtitle, extra, empty, emptyText, height, children }: Props) {
   // Only a card showing its chart counts as the first chart
   useFirstChartMark(!empty)
   const header = subtitle || extra
@@ -41,7 +42,7 @@ export function ChartCard({ title, isDark, subtitle, extra, empty, emptyText, he
       )
     : undefined
   return (
-    <Card title={title} size="small" style={cardStyle(isDark)} extra={header}>
+    <Card title={title} size="small" style={cardStyle(theme)} extra={header}>
       {empty ? <ChartEmpty text={emptyText} height={height} /> : children}
     </Card>
   )
