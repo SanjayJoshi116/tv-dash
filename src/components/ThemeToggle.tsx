@@ -1,12 +1,16 @@
 import { useDeferredValue, useMemo } from 'react'
-import { Button, ColorPicker, Popover, Segmented, Select } from 'antd'
+import { Button, ColorPicker, Popover, Segmented, Select, Typography } from 'antd'
 import { BgColorsOutlined } from '@ant-design/icons'
 import { CUSTOM_THEME, THEMES, THEME_OPTIONS, isCustomBase, type CustomThemeSettings, type Theme, type ThemePreference } from '../themes'
 import { themeForPreference } from '../customTheme'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useBreakpoints } from '../hooks/useBreakpoints'
 import { useThemeSetting } from '../ThemeContext'
-import { SPACING } from '../constants/layout'
+import { FONT, SPACING } from '../constants/layout'
+import { FIXED_RATING_SCALE, type RatingTiers } from '../constants/colors'
+import { setRatingTiers, useRatingScale, useRatingTiers } from '../hooks/useRatingScale'
+import { RELATIVE_SCALE_MIN_RATED } from '../utils/derive'
+import { formatRating } from '../utils/format'
 
 // The built-in primaries as one-click presets (deduped: OLED Black shares Default Dark's)
 const PRESETS = [{ label: 'Theme colors', colors: [...new Set(Object.values(THEMES).map(t => t.token.colorPrimary))] }]
@@ -26,9 +30,41 @@ function ThemeSwatch({ theme }: { theme: Theme }) {
 }
 
 const BASE_OPTIONS = [{ label: 'Dark', value: 'dark' }, { label: 'Light', value: 'light' }]
+const RATING_TIER_OPTIONS: { label: string; value: RatingTiers }[] = [
+  { label: 'Fixed', value: 'fixed' },
+  { label: 'Relative to my library', value: 'relative' },
+]
+const RATING_TIERS_HELP_ID = 'rating-tiers-help'
+
+// "Rating colors": fixed cutoffs or relative to the library, and the cutoffs in effect. Its own
+// component, rendered only once the popover opens: the one shell spot that reads library data
+// (useRatingScale → useTvData) — the cutoffs are the whole library's by definition.
+function RatingTiersControl() {
+  const mode = useRatingTiers()
+  const scale = useRatingScale()
+  const help = mode === 'relative' && scale === FIXED_RATING_SCALE
+    ? `Using fixed cutoffs (fewer than ${RELATIVE_SCALE_MIN_RATED} rated shows)`
+    : `Good ≥ ${formatRating(scale.high)} · poor < ${formatRating(scale.mid)}`
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: SPACING.xs }}>
+      <Typography.Text aria-hidden="true" style={{ fontSize: FONT.small }}>Rating colors</Typography.Text>
+      <Segmented
+        id="rating-tiers"
+        name="rating-tiers"
+        aria-label="Rating colors"
+        aria-describedby={RATING_TIERS_HELP_ID}
+        size="small"
+        options={RATING_TIER_OPTIONS}
+        value={mode}
+        onChange={v => setRatingTiers(v)}
+      />
+      <Typography.Text id={RATING_TIERS_HELP_ID} type="secondary" style={{ fontSize: FONT.caption }}>{help}</Typography.Text>
+    </div>
+  )
+}
 
 // Theme preference ('System', a theme name or 'Custom') — reads/sets it via context, like
-// useTheme(). Custom shows an accent picker + Dark / Light base switch; every change goes through
+// useTheme(). A Customize popover (every theme) holds the rating-color choice. Custom shows an accent picker + Dark / Light base switch; every change goes through
 // setCustom (applies live, saves debounced) — the same path for drags, hex input and presets.
 export function ThemeToggle() {
   const { preference, setPreference, custom, setCustom } = useThemeSetting()
@@ -79,16 +115,24 @@ export function ThemeToggle() {
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: SPACING.sm, flexShrink: 0 }}>
-      {preference === CUSTOM_THEME && (compact ? (
-        <Popover
-          trigger="click"
-          placement="bottomRight"
-          title="Custom theme"
-          content={<div style={{ display: 'flex', alignItems: 'center', gap: SPACING.sm }}>{customControls}</div>}
-        >
-          <Button id="theme-customize" size="small" aria-label="Customize theme" icon={<BgColorsOutlined />} />
-        </Popover>
-      ) : customControls)}
+      {/* Custom on a wide header: its controls inline; below md they move into the popover */}
+      {preference === CUSTOM_THEME && !compact && customControls}
+      {/* Every theme: the Customize popover (rating colors; + the Custom controls when compact) */}
+      <Popover
+        trigger="click"
+        placement="bottomRight"
+        title="Customize"
+        content={
+          <div style={{ display: 'flex', flexDirection: 'column', gap: SPACING.md }}>
+            {preference === CUSTOM_THEME && compact && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: SPACING.sm }}>{customControls}</div>
+            )}
+            <RatingTiersControl />
+          </div>
+        }
+      >
+        <Button id="theme-customize" size="small" aria-label="Customize theme" icon={<BgColorsOutlined />} />
+      </Popover>
       <Select
         id="theme-select"
         aria-label="Theme"

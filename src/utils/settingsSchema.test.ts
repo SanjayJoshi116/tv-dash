@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { SETTINGS_SCHEMA, readSetting, readSettingFrom, subscribeSetting, writeSetting, type SettingKey } from './settingsSchema'
-import { SETTINGS_KEY } from './settings'
+import { SETTINGS_KEY, resetSettings } from './settings'
 import { DEFAULT_FILTERS } from './showFilters'
 import { SYSTEM_THEME } from '../themes'
 
@@ -43,6 +43,19 @@ describe('settings schema', () => {
     store({ themeName: 'Nord', showsView: 7 })
     expect(readSetting('themeName')).toBe('Nord')
     expect(readSetting('showsView')).toBe(SETTINGS_SCHEMA.showsView(undefined))
+  })
+
+  it('ratingTiers: fixed by default, relative round-trips, anything else → fixed, reset clears it', () => {
+    expect(readSetting('ratingTiers')).toBe('fixed')
+    writeSetting('ratingTiers', 'relative')
+    expect(readSetting('ratingTiers')).toBe('relative')
+    for (const bad of ['Relative', 1, null, { v: 'relative' }]) {
+      store({ ratingTiers: bad })
+      expect(readSetting('ratingTiers')).toBe('fixed')
+    }
+    writeSetting('ratingTiers', 'relative')
+    resetSettings()
+    expect(readSetting('ratingTiers')).toBe('fixed')
   })
 
   it('unknown stored keys are ignored and kept on write', () => {

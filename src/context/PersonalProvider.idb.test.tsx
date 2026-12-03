@@ -4,7 +4,8 @@
 import { it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, cleanup, render, waitFor } from '@testing-library/react'
 import { IDBFactory } from 'fake-indexeddb'
-import { PersonalProvider, NOTES_SAVE_DELAY_MS } from './PersonalProvider'
+import { PersonalProvider } from './PersonalProvider'
+import { TIMING } from '../constants/motion'
 import { personalProbe } from './personal.fixture'
 import { NOTES_PENDING_KEY, PERSONAL_KEY, readPersonalRaw } from '../utils/settings'
 import { personalEntry } from '../utils/personal'
@@ -76,7 +77,7 @@ it('an older IndexedDB note loses to a newer old-format one; a second run change
 it('notes save to IndexedDB after the delay; marks stay in localStorage without notes', async () => {
   await mount()
   act(() => api.update(3, { favorite: true, notes: 'hello' }))
-  await act(async () => { await new Promise(r => setTimeout(r, NOTES_SAVE_DELAY_MS + 50)) })
+  await act(async () => { await new Promise(r => setTimeout(r, TIMING.notesSave + 50)) })
   await waitFor(async () => expect((await readAllNotes())?.['3']?.text).toBe('hello'))
   expect(storedRaw()['3']).toEqual({ favorite: true, updatedAt: expect.any(Number) })
 })
@@ -109,7 +110,7 @@ it('a note that cannot be saved is reported and kept on screen', async () => {
   // IndexedDB goes away after the load (e.g. storage evicted / blocked)
   vi.stubGlobal('indexedDB', undefined)
   act(() => api.update(9, { notes: 'lost?' }))
-  await act(async () => { await new Promise(r => setTimeout(r, NOTES_SAVE_DELAY_MS + 50)) })
+  await act(async () => { await new Promise(r => setTimeout(r, TIMING.notesSave + 50)) })
   await waitFor(() => expect(document.body.textContent).toContain("Couldn't save your note"))
   expect(personalEntry(api.entries, 9)?.notes).toBe('lost?')
 })

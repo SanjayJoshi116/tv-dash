@@ -30,10 +30,7 @@ import {
 import { clearNotes, readAllNotes, writeNote, writeNotes } from '../utils/notesStore'
 import { PersonalContext, type PersonalValue } from './usePersonal'
 import { useKeyedDebouncedSave } from '../hooks/useDebouncedSave'
-
-// Notes are saved this long after typing stops (the latest value is in state, flushed on unmount /
-// pagehide)
-export const NOTES_SAVE_DELAY_MS = 500
+import { TIMING } from '../constants/motion'
 
 const NOTES_CHANNEL = 'tvdash-notes'
 
@@ -115,7 +112,7 @@ export function PersonalProvider({ children }: { children: ReactNode }) {
 
   // Notes: one delayed save per show, flushed on unmount and pagehide (closing / reloading the tab
   // within the delay never runs an unmount)
-  const notesSave = useKeyedDebouncedSave<number>(tvId => void saveNote(tvId), NOTES_SAVE_DELAY_MS, { onPageHide: writePendingCopy })
+  const notesSave = useKeyedDebouncedSave<number>(tvId => void saveNote(tvId), TIMING.notesSave /* after typing stops; flushed on unmount / pagehide */, { onPageHide: writePendingCopy })
 
   const update = useCallback((tvId: number, patch: PersonalPatch) => {
     const now = Date.now()

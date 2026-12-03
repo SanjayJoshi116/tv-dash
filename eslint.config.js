@@ -28,7 +28,7 @@ const RAW_SETTINGS_IMPORT = {
   message: 'Read / write / subscribe with readSetting / writeSetting / subscribeSetting (utils/settingsSchema.ts) — a new setting is a SETTINGS_SCHEMA row.',
 }
 
-// Layout conventions as constants (constants/layout.ts): a value on the scale must use its name.
+// Layout conventions as constants (constants/layout.ts, constants/motion.ts): a value on the scale must use its name.
 // FONT_SCALE mirrors FONT's values except `stat` (20 is also a one-off icon / headline size) —
 // keep the two in sync. Flat config replaces a rule's options per block, so every src block that
 // uses no-restricted-syntax must spread LAYOUT_SYNTAX too.
@@ -46,6 +46,10 @@ const LAYOUT_SYNTAX = [
   {
     selector: "JSXAttribute[name.name='gutter'] Literal",
     message: 'Use GUTTER.outer / GUTTER.inner (constants/layout.ts) for a Row gutter.',
+  },
+  {
+    selector: "JSXAttribute[name.name='debounce'] > JSXExpressionContainer > Literal",
+    message: 'Use TIMING.chartResizeDebounce (constants/motion.ts) for a ResponsiveContainer debounce.',
   },
 ]
 

@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { Empty } from 'antd'
 import type { TvSeries } from '../types/series'
+import type { RatingScale } from '../constants/colors'
 import { SHOW_GRID_COLUMNS, SPACING, VISUALLY_HIDDEN } from '../constants/layout'
 import { nextIndex } from '../utils/gridNav'
 import { useMediaQuery } from '../hooks/useMediaQuery'
@@ -18,6 +19,8 @@ interface Props {
   windowed?: boolean
   // The user's personal entries (favorite / dropped marks on the cards)
   personal?: PersonalData
+  // Rating cutoffs in effect (the page's useRatingScale())
+  ratingScale: RatingScale
 }
 
 // Below this many cards everything renders even with `windowed`
@@ -31,7 +34,7 @@ const listKeyOf = (data: TvSeries[]) => data.map(s => s.tvId).join(',')
 
 // The poster grid. One Tab stop (roving tabIndex): arrows / Home / End move between cards in the
 // grid's own onKeyDown — not useHotkeys, which is for app-wide keys.
-export const ShowGrid = memo(function ShowGrid({ data, emptyAction, windowed = false, personal }: Props) {
+export const ShowGrid = memo(function ShowGrid({ data, emptyAction, windowed = false, personal, ratingScale }: Props) {
   const columnCount = useResponsiveColumns(SHOW_GRID_COLUMNS)
   const gridRef = useRef<HTMLDivElement>(null)
   // Poster srcset: one column of Content (capped at 1600px)
@@ -160,6 +163,7 @@ export const ShowGrid = memo(function ShowGrid({ data, emptyAction, windowed = f
           posterSizes={posterSizes}
           preview={preview}
           mine={personal && personalEntry(personal, series.tvId)}
+          ratingScale={ratingScale}
         />
         )
       })}

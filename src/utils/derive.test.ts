@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { showAccessibleName, avgEpisodeRuntime, ageRatingDistribution, avgRating, compareAscNullsLast, compareDescNullsLast, episodesLeft, minutesLeft, nextSeason, completionByGenre, completionRate, countBy, sumBy, findShow, genreDistribution, languageDistribution, languageName, uniqueNetworks, yearBounds, networkDistribution, ratingBuckets, seasonsWatchedDepth, showsByYear, isTopTenth, libraryRank, similarShows, watchOrderNeighbors, statusDistribution, topActors, topByWatchTime, topCreators, topGenreByWatchTime, totalHoursWatched, uniqueGenres, watchTimeByDecade, watchTimeByYear } from './derive'
+import { RELATIVE_SCALE_MIN_RATED, relativeRatingScale, showAccessibleName, avgEpisodeRuntime, ageRatingDistribution, avgRating, compareAscNullsLast, compareDescNullsLast, episodesLeft, minutesLeft, nextSeason, completionByGenre, completionRate, countBy, sumBy, findShow, genreDistribution, languageDistribution, languageName, uniqueNetworks, yearBounds, networkDistribution, ratingBuckets, seasonsWatchedDepth, showsByYear, isTopTenth, libraryRank, similarShows, watchOrderNeighbors, statusDistribution, topActors, topByWatchTime, topCreators, topGenreByWatchTime, totalHoursWatched, uniqueGenres, watchTimeByDecade, watchTimeByYear } from './derive'
 import { buildSearchIndex, DEFAULT_FILTERS, filterAndSortShows } from './showFilters'
 import { makeSeries } from './series.fixture'
+import { FIXED_RATING_SCALE } from '../constants/colors'
 
 describe('findShow', () => {
   const data = [makeSeries({ tvId: 1, name: 'One' }), makeSeries({ tvId: 12, name: 'Twelve' })]
@@ -690,5 +691,36 @@ describe('showAccessibleName with personal marks', () => {
     const s = makeSeries({ name: 'Alpha', firstAirYear: null, voteAverage: null, totalEpisodes: 0 })
     expect(showAccessibleName(s, { favorite: true, dropped: true })).toBe('Alpha, favorite, dropped')
     expect(showAccessibleName(s, {})).toBe('Alpha')
+  })
+})
+
+describe('relativeRatingScale', () => {
+  // n shows, show i rated i / 10 (20 shows = 0.1 … 2.0)
+  const rated = (n: number) => Array.from({ length: n }, (_, i) => makeSeries({ tvId: i + 1, voteAverage: (i + 1) / 10 }))
+
+  it('nearest-rank 75th / 10th percentile of the known ratings', () => {
+    // 20 ratings 0.1 … 2.0: p75 = 15th value (1.5), p10 = 2nd value (0.2)
+    expect(relativeRatingScale(rated(20))).toEqual({ high: 1.5, mid: 0.2 })
+  })
+
+  it('ignores unknown ratings (null)', () => {
+    const data = [...rated(20), makeSeries({ tvId: 99, voteAverage: null }), makeSeries({ tvId: 100, voteAverage: null })]
+    expect(relativeRatingScale(data)).toEqual({ high: 1.5, mid: 0.2 })
+  })
+
+  it(`fewer than ${RELATIVE_SCALE_MIN_RATED} rated shows → the fixed scale`, () => {
+    const data = [...rated(RELATIVE_SCALE_MIN_RATED - 1), makeSeries({ tvId: 999, voteAverage: null })]
+    expect(relativeRatingScale(data)).toBe(FIXED_RATING_SCALE)
+    expect(relativeRatingScale([])).toBe(FIXED_RATING_SCALE)
+  })
+
+  it('CSV order does not matter', () => {
+    expect(relativeRatingScale(rated(20).reverse())).toEqual({ high: 1.5, mid: 0.2 })
+  })
+
+  it('same array → same object; a new array is computed again', () => {
+    const data = rated(25)
+    expect(relativeRatingScale(data)).toBe(relativeRatingScale(data))
+    expect(relativeRatingScale([...data])).not.toBe(relativeRatingScale(data))
   })
 })

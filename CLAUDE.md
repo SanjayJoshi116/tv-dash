@@ -79,7 +79,7 @@ Lean rules only. Details, rationale, past bugs, tests: **`Claude_History.md`** (
 
 ## Motion, a11y, lint
 
-- Every animation reads `usePrefersReducedMotion()`: Recharts `isAnimationActive={!reducedMotion}`, and never wait for an animation event under reduced motion. `ResponsiveContainer` always gets `debounce={200}`.
+- Every animation reads `usePrefersReducedMotion()`: Recharts `isAnimationActive={!reducedMotion}`, CSS via `transition(MOTION.x, reducedMotion)`; never wait for an animation event under reduced motion. Durations / delays: `constants/motion.ts` (`TIMING` ignores reduced motion). `ResponsiveContainer` gets `debounce={TIMING.chartResizeDebounce}`.
 - Every `Input` / `Select` / `Slider` / `Segmented` needs an `id` (and `name` where it applies).
 - `react-hooks/set-state-in-effect`: don't use the render-time-adjustment pattern by reflex (it breaks under StrictMode). Suppress the rule with a comment instead.
 - `react-hooks/refs`: never create ref-reading objects during render. Create them lazily behind a `useState` facade.

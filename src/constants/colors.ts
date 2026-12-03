@@ -44,11 +44,21 @@ export function genreTagColor(genre: string): string {
 export const tier = (v: number, high: number, mid: number): Tier =>
   v >= high ? 'success' : v >= mid ? 'warning' : 'danger'
 
+// Rating cutoffs: good ≥ high, medium ≥ mid, poor below. Fixed (the default) or relative to the
+// library (relativeRatingScale in utils/derive.ts, picked by useRatingScale())
+export type RatingScale = { readonly high: number; readonly mid: number }
+export const FIXED_RATING_SCALE: RatingScale = Object.freeze({ high: 8, mid: 6 })
+
+// Setting `ratingTiers`: fixed cutoffs (default) or relative to the library
+export type RatingTiers = 'fixed' | 'relative'
+export const parseRatingTiers = (raw: unknown): RatingTiers => (raw === 'relative' ? 'relative' : 'fixed')
+
 // A rating's tier colors: `fill` + `onFill` (text on that fill, ≥ 4.5:1 — rating badges).
 // Unknown rating (null) -> undefined: callers pick the fallback (`?? theme.chartText`, or inherit)
-export const ratingTierColors = (v: number | null, theme: Theme): Theme['tiers'][Tier] | undefined =>
-  v == null ? undefined : theme.tiers[tier(v, 8, 6)]
-export const ratingColor = (v: number | null, theme: Theme): string | undefined => ratingTierColors(v, theme)?.fill
+export const ratingTierColors = (v: number | null, theme: Theme, scale: RatingScale = FIXED_RATING_SCALE): Theme['tiers'][Tier] | undefined =>
+  v == null ? undefined : theme.tiers[tier(v, scale.high, scale.mid)]
+export const ratingColor = (v: number | null, theme: Theme, scale: RatingScale = FIXED_RATING_SCALE): string | undefined =>
+  ratingTierColors(v, theme, scale)?.fill
 export const completionColor = (v: number, theme: Theme): string => theme.tiers[tier(v, 75, 40)].fill
 
 // Style for every KNOWN_STATUSES entry (types/series.ts) — a missing one fails to compile: hex (Progress strokeColor, Status donut/bars) +

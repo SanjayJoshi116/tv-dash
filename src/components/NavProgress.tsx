@@ -2,9 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigation, type Location } from 'react-router-dom'
 import { useTheme } from '../ThemeContext'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
-
-// Fast navigations (page code already loaded) finish before this — no flash
-const NAV_PROGRESS_DELAY_MS = 150
+import { MOTION, TIMING, transition } from '../constants/motion'
 
 // Thin bar at the top of the content area while the router loads the next page's code (the
 // current page stays on screen). Its own component, so the delay / growth state changes re-render
@@ -30,7 +28,7 @@ export function NavProgress() {
       frame = requestAnimationFrame(() => {
         frame = requestAnimationFrame(() => setGrownFor(pending))
       })
-    }, NAV_PROGRESS_DELAY_MS)
+    }, TIMING.navProgressDelay)
     return () => {
       clearTimeout(timer)
       cancelAnimationFrame(frame)
@@ -52,7 +50,7 @@ export function NavProgress() {
         height: 3,
         width,
         background: theme.token.colorPrimary,
-        transition: reducedMotion ? 'none' : 'width 4s cubic-bezier(0.1, 0.6, 0.2, 1)',
+        transition: transition(MOTION.navProgressWidth, reducedMotion),
         pointerEvents: 'none',
       }}
     />

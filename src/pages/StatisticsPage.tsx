@@ -15,6 +15,7 @@ import { buildInsights } from '../utils/insights'
 import { exportFileName, statsExport } from '../utils/exportData'
 import { downloadBlob } from '../utils/download'
 import { useTheme } from '../ThemeContext'
+import { useRatingScale } from '../hooks/useRatingScale'
 import { KEEP_SCROLL_STATE } from '../hooks/useScrollRestoration'
 import { SECTION_GAP } from '../constants/layout'
 import { DEFAULT_CHART_TAB, drillTo, isChartTab, type ChartTab, type DrillTarget } from '../utils/statsNav'
@@ -48,6 +49,8 @@ function StatisticsContent({ data }: { data: TvSeries[] }) {
   // Own ratings for the Ratings tab's personal charts
   const { marks: personal } = usePersonal()
   const theme = useTheme()
+  // The whole library's cutoffs (the scope never moves them)
+  const ratingScale = useRatingScale()
   const [searchParams, setSearchParams] = useSearchParams()
 
   // The chart group lives in the URL (?tab=, omitted for Overview); unknown → Overview
@@ -134,7 +137,7 @@ function StatisticsContent({ data }: { data: TvSeries[] }) {
       </div>
       {subset.length || !active ? (
         <>
-          <StatsBar data={subset} scope={linkScope} />
+          <StatsBar data={subset} scope={linkScope} ratingScale={ratingScale} />
           {/* No outer margin of its own (Dashboard stacks it); spaced here, only when shown */}
           {insights.length > 0 && (
             <div style={{ marginBottom: SECTION_GAP }}>

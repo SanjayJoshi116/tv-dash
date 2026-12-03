@@ -1,10 +1,11 @@
 import { memo } from 'react'
-import { Badge, Card, Popover, Tag, Typography } from 'antd'
+import { Badge, Card, Popover, Typography } from 'antd'
 import { CheckCircleFilled, HeartFilled } from '@ant-design/icons'
 import type { TvSeries } from '../types/series'
 import type { PersonalEntry } from '../types/personal'
-import { completionColor, genreTagColor, STATUSES } from '../constants/colors'
+import { completionColor, STATUSES, type RatingScale } from '../constants/colors'
 import { StatusTag } from './StatusTag'
+import { GenreTag } from './GenreTag'
 import { useTheme } from '../ThemeContext'
 import { episodesLabel, showAccessibleName, showName } from '../utils/derive'
 import { progressOf } from '../utils/showFilters'
@@ -28,6 +29,8 @@ interface Props {
   preview?: boolean
   // The user's own marks for this show (personal data)
   mine?: PersonalEntry
+  // Rating cutoffs in effect (the page's useRatingScale(); a stable object)
+  ratingScale: RatingScale
 }
 
 // Preview body: tagline, overview excerpt, status — CSV text rendered as text only
@@ -43,7 +46,7 @@ function PreviewContent({ series }: { series: TvSeries }) {
   )
 }
 
-export const ShowCard = memo(function ShowCard({ series, gridIndex, tabStop = true, onGridFocus, posterSizes, preview = false, mine }: Props) {
+export const ShowCard = memo(function ShowCard({ series, gridIndex, tabStop = true, onGridFocus, posterSizes, preview = false, mine, ratingScale }: Props) {
   const theme = useTheme()
   const { episodesWatched: watched, totalEpisodes: total } = series
   const pct = total > 0 ? Math.min(100, Math.max(0, (watched / total) * 100)) : null
@@ -79,7 +82,7 @@ export const ShowCard = memo(function ShowCard({ series, gridIndex, tabStop = tr
             />
             {series.voteAverage != null && (
               <Badge
-                count={<RatingBadge value={series.voteAverage} theme={theme} />}
+                count={<RatingBadge value={series.voteAverage} theme={theme} scale={ratingScale} />}
                 style={{ position: 'absolute', top: 8, right: 8 }}
               />
             )}
@@ -133,9 +136,7 @@ export const ShowCard = memo(function ShowCard({ series, gridIndex, tabStop = tr
         </Text>
         <div style={{ marginTop: 'auto', paddingTop: 8, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
           {series.genres.slice(0, 2).map(g => (
-            <Tag key={g} color={genreTagColor(g)} style={{ fontSize: FONT.caption, margin: 0 }}>
-              {g}
-            </Tag>
+            <GenreTag key={g} genre={g} />
           ))}
         </div>
       </Card>

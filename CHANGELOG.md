@@ -1,5 +1,41 @@
 # Changelog
 
+## [0.4.146] — 2026-12-03
+
+Last of 13 Constants changes (`motion-constants`). 0.4.144–0.4.146 archived under `openspec/changes/archive/2026-12-03-*`, delta specs synced (`genre-display` +1, `semantic-colors` +1 / 1 modified). Applied and verified 2026-12-03 (typecheck, lint, unit 100 files / 1591 tests, build; targeted e2e 210 / 210 (14 specs incl. the new `rating-tiers.spec`)). Open changes: 1 (this one included).
+
+### Changed
+
+- Internal: every UI duration and delay lives in `src/constants/motion.ts` — `MOTION` (CSS transitions, turned off under reduced motion through one `transition()` helper) and `TIMING` (debounces / delays: nav progress, chart resize, filter / custom-theme / note saves, dev CSV reload, loading spinner, refresh-on-return, scroll-anchor guard). The old `*_DELAY_MS` constants are gone; a literal chart `debounce` is lint-fenced. No visible change
+
+### Review (0.4.144–0.4.146)
+
+- First lint run: `GenreTag` built its icon component inside render (`react-hooks/static-components`); it now uses a `genreIcon()` helper like `StatusTag`'s `statusIcon()`. Grid / table checked at 375 and 1280 px with the real CSV: icons stay on (two-genre cards wrap to a second tag row at 1280, nothing clipped; table tags fit on one line)
+
+## [0.4.145] — 2026-12-03
+
+Twelfth of 13 Constants changes (`relative-rating-tiers`). Applied and verified 2026-12-03 (typecheck, lint, unit 100 files / 1591 tests, build; targeted e2e 210 / 210 (14 specs incl. the new `rating-tiers.spec`)). Open changes: 2 (this one included).
+
+### Added
+
+- **Rating colors relative to your library** (header → Customize → Rating colors): instead of the fixed 8 / 6 cutoffs, the top quarter of your rated shows is green and the bottom tenth red — "good for you", not "TMDB likes it". The popover shows the cutoffs in effect; with fewer than 20 rated shows it keeps the fixed ones. Cutoffs come from the whole library, so filters never change a show's color. Remembered, synced across open tabs, cleared by a settings reset. Completion colors unchanged
+
+### Changed
+
+- The header's Customize button is shown for every theme (was Custom on narrow screens only)
+
+## [0.4.144] — 2026-12-03
+
+Eleventh of 13 Constants changes (`genre-icons`). Applied and verified 2026-12-03 (typecheck, lint, unit 100 files / 1591 tests, build; targeted e2e 210 / 210 (14 specs incl. the new `rating-tiers.spec`)). Open changes: 3 (this one included).
+
+### Added
+
+- Genre tags show a small icon for common TV genres (Drama, Sci-Fi & Fantasy, Action & Adventure, Animation, Comedy, Crime, Mystery, Documentary, Family, Kids) before the name — a second cue next to the color. The icon is hidden from screen readers; rare and unknown genres show their name only
+
+### Changed
+
+- Show Detail's genre tags are now the same compact size as everywhere else (one `GenreTag` component replaces four hand-built tags)
+
 ## [0.4.143] — 2026-12-03
 
 Tenth of 13 Constants changes (`dashboard-limits`). 0.4.138–0.4.143 archived under `openspec/changes/archive/2026-12-03-*`, delta specs synced (new main spec `status-display`; `semantic-colors` +3, `theming` +1). Applied and verified 2026-12-03 (typecheck, lint, unit 97 files / 1574 tests, build; targeted e2e 176 / 176 — `custom-theme.spec` had 2 failures in the batch run, green on two reruns alone). Open changes: 4 (this one included).

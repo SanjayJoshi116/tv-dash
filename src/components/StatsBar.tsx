@@ -20,7 +20,7 @@ import { progressOf, type Scope } from '../utils/showFilters'
 import { showsLink } from '../utils/showsLink'
 import { SECTION_GAP, SPACING, STATS_BAR_COLUMNS, cardShadow } from '../constants/layout'
 import { STATS_TILE_INFO } from '../constants/labels'
-import { ratingColor, completionColor } from '../constants/colors'
+import { ratingColor, completionColor, type RatingScale } from '../constants/colors'
 import { StatCard } from './StatCard'
 import { useTheme } from '../ThemeContext'
 import { useResponsiveColumns } from '../hooks/useBreakpoints'
@@ -29,12 +29,14 @@ interface Props {
   data: TvSeries[]
   // Active Statistics scope (undefined = whole library) — list links keep it, like chart drill-down
   scope?: Scope
+  // Rating cutoffs in effect (the page's useRatingScale() — the whole library's, not `data`'s)
+  ratingScale: RatingScale
 }
 
 // StatCard's own props (the bar adds shadow / compact) + a React key
 type Tile = Omit<ComponentProps<typeof StatCard>, 'shadow' | 'compact'> & { key: string }
 
-export const StatsBar = memo(function StatsBar({ data, scope }: Props) {
+export const StatsBar = memo(function StatsBar({ data, scope, ratingScale }: Props) {
   const cols = useResponsiveColumns(STATS_BAR_COLUMNS)
   const theme = useTheme()
 
@@ -76,7 +78,7 @@ export const StatsBar = memo(function StatsBar({ data, scope }: Props) {
 
   const cards: Tile[] = [
     { key: 'shows-watched', title: 'Shows Watched', value: data.length, prefix: <VideoCameraOutlined />, color: chartColors[0] },
-    { key: 'avg-rating', title: 'Avg Rating', value: formatRating(stats.rating), prefix: <StarOutlined />, suffix: '/ 10', color: ratingColor(stats.rating, theme) ?? theme.chartText, info: STATS_TILE_INFO.avgRating },
+    { key: 'avg-rating', title: 'Avg Rating', value: formatRating(stats.rating), prefix: <StarOutlined />, suffix: '/ 10', color: ratingColor(stats.rating, theme, ratingScale) ?? theme.chartText, info: STATS_TILE_INFO.avgRating },
     { key: 'unique-genres', title: 'Unique Genres', value: stats.genres, prefix: <TagsOutlined />, color: chartColors[1] },
     { key: 'completion-rate', title: 'Completion Rate', value: stats.completion, prefix: <TrophyOutlined />, suffix: '%', color: completionColor(stats.completion, theme), info: STATS_TILE_INFO.completion },
     { key: 'episodes-watched', title: 'Episodes Watched', value: stats.totalEpisodes, prefix: <PlayCircleOutlined />, color: chartColors[2] },

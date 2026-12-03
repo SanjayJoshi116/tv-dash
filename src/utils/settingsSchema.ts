@@ -8,6 +8,7 @@ import { parseFilters, parseShowsView } from './showFilters'
 import { parseDashboardLayout } from './dashboardLayout'
 import { parsePresets } from './filterPresets'
 import { lookup } from './lookup'
+import { parseRatingTiers } from '../constants/colors'
 
 export const SETTINGS_SCHEMA = {
   filters: parseFilters,
@@ -17,6 +18,7 @@ export const SETTINGS_SCHEMA = {
   themeName: parseThemePreference,
   customTheme: parseCustomTheme,
   dismissedWarnings: parseDismissedWarnings,
+  ratingTiers: parseRatingTiers,
 } as const satisfies Record<string, (raw: unknown) => unknown>
 
 export type SettingKey = keyof typeof SETTINGS_SCHEMA

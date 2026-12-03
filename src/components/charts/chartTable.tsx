@@ -29,6 +29,7 @@ import type { ChartTooltipProps } from './tooltipProps'
 import type { PersonalRatingRows } from '../../utils/personalStats'
 import { ShowLink } from '../ShowLink'
 import { FONT } from '../../constants/layout'
+import { TIMING } from '../../constants/motion'
 
 const { Text } = Typography
 
@@ -126,7 +127,7 @@ function countBarChart<T extends { name: string }>(
 ) {
   const tick = axisTick(ctx)
   return (
-    <ResponsiveContainer width="100%" height={ctx.barHeight} debounce={200} aria-label={ariaLabel}>
+    <ResponsiveContainer width="100%" height={ctx.barHeight} debounce={TIMING.chartResizeDebounce} aria-label={ariaLabel}>
       <BarChart
         data={items}
         layout="vertical"
@@ -161,7 +162,7 @@ interface ColumnChart<T> {
 function columnBarChart<T>(ctx: ChartContext, rows: T[], o: ColumnChart<T>) {
   const tick = axisTick(ctx)
   return (
-    <ResponsiveContainer width="100%" height={ctx.barHeight} debounce={200} aria-label={o.ariaLabel}>
+    <ResponsiveContainer width="100%" height={ctx.barHeight} debounce={TIMING.chartResizeDebounce} aria-label={o.ariaLabel}>
       <BarChart
         data={rows}
         margin={MARGIN}
@@ -329,7 +330,7 @@ export const CHARTS: readonly ChartDef[] = [
         height: ctx.barHeight,
         node: (
           <>
-            <ResponsiveContainer width="100%" height={ctx.barHeight} debounce={200}>
+            <ResponsiveContainer width="100%" height={ctx.barHeight} debounce={TIMING.chartResizeDebounce}>
               <BarChart
                 data={rows}
                 layout="vertical"
@@ -382,7 +383,7 @@ export const CHARTS: readonly ChartDef[] = [
         emptyText: 'No watch time data',
         height: ctx.chartHeight,
         node: (
-          <ResponsiveContainer width="100%" height={ctx.chartHeight} debounce={200}>
+          <ResponsiveContainer width="100%" height={ctx.chartHeight} debounce={TIMING.chartResizeDebounce}>
             <AreaChart
               data={rows}
               margin={{ top: 10, right: 20, bottom: 5, left: 0 }}
@@ -474,7 +475,7 @@ export const CHARTS: readonly ChartDef[] = [
         emptyText: 'No rated shows with popularity data',
         height: ctx.barHeight,
         node: (
-          <ResponsiveContainer width="100%" height={ctx.barHeight} debounce={200}>
+          <ResponsiveContainer width="100%" height={ctx.barHeight} debounce={TIMING.chartResizeDebounce}>
             <ScatterChart margin={{ top: 10, right: 20, bottom: 20, left: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke={ctx.theme.chartGrid} />
               <XAxis
@@ -528,7 +529,7 @@ export const CHARTS: readonly ChartDef[] = [
         emptyText: 'No shows rated by you yet — rate them on their pages to compare with TMDB',
         height: ctx.barHeight,
         node: (
-          <ResponsiveContainer width="100%" height={ctx.barHeight} debounce={200}>
+          <ResponsiveContainer width="100%" height={ctx.barHeight} debounce={TIMING.chartResizeDebounce}>
             <ScatterChart margin={{ top: 10, right: 20, bottom: 20, left: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke={ctx.theme.chartGrid} />
               <XAxis
@@ -611,7 +612,7 @@ export const CHARTS: readonly ChartDef[] = [
         emptyText: 'No genre data',
         height: ctx.barHeight,
         node: (
-          <ResponsiveContainer width="100%" height={ctx.barHeight} debounce={200}>
+          <ResponsiveContainer width="100%" height={ctx.barHeight} debounce={TIMING.chartResizeDebounce}>
             <BarChart
               data={rows}
               layout="vertical"

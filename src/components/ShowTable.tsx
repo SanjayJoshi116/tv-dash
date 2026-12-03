@@ -2,10 +2,11 @@ import { memo, useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Empty, Table, Tag, type TableColumnsType } from 'antd'
 import type { TvSeries } from '../types/series'
+import type { RatingScale } from '../constants/colors'
 import type { SortDir, SortKey } from '../types/filters'
 import { FONT, VISUALLY_HIDDEN } from '../constants/layout'
-import { genreTagColor } from '../constants/colors'
 import { StatusTag } from './StatusTag'
+import { GenreTag } from './GenreTag'
 import { showName } from '../utils/derive'
 import { formatDuration } from '../utils/format'
 import { SORT_VALUE, defaultSortDir, effectiveSortDir } from '../utils/showFilters'
@@ -35,11 +36,13 @@ interface Props {
   emptyAction?: ReactNode
   // The user's personal entries (favorite / dropped marks next to the name)
   personal?: PersonalData
+  // Rating cutoffs in effect (the page's useRatingScale())
+  ratingScale: RatingScale
 }
 
 // Dense, sortable view of the Shows list. Sorting is controlled: the page sorts (one pipeline for
 // both views), the headers only reflect / set Filters.sortBy + sortDir.
-export const ShowTable = memo(function ShowTable({ data, sortBy, sortDir, onSortChange, emptyAction, personal }: Props) {
+export const ShowTable = memo(function ShowTable({ data, sortBy, sortDir, onSortChange, emptyAction, personal, ratingScale }: Props) {
   const theme = useTheme()
 
   const columns = useMemo<TableColumnsType<TvSeries>>(() => {
@@ -87,7 +90,7 @@ export const ShowTable = memo(function ShowTable({ data, sortBy, sortDir, onSort
         ...sortable('voteAverage'),
         title: 'Rating',
         align: 'right',
-        render: (_, s) => (s.voteAverage == null ? '–' : <RatingBadge value={s.voteAverage} theme={theme} />),
+        render: (_, s) => (s.voteAverage == null ? '–' : <RatingBadge value={s.voteAverage} theme={theme} scale={ratingScale} />),
       },
       {
         ...sortable('myRating'),
@@ -125,14 +128,14 @@ export const ShowTable = memo(function ShowTable({ data, sortBy, sortDir, onSort
         render: (_, s) => s.genres.length ? (
           <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 4 }}>
             {s.genres.slice(0, MAX_GENRES).map(g => (
-              <Tag key={g} color={genreTagColor(g)} style={{ fontSize: FONT.caption, margin: 0 }}>{g}</Tag>
+              <GenreTag key={g} genre={g} />
             ))}
             {s.genres.length > MAX_GENRES && <Tag style={{ fontSize: FONT.caption, margin: 0 }}>+{s.genres.length - MAX_GENRES}</Tag>}
           </span>
         ) : '–',
       },
     ]
-  }, [sortBy, sortDir, theme, personal])
+  }, [sortBy, sortDir, theme, personal, ratingScale])
 
   const locale = useMemo(() => ({ emptyText: <Empty description="No shows match your filters">{emptyAction}</Empty> }), [emptyAction])
 

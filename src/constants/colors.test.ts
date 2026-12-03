@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { COMMON_GENRES, STATUSES, completionColor, genreTagColor, ratingColor, ratingTierColors, sortStatuses, statusDescription, statusHex, statusLabel, statusShort, statusTagColor, tier } from './colors'
+import { COMMON_GENRES, FIXED_RATING_SCALE, STATUSES, completionColor, genreTagColor, ratingColor, ratingTierColors, sortStatuses, statusDescription, statusHex, statusLabel, statusShort, statusTagColor, tier } from './colors'
 import { contrastRatio, deltaE } from '../utils/color'
 import { presetPrimaryColors } from '@ant-design/colors'
 import { THEMES, THEME_NAMES } from '../themes'
@@ -26,6 +26,17 @@ describe('tier / ratingTierColors / ratingColor / completionColor', () => {
   it('unknown (null) rating → undefined', () => {
     expect(ratingColor(null, THEMES['Default Dark'])).toBeUndefined()
     expect(ratingTierColors(null, THEMES['Default Dark'])).toBeUndefined()
+  })
+
+  it('a scale moves the rating cutoffs; the default is the fixed 8 / 6', () => {
+    const theme = THEMES['Default Dark']
+    const t = theme.tiers
+    const scale = { high: 8.3, mid: 6.9 }
+    expect([ratingColor(8.4, theme, scale), ratingColor(8.1, theme, scale), ratingColor(6.9, theme, scale), ratingColor(6.8, theme, scale)])
+      .toEqual([t.success.fill, t.warning.fill, t.warning.fill, t.danger.fill])
+    expect(ratingTierColors(8.1, theme, scale)).toEqual(t.warning)
+    expect(ratingTierColors(8.1, theme)).toEqual(ratingTierColors(8.1, theme, FIXED_RATING_SCALE))
+    expect(FIXED_RATING_SCALE).toEqual({ high: 8, mid: 6 })
   })
 })
 

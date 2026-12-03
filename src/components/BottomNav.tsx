@@ -8,6 +8,7 @@ import type { PageKey } from '../routes/pages'
 import { normalizePath } from '../utils/pageTitle'
 import { THEME_PARAM } from '../themes'
 import { FONT } from '../constants/layout'
+import { MOTION, transition } from '../constants/motion'
 
 const { Text } = Typography
 
@@ -55,7 +56,7 @@ export function BottomNav({ items, selectedKey, pathname, search, scrollRef, onN
       zIndex: 1000,
       transform: visible ? 'translateY(0)' : 'translateY(100%)',
       // Reduced motion: still hides/shows, just without the slide
-      transition: reducedMotion ? 'none' : 'transform 0.25s ease',
+      transition: transition(MOTION.bottomNav, reducedMotion),
     }}>
       {items.map(item => {
         const active = item.key === selectedKey

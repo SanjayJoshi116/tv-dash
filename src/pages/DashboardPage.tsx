@@ -5,6 +5,7 @@ import { CheckCircleOutlined, ClockCircleOutlined, PlayCircleOutlined, SettingOu
 import type { TvSeries } from '../types/series'
 import { useTvData } from '../context/useTvDataContext'
 import { useTheme } from '../ThemeContext'
+import { useRatingScale } from '../hooks/useRatingScale'
 import { compareDescNullsLast, avgRating, maxBy, completionRate, genreDistribution, ratingBuckets, recentFirst, statusDistribution, topByWatchTime, totalEpisodesWatched, totalHoursWatched } from '../utils/derive'
 import { formatRating } from '../utils/format'
 import { SECTION_GAP, SECTION_STACK as STACK, SPACING, cardShadow, GUTTER } from '../constants/layout'
@@ -49,6 +50,7 @@ export function DashboardPage() {
 function DashboardContent({ data, refetch }: { data: TvSeries[]; refetch: () => void }) {
   const navigate = useNavigate()
   const theme = useTheme()
+  const ratingScale = useRatingScale()
 
   const topShow = useMemo(() => topByWatchTime(data, 1)[0], [data])
   const stats = useMemo(() => ({
@@ -137,7 +139,7 @@ function DashboardContent({ data, refetch }: { data: TvSeries[]; refetch: () => 
   const statCards = [
     { title: 'Shows Watched', value: data.length, prefix: <VideoCameraOutlined />, color: theme.chartColors[0], to: '/shows' },
     { title: 'Hours Watched', value: hours, suffix: 'h', prefix: <ClockCircleOutlined />, color: theme.chartColors[3], info: STATS_TILE_INFO.hours },
-    { title: 'Avg Rating', value: formatRating(avg), suffix: '/ 10', prefix: <StarOutlined />, color: ratingColor(avg, theme) ?? theme.chartText, info: STATS_TILE_INFO.avgRating },
+    { title: 'Avg Rating', value: formatRating(avg), suffix: '/ 10', prefix: <StarOutlined />, color: ratingColor(avg, theme, ratingScale) ?? theme.chartText, info: STATS_TILE_INFO.avgRating },
     { title: 'Episodes Watched', value: totalEpisodes, prefix: <PlayCircleOutlined />, color: theme.chartColors[5] },
     { title: 'Completion Rate', value: completion, suffix: '%', prefix: <CheckCircleOutlined />, color: completionColor(completion, theme), info: STATS_TILE_INFO.completion },
   ]
@@ -156,11 +158,11 @@ function DashboardContent({ data, refetch }: { data: TvSeries[]; refetch: () => 
     ),
     picker: (
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <WatchPickerLauncher data={toWatch} theme={theme} navigate={navigate} isFavorite={isFavoriteShow} hasDropped={hasDroppedUnfinished} />
+        <WatchPickerLauncher data={toWatch} theme={theme} ratingScale={ratingScale} navigate={navigate} isFavorite={isFavoriteShow} hasDropped={hasDroppedUnfinished} />
       </div>
     ),
     milestones: <Milestones milestones={milestones} theme={theme} />,
-    highlights: <Highlights topShow={topShow} topRated={topRated} newestShow={newestShow} theme={theme} />,
+    highlights: <Highlights topShow={topShow} topRated={topRated} newestShow={newestShow} theme={theme} ratingScale={ratingScale} />,
     continue: inProgress.length > 0
       ? <ContinueWatching shows={inProgress} order={continueOrder} onOrderChange={setContinueOrder} theme={theme} navigate={navigate} />
       : null,

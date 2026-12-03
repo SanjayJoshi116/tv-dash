@@ -17,8 +17,10 @@ import { completionRate, episodesLeft, isTopTenth, languageName, libraryRank, mi
 import { countLabel, formatCount, formatDate, formatDuration, formatRating } from '../utils/format'
 import { useTheme } from '../ThemeContext'
 import { FONT, SECTION_GAP, SHOW_DETAIL_LIMITS, SPACING, cardStyle as baseCardStyle, GUTTER } from '../constants/layout'
-import { completionColor, genreTagColor, ratingTierColors } from '../constants/colors'
+import { completionColor, ratingTierColors } from '../constants/colors'
 import { StatusTag } from '../components/StatusTag'
+import { GenreTag } from '../components/GenreTag'
+import { useRatingScale } from '../hooks/useRatingScale'
 import { StatCard } from '../components/StatCard'
 import { DataGate } from '../components/DataGate'
 import { ShowDetailSkeleton } from '../components/skeletons/ShowDetailSkeleton'
@@ -40,6 +42,7 @@ import { usePosterColor } from '../hooks/usePosterColor'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import { heroTextBase, tintBackground } from '../utils/posterColor'
 import { useClampOverflow } from '../hooks/useClampOverflow'
+import { MOTION, transition } from '../constants/motion'
 
 const { Title, Text } = Typography
 
@@ -64,6 +67,7 @@ export function ShowDetailPage() {
   const personal = usePersonal()
   const hero = heroLayout(useBreakpoints())
   const theme = useTheme()
+  const ratingScale = useRatingScale()
   const [overviewExpanded, setOverviewExpanded] = useState(false)
   // URL-keyed (like PosterThumb): a new show's poster gets a fresh attempt with no reset
   const [failedPosterUrl, setFailedPosterUrl] = useState<string | null>(null)
@@ -164,7 +168,7 @@ export function ShowDetailPage() {
       )
     }
 
-    const badge = ratingTierColors(series.voteAverage, theme)
+    const badge = ratingTierColors(series.voteAverage, theme, ratingScale)
     const completion = completionRate([series])
     const leftEps = episodesLeft(series)
     const leftMins = minutesLeft(series)
@@ -213,7 +217,7 @@ export function ShowDetailPage() {
             borderRadius: 12,
             border: `1px solid ${tint ? tint.border : 'transparent'}`,
             backgroundColor: tint ? tint.background : 'transparent',
-            transition: reducedMotion ? 'none' : 'background-color 0.4s, border-color 0.4s',
+            transition: transition(MOTION.detailTint, reducedMotion),
           }}>
             {showPoster ? (
               <img
@@ -333,7 +337,7 @@ export function ShowDetailPage() {
               <Space wrap size={6} style={{ marginBottom: 14 }}>
                 {series.genres.map(g => (
                   <FilterLink key={g} to={showsLink({ genre: g })} ariaLabel={`Shows in genre ${g}`}>
-                    <Tag color={genreTagColor(g)}>{g}</Tag>
+                    <GenreTag genre={g} />
                   </FilterLink>
                 ))}
               </Space>

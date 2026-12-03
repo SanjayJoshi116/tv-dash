@@ -8,6 +8,7 @@ import { readSetting, subscribeSetting, writeSetting } from './utils/settingsSch
 import { useMediaQuery } from './hooks/useMediaQuery'
 import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion'
 import { useDebouncedSave } from './hooks/useDebouncedSave'
+import { TIMING } from './constants/motion'
 
 // Two contexts: the resolved Theme (colors — what nearly every caller wants) and the
 // preference setting (ThemeToggle, GlobalShortcuts). useTheme() keeps its non-null default.
@@ -22,7 +23,6 @@ type ThemeSetting = {
   setCustom: (custom: CustomThemeSettings) => void
 }
 
-const CUSTOM_SAVE_DELAY_MS = 300
 const ThemeSettingCtx = createContext<ThemeSetting | null>(null)
 
 export const useTheme = () => useContext(ThemeCtx)
@@ -73,7 +73,7 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
 
   // Debounced like ShowsPage's filters (useDebouncedSave: the latest value saved after the delay,
   // flushed on unmount and pagehide). Synced values from other tabs use setCustomState — never re-saved.
-  const customSave = useDebouncedSave<CustomThemeSettings>(next => writeSetting('customTheme', next), CUSTOM_SAVE_DELAY_MS)
+  const customSave = useDebouncedSave<CustomThemeSettings>(next => writeSetting('customTheme', next), TIMING.customThemeSave)
   const setCustom = useCallback((next: CustomThemeSettings) => {
     setCustomState(next)
     customSave.schedule(next)

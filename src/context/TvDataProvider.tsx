@@ -4,6 +4,7 @@ import { useStoreSelector } from '../hooks/useStoreSelector'
 import { getAppTvDataStore, type TvDataStore } from '../data/tvDataStore'
 import { TvDataStoreContext, type TvDataState } from './useTvDataContext'
 import { shallowEqual } from '../utils/shallowEqual'
+import { TIMING } from '../constants/motion'
 
 // What the provider's own effects need (refresh on tab return, dev CSV reload)
 const selectRefresh = ({ refresh, status, loadedAt }: TvDataState) => ({ refresh, ready: status === 'ready', loadedAt })
@@ -28,7 +29,7 @@ export function TvDataProvider({ children, store = getAppTvDataStore() }: { chil
     let timer: ReturnType<typeof setTimeout> | undefined
     const onCsv = () => {
       clearTimeout(timer)
-      timer = setTimeout(() => void refresh(), 200)
+      timer = setTimeout(() => void refresh(), TIMING.devCsvReload)
     }
     hot.on('tvdash:csv', onCsv)
     return () => {

@@ -1,5 +1,5 @@
 TV Dashboard — Feature List
-Version 0.4.143
+Version 0.4.146
 
 ═══════════════════════════════════════
 DASHBOARD PAGE
@@ -161,7 +161,11 @@ SHOW DETAIL PAGE
 - Overview with 4-line clamp + expand/collapse toggle — toggle shown only
   when text actually overflows (ResizeObserver); resets on show change
 - Genre tags — a color for every TMDB TV genre (Crime, Documentary,
-  Family, Kids, … no longer grey); unknown genres neutral
+  Family, Kids, … no longer grey); unknown genres neutral. Common genres
+  (Drama, Sci-Fi & Fantasy, Action & Adventure, Animation, Comedy, Crime,
+  Mystery, Documentary, Family, Kids) also carry a small icon (hidden from
+  screen readers) — same tag on cards, the Shows table, Show Detail and
+  the watch picker
 - Stat cards (shared StatCard tiles, same look as Dashboard): episodes
   watched, total watch time, seasons watched, first air year
 - Numbers and dates always use US English formatting ("1,234", "Jan 5,
@@ -330,7 +334,7 @@ THEMES
 - A Custom accent too pale / dark for the base is used in a readable
   shade of the same hue for buttons, progress bars and highlights
   (the picker still shows the exact color); on narrow phones the
-  picker and base switch sit in a "Customize" popover
+  picker and base switch sit in the "Customize" popover
 - Primary-button text is white or black, whichever is readable on the
   theme's primary color (black on High Contrast / Dracula / Nord /
   Solarized Light)
@@ -368,6 +372,12 @@ THEMES
   Nord blue-grey shadows; Custom uses its base's)
 - Browser / installed-app title bar color follows the active theme
   (theme-color), already correct on first paint
+- Rating colors (header → Customize, every theme): Fixed (good ≥ 8,
+  poor < 6) or Relative to my library (top quarter of your rated shows
+  good, bottom tenth poor); the popover shows the cutoffs in effect, keeps
+  fixed ones under 20 rated shows; cutoffs come from the whole library
+  (filters never change a show's color); saved, synced across tabs,
+  cleared by a settings reset
 
 ═══════════════════════════════════════
 INSTALL & OFFLINE (PWA, production build)
@@ -597,7 +607,9 @@ TECHNICAL
   a 2G connection; hovering/focusing a nav item (touch-start on the mobile
   bar) or a show card / Dashboard show row loads that page's code first,
   each chunk at most once
-- Recharts ResponsiveContainer debounce={200} on all 14 charts
+- Recharts ResponsiveContainer debounce (TIMING.chartResizeDebounce, 200 ms) on all 14 charts
+- Every UI transition / delay named in one file (constants/motion.ts:
+  MOTION transitions off under reduced motion, TIMING debounces / delays)
 - cardShadow(isDark) shared helper in constants/layout.ts — one shadow
   formula used by Dashboard, FilterBar, ChartsSection, StatsBar, and
   Show Detail cards instead of 5x duplicated inline style objects

@@ -1,0 +1,43 @@
+// Every UI duration / delay in one place. Import-free (plain data + one pure function), safe for any
+// module.
+//
+// MOTION = CSS transitions: what animates. Reduced motion turns them off — always apply one through
+// transition(MOTION.x, reducedMotion), the one place that zeroes animation.
+// TIMING = milliseconds: debounces and delays. Not animation, so reduced motion never changes them
+// (zeroing a save debounce would only add writes). Kept apart so nobody "reduces" a TIMING.
+export const MOTION = {
+  // Bottom nav sliding out / in (auto-hide on scroll)
+  bottomNav: 'transform 0.25s ease',
+  // Show Detail hero tint following the poster color
+  detailTint: 'background-color 0.4s, border-color 0.4s',
+  // Nav progress bar growing while page code loads
+  navProgressWidth: 'width 4s cubic-bezier(0.1, 0.6, 0.2, 1)',
+  // Donut legend fading in once the pie's own animation ends
+  pieLegendFade: 'opacity 0.3s',
+} as const
+
+export const TIMING = {
+  // Nav progress bar: fast navigations (page code already loaded) finish before this — no flash.
+  // Hides flicker, not decoration, so it stays under reduced motion
+  navProgressDelay: 150,
+  // Recharts ResponsiveContainer `debounce` (lint-fenced: no literal)
+  chartResizeDebounce: 200,
+  // Shows filters → saved setting
+  filtersSave: 300,
+  // Custom theme accent / base → saved setting (a picker drag sets it every frame)
+  customThemeSave: 300,
+  // Personal notes → IndexedDB
+  notesSave: 500,
+  // Dev only: coalesces a CSV save's file events (temp file + replace) before refreshing
+  devCsvReload: 200,
+  // LoadingState spinner: invisible for loads shorter than this
+  loadingDelay: 200,
+  // Back to the tab with data at least this old → background refresh
+  refreshOnVisibleMinAge: 30_000,
+  // useScrollDirection: ignore scroll events this long after mounting on a scrolled container
+  // (layout reflow + scroll anchoring, not the user)
+  scrollAnchorGuard: 800,
+} as const
+
+// A transition, or 'none' under reduced motion
+export const transition = (value: string, reducedMotion: boolean): string => (reducedMotion ? 'none' : value)

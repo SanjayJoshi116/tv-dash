@@ -22,3 +22,18 @@ No genre among the nine most common SHALL use the color of the Returning Series 
 #### Scenario: Action show that was canceled
 - **WHEN** Show Detail shows a Canceled show with the genre "Action & Adventure"
 - **THEN** the genre tag and the status tag have different colors
+
+### Requirement: Genre tags carry an icon
+A genre tag for a common TV genre SHALL show a small icon for that genre before its name, the same icon wherever the genre appears. The icon SHALL be hidden from screen readers. A genre without an icon (rare or unknown) SHALL show its name only.
+
+#### Scenario: Show Detail genres
+- **WHEN** Show Detail lists the genres "Drama" and "Crime"
+- **THEN** each tag shows its genre's icon before the name
+
+#### Scenario: Screen reader
+- **WHEN** a screen reader reads a "Comedy" tag
+- **THEN** it announces "Comedy" with no icon name
+
+#### Scenario: Unknown genre
+- **WHEN** a show lists "Telenovela"
+- **THEN** its tag shows "Telenovela" with no icon

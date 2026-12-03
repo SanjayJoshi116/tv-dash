@@ -2,6 +2,7 @@ import type { NameCount, NameValue, TvSeries } from '../types/series'
 import { getTvIndex } from './tvIndex'
 import { LOCALE, countLabel, displayedRating, formatCount, formatRating } from './format'
 import { byName, rank, summarize } from './summary'
+import { FIXED_RATING_SCALE, type RatingScale } from '../constants/colors'
 
 // The show a `/shows/:id` param points at — one lookup for Show Detail and the page title.
 // Canonical ids only (TV IDs are positive integers): `0x1`, `1e0`, `01`, ` 1` are not show 1.
@@ -64,6 +65,28 @@ export function showAccessibleName(
 export function avgRating(data: TvSeries[]): number | null {
   const { ratingSum, ratingCount } = summarize(data)
   return ratingCount ? ratingSum / ratingCount : null
+}
+
+// Relative rating cutoffs (setting `ratingTiers: 'relative'`): high = 75th, mid = 10th percentile
+// of the known ratings in the whole library (nearest rank, so each cutoff is a real rating) — never
+// the filtered list, so a show's color doesn't move with the filters. Fewer than
+// RELATIVE_SCALE_MIN_RATED rated shows → the fixed scale (percentiles of a handful are noise).
+// Cached per data array, like getTvIndex.
+export const RELATIVE_SCALE_MIN_RATED = 20
+const scaleCache = new WeakMap<readonly TvSeries[], RatingScale>()
+
+const nearestRank = (sorted: number[], p: number) => sorted[Math.max(0, Math.ceil((p / 100) * sorted.length) - 1)]
+
+export function relativeRatingScale(data: readonly TvSeries[]): RatingScale {
+  let scale = scaleCache.get(data)
+  if (!scale) {
+    const rated = data.flatMap(s => (s.voteAverage != null ? [s.voteAverage] : [])).sort((a, b) => a - b)
+    scale = rated.length < RELATIVE_SCALE_MIN_RATED
+      ? FIXED_RATING_SCALE
+      : Object.freeze({ high: nearestRank(rated, 75), mid: nearestRank(rated, 10) })
+    scaleCache.set(data, scale)
+  }
+  return scale
 }
 
 // Descending comparator with unknown (null) values last — for rating / year sorts

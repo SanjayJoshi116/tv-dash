@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
 import type { NavigateFunction } from 'react-router-dom'
-import { Button, Empty, Modal, Segmented, Space, Tag, Typography } from 'antd'
+import { Button, Empty, Modal, Segmented, Space, Typography } from 'antd'
 import { BulbOutlined, ReloadOutlined, HeartFilled } from '@ant-design/icons'
 import type { TvSeries } from '../../types/series'
 import type { Theme } from '../../themes'
 import { minutesLeft, showName, showAccessibleName } from '../../utils/derive'
 import { countLabel, formatCount, formatDuration } from '../../utils/format'
-import { genreTagColor } from '../../constants/colors'
+import { GenreTag } from '../../components/GenreTag'
+import type { RatingScale } from '../../constants/colors'
 import { RatingBadge } from '../../components/RatingBadge'
 import { progressOf } from '../../utils/showFilters'
 import {
@@ -38,6 +39,7 @@ const MODE_OPTIONS: { label: string; value: PickerMode }[] = [
 interface LauncherProps {
   data: TvSeries[]
   theme: Theme
+  ratingScale: RatingScale
   navigate: NavigateFunction
   // The user's favorites (personal data): weighted up, "Favorites only" toggle — stable callback
   isFavorite?: IsFavorite
@@ -69,7 +71,7 @@ interface Props extends LauncherProps {
 // "What should I watch?" dialog. Global / page shortcuts are suspended while it's open (so `g s`
 // can't navigate behind it); antd handles Escape, the focus trap and focus return. The body is
 // destroyed on close, so every open starts with fresh restrictions and a fresh pick.
-export function WatchPicker({ open, onClose, data, theme, navigate, isFavorite = noFavorites, hasDropped = false }: Props) {
+export function WatchPicker({ open, onClose, data, theme, ratingScale, navigate, isFavorite = noFavorites, hasDropped = false }: Props) {
   useSuspendShortcuts(open)
   return (
     <Modal
@@ -80,12 +82,12 @@ export function WatchPicker({ open, onClose, data, theme, navigate, isFavorite =
       destroyOnHidden
       width={480}
     >
-      <PickerBody data={data} theme={theme} isFavorite={isFavorite} hasDropped={hasDropped} onOpenShow={tvId => { onClose(); navigate(`/shows/${tvId}`) }} />
+      <PickerBody data={data} theme={theme} ratingScale={ratingScale} isFavorite={isFavorite} hasDropped={hasDropped} onOpenShow={tvId => { onClose(); navigate(`/shows/${tvId}`) }} />
     </Modal>
   )
 }
 
-function PickerBody({ data, theme, isFavorite, hasDropped, onOpenShow }: { data: TvSeries[]; theme: Theme; isFavorite: IsFavorite; hasDropped: boolean; onOpenShow: (tvId: number) => void }) {
+function PickerBody({ data, theme, ratingScale, isFavorite, hasDropped, onOpenShow }: { data: TvSeries[]; theme: Theme; ratingScale: RatingScale; isFavorite: IsFavorite; hasDropped: boolean; onOpenShow: (tvId: number) => void }) {
   const mean = useMemo(() => pickerMean(data), [data])
   const [chosen, setOptions] = useState<PickerOptions>(DEFAULT_PICKER_OPTIONS)
   // Favorites change live (another tab): what's in effect is always something the dialog shows
@@ -164,7 +166,7 @@ function PickerBody({ data, theme, isFavorite, hasDropped, onOpenShow }: { data:
       )}
 
       {current ? (
-        <Suggestion series={current} theme={theme} favorite={isFavorite(current)} />
+        <Suggestion series={current} theme={theme} ratingScale={ratingScale} favorite={isFavorite(current)} />
       ) : (
         <Empty description="No show matches these choices.">
           <Button onClick={() => restrict(DEFAULT_PICKER_OPTIONS)}>Clear</Button>
@@ -196,7 +198,7 @@ function PickerBody({ data, theme, isFavorite, hasDropped, onOpenShow }: { data:
   )
 }
 
-function Suggestion({ series, theme, favorite }: { series: TvSeries; theme: Theme; favorite: boolean }) {
+function Suggestion({ series, theme, ratingScale, favorite }: { series: TvSeries; theme: Theme; ratingScale: RatingScale; favorite: boolean }) {
   const left = minutesLeft(series)
   const started = progressOf(series) !== 'notStarted'
   return (
@@ -209,7 +211,7 @@ function Suggestion({ series, theme, favorite }: { series: TvSeries; theme: Them
         </Title>
         <Space size={8} wrap>
           {series.voteAverage != null ? (
-            <RatingBadge value={series.voteAverage} theme={theme} />
+            <RatingBadge value={series.voteAverage} theme={theme} scale={ratingScale} />
           ) : (
             <Text type="secondary">Not rated</Text>
           )}
@@ -218,7 +220,7 @@ function Suggestion({ series, theme, favorite }: { series: TvSeries; theme: Them
         {left != null && left > 0 && <Text type="secondary">{formatDuration(left)} left</Text>}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
           {series.genres.map(g => (
-            <Tag key={g} color={genreTagColor(g)} style={{ margin: 0, fontSize: FONT.caption }}>{g}</Tag>
+            <GenreTag key={g} genre={g} />
           ))}
         </div>
       </div>

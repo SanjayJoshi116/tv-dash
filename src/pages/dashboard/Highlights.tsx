@@ -6,7 +6,7 @@ import type { Theme } from '../../themes'
 import { showAccessibleName, showName } from '../../utils/derive'
 import { formatDuration, formatRating } from '../../utils/format'
 import { FONT, cardStyle, GUTTER, SPACING } from '../../constants/layout'
-import { ratingColor } from '../../constants/colors'
+import { ratingColor, type RatingScale } from '../../constants/colors'
 import { HIGHLIGHT_THUMB, ShowRowCard } from './ShowRowCard'
 
 const { Title, Text } = Typography
@@ -16,9 +16,10 @@ interface Props {
   topRated: TvSeries | undefined
   newestShow: TvSeries | undefined
   theme: Theme
+  ratingScale: RatingScale
 }
 
-export function Highlights({ topShow, topRated, newestShow, theme }: Props) {
+export function Highlights({ topShow, topRated, newestShow, theme, ratingScale }: Props) {
   const highlights: { label: string; icon: ReactNode; series: TvSeries | undefined; detail: (s: TvSeries) => ReactNode }[] = [
     {
       label: 'Most Watched',
@@ -30,7 +31,7 @@ export function Highlights({ topShow, topRated, newestShow, theme }: Props) {
       label: 'Top Rated',
       icon: <StarFilled />,
       series: topRated,
-      detail: s => s.voteAverage != null && <Text style={{ fontSize: FONT.small, color: ratingColor(s.voteAverage, theme) }}><StarFilled style={{ fontSize: FONT.caption }} /> {formatRating(s.voteAverage)} rating</Text>,
+      detail: s => s.voteAverage != null && <Text style={{ fontSize: FONT.small, color: ratingColor(s.voteAverage, theme, ratingScale) }}><StarFilled style={{ fontSize: FONT.caption }} /> {formatRating(s.voteAverage)} rating</Text>,
     },
     {
       label: 'Newest Release',

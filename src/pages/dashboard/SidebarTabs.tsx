@@ -14,6 +14,7 @@ import { FilterLink } from '../../components/FilterLink'
 import { tooltipProps } from '../../components/charts/tooltipProps'
 import { useFirstChartMark } from '../../hooks/useFirstChartMark'
 import { countLabel } from '../../utils/format'
+import { TIMING } from '../../constants/motion'
 
 const { Text } = Typography
 
@@ -28,7 +29,7 @@ interface Props {
 function RatingsChart({ ratingDist, theme, reducedMotion }: Pick<Props, 'ratingDist' | 'theme'> & { reducedMotion: boolean }) {
   useFirstChartMark()
   return (
-    <ResponsiveContainer width="100%" height={180} debounce={200}>
+    <ResponsiveContainer width="100%" height={180} debounce={TIMING.chartResizeDebounce}>
       <BarChart data={ratingDist} margin={{ top: 5, right: 10, bottom: 5, left: 0 }}>
         <CartesianGrid strokeDasharray="3 3" stroke={theme.chartGrid} />
         <XAxis dataKey="range" tick={{ fill: theme.chartText, fontSize: FONT.caption }} />

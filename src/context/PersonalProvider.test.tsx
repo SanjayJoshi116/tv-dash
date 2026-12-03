@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, cleanup, render } from '@testing-library/react'
-import { PersonalProvider, NOTES_SAVE_DELAY_MS } from './PersonalProvider'
+import { PersonalProvider } from './PersonalProvider'
+import { TIMING } from '../constants/motion'
 import { personalProbe } from './personal.fixture'
 import { PERSONAL_KEY, readPersonalRaw } from '../utils/settings'
 import { parsePersonal, personalEntry } from '../utils/personal'
@@ -51,7 +52,7 @@ it('notes apply at once, save after the delay, and flush on unmount', () => {
   act(() => api.update(1, { notes: 'hello' }))
   expect(personalEntry(api.entries, 1)?.notes).toBe('hello')
   expect(personalEntry(stored(), 1)).toBeUndefined()
-  act(() => { vi.advanceTimersByTime(NOTES_SAVE_DELAY_MS) })
+  act(() => { vi.advanceTimersByTime(TIMING.notesSave) })
   expect(personalEntry(stored(), 1)?.notes).toBe('hello')
 
   act(() => api.update(2, { notes: 'pending' }))

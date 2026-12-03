@@ -5,6 +5,7 @@ import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { DRILL_HINT } from './chartHints'
 import type { ChartTooltipProps } from './tooltipProps'
 import { countLabel } from '../../utils/format'
+import { MOTION, TIMING } from '../../constants/motion'
 
 // Pie + legend that fades in after the slice animation. The anim-done flag lives here,
 // not in ChartsSection, so it resets whenever the tab pane remounts (destroyOnHidden) —
@@ -36,7 +37,7 @@ export function AnimatedPie({ data, colors, height, ariaLabel, innerRadius, oute
     if (reducedMotion) setAnimDone(true)
   }, [reducedMotion])
   return (
-    <ResponsiveContainer width="100%" height={height} debounce={200} aria-label={ariaLabel}>
+    <ResponsiveContainer width="100%" height={height} debounce={TIMING.chartResizeDebounce} aria-label={ariaLabel}>
       <PieChart>
         <Pie
           data={data}
@@ -59,7 +60,7 @@ export function AnimatedPie({ data, colors, height, ariaLabel, innerRadius, oute
         </Pie>
         <Tooltip {...tooltip} formatter={(v: number, name: string) => [`${countLabel(v, ['show', 'shows'])} · ${DRILL_HINT}`, name]} />
         <Legend
-          wrapperStyle={reducedMotion ? undefined : { opacity: animDone ? 1 : 0, transition: 'opacity 0.3s' }}
+          wrapperStyle={reducedMotion ? undefined : { opacity: animDone ? 1 : 0, transition: MOTION.pieLegendFade }}
           formatter={legendIcon ? (value: string) => <>{legendIcon(value)}{value}</> : undefined}
         />
       </PieChart>

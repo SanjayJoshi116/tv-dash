@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { TIMING } from '../constants/motion'
 
 export interface ScrollDirectionOptions {
   // Scroll deltas within ±threshold px keep the current state (jitter, momentum tails)
@@ -18,7 +19,7 @@ export interface ScrollDirectionOptions {
 // set only on an actual change, so a scroll re-renders the caller only when visibility flips.
 export function useScrollDirection(
   ref: RefObject<HTMLElement | null>,
-  { threshold = 8, topZone = 24, ignoreMs = 800, resetKey }: ScrollDirectionOptions = {},
+  { threshold = 8, topZone = 24, ignoreMs = TIMING.scrollAnchorGuard, resetKey }: ScrollDirectionOptions = {},
 ): [boolean, () => void] {
   const [visible, setVisible] = useState(true)
   const lastScrollY = useRef(0)

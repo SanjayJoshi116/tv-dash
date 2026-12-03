@@ -4,6 +4,7 @@ import { Button, Pagination, Segmented, Select, Typography } from 'antd'
 import { AppstoreOutlined, TableOutlined } from '@ant-design/icons'
 import { readyData, useTvData } from '../context/useTvDataContext'
 import { usePersonal } from '../context/usePersonal'
+import { useRatingScale } from '../hooks/useRatingScale'
 import { FilterBar, type FilterChangeOptions } from '../components/FilterBar'
 import { ShowGrid } from '../components/ShowGrid'
 import { ShowTable } from '../components/ShowTable'
@@ -38,9 +39,7 @@ import { exportFileName, toSeriesCsv } from '../utils/exportData'
 import { downloadBlob } from '../utils/download'
 import type { Filters, SortDir, SortKey } from '../types/filters'
 import { countLabel, formatCount } from '../utils/format'
-
-// Filters are saved this long after the last change
-const FILTERS_SAVE_DELAY_MS = 300
+import { TIMING } from '../constants/motion'
 
 // Page sizes in the size select: the fixed sizes, then All (size=all — every match, windowed grid)
 const SIZE_OPTIONS: { label: string; value: PageSize }[] = [
@@ -69,6 +68,7 @@ export function ShowsPage() {
   const tvData = useTvData()
   const data = readyData(tvData)
   const loading = tvData.status === 'loading'
+  const ratingScale = useRatingScale()
   const [searchParams, setSearchParams] = useSearchParams()
   const paramString = searchParams.toString()
   // Memoized on the string, so the filters object is stable for memos / useDeferredValue
@@ -110,7 +110,7 @@ export function ShowsPage() {
   }
 
   // Filters are saved 300ms after the last change; a pending save is flushed on unmount and pagehide
-  const filtersSave = useDebouncedSave<Filters>(f => writeSetting('filters', f), FILTERS_SAVE_DELAY_MS)
+  const filtersSave = useDebouncedSave<Filters>(f => writeSetting('filters', f), TIMING.filtersSave)
 
   // Search typing replaces the history entry (FilterBar passes replace); every other change pushes,
   // so Back undoes it. Any filter change goes back to page 1; page / size are never saved.
@@ -240,9 +240,9 @@ export function ShowsPage() {
             </Typography.Text>
           )}
           {view === 'table' ? (
-            <ShowTable data={paged} personal={marks} sortBy={sortBy} sortDir={sortDir} onSortChange={handleSortChange} emptyAction={clearFiltersAction} />
+            <ShowTable data={paged} personal={marks} sortBy={sortBy} sortDir={sortDir} onSortChange={handleSortChange} emptyAction={clearFiltersAction} ratingScale={ratingScale} />
           ) : (
-            <ShowGrid data={paged} personal={marks} emptyAction={clearFiltersAction} windowed={showAll} />
+            <ShowGrid data={paged} personal={marks} emptyAction={clearFiltersAction} windowed={showAll} ratingScale={ratingScale} />
           )}
           {(filtered.length > PAGE_SIZE_OPTIONS[0] || showAll) && (
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 12, marginTop: SECTION_GAP }}>
