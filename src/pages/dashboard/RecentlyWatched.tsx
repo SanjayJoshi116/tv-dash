@@ -1,7 +1,7 @@
 import { Col, Row, Typography } from 'antd'
 import { HistoryOutlined, StarFilled } from '@ant-design/icons'
 import type { TvData } from '../../types/series'
-import type { Theme } from '../../themes'
+import type { Theme } from '../../types/theme'
 import { showName } from '../../utils/derive'
 import { formatRating } from '../../utils/format'
 import { ShowRowCard } from './ShowRowCard'

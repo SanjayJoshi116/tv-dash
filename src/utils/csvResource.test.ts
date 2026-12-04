@@ -44,7 +44,7 @@ describe('createCsvResource', () => {
     t.resource.load()
     await vi.waitFor(() => expect(t.loaded).toHaveLength(1))
     expect(t.loaded[0]).toMatchObject({ via: 'load', text: 'a\nb', parsed: ['a', 'b'], validators: { etag: '"v1"', lastModified: null } })
-    expect(t.loaded[0].parseMs).not.toBeNull()
+    expect(t.loaded[0]!.parseMs).not.toBeNull()
   })
 
   it('a newer load makes the older answer stale', async () => {
@@ -68,7 +68,7 @@ describe('createCsvResource', () => {
     slow.resolve(ok('refreshed'))
     expect(await r).toBe(false)
     await vi.waitFor(() => expect(t.loaded).toHaveLength(1))
-    expect(t.loaded[0].text).toBe('loaded')
+    expect(t.loaded[0]!.text).toBe('loaded')
     expect(t.refreshFailed).not.toHaveBeenCalled()
   })
 
@@ -90,7 +90,7 @@ describe('createCsvResource', () => {
     t.resource.load()
     await vi.waitFor(() => expect(t.loaded).toHaveLength(1))
     expect(await t.resource.refresh()).toBe(true)
-    expect((fn.mock.calls[1][1] as RequestInit).headers).toEqual({ 'If-None-Match': '"v1"' })
+    expect((fn.mock.calls[1]![1] as RequestInit).headers).toEqual({ 'If-None-Match': '"v1"' })
     expect(t.loaded[1]).toMatchObject({ via: 'refresh', text: 'a', parsed: null, parseMs: null })
     expect(t.parse).toHaveBeenCalledTimes(1)
   })
@@ -101,7 +101,7 @@ describe('createCsvResource', () => {
     t.resource.load()
     await vi.waitFor(() => expect(t.loaded).toHaveLength(1))
     await t.resource.refresh()
-    expect(t.loaded[1].parsed).toBeNull()
+    expect(t.loaded[1]!.parsed).toBeNull()
     expect(t.parse).toHaveBeenCalledTimes(1)
   })
 
@@ -167,7 +167,7 @@ describe('createCsvResource', () => {
     const t = setup()
     t.resource.seed('saved', { etag: '"s"', lastModified: null })
     expect(await t.resource.refresh()).toBe(true)
-    expect((fn.mock.calls[0][1] as RequestInit).headers).toEqual({ 'If-None-Match': '"s"' })
+    expect((fn.mock.calls[0]![1] as RequestInit).headers).toEqual({ 'If-None-Match': '"s"' })
     expect(t.loaded[0]).toMatchObject({ text: 'saved', parsed: null })
   })
 

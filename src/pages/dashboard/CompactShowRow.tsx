@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Divider, Typography } from 'antd'
 import type { TvSeries } from '../../types/series'
-import type { Theme } from '../../themes'
+import type { Theme } from '../../types/theme'
 import { showName } from '../../utils/derive'
 import { PosterThumb } from '../../components/PosterThumb'
 import { ShowLink } from '../../components/ShowLink'

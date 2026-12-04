@@ -57,7 +57,7 @@ export function presetSummary(f: Filters): string {
   const parts = [
     f.search && `"${f.search}"`,
     ...f.genres,
-    f.status,
+    ...f.statuses,
     f.progress !== 'all' && PROGRESS_LABELS[f.progress],
     f.rating && `Rating ${f.rating[0]}–${f.rating[1]}`,
     f.years && `${f.years[0]}–${f.years[1]}`,

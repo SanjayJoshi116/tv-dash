@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { CUSTOM_THEME, THEMES, type CustomBase } from './themes'
+import { THEMES, type CustomBase } from './themes'
+import { CUSTOM_THEME } from './types/theme'
 import { MIN_CHART_CONTRAST, buildCustomTheme, customChartColors } from './customTheme'
 import { contrastRatio, hslToHex } from './utils/color'
 

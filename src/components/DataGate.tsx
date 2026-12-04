@@ -14,7 +14,7 @@ export type DataGateState = TvDataValue
 interface Props {
   // The page's useTvData() value — passed in, so this component never reads context itself
   state: DataGateState
-  tip?: string
+  tip?: string | undefined
   // Shown while loading — the page's skeleton; default the generic spinner (with `tip`)
   fallback?: ReactNode
   children: (data: TvData) => ReactNode

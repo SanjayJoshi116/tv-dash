@@ -16,8 +16,8 @@ describe('recordMeasure', () => {
     recordMeasure('tvdash:test', 2, 9, { origin: 'cache' })
     const all = measures('tvdash:test')
     expect(all).toHaveLength(1)
-    expect(all[0].duration).toBe(7)
-    expect(all[0].detail).toEqual({ origin: 'cache' })
+    expect(all[0]!.duration).toBe(7)
+    expect(all[0]!.detail).toEqual({ origin: 'cache' })
   })
 
   it('never throws without performance.measure', () => {
@@ -36,11 +36,11 @@ describe('recordLoad', () => {
     recordLoad({ origin: 'network', fetchMs: 80, parseMs: 30, worker: true }, 10, 1234)
     const [fetch] = measures(MEASURE.fetch)
     const [parse] = measures(MEASURE.parse)
-    expect(fetch.startTime).toBe(10)
-    expect(fetch.duration).toBe(80)
-    expect(parse.startTime).toBe(90)
-    expect(parse.duration).toBe(30)
-    expect(parse.detail).toEqual({ origin: 'network', worker: true, bytes: 1234 })
+    expect(fetch!.startTime).toBe(10)
+    expect(fetch!.duration).toBe(80)
+    expect(parse!.startTime).toBe(90)
+    expect(parse!.duration).toBe(30)
+    expect(parse!.detail).toEqual({ origin: 'network', worker: true, bytes: 1234 })
   })
 
   it('nothing parsed (a 304) → the fetch measure only', () => {
@@ -56,7 +56,7 @@ describe('milestones', () => {
     markDataShown()
     markFirstChart()
     expect(measures(MEASURE.dataShown)).toHaveLength(1)
-    expect(measures(MEASURE.dataShown)[0].startTime).toBe(0)
+    expect(measures(MEASURE.dataShown)[0]!.startTime).toBe(0)
     expect(measures(MEASURE.firstChart)).toHaveLength(1)
   })
 })

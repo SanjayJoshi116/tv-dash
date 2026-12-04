@@ -1,6 +1,6 @@
 import { Button, Drawer, Switch, Typography } from 'antd'
 import { ArrowDownOutlined, ArrowUpOutlined } from '@ant-design/icons'
-import type { Theme } from '../../themes'
+import type { Theme } from '../../types/theme'
 import { SPACING } from '../../constants/layout'
 import { useSuspendShortcuts } from '../../hooks/useShortcutsSuspended'
 import { useBreakpoints } from '../../hooks/useBreakpoints'
@@ -72,7 +72,7 @@ export function CustomizeDrawer({ open, onClose, layout, onToggle, onMove, onRes
                 >
                   <Switch id={switchId} size="small" checked={e.visible} onChange={v => onToggle(e.id, v)} />
                   <label htmlFor={switchId} style={{ flex: 1, minWidth: 0, cursor: 'pointer' }}>
-                    <Text type={e.visible ? undefined : 'secondary'}>{label}</Text>
+                    <Text {...(e.visible ? {} : { type: 'secondary' as const })}>{label}</Text>
                   </label>
                   <Button
                     id={moveId(e.id, 'up')}

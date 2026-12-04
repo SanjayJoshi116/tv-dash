@@ -24,6 +24,8 @@ interface RangeFilterProps {
 export function RangeFilter({ id, label, span, value, step, digits, handleLabels, marks, onCommit }: RangeFilterProps) {
   const [draft, setDraft] = useState<Range | null>(null)
   const shown = draft ?? value ?? span
+  // A range slider always reports two values; a missing one reads as its span end
+  const toRange = (v: number[]): Range => [v[0] ?? span[0], v[1] ?? span[1]]
   return (
     <div>
       <Text type="secondary" style={{ fontSize: FONT.small }} id={`${id}-label`}>
@@ -37,10 +39,11 @@ export function RangeFilter({ id, label, span, value, step, digits, handleLabels
         step={step}
         marks={Object.fromEntries(marks.map(m => [m, String(m)]))}
         value={[...shown]}
-        onChange={v => setDraft([v[0], v[1]])}
+        onChange={v => setDraft(toRange(v))}
         onChangeComplete={v => {
           setDraft(null)
-          onCommit(v[0] === span[0] && v[1] === span[1] ? null : [v[0], v[1]])
+          const [min, max] = toRange(v)
+          onCommit(min === span[0] && max === span[1] ? null : [min, max])
         }}
         ariaLabelForHandle={handleLabels}
         tooltip={{ formatter: v => (v == null ? '' : v.toFixed(digits)) }}

@@ -82,9 +82,12 @@ export function relativeRatingScale(data: TvData): RatingScale {
   let scale = scaleCache.get(data)
   if (!scale) {
     const rated = data.flatMap(s => (s.voteAverage != null ? [s.voteAverage] : [])).sort((a, b) => a - b)
-    scale = rated.length < RELATIVE_SCALE_MIN_RATED
+    const high = nearestRank(rated, 75)
+    const mid = nearestRank(rated, 10)
+    // Too few ratings (or none, so no rank) → the fixed scale
+    scale = rated.length < RELATIVE_SCALE_MIN_RATED || high === undefined || mid === undefined
       ? FIXED_RATING_SCALE
-      : Object.freeze({ high: nearestRank(rated, 75), mid: nearestRank(rated, 10) })
+      : Object.freeze({ high, mid })
     scaleCache.set(data, scale)
   }
   return scale
@@ -100,16 +103,6 @@ export function compareDescNullsLast(a: number | null, b: number | null): number
 export function compareAscNullsLast(a: number | null, b: number | null): number {
   if (a == null || b == null) return (a == null ? 1 : 0) - (b == null ? 1 : 0)
   return a - b
-}
-
-// Unwatched episodes, never below zero (over-watched rows → 0)
-export function episodesLeft(s: TvSeries): number {
-  return Math.max(0, s.totalEpisodes - s.episodesWatched)
-}
-
-// Remaining watch time in minutes; null when the episode runtime is unknown
-export function minutesLeft(s: TvSeries): number | null {
-  return s.episodeRuntime == null ? null : episodesLeft(s) * s.episodeRuntime
 }
 
 // Lowest season in 1..seasons not yet watched; null when the count is unknown or all are watched
@@ -179,8 +172,8 @@ export function ratingBuckets(data: TvData): { range: string; count: number; min
   }))
   data.forEach(s => {
     if (s.voteAverage != null) {
-      const idx = Math.min(Math.floor(displayedRating(s.voteAverage)), 9)
-      buckets[idx].count++
+      const bucket = buckets[Math.min(Math.floor(displayedRating(s.voteAverage)), 9)]
+      if (bucket) bucket.count++ // displayed ratings are 0–10, so always a bucket
     }
   })
   return buckets
@@ -334,8 +327,8 @@ export function seasonsWatchedDepth(data: TvData): { depth: string; count: numbe
   data.forEach(s => {
     const n = s.seasonsWatched.length
     if (n === 0) return
-    if (n <= 3) buckets[n - 1].count++
-    else buckets[3].count++
+    const bucket = buckets[Math.min(n, 4) - 1]
+    if (bucket) bucket.count++
   })
   return buckets
 }
@@ -387,8 +380,10 @@ export interface WatchOrderNeighbors {
 // Where a show sits in watch order (CSV row order — later = watched more recently) and the shows
 // watched just before / after it. `null` when the id isn't in the data.
 export function watchOrderNeighbors(data: TvData, tvId: TvId): WatchOrderNeighbors | null {
-  const index = getTvIndex(data).position.get(tvId)
-  if (index === undefined) return null
+  const { byId, view } = getTvIndex(data)
+  const show = byId.get(tvId)
+  if (!show) return null
+  const index = view(show).watchIndex
   return { position: index + 1, total: data.length, before: data[index - 1] ?? null, after: data[index + 1] ?? null }
 }
 

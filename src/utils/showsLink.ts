@@ -15,7 +15,9 @@ import { DEFAULT_FILTERS, DEFAULT_PAGE_SIZE, filtersToParams, scopeFilters, type
 // (React Router adds the basename). A value like `javascript:alert(1)`, `//evil.example` or
 // `a&genre=b#x` can't become a scheme, host, path, extra param or fragment; Shows reads it back
 // as the same literal text. Param names come from the Shows codec, so they can't drift.
-export type ShowsLinkInput = Partial<Pick<Filters, 'status'>> & {
+export type ShowsLinkInput = {
+  // One status (a one-click link); written as a single `status` param
+  status?: string
   genre?: string
   network?: string
   // ISO code (TvSeries.language)
@@ -61,7 +63,7 @@ export function showsLink(filter: ShowsLinkInput, scope?: Scope): ShowsTo {
     rating: filter.rating ?? base.rating,
     networks: filter.network != null ? [filter.network] : base.networks,
     search: filter.q ?? base.search,
-    status: filter.status ?? base.status,
+    statuses: filter.status != null ? [filter.status] : base.statuses,
     progress: filter.progress ?? base.progress,
     mine: filter.mine ?? base.mine,
   }

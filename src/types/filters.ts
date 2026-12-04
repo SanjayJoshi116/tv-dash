@@ -27,8 +27,9 @@ export type Range = readonly [number, number]
 export interface Filters {
   search: string
   genres: TvSeries['genres']
-  // '' = no status filter (not a real status), so not typed as TvSeries['status']
-  status: string
+  // Any of these statuses (selection order); [] = no status filter. Plain strings: a status filter
+  // may name a status the data doesn't have yet (dropped by sanitizeFilters once data loads)
+  statuses: readonly string[]
   sortBy: SortKey
   sortDir: SortDir | null
   progress: Progress

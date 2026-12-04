@@ -1,8 +1,8 @@
-import type { TvData } from '../types/series'
+import type { TvData, TvSeries } from '../types/series'
 import { countBy, sumMinutesWatched, totalEpisodesWatched } from './derive'
 import { summarize } from './summary'
 import { countLabel } from './format'
-import { progressOf } from './showFilters'
+import { getTvIndex } from './tvIndex'
 
 // Dashboard milestones: one row of tracks, each a value from the library and ascending thresholds.
 // Pure and recomputed from the data — nothing is saved, so a smaller CSV shows fewer badges.
@@ -28,9 +28,13 @@ export function hoursWatchedFloor(data: TvData): number {
   return Math.max(0, Math.floor(sumMinutesWatched(data) / 60))
 }
 
+// Completed shows, from the data's index views
+const completedShows = (data: TvData): TvSeries[] =>
+  getTvIndex(data).views.filter(v => v.progressState === 'completed').map(v => v.show)
+
 export function exploredGenres(data: TvData): number {
   // Shows per genre (the cached summary) vs completed shows per genre — a show counts once per genre
-  const completed = new Map(countBy(data.filter(s => progressOf(s) === 'completed'), s => s.genres).map(r => [r.name, r.value]))
+  const completed = new Map(countBy(completedShows(data), s => s.genres).map(r => [r.name, r.value]))
   return [...summarize(data).genres].filter(([g, n]) => n >= EXPLORED_GENRE_MIN_SHOWS && completed.get(g) === n).length
 }
 
@@ -39,7 +43,7 @@ export const MILESTONE_TRACKS: readonly MilestoneTrack[] = [
   { id: 'hours', label: 'Hours watched', unit: ['hour', 'hours'], thresholds: [100, 250, 500, 1000, 2500, 5000], value: hoursWatchedFloor },
   {
     id: 'completed', label: 'Completed shows', unit: ['completed', 'completed'], thresholds: [1, 5, 10, 25, 50, 100],
-    value: d => d.filter(s => progressOf(s) === 'completed').length,
+    value: d => completedShows(d).length,
   },
   {
     id: 'episodes', label: 'Episodes watched', unit: ['episode', 'episodes'], thresholds: [100, 500, 1000, 2500, 5000, 10000],

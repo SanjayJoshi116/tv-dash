@@ -1,9 +1,10 @@
-import type { TvSeries, TvData } from '../types/series'
+import type { TvSeries, TvData, TvSeriesView } from '../types/series'
 import type { Filters, GenreMode, Progress, Range, SortDir, SortKey } from '../types/filters'
 import { PROGRESS_LABELS, SORT_OPTIONS } from '../constants/labels'
-import { compareAscNullsLast, compareDescNullsLast, minutesLeft, recentFirst, showName, uniqueGenres, yearBounds } from './derive'
+import { compareAscNullsLast, compareDescNullsLast, recentFirst, showName, uniqueGenres, yearBounds } from './derive'
 import { displayedRating } from './format'
 import { getTvIndex } from './tvIndex'
+import { progressShare } from './progress'
 import { closeMatchScore, normalizeText } from './fuzzy'
 import { isMineFilter, matchesMine, personalEntry } from './personal'
 import type { PersonalData } from '../types/personal'
@@ -12,7 +13,7 @@ import type { PersonalData } from '../types/personal'
 // No React / storage imports — ShowsPage owns state, persistence and memo wiring.
 
 export const DEFAULT_FILTERS: Filters = {
-  search: '', genres: [], status: '', sortBy: 'recentFirst', sortDir: null, progress: 'all',
+  search: '', genres: [], statuses: [], sortBy: 'recentFirst', sortDir: null, progress: 'all',
   rating: null, years: null, languages: [], networks: [], genreMode: 'all', mine: null,
 }
 
@@ -31,7 +32,7 @@ export function extraFilterCount(f: Filters): number {
 export const searchActive = (f: Filters): boolean => normalizeText(f.search) !== ''
 
 export function activeFilterCount(f: Filters): number {
-  return (searchActive(f) ? 1 : 0) + (f.genres.length ? 1 : 0) + (f.status ? 1 : 0)
+  return (searchActive(f) ? 1 : 0) + (f.genres.length ? 1 : 0) + (f.statuses.length ? 1 : 0)
     + (f.progress !== DEFAULT_FILTERS.progress ? 1 : 0) + extraFilterCount(f)
 }
 
@@ -52,8 +53,8 @@ export const SORT_VALUE: Record<Exclude<SortKey, 'recentFirst' | 'name'>, (s: Tv
   firstAirYear: s => s.firstAirYear,
   totalRuntimeWatched: s => s.totalRuntimeWatched,
   episodesWatched: s => s.episodesWatched,
-  // Share watched; an unknown total (0) has no share
-  progress: s => (s.totalEpisodes > 0 ? s.episodesWatched / s.totalEpisodes : null),
+  // Share watched (clamped to [0, 1]); an unknown total (0) has no share — the view's `progress`
+  progress: progressShare,
   myRating: (s, personal) => (personal ? personalEntry(personal, s.tvId)?.myRating ?? null : null),
 }
 
@@ -85,28 +86,26 @@ function parseRange(raw: unknown, kind: 'rating' | 'years'): Range | null {
   return [displayedRating(min), displayedRating(max)]
 }
 
-// The one progress definition (Shows filter + Dashboard Continue Watching / Not Started):
-// nothing (or a negative, hand-edited count) watched → notStarted; watched ≥ total (and something
-// watched) → completed — so a row with totalEpisodes 0 and some watched is completed, never in
-// progress; else inProgress, which therefore always has 0 < watched < total
-export function progressOf(s: TvSeries): Exclude<Progress, 'all'> {
-  if (s.episodesWatched <= 0) return 'notStarted'
-  if (s.episodesWatched >= s.totalEpisodes && s.episodesWatched > 0) return 'completed'
-  return 'inProgress'
-}
-
 // Dashboard Continue Watching: in-progress shows, ordered, then the first n — sorted before the
 // slice so "least time left" picks the right shows. Ties (and the default order) by share watched;
 // unknown runtime goes last under leastTime. Never mutates.
 export type ContinueOrder = 'mostWatched' | 'leastTime'
 export function continueWatching(data: TvData, order: ContinueOrder, n: number): TvData {
-  // In progress ⇒ totalEpisodes > 0, so no division by zero
-  const share = (s: TvSeries) => s.episodesWatched / s.totalEpisodes
-  const byWatched = (a: TvSeries, b: TvSeries) => share(b) - share(a)
-  return data
-    .filter(s => progressOf(s) === 'inProgress')
-    .sort(order === 'leastTime' ? (a, b) => compareAscNullsLast(minutesLeft(a), minutesLeft(b)) || byWatched(a, b) : byWatched)
+  // In progress ⇒ totalEpisodes > 0, so progress is never null here
+  const byWatched = (a: TvSeriesView, b: TvSeriesView) => compareDescNullsLast(a.progress, b.progress)
+  return getTvIndex(data).views
+    .filter(v => v.progressState === 'inProgress')
+    .sort(order === 'leastTime' ? (a, b) => compareAscNullsLast(a.remainingMinutes, b.remainingMinutes) || byWatched(a, b) : byWatched)
     .slice(0, n)
+    .map(v => v.show)
+}
+
+// Statuses: a string array, deduped, '' (no status) dropped. A stray legacy single `status` string
+// (filters written by a tab still on the pre-0.4.155 version after the settings migration) reads
+// as that one status
+function parseStatuses(f: Record<string, unknown>): readonly string[] {
+  const raw = isStringArray(f.statuses) ? f.statuses : typeof f.status === 'string' ? [f.status] : DEFAULT_FILTERS.statuses
+  return [...new Set(raw)].filter(s => s !== '')
 }
 
 // Type-check each field of an untrusted value (saved settings, URL params) — a corrupt field
@@ -121,7 +120,7 @@ export function parseFilters(raw: unknown): Filters {
     search: typeof f.search === 'string' ? f.search : DEFAULT_FILTERS.search,
     // Deduped (first occurrence kept): ?genre=Drama&genre=Drama is one selection
     genres: isStringArray(f.genres) ? [...new Set(f.genres)] : DEFAULT_FILTERS.genres,
-    status: typeof f.status === 'string' ? f.status : DEFAULT_FILTERS.status,
+    statuses: parseStatuses(f),
     sortBy,
     // Missing in filters saved before the direction toggle → the key's default
     sortDir: SORT_DIRS.includes(f.sortDir as SortDir) ? normalizeSortDir(sortBy, f.sortDir as SortDir) : DEFAULT_FILTERS.sortDir,
@@ -139,14 +138,15 @@ export function parseFilters(raw: unknown): Filters {
 }
 
 // ── URL codec ────────────────────────────────────────────────────────────────────────────────
-// Shows view state in the query string: q, genre (repeated, selection order), status, progress,
+// Shows view state in the query string: q, genre (repeated, selection order), status (repeated,
+// selection order), progress,
 // rating / years (`min-max`), lang / network (repeated), genreMode (only `any`), sort, dir (only
 // when not the sort's default), page, size.
 // Defaults are omitted, so the unfiltered first page is plain /shows. Values only ever reach
 // React state / text (never an href).
 
 export const DEFAULT_PAGE_SIZE = 24
-export const PAGE_SIZE_OPTIONS: readonly number[] = [12, 24, 48, 96]
+export const PAGE_SIZE_OPTIONS: readonly [number, ...number[]] = [12, 24, 48, 96]
 // `size=all`: every matching show on one page (the grid windows its cards)
 export const PAGE_SIZE_ALL = 'all'
 export type PageSize = number | typeof PAGE_SIZE_ALL
@@ -169,7 +169,8 @@ export function filtersFromParams(params: URLSearchParams): Filters | null {
   return parseFilters({
     search: params.get('q') ?? DEFAULT_FILTERS.search,
     genres: params.getAll('genre'),
-    status: params.get('status') ?? DEFAULT_FILTERS.status,
+    // Repeated, selection order — an old single `?status=Ended` link reads as one value
+    statuses: params.getAll('status'),
     progress: params.get('progress') ?? DEFAULT_FILTERS.progress,
     sortBy: params.get('sort') ?? DEFAULT_FILTERS.sortBy,
     sortDir: params.get('dir'),
@@ -202,7 +203,7 @@ export function filtersToParams(filters: Filters, page: number, size: PageSize):
   if (filters.search) p.set('q', filters.search)
   for (const g of filters.genres) p.append('genre', g)
   if (filters.genreMode !== DEFAULT_FILTERS.genreMode) p.set('genreMode', filters.genreMode)
-  if (filters.status) p.set('status', filters.status)
+  for (const s of filters.statuses) p.append('status', s)
   if (filters.progress !== DEFAULT_FILTERS.progress) p.set('progress', filters.progress)
   if (filters.rating) p.set('rating', filters.rating.join('-'))
   if (filters.years) p.set('years', filters.years.join('-'))
@@ -234,9 +235,9 @@ export function parseShowsView(raw: unknown): ShowsView {
 // ── Statistics scope ─────────────────────────────────────────────────────────────────────────
 // The subset of Filters Statistics can be scoped by — same params and meaning as on Shows, kept in
 // the /stats URL only (never saved). Other Shows params on /stats are ignored.
-export type Scope = Pick<Filters, 'genres' | 'genreMode' | 'status' | 'progress' | 'years'>
+export type Scope = Pick<Filters, 'genres' | 'genreMode' | 'statuses' | 'progress' | 'years'>
 export const pickScope = (f: Filters): Scope =>
-  ({ genres: f.genres, genreMode: f.genreMode, status: f.status, progress: f.progress, years: f.years })
+  ({ genres: f.genres, genreMode: f.genreMode, statuses: f.statuses, progress: f.progress, years: f.years })
 
 export const DEFAULT_SCOPE: Scope = pickScope(DEFAULT_FILTERS)
 
@@ -293,7 +294,7 @@ function clampYears(years: Range | null, span: Range | null): Range | null {
   return min === years[0] && max === years[1] ? years : [min, max]
 }
 
-// Drop saved genre / status / language / network values that no longer exist in the data and clamp
+// Drop saved genre / status / language / network values (each one individually) that no longer exist in the data and clamp
 // the year range to the library span. Returns the same object when nothing changes (memos /
 // useDeferredValue don't churn), and leaves filters untouched while there's no data (empty sets)
 // so saved values survive the loading phase.
@@ -301,14 +302,14 @@ export function sanitizeFilters(filters: Filters, sets: FilterSets): Filters {
   // Every row has a status (possibly ''), so no statuses = no data
   if (!sets.statuses.size) return filters
   const genres = filters.genres.filter(g => sets.genres.has(g))
-  const status = !filters.status || sets.statuses.has(filters.status) ? filters.status : ''
+  const statuses = filters.statuses.filter(s => sets.statuses.has(s))
   const languages = filters.languages.filter(l => sets.languages.has(l))
   const networks = filters.networks.filter(n => sets.networks.has(n))
   const years = clampYears(filters.years, sets.years)
-  const same = genres.length === filters.genres.length && status === filters.status
+  const same = genres.length === filters.genres.length && statuses.length === filters.statuses.length
     && languages.length === filters.languages.length && networks.length === filters.networks.length
     && years === filters.years
-  return same ? filters : { ...filters, genres, status, languages, networks, years }
+  return same ? filters : { ...filters, genres, statuses, languages, networks, years }
 }
 
 // The filter steps only — search → genres (every / any per genreMode) → status → progress →
@@ -332,12 +333,14 @@ export function filterShows(data: TvData, filters: Filters, index?: ReadonlyMap<
     result = result.filter(s => filters.genres[match](g => s.genres.includes(g)))
   }
 
-  if (filters.status) {
-    result = result.filter(s => s.status === filters.status)
+  if (filters.statuses.length) {
+    const statuses = new Set(filters.statuses)
+    result = result.filter(s => statuses.has(s.status))
   }
 
   if (filters.progress !== 'all') {
-    result = result.filter(s => progressOf(s) === filters.progress)
+    const { view } = getTvIndex(data)
+    result = result.filter(s => view(s).progressState === filters.progress)
   }
 
   const { rating, years } = filters
@@ -410,6 +413,6 @@ export function filterAndSortShows(data: TvData, filters: Filters, index: Readon
   }
   if (scored.length === 0) return { shows: [], fuzzy: false }
   const scoreOf = new Map(scored.map(m => [m.s, m.score]))
-  const shows = sortShows(scored.map(m => m.s), filters, personal).sort((a, b) => scoreOf.get(a)! - scoreOf.get(b)!)
+  const shows = sortShows(scored.map(m => m.s), filters, personal).sort((a, b) => (scoreOf.get(a) ?? 0) - (scoreOf.get(b) ?? 0)) // every listed show is scored
   return { shows, fuzzy: true }
 }

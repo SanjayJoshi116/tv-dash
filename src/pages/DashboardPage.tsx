@@ -15,7 +15,8 @@ import { readSetting, writeSetting } from '../utils/settingsSchema'
 import { columnEntries, moveSection, setVisible } from '../utils/dashboardLayout'
 import { DEFAULT_LAYOUT, type DashboardColumn, type DashboardLayout, type LayoutEntry, type SectionId, sectionLimit } from './dashboard/sections'
 import { CustomizeDrawer } from './dashboard/CustomizeDrawer'
-import { continueWatching, progressOf, type ContinueOrder } from '../utils/showFilters'
+import { continueWatching, type ContinueOrder } from '../utils/showFilters'
+import { getTvIndex } from '../utils/tvIndex'
 import { StatCard } from '../components/StatCard'
 import { DataGate } from '../components/DataGate'
 import { DashboardSkeleton } from '../components/skeletons/DashboardSkeleton'
@@ -81,7 +82,7 @@ function DashboardContent({ data, refetch }: { data: TvData; refetch: () => void
 
   // Some unfinished show is dropped (the picker's "nothing left" message says so instead of "all finished")
   const hasDroppedUnfinished = useMemo(
-    () => toWatch !== data && data.some(s => progressOf(s) !== 'completed' && isDropped(personal, s)),
+    () => toWatch !== data && data.some(s => getTvIndex(data).view(s).progressState !== 'completed' && isDropped(personal, s)),
     [toWatch, data, personal]
   )
 
@@ -98,10 +99,10 @@ function DashboardContent({ data, refetch }: { data: TvData; refetch: () => void
   const notStarted = useMemo(
     () =>
       toWatch
-        .filter(s => progressOf(s) === 'notStarted')
+        .filter(s => getTvIndex(data).view(s).progressState === 'notStarted')
         .sort((a, b) => compareDescNullsLast(a.voteAverage, b.voteAverage))
         .slice(0, sectionLimit('notStarted')),
-    [toWatch]
+    [data, toWatch]
   )
 
   const insights = useMemo(() => buildInsights(data), [data])

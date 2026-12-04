@@ -2,7 +2,7 @@ import { Spin } from 'antd'
 import { TIMING } from '../constants/motion'
 
 interface Props {
-  tip?: string
+  tip?: string | undefined
 }
 
 // Generic spinner (DataGate's default fallback). `delay` (TIMING.loadingDelay): invisible for short

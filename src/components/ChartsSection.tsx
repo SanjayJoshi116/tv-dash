@@ -20,6 +20,7 @@ import { personalRatingRows } from '../utils/personalStats'
 import { parsePersonal } from '../utils/personal'
 import { tooltipProps } from './charts/tooltipProps'
 import { useBreakpoints } from '../hooks/useBreakpoints'
+import { paletteAt } from '../utils/color'
 
 interface Props {
   data: TvData
@@ -30,7 +31,7 @@ interface Props {
   onDrill: (target: DrillTarget) => void
   // Active Statistics scope (undefined = whole library) — only for the table views' link targets,
   // which must match where onDrill navigates
-  scope?: Scope
+  scope?: Scope | undefined
   // The user's personal entries (own ratings) — "Your rating vs TMDB" / "Where you disagree most"
   personal?: PersonalData
 }
@@ -56,9 +57,9 @@ export const ChartsSection = memo(function ChartsSection({ data, activeTab, onTa
 
   // Data is stable after CSV load, so the derives run once per data set
   const rows = useMemo(() => chartRows(data), [data])
-  const genreColors = useMemo(() => rows.genres.map((_, i) => chartColors[i % chartColors.length]), [rows, chartColors])
+  const genreColors = useMemo(() => rows.genres.map((_, i) => paletteAt(chartColors, i)), [rows, chartColors])
   const statusColors = useMemo(
-    () => rows.statuses.map((s, i) => statusHex(s.name, chartColors[i % chartColors.length])),
+    () => rows.statuses.map((s, i) => statusHex(s.name, paletteAt(chartColors, i))),
     [rows, chartColors]
   )
   const tooltip = useMemo(() => tooltipProps(theme), [theme])
@@ -106,7 +107,10 @@ export const ChartsSection = memo(function ChartsSection({ data, activeTab, onTa
   const tabBody = () => (
     <Row gutter={GUTTER.outer}>
       {tabCharts.map(c => {
-        const { empty, emptyText, height, node } = rendered.get(c.id)!
+        // Every tab chart was rendered above (same list)
+        const chart = rendered.get(c.id)
+        if (!chart) return null
+        const { empty, emptyText, height, node } = chart
         const table = tables.get(c.id)
         const tableMode = table != null
         // Nothing to show → no actions

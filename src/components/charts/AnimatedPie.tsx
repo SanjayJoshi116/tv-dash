@@ -60,8 +60,8 @@ export function AnimatedPie({ data, colors, height, ariaLabel, innerRadius, oute
         </Pie>
         <Tooltip {...tooltip} formatter={(v: number, name: string) => [`${countLabel(v, ['show', 'shows'])} · ${DRILL_HINT}`, name]} />
         <Legend
-          wrapperStyle={reducedMotion ? undefined : { opacity: animDone ? 1 : 0, transition: MOTION.pieLegendFade }}
-          formatter={legendIcon ? (value: string) => <>{legendIcon(value)}{value}</> : undefined}
+          {...(reducedMotion ? {} : { wrapperStyle: { opacity: animDone ? 1 : 0, transition: MOTION.pieLegendFade } })}
+          {...(legendIcon ? { formatter: (value: string) => <>{legendIcon(value)}{value}</> } : {})}
         />
       </PieChart>
     </ResponsiveContainer>

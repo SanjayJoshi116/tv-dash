@@ -2,13 +2,13 @@ import { useMemo, useState } from 'react'
 import { Button, Empty, Modal, Segmented, Space, Typography } from 'antd'
 import { BulbOutlined, ReloadOutlined, HeartFilled } from '@ant-design/icons'
 import type { TvSeries, TvData, TvId } from '../../types/series'
-import type { Theme } from '../../themes'
-import { minutesLeft, showName, showAccessibleName } from '../../utils/derive'
+import type { Theme } from '../../types/theme'
+import { showName, showAccessibleName } from '../../utils/derive'
 import { countLabel, formatCount, formatDuration } from '../../utils/format'
 import { GenreTag } from '../../components/GenreTag'
 import type { RatingScale } from '../../constants/colors'
 import { RatingBadge } from '../../components/RatingBadge'
-import { progressOf } from '../../utils/showFilters'
+import { minutesLeft, progressOf } from '../../utils/progress'
 import {
   DEFAULT_PICKER_OPTIONS,
   normalizePickerOptions,

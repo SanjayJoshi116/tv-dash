@@ -4,7 +4,7 @@ import { useGo } from '../routes/useGo'
 
 interface Props {
   // Pre-filled text (Show not found: the unknown id as words) — only ever an input value
-  defaultValue?: string
+  defaultValue?: string | undefined
 }
 
 // Not-found screens: search → the Shows list searched for the text (showsLink — the value only

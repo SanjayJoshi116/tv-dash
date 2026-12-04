@@ -1,5 +1,5 @@
 import { theme as antTheme, type ThemeConfig } from 'antd'
-import type { Theme } from './themes'
+import type { Theme } from './types/theme'
 import { AA_TEXT_CONTRAST, contrastRatio, readableTextOn, withContrast } from './utils/color'
 
 // antd ConfigProvider theme for a dashboard Theme. Pure, so the theme contract test checks what
@@ -52,7 +52,8 @@ function derivedColors(theme: Theme, algorithm: NonNullable<ThemeConfig['algorit
     colorLink = seedFor(hi)
   }
   const result = { colorTextLightSolid: readableTextOn(rendered.colorPrimary), colorLink }
-  if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!)
+  const oldest = cache.keys().next().value
+  if (cache.size >= CACHE_MAX && oldest !== undefined) cache.delete(oldest)
   cache.set(key, result)
   return result
 }

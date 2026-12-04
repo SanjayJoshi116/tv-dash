@@ -90,7 +90,7 @@ function resolveHeaderRow(chunk: string): string[] | null {
   const names: string[] = []
   const taken = new Set<string>()
   const claim = (i: number) => {
-    const name = canon[i] ?? row[i].trim()
+    const name = canon[i] ?? (row[i] ?? '').trim()
     names[i] = taken.has(name) ? `__ignored_${i}` : name
     taken.add(name)
   }
@@ -397,7 +397,7 @@ function createAccumulator() {
       // Every row skipped is a file-level problem (e.g. header/column-count drift), not row noise —
       // fail visibly instead of rendering the "no data" empty state
       if (total > 0 && rows.length === 0) {
-        throw new Error(`CSV has no valid rows — all ${total} skipped. First: ${warnings[0].message}`)
+        throw new Error(`CSV has no valid rows — all ${total} skipped. First: ${warnings[0]?.message ?? 'none'}`)
       }
       return { rows, warnings }
     },

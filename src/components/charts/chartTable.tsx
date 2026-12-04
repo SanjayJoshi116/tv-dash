@@ -18,7 +18,7 @@ import {
 } from 'recharts'
 import { countLabel, formatAxisValue, formatCount, formatDuration, formatDurationAxis, formatRating, truncate } from '../../utils/format'
 import { completionColor } from '../../constants/colors'
-import type { Theme } from '../../themes'
+import type { Theme } from '../../types/theme'
 import type { ChartTab, DrillTarget } from '../../utils/statsNav'
 import { AnimatedPie } from './AnimatedPie'
 import { ChartEmpty } from './ChartCard'
@@ -133,13 +133,12 @@ function countBarChart<T extends { name: string }>(
         data={items}
         layout="vertical"
         margin={MARGIN}
-        onClick={toTarget ? drillRow(ctx, items, toTarget) : undefined}
-        style={toTarget ? pointer : undefined}
+        {...(toTarget ? { onClick: drillRow(ctx, items, toTarget), style: pointer } : {})}
       >
         <CartesianGrid strokeDasharray="3 3" stroke={ctx.theme.chartGrid} />
         <XAxis type="number" tick={tick} allowDecimals={false} tickFormatter={formatAxisValue} />
         <YAxis type="category" dataKey="name" width={ctx.yAxisWidth} tick={tick} tickFormatter={TICK_NAME} />
-        <Tooltip {...ctx.tooltip} formatter={showsTip} labelFormatter={toTarget ? listLabel : undefined} />
+        <Tooltip {...ctx.tooltip} formatter={showsTip} {...(toTarget ? { labelFormatter: listLabel } : {})} />
         <Bar isAnimationActive={!ctx.reducedMotion} dataKey={dataKey} name="Shows" fill={color} radius={[0, 3, 3, 0]} />
       </BarChart>
     </ResponsiveContainer>
@@ -167,13 +166,12 @@ function columnBarChart<T>(ctx: ChartContext, rows: T[], o: ColumnChart<T>) {
       <BarChart
         data={rows}
         margin={MARGIN}
-        onClick={o.target ? drillRow(ctx, rows, o.target) : undefined}
-        style={o.target ? pointer : undefined}
+        {...(o.target ? { onClick: drillRow(ctx, rows, o.target), style: pointer } : {})}
       >
         <CartesianGrid strokeDasharray="3 3" stroke={ctx.theme.chartGrid} />
-        <XAxis dataKey={o.xKey} tick={tick} interval={o.interval} />
+        <XAxis dataKey={o.xKey} tick={tick} {...(o.interval ? { interval: o.interval } : {})} />
         <YAxis tick={tick} allowDecimals={o.yTick ? undefined : false} tickFormatter={o.yTick ?? formatAxisValue} />
-        <Tooltip {...ctx.tooltip} formatter={o.formatter} labelFormatter={o.target ? listLabel : undefined} />
+        <Tooltip {...ctx.tooltip} formatter={o.formatter} {...(o.target ? { labelFormatter: listLabel } : {})} />
         <Bar isAnimationActive={!ctx.reducedMotion} dataKey={o.valueKey} name={o.name} fill={o.color} radius={[3, 3, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>

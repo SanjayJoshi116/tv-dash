@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { RELATIVE_SCALE_MIN_RATED, relativeRatingScale, showAccessibleName, avgEpisodeRuntime, ageRatingDistribution, avgRating, compareAscNullsLast, compareDescNullsLast, episodesLeft, minutesLeft, nextSeason, completionByGenre, completionRate, countBy, sumBy, findShow, genreDistribution, languageDistribution, languageName, uniqueNetworks, yearBounds, networkDistribution, ratingBuckets, seasonsWatchedDepth, showsByYear, isTopTenth, libraryRank, similarShows, watchOrderNeighbors, statusDistribution, topActors, topByWatchTime, topCreators, topGenreByWatchTime, totalHoursWatched, uniqueGenres, watchTimeByDecade, watchTimeByYear } from './derive'
+import { RELATIVE_SCALE_MIN_RATED, relativeRatingScale, showAccessibleName, avgEpisodeRuntime, ageRatingDistribution, avgRating, compareAscNullsLast, compareDescNullsLast, nextSeason, completionByGenre, completionRate, countBy, sumBy, findShow, genreDistribution, languageDistribution, languageName, uniqueNetworks, yearBounds, networkDistribution, ratingBuckets, seasonsWatchedDepth, showsByYear, isTopTenth, libraryRank, similarShows, watchOrderNeighbors, statusDistribution, topActors, topByWatchTime, topCreators, topGenreByWatchTime, totalHoursWatched, uniqueGenres, watchTimeByDecade, watchTimeByYear } from './derive'
+import { episodesLeft, minutesLeft, progressShare } from './progress'
 import { buildSearchIndex, DEFAULT_FILTERS, filterAndSortShows } from './showFilters'
 import { makeSeries, tvId } from './series.fixture'
 import { FIXED_RATING_SCALE } from '../constants/colors'
@@ -148,8 +149,8 @@ describe('ratingBuckets', () => {
   it('places shows in correct bucket', () => {
     const data = [makeSeries({ voteAverage: 7.5 }), makeSeries({ voteAverage: 8.9 })]
     const buckets = ratingBuckets(data)
-    expect(buckets[7].count).toBe(1)
-    expect(buckets[8].count).toBe(1)
+    expect(buckets[7]!.count).toBe(1)
+    expect(buckets[8]!.count).toBe(1)
   })
 
   it('skips unrated (null) shows', () => {
@@ -164,8 +165,8 @@ describe('ratingBuckets', () => {
 
   it('buckets by the displayed one-decimal rating (8.96 shows as 9.0)', () => {
     const buckets = ratingBuckets([makeSeries({ voteAverage: 8.96 }), makeSeries({ voteAverage: 8.94 }), makeSeries({ voteAverage: 10 })])
-    expect(buckets[8].count).toBe(1)
-    expect(buckets[9].count).toBe(2)
+    expect(buckets[8]!.count).toBe(1)
+    expect(buckets[9]!.count).toBe(2)
     expect(buckets.map(b => [b.min, b.max])).toEqual([...Array.from({ length: 9 }, (_, i) => [i, (i * 10 + 9) / 10]), [9, 10]])
   })
 
@@ -198,7 +199,7 @@ describe('showsByYear', () => {
   it('sorts by year ascending', () => {
     const data = [makeSeries({ firstAirYear: 2022 }), makeSeries({ firstAirYear: 2018 })]
     const result = showsByYear(data)
-    expect(result[0].year).toBe(2018)
+    expect(result[0]!.year).toBe(2018)
   })
 })
 
@@ -210,8 +211,8 @@ describe('topByWatchTime', () => {
       makeSeries({ totalRuntimeWatched: 300, name: 'C' }),
     ]
     const result = topByWatchTime(data, 2)
-    expect(result[0].name).toBe('B')
-    expect(result[1].name).toBe('C')
+    expect(result[0]!.name).toBe('B')
+    expect(result[1]!.name).toBe('C')
     expect(result).toHaveLength(2)
   })
 })
@@ -288,7 +289,7 @@ describe('topGenreByWatchTime', () => {
       makeSeries({ genres: ['toString'], totalRuntimeWatched: 150 }),
     ]
     expect(topGenreByWatchTime(data)).toBe('__proto__')
-    expect(topGenreByWatchTime(data.slice(0, 1).concat(data[2]))).toBe('toString')
+    expect(topGenreByWatchTime(data.slice(0, 1).concat(data[2]!))).toBe('toString')
   })
 })
 
@@ -478,6 +479,17 @@ describe('time left', () => {
     expect(episodesLeft(s)).toBe(0)
     expect(minutesLeft(s)).toBe(0)
   })
+
+  it('negative watched count → counts as 0 watched, never more than the total', () => {
+    const s = makeSeries({ totalEpisodes: 8, episodesWatched: -2, episodeRuntime: 20 })
+    expect(episodesLeft(s)).toBe(8)
+    expect(minutesLeft(s)).toBe(160)
+  })
+
+  it('unknown total → progressShare 1 when something is watched, else null', () => {
+    expect(progressShare(makeSeries({ totalEpisodes: 0, episodesWatched: 3 }))).toBe(1)
+    expect(progressShare(makeSeries({ totalEpisodes: 0, episodesWatched: 0 }))).toBeNull()
+  })
 })
 
 describe('nextSeason', () => {
@@ -578,7 +590,7 @@ describe('watchOrderNeighbors', () => {
   })
 
   it('single row: neither', () => {
-    expect(watchOrderNeighbors([data[0]], tvId(1))).toEqual({ position: 1, total: 1, before: null, after: null })
+    expect(watchOrderNeighbors([data[0]!], tvId(1))).toEqual({ position: 1, total: 1, before: null, after: null })
   })
 
   it('unknown id → null', () => {
@@ -593,9 +605,9 @@ describe('libraryRank', () => {
 
   it('rank 1, middle, last', () => {
     const data = [rated(1, 9), rated(2, 7), rated(3, 5)]
-    expect(libraryRank(data, data[0], rating)).toEqual({ rank: 1, of: 3 })
-    expect(libraryRank(data, data[1], rating)?.rank).toBe(2)
-    expect(libraryRank(data, data[2], rating)).toEqual({ rank: 3, of: 3 })
+    expect(libraryRank(data, data[0]!, rating)).toEqual({ rank: 1, of: 3 })
+    expect(libraryRank(data, data[1]!, rating)?.rank).toBe(2)
+    expect(libraryRank(data, data[2]!, rating)).toEqual({ rank: 3, of: 3 })
   })
 
   it('ties share a rank (1, 1, 3)', () => {
@@ -605,13 +617,13 @@ describe('libraryRank', () => {
 
   it("own value unknown → null; others' unknowns not counted", () => {
     const data = [rated(1, null), rated(2, 7), rated(3, null), rated(4, 5)]
-    expect(libraryRank(data, data[0], rating)).toBeNull()
-    expect(libraryRank(data, data[3], rating)).toEqual({ rank: 2, of: 2 })
+    expect(libraryRank(data, data[0]!, rating)).toBeNull()
+    expect(libraryRank(data, data[3]!, rating)).toEqual({ rank: 2, of: 2 })
   })
 
   it('0 is a known value', () => {
     const data = [makeSeries({ tvId: 1, totalRuntimeWatched: 0 }), makeSeries({ tvId: 2, totalRuntimeWatched: 60 })]
-    expect(libraryRank(data, data[0], s => s.totalRuntimeWatched)).toEqual({ rank: 2, of: 2 })
+    expect(libraryRank(data, data[0]!, s => s.totalRuntimeWatched)).toEqual({ rank: 2, of: 2 })
   })
 
   it('isTopTenth: within ceil(10%), only with ≥ 10 known values', () => {

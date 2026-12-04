@@ -15,22 +15,22 @@ describe('getTvIndex', () => {
     expect(getTvIndex([...data])).not.toBe(getTvIndex(data))
   })
 
-  it('maps TV ID → show and → CSV position', () => {
-    const { byId, position } = getTvIndex(data)
+  it('maps TV ID → show; a view carries its CSV position', () => {
+    const { byId, view } = getTvIndex(data)
     expect(byId.get(tvId(3))?.name).toBe('Beta')
     expect(byId.get(tvId(99))).toBeUndefined()
-    expect(position.get(tvId(7))).toBe(0)
-    expect(position.get(tvId(3))).toBe(1)
+    expect(view(data[0]!).watchIndex).toBe(0)
+    expect(view(data[1]!).watchIndex).toBe(1)
   })
 
   it('search text is normalized per field (case, accents, punctuation) and newline-joined', () => {
     const { search } = getTvIndex(data)
-    expect(search.get(data[0])).toContain('alpha\nann actor')
+    expect(search.get(data[0]!)).toContain('alpha\nann actor')
     const accented = makeSeries({ name: 'Pokémon: The Série', actors: ['Zoë  Doe-Smith'], keywords: [], genres: [], creators: [], networks: [] })
     expect(getTvIndex([accented]).search.get(accented)).toBe('pokemon the serie\nzoe doe smith')
-    expect(search.get(data[0])).toContain('heist')
-    expect(search.get(data[1])).toContain('crime')
-    expect(search.get(data[1])).toContain('hbo')
+    expect(search.get(data[0]!)).toContain('heist')
+    expect(search.get(data[1]!)).toContain('crime')
+    expect(search.get(data[1]!)).toContain('hbo')
   })
 
   it('searchWords: the distinct words of the search text, computed once', () => {
@@ -70,5 +70,41 @@ describe('getTvIndex', () => {
     expect(empty.byId.size).toBe(0)
     expect(empty.search.size).toBe(0)
     expect(empty.searchWords.size).toBe(0)
+  })
+})
+
+describe('getTvIndex views', () => {
+  const rows = [
+    makeSeries({ tvId: 1, totalEpisodes: 10, episodesWatched: 4, episodeRuntime: 30 }),
+    makeSeries({ tvId: 2, totalEpisodes: 10, episodesWatched: 12, episodeRuntime: null }),
+    makeSeries({ tvId: 3, totalEpisodes: 0, episodesWatched: 3, episodeRuntime: 45 }),
+    makeSeries({ tvId: 4, totalEpisodes: 8, episodesWatched: -2, episodeRuntime: 20 }),
+  ]
+
+  it('one view per show in CSV order, built once and keeping show identity', () => {
+    const index = getTvIndex(rows)
+    expect(index.views).toBe(index.views)
+    expect(index.views.map(v => v.show)).toEqual(rows)
+    expect(index.views.map(v => v.watchIndex)).toEqual([0, 1, 2, 3])
+    expect(index.view(rows[2]!)).toBe(index.views[2])
+  })
+
+  it('progress: clamped to [0, 1]; unknown total with episodes watched (completed) → 1', () => {
+    const { views } = getTvIndex(rows)
+    expect(views.map(v => v.progress)).toEqual([0.4, 1, 1, 0])
+  })
+
+  it('progressState and remainingMinutes follow progressOf / minutesLeft', () => {
+    const { views } = getTvIndex(rows)
+    expect(views.map(v => v.progressState)).toEqual(['inProgress', 'completed', 'completed', 'notStarted'])
+    expect(views.map(v => v.remainingMinutes)).toEqual([180, null, 0, 160])
+  })
+
+  it('a show outside the data gets a fresh view with watchIndex -1', () => {
+    const other = makeSeries({ tvId: 9, totalEpisodes: 4, episodesWatched: 1 })
+    const v = getTvIndex(rows).view(other)
+    expect(v.show).toBe(other)
+    expect(v.watchIndex).toBe(-1)
+    expect(v.progress).toBe(0.25)
   })
 })

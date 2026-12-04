@@ -387,7 +387,7 @@ export function createTvDataStore(): TestableTvDataStore {
       lastModified = file.lastModified
       changeSource({ kind: 'local', name: file.name, size: file.size, openedAt, follow: fileHandle ? 'active' : 'none' })
       // Skipped once another source was chosen (its own write / delete is queued after this one)
-      const remembered = await queueLocal(() => rememberLocalFile(file, { openedAt }, { handle: fileHandle, signal: chosen }))
+      const remembered = await queueLocal(() => rememberLocalFile(file, { openedAt }, { ...(fileHandle ? { handle: fileHandle } : {}), signal: chosen }))
       return { status: 'opened', name: file.name, shows: parsed.rows.length, remembered }
     } catch (err) {
       return fail(errorMessage(err))

@@ -8,9 +8,10 @@
 //      System / anything else → the OS color scheme (Default Dark / Default Light)
 // Reads SETTINGS_KEY directly (settings.ts isn't loaded yet) — read-only. Every step is in
 // try/catch: a broken storage or URL API must never block the page.
-// Only imports import-free modules (themes.ts, settings.ts): vite.config.ts (tsconfig.node.json)
+// Only imports boot-safe modules (themes.ts, settings.ts — they import nothing but types/theme.ts): vite.config.ts (tsconfig.node.json)
 // imports this; themeBootScript.test.ts runs the generated code in jsdom.
-import { CUSTOM_BASES, CUSTOM_THEME, SYSTEM_THEME, THEMES, THEME_OPTIONS, THEME_PARAM, resolveThemeName } from './themes'
+import { CUSTOM_BASES, SYSTEM_THEME, THEMES, THEME_OPTIONS, THEME_PARAM, resolveThemeName } from './themes'
+import { CUSTOM_THEME } from './types/theme'
 import { RESET_PARAM, SETTINGS_KEY } from './utils/settings'
 
 const json = JSON.stringify
@@ -23,7 +24,8 @@ const SYSTEM_LIGHT = resolveThemeName(SYSTEM_THEME, false)
 // `customTheme.base` from the stored JSON and never runs migrateSettings, which is only right while
 // no migration touches those keys. themeBootScript.test.ts fails when SETTINGS_VERSION moves past
 // this — check the new step, teach the script the migrated keys if needed, then bump this.
-export const BOOT_SETTINGS_VERSION = 1
+// v2 (v0.4.155) reshapes only the Shows filters / saved views — no theme key
+export const BOOT_SETTINGS_VERSION = 2
 
 // System-dark headerBg: the no-JS value of the theme-color meta the plugin emits
 export const BOOT_THEME_COLOR = THEMES[SYSTEM_DARK].headerBg

@@ -1,9 +1,10 @@
-import { CUSTOM_BASES, CUSTOM_THEME, THEMES, resolveThemeName, type CustomBase, type CustomThemeSettings, type Theme, type ThemePreference } from './themes'
+import { CUSTOM_BASES, THEMES, resolveThemeName, type CustomBase, type CustomThemeSettings, type ThemePreference } from './themes'
+import { CUSTOM_THEME, type ChartColors, type Theme } from './types/theme'
 import { contrastRgb, hslToHex, parseHex, rgbToHsl, type Hsl, type Rgb } from './utils/color'
 
 // The Custom theme: a built-in base (Default Dark / Default Light — surfaces, text, tiers, star,
 // all contract-tested) + the user's accent as antd's colorPrimary and a 10-color chart palette
-// derived from it. Separate from themes.ts, which must stay import-free (boot script).
+// derived from it. Separate from themes.ts, which may import only types/theme.ts (boot script).
 
 export const MIN_CHART_CONTRAST = 3
 const HUE_STEP = 36 // 10 colors around the wheel
@@ -24,7 +25,9 @@ function readable([h, s, l]: Hsl, bgRgb: Rgb, isDark: boolean): string {
     // Checked on the rounded hex — a float that just reaches 3:1 can round below it
     const hex = hslToHex([h, s, light])
     const atLimit = isDark ? light >= L_MAX : light <= L_MIN
-    if (contrastRgb(parseHex(hex)!, bgRgb) >= MIN_CHART_CONTRAST || atLimit) return hex
+    // hslToHex always yields a parseable hex (a null would just stop here)
+    const rgb = parseHex(hex)
+    if (!rgb || contrastRgb(rgb, bgRgb) >= MIN_CHART_CONTRAST || atLimit) return hex
     light = isDark ? Math.min(L_MAX, light + L_STEP) : Math.max(L_MIN, light - L_STEP)
   }
 }
@@ -33,19 +36,18 @@ function readable([h, s, l]: Hsl, bgRgb: Rgb, isDark: boolean): string {
 // readable on the base (else its lightness-corrected version); the rest use a saturation clamped
 // to [MIN_SAT, MAX_SAT] and start from the accent's lightness clamped to the mid band.
 // `accent` must be a valid hex (parseCustomTheme guarantees it).
-export function customChartColors(accent: string, base: CustomBase): string[] {
-  const { contentBg, isDark } = THEMES[CUSTOM_BASES[base]]
-  const accentRgb = parseHex(accent)!
-  const bgRgb = parseHex(contentBg)!
+export function customChartColors(accent: string, base: CustomBase): ChartColors {
+  const { contentBg, isDark, chartColors } = THEMES[CUSTOM_BASES[base]]
+  const accentRgb = parseHex(accent)
+  const bgRgb = parseHex(contentBg)
+  // Not reachable with a validated accent and a contract-tested base: the base's own palette
+  if (!accentRgb || !bgRgb) return chartColors
   const [h, s, l] = rgbToHsl(accentRgb)
   const sat = Math.min(MAX_SAT, Math.max(MIN_SAT, s))
   const startL = Math.min(START_L_MAX, Math.max(START_L_MIN, l))
-  return Array.from({ length: 10 }, (_, i) => {
-    if (i === 0) {
-      return contrastRgb(accentRgb, bgRgb) >= MIN_CHART_CONTRAST ? accent.toLowerCase() : readable([h, s, l], bgRgb, isDark)
-    }
-    return readable([h + i * HUE_STEP, sat, startL], bgRgb, isDark)
-  })
+  const step = (i: number) => readable([h + i * HUE_STEP, sat, startL], bgRgb, isDark)
+  const first = contrastRgb(accentRgb, bgRgb) >= MIN_CHART_CONTRAST ? accent.toLowerCase() : readable([h, s, l], bgRgb, isDark)
+  return [first, step(1), step(2), step(3), step(4), step(5), step(6), step(7), step(8), step(9)]
 }
 
 // colorPrimary = chart color 0: the accent itself when it's readable on the base (≥ 3:1),

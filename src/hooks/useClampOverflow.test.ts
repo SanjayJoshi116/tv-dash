@@ -59,9 +59,9 @@ describe('useClampOverflow', () => {
     expect(ro.observers).toHaveLength(1)
     rerender({ k: 'b' })
     expect(ro.observers).toHaveLength(2)
-    expect(ro.observers[0].disconnected).toBe(true)
+    expect(ro.observers[0]!.disconnected).toBe(true)
     unmount()
-    expect(ro.observers[1].disconnected).toBe(true)
+    expect(ro.observers[1]!.disconnected).toBe(true)
   })
 
   it('without ResizeObserver → false', () => {

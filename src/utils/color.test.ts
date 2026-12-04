@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { contrastRatio, deltaE, hexToHsl, hexToLab, withAlpha, hslToHex, parseHex, readableTextOn, rgbToHex, rgbToHsl, relativeLuminance, withContrast } from './color'
+import { contrastRatio, paletteAt, deltaE, hexToHsl, hexToLab, withAlpha, hslToHex, parseHex, readableTextOn, rgbToHex, rgbToHsl, relativeLuminance, withContrast } from './color'
 import { contrast } from './contrast.fixture'
 
 describe('parseHex / rgbToHex', () => {
@@ -140,5 +140,14 @@ describe('hexToLab / deltaE (CIE76)', () => {
 
   it('throws on a non-hex color', () => {
     expect(() => deltaE('red', '#000000')).toThrow(/not a hex color/)
+  })
+})
+
+describe('paletteAt', () => {
+  const palette = ['#000001', '#000002', '#000003'] as const
+
+  it('indexes in range and wraps past the end (and below 0)', () => {
+    expect([0, 1, 2, 3, 7].map(i => paletteAt(palette, i))).toEqual(['#000001', '#000002', '#000003', '#000001', '#000002'])
+    expect(paletteAt(palette, -1)).toBe('#000003')
   })
 })

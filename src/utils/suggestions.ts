@@ -103,10 +103,12 @@ function closestName(entries: readonly ShowEntry[], q: string): TvSeries | null 
   let bestScore = Infinity
   // Latest row first, so the first strict improvement keeps the later row on ties; 0 can't be beaten
   for (let i = entries.length - 1; i >= 0 && bestScore > 0; i--) {
-    const score = closeMatchScore(queryWords, entries[i].words)
+    const entry = entries[i]
+    if (!entry) continue
+    const score = closeMatchScore(queryWords, entry.words)
     if (score != null && score < bestScore) {
       bestScore = score
-      found = entries[i].series
+      found = entry.series
     }
   }
   return found

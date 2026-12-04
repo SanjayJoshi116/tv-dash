@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { CUSTOM_THEME, SYSTEM_THEME, THEMES, THEME_NAMES, THEME_OPTIONS, isThemeName, isThemePreference, parseCustomTheme, parseThemePreference, readThemeOverride, resolveThemeName, type Theme } from './themes'
+import { SYSTEM_THEME, THEMES, THEME_OPTIONS, isThemeName, isThemePreference, parseCustomTheme, parseThemePreference, readThemeOverride, resolveThemeName } from './themes'
+import { CUSTOM_THEME, THEME_NAMES, type Theme } from './types/theme'
 import { buildCustomTheme } from './customTheme'
 import { antdThemeConfig } from './antdTheme'
 import { theme as antTheme } from 'antd'
@@ -22,6 +23,13 @@ describe('resolveThemeName', () => {
     // Not a ThemePreference at compile time, but the runtime guard must still hold
     expect(resolveThemeName('Nope' as typeof SYSTEM_THEME, false)).toBe('Default Light')
     expect(resolveThemeName('constructor' as typeof SYSTEM_THEME, true)).toBe('Default Dark')
+  })
+})
+
+describe('THEME_NAMES', () => {
+  it('lists every built-in theme in THEME_DEFS order (the picker order), each named by its key', () => {
+    expect(Object.keys(THEMES)).toEqual(THEME_NAMES)
+    for (const name of THEME_NAMES) expect(THEMES[name].name).toBe(name)
   })
 })
 

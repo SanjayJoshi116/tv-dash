@@ -30,7 +30,10 @@ function deviceEnv(): DeviceEnv {
   if (typeof navigator === 'undefined') return {}
   const nav = navigator as Navigator & { deviceMemory?: number }
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined)
-  return { cores: num(nav.hardwareConcurrency), memoryGb: num(nav.deviceMemory) }
+  const cores = num(nav.hardwareConcurrency)
+  const memoryGb = num(nav.deviceMemory)
+  // An unknown value is left out (DeviceEnv fields are absent, never undefined)
+  return { ...(cores != null ? { cores } : {}), ...(memoryGb != null ? { memoryGb } : {}) }
 }
 
 export type { CsvInput }

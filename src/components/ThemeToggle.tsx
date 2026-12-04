@@ -1,7 +1,8 @@
 import { useDeferredValue, useMemo } from 'react'
 import { Button, ColorPicker, Popover, Segmented, Select, Typography } from 'antd'
 import { BgColorsOutlined } from '@ant-design/icons'
-import { CUSTOM_THEME, THEMES, THEME_OPTIONS, isCustomBase, type CustomThemeSettings, type Theme, type ThemePreference } from '../themes'
+import { THEMES, THEME_OPTIONS, isCustomBase, type CustomThemeSettings, type ThemePreference } from '../themes'
+import { CUSTOM_THEME, type Theme } from '../types/theme'
 import { themeForPreference } from '../customTheme'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useBreakpoints } from '../hooks/useBreakpoints'
@@ -140,12 +141,15 @@ export function ThemeToggle() {
         onChange={setPreference}
         options={THEME_OPTIONS.map(n => ({ label: n, value: n }))}
         // The selected value shows the plain name; the dropdown adds each theme's swatch
-        optionRender={option => (
-          <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm }}>
-            <span>{option.label}</span>
-            <ThemeSwatch theme={previews.get(option.value as ThemePreference)!} />
-          </span>
-        )}
+        optionRender={option => {
+          const preview = previews.get(option.value as ThemePreference)
+          return (
+            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm }}>
+              <span>{option.label}</span>
+              {preview && <ThemeSwatch theme={preview} />}
+            </span>
+          )
+        }}
         popupMatchSelectWidth={false}
         style={{ width: compact ? 136 : 160 }}
         size="small"

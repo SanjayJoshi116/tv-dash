@@ -9,7 +9,7 @@ import {
   TrophyOutlined,
   VideoCameraOutlined,
 } from '@ant-design/icons'
-import type { Theme } from '../../themes'
+import type { Theme } from '../../types/theme'
 import { FONT, SPACING, cardStyle } from '../../constants/layout'
 import { formatMilestone, milestonePercent, type MilestoneProgress, type MilestoneTrackId } from '../../utils/milestones'
 import { formatCount } from '../../utils/format'

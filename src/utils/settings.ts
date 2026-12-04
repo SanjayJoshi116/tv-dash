@@ -1,4 +1,5 @@
-// Dependency-free (no imports): vite.config.ts's theme boot script imports SETTINGS_KEY
+// Dependency-free (no imports; the lint fence would allow only types/theme.ts): vite.config.ts's
+// theme boot script imports SETTINGS_KEY
 export const SETTINGS_KEY = 'tvdash-settings'
 // Sidebar collapsed state — read/written directly by AppLayout (intentional isolation from
 // tvdash-settings); defined here so resetSettings() knows every key the dashboard owns.
@@ -15,9 +16,33 @@ type Settings = Record<string, unknown>
 // Versioned settings (v0.4.108): the stored object carries `v`. MIGRATIONS[i] turns a version-i
 // object into version i + 1 (pure, on the raw object without `v`); SETTINGS_VERSION is their count.
 // A renamed / reshaped setting = a new step here, so users keep what they saved instead of the
-// parser silently falling back to the default. 0 → 1 is the identity: today's shape is version 1.
+// parser silently falling back to the default. 0 → 1 is the identity (the v0.4.108 shape).
+// 1 → 2 (v0.4.155): Shows filters `status: string` ('' = none) → `statuses: string[]`, in the saved
+// filters and in every saved view (preset). Plain object code — this file stays import-free.
 type Migration = (settings: Settings) => Settings
-const MIGRATIONS: readonly Migration[] = [settings => settings]
+
+const isRecord = (v: unknown): v is Settings => !!v && typeof v === 'object' && !Array.isArray(v)
+
+// One stored Filters object: a string `status` becomes `statuses` ([] for ''); the field is removed.
+// A non-string status is dropped; anything else (not an object, no `status`) is left for the parser
+function migrateStatus(filters: unknown): unknown {
+  if (!isRecord(filters) || !('status' in filters)) return filters
+  const { status, ...rest } = filters
+  if (typeof status !== 'string') return rest
+  return { ...rest, statuses: status ? [status] : [] }
+}
+
+const MIGRATIONS: readonly Migration[] = [
+  settings => settings,
+  settings => {
+    const next: Settings = { ...settings }
+    if ('filters' in next) next.filters = migrateStatus(next.filters)
+    if (Array.isArray(next.filterPresets)) {
+      next.filterPresets = next.filterPresets.map((p: unknown) => (isRecord(p) && 'filters' in p ? { ...p, filters: migrateStatus(p.filters) } : p))
+    }
+    return next
+  },
+]
 export const SETTINGS_VERSION = MIGRATIONS.length
 
 // The stored object's version: a non-negative integer `v`, anything else (missing, '1', -1) → 0
@@ -45,7 +70,7 @@ export function migrateStored(raw: Settings, migrations: readonly Migration[] = 
   delete rest.v
   let settings = rest
   try {
-    for (let i = from; i < migrations.length; i++) settings = migrations[i]({ ...settings })
+    for (const step of migrations.slice(from)) settings = step({ ...settings })
   } catch {
     return { settings: rest, version: from }
   }

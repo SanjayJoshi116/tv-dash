@@ -45,7 +45,7 @@ export default function App() {
   // mount → unmount → mount disposes the first; App unmount (tests) disposes the live one.
   const [router, setRouter] = useState<ReturnType<typeof createBrowserRouter> | null>(null)
   useEffect(() => {
-    const created = createBrowserRouter(ROUTES, { basename: BASE_PATH || undefined })
+    const created = createBrowserRouter(ROUTES, BASE_PATH ? { basename: BASE_PATH } : {})
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the router is an external object with a lifecycle (dispose), not derived state
     setRouter(created)
     return () => created.dispose()

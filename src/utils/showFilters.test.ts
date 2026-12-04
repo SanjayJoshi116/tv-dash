@@ -9,6 +9,7 @@ import {
   normalizeSortDir,
   DEFAULT_FILTERS,
   DEFAULT_PAGE_SIZE,
+  activeFilterCount,
   filterAndSortShows,
   filterShows,
   isScopeActive,
@@ -20,7 +21,6 @@ import {
   hasActiveFilters,
   searchActive,
   parseFilters,
-  progressOf,
   parsePage,
   parsePageSize,
   PAGE_SIZE_ALL,
@@ -29,6 +29,7 @@ import {
 } from './showFilters'
 import type { TvSeries, TvData } from '../types/series'
 import { makeSeries as baseSeries } from './series.fixture'
+import { progressOf } from './progress'
 import { buildSuggestionIndex, suggest } from './suggestions'
 import { parsePersonal } from './personal'
 import type { Filters, NumericSortKey, SortKey } from '../types/filters'
@@ -52,20 +53,21 @@ describe('parseFilters', () => {
   })
 
   it('keeps a valid saved value', () => {
-    const saved = { search: 'bad', genres: ['Drama'], status: 'Ended', sortBy: 'popularity', progress: 'completed' }
+    const saved = { search: 'bad', genres: ['Drama'], statuses: ['Ended'], sortBy: 'popularity', progress: 'completed' }
     expect(parseFilters(saved)).toEqual({ ...DEFAULT_FILTERS, ...saved })
   })
 
   it('falls back field by field', () => {
-    const valid = { search: 'bad', genres: ['Drama'], status: 'Ended', sortBy: 'name' }
+    const valid = { search: 'bad', genres: ['Drama'], statuses: ['Ended'], sortBy: 'name' }
     expect(parseFilters({ ...valid, search: 1 }).search).toBe('')
     expect(parseFilters({ ...valid, genres: 'Drama' }).genres).toEqual([])
     expect(parseFilters({ ...valid, genres: ['Drama', 3] }).genres).toEqual([])
-    expect(parseFilters({ ...valid, status: null }).status).toBe('')
+    expect(parseFilters({ ...valid, statuses: null }).statuses).toEqual([])
+    expect(parseFilters({ ...valid, statuses: ['Ended', 3] }).statuses).toEqual([])
     expect(parseFilters({ ...valid, sortBy: 'nope' }).sortBy).toBe('recentFirst')
     expect(parseFilters({ ...valid, sortBy: 'constructor' }).sortBy).toBe('recentFirst')
     // other fields untouched
-    expect(parseFilters({ ...valid, sortBy: 'nope' })).toMatchObject({ search: 'bad', genres: ['Drama'], status: 'Ended' })
+    expect(parseFilters({ ...valid, sortBy: 'nope' })).toMatchObject({ search: 'bad', genres: ['Drama'], statuses: ['Ended'] })
   })
 })
 
@@ -144,11 +146,16 @@ describe('genre and status filters', () => {
   })
 
   it('filters by status', () => {
-    expect(names(run(data, { status: 'Ended' }))).toEqual(['A', 'C'])
+    expect(names(run(data, { statuses: ['Ended'] }))).toEqual(['A', 'C'])
+  })
+
+  it('matches any of several statuses', () => {
+    expect(names(run(data, { statuses: ['Returning Series', 'Ended'] }))).toEqual(['A', 'B', 'C'])
+    expect(names(run(data, { statuses: ['Returning Series', 'Pilot'] }))).toEqual(['B'])
   })
 
   it('combines search, genres and status', () => {
-    expect(names(run(data, { genres: ['Crime'], status: 'Ended', search: 'zed' }))).toEqual(['C'])
+    expect(names(run(data, { genres: ['Crime'], statuses: ['Ended'], search: 'zed' }))).toEqual(['C'])
   })
 })
 
@@ -156,22 +163,23 @@ describe('sanitizeFilters', () => {
   const data = [makeSeries({ genres: ['Drama'], status: 'Ended' })]
   const sets = buildFilterSets(data)
 
-  it('drops genres and a status no longer in the data', () => {
-    expect(sanitizeFilters(filters({ genres: ['Drama', 'Gone'], status: 'Canceled' }), sets)).toMatchObject({
+  it('drops genres and statuses no longer in the data, one by one', () => {
+    expect(sanitizeFilters(filters({ genres: ['Drama', 'Gone'], statuses: ['Canceled'] }), sets)).toMatchObject({
       genres: ['Drama'],
-      status: '',
+      statuses: [],
     })
+    expect(sanitizeFilters(filters({ statuses: ['Ended', 'Pilot'] }), sets).statuses).toEqual(['Ended'])
   })
 
   it('returns the same object when nothing is dropped', () => {
-    const f = filters({ genres: ['Drama'], status: 'Ended' })
+    const f = filters({ genres: ['Drama'], statuses: ['Ended'] })
     expect(sanitizeFilters(f, sets)).toBe(f)
     const none = filters()
     expect(sanitizeFilters(none, sets)).toBe(none)
   })
 
   it('leaves filters untouched while there is no data', () => {
-    const f = filters({ genres: ['Gone'], status: 'Canceled' })
+    const f = filters({ genres: ['Gone'], statuses: ['Canceled'] })
     expect(sanitizeFilters(f, buildFilterSets([]))).toBe(f)
   })
 })
@@ -278,7 +286,7 @@ describe('URL codec', () => {
   })
 
   it('round-trips every field, genres repeated in selection order and encoded', () => {
-    const f: Filters = { ...DEFAULT_FILTERS, search: 'breaking bad', genres: ['Sci-Fi & Fantasy', 'Crime'], status: 'Returning Series', sortBy: 'name', progress: 'inProgress' }
+    const f: Filters = { ...DEFAULT_FILTERS, search: 'breaking bad', genres: ['Sci-Fi & Fantasy', 'Crime'], statuses: ['Returning Series'], sortBy: 'name', progress: 'inProgress' }
     const params = filtersToParams(f, 3, 48)
     expect(params.toString()).toBe('q=breaking+bad&genre=Sci-Fi+%26+Fantasy&genre=Crime&status=Returning+Series&progress=inProgress&sort=name&page=3&size=48')
     const back = sp(params.toString())
@@ -338,7 +346,7 @@ describe('progress', () => {
   })
 
   it('parseFilters: missing (older saved filters) or unknown progress → all, other fields kept', () => {
-    const old = { search: 'x', genres: ['Drama'], status: 'Ended', sortBy: 'name' }
+    const old = { search: 'x', genres: ['Drama'], statuses: ['Ended'], sortBy: 'name' }
     expect(parseFilters(old)).toEqual({ ...DEFAULT_FILTERS, ...old, progress: 'all' })
     expect(parseFilters({ ...old, progress: 'halfway' }).progress).toBe('all')
     expect(parseFilters({ ...old, progress: 'constructor' }).progress).toBe('all')
@@ -359,7 +367,7 @@ describe('hasActiveFilters / clearFilters', () => {
     expect(hasActiveFilters({ ...DEFAULT_FILTERS, sortBy: 'name' })).toBe(false)
     expect(hasActiveFilters({ ...DEFAULT_FILTERS, search: 'x' })).toBe(true)
     expect(hasActiveFilters({ ...DEFAULT_FILTERS, genres: ['Drama'] })).toBe(true)
-    expect(hasActiveFilters({ ...DEFAULT_FILTERS, status: 'Ended' })).toBe(true)
+    expect(hasActiveFilters({ ...DEFAULT_FILTERS, statuses: ['Ended'] })).toBe(true)
     expect(hasActiveFilters({ ...DEFAULT_FILTERS, progress: 'completed' })).toBe(true)
   })
 
@@ -425,7 +433,7 @@ describe('more filters', () => {
   })
 
   it('old saved filters load with every extra filter inactive', () => {
-    const old = { search: 'x', genres: ['Drama'], status: 'Ended', sortBy: 'name', progress: 'completed' }
+    const old = { search: 'x', genres: ['Drama'], statuses: ['Ended'], sortBy: 'name', progress: 'completed' }
     expect(parseFilters(old)).toMatchObject({ rating: null, years: null, languages: [], networks: [], genreMode: 'all' })
     expect(extraFilterCount(parseFilters(old))).toBe(0)
   })
@@ -530,17 +538,32 @@ describe('filterShows / Statistics scope', () => {
   })
 
   it('scope codec: round trip, defaults omitted', () => {
-    const scope = { genres: ['Crime', 'Drama'], genreMode: 'any' as const, status: 'Ended', progress: 'inProgress' as const, years: [1990, 1999] as const }
+    const scope = { genres: ['Crime', 'Drama'], genreMode: 'any' as const, statuses: ['Ended'], progress: 'inProgress' as const, years: [1990, 1999] as const }
     const params = scopeToParams(scope)
     expect(params.toString()).toBe('genre=Crime&genre=Drama&genreMode=any&status=Ended&progress=inProgress&years=1990-1999')
     expect(scopeFromParams(sp(params.toString()))).toEqual(scope)
     expect(isScopeActive(scope)).toBe(true)
   })
 
+  it('statuses: repeated `status` params in selection order, deduped; a legacy single one reads as one', () => {
+    expect(filtersFromParams(sp('status=In+Production&status=Ended&status=In+Production'))?.statuses).toEqual(['In Production', 'Ended'])
+    expect(filtersFromParams(sp('status=Ended'))?.statuses).toEqual(['Ended'])
+    expect(filtersFromParams(sp('status='))?.statuses).toEqual([])
+    const f = { ...DEFAULT_FILTERS, statuses: ['Returning Series', 'In Production'] }
+    expect(filtersToParams(f, 1, DEFAULT_PAGE_SIZE).toString()).toBe('status=Returning+Series&status=In+Production')
+    expect(activeFilterCount(f)).toBe(1)
+  })
+
+  it('parseFilters reads a stray legacy `status` string (a tab on the old version)', () => {
+    expect(parseFilters({ status: 'Ended' }).statuses).toEqual(['Ended'])
+    expect(parseFilters({ status: '' }).statuses).toEqual([])
+    expect(parseFilters({ statuses: ['Canceled'], status: 'Ended' }).statuses).toEqual(['Canceled'])
+  })
+
   it('scope ignores non-scope params; an inactive scope has no params', () => {
     const scope = scopeFromParams(sp('q=bad&network=HBO&rating=8-10&sort=name&tab=ratings&genre=Crime'))
-    expect(scope).toEqual({ genres: ['Crime'], genreMode: 'all', status: '', progress: 'all', years: null })
-    expect(scopeFromParams(sp('tab=ratings&q=x'))).toEqual({ genres: [], genreMode: 'all', status: '', progress: 'all', years: null })
+    expect(scope).toEqual({ genres: ['Crime'], genreMode: 'all', statuses: [], progress: 'all', years: null })
+    expect(scopeFromParams(sp('tab=ratings&q=x'))).toEqual({ genres: [], genreMode: 'all', statuses: [], progress: 'all', years: null })
     expect(isScopeActive(scopeFromParams(sp('q=x')))).toBe(false)
     expect(scopeToParams(scopeFromParams(sp(''))).toString()).toBe('')
   })

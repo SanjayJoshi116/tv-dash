@@ -12,7 +12,7 @@ interface Props {
   ctx: ChartContext
   // Starts in the card's view; toggled independently inside the dialog
   initialTableMode: boolean
-  scope?: Scope
+  scope?: Scope | undefined
   onClose: () => void
 }
 

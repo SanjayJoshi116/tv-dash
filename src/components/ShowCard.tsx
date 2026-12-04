@@ -8,7 +8,7 @@ import { StatusTag } from './StatusTag'
 import { GenreTag } from './GenreTag'
 import { useTheme } from '../ThemeContext'
 import { episodesLabel, showAccessibleName, showName } from '../utils/derive'
-import { progressOf } from '../utils/showFilters'
+import { progressOf, progressShare } from '../utils/progress'
 import { PosterThumb } from './PosterThumb'
 import { RatingBadge } from './RatingBadge'
 import { ShowLink } from './ShowLink'
@@ -20,7 +20,7 @@ interface Props {
   series: TvSeries
   // Shows grid (roving focus): this card's position, whether it's the grid's one Tab stop, and a
   // stable callback reporting focus (click or Tab) so the grid remembers it. Omitted = a plain card.
-  gridIndex?: number
+  gridIndex?: number | undefined
   tabStop?: boolean
   onGridFocus?: (index: number) => void
   // `sizes` for the poster's srcset (the grid's column width)
@@ -28,7 +28,7 @@ interface Props {
   // Hover preview (fine hovering pointer only — the grid decides)
   preview?: boolean
   // The user's own marks for this show (personal data)
-  mine?: PersonalEntry
+  mine?: PersonalEntry | undefined
   // Rating cutoffs in effect (the page's useRatingScale(); a stable object)
   ratingScale: RatingScale
 }
@@ -48,8 +48,8 @@ function PreviewContent({ series }: { series: TvSeries }) {
 
 export const ShowCard = memo(function ShowCard({ series, gridIndex, tabStop = true, onGridFocus, posterSizes, preview = false, mine, ratingScale }: Props) {
   const theme = useTheme()
-  const { episodesWatched: watched, totalEpisodes: total } = series
-  const pct = total > 0 ? Math.min(100, Math.max(0, (watched / total) * 100)) : null
+  const share = progressShare(series)
+  const pct = share != null ? share * 100 : null
   const completed = progressOf(series) === 'completed'
   const favorite = mine?.favorite === true
   // The user's verdict wins the pill slot over Completed
@@ -132,7 +132,7 @@ export const ShowCard = memo(function ShowCard({ series, gridIndex, tabStop = tr
           {showName(series)}
         </Title>
         <Text type="secondary" style={{ fontSize: FONT.small }} className="show-card-meta">
-          {series.firstAirYear ?? '–'} · {episodesLabel(watched, total)}
+          {series.firstAirYear ?? '–'} · {episodesLabel(series.episodesWatched, series.totalEpisodes)}
         </Text>
         <div style={{ marginTop: 'auto', paddingTop: 8, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
           {series.genres.slice(0, 2).map(g => (

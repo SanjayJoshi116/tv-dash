@@ -6,10 +6,17 @@ export type Hsl = readonly [h: number, s: number, l: number] // h 0–360, s / l
 
 // '#rgb' / '#rrggbb' (case-insensitive) → RGB; anything else → null
 export function parseHex(hex: string): Rgb | null {
-  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex)
-  if (!m) return null
-  const h = m[1].length === 3 ? [...m[1]].map(c => c + c).join('') : m[1]
-  return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)) as unknown as Rgb
+  const digits = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex)?.[1]
+  if (digits === undefined) return null
+  const h = digits.length === 3 ? [...digits].map(c => c + c).join('') : digits
+  const byte = (i: number) => parseInt(h.slice(i, i + 2), 16)
+  return [byte(0), byte(2), byte(4)]
+}
+
+// A palette entry by any index (wraps around). The palette is non-empty — the theme contract test
+// pins chartColors at 10 — so this never reads past the end
+export function paletteAt(colors: readonly [string, ...string[]], i: number): string {
+  return colors[((i % colors.length) + colors.length) % colors.length] ?? colors[0]
 }
 
 // A translucent version of a hex color for tints (`#ccc` and `#cccccc` alike) — `rgba(r, g, b, a)`.
@@ -57,16 +64,17 @@ export const hslToHex = (hsl: Hsl): string => rgbToHex(hslToRgb(hsl))
 
 // WCAG 2.x relative luminance (0 = black, 1 = white)
 export function relativeLuminance([r, g, b]: Rgb): number {
-  const [lr, lg, lb] = [r, g, b].map(v => {
+  const lin = (v: number) => {
     const c = v / 255
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-  })
-  return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb
+  }
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
 }
 
 export function contrastRgb(a: Rgb, b: Rgb): number {
-  const [hi, lo] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x)
-  return (hi + 0.05) / (lo + 0.05)
+  const la = relativeLuminance(a)
+  const lb = relativeLuminance(b)
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
 }
 
 // Contrast of two hex colors; throws on invalid input (callers pass validated / theme colors)
@@ -77,16 +85,17 @@ export function contrastRatio(a: string, b: string): number {
   return contrastRgb(ra, rb)
 }
 
-export type Lab = [l: number, a: number, b: number]
+export type Lab = readonly [l: number, a: number, b: number]
 
 // sRGB hex → CIE L*a*b* (D65); throws on invalid input like contrastRatio
 export function hexToLab(hex: string): Lab {
   const rgb = parseHex(hex)
   if (!rgb) throw new Error(`hexToLab: not a hex color: ${hex}`)
-  const [r, g, b] = rgb.map(v => {
+  const lin = (v: number) => {
     const c = v / 255
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-  })
+  }
+  const [r, g, b] = [lin(rgb[0]), lin(rgb[1]), lin(rgb[2])]
   const f = (t: number) => (t > 216 / 24389 ? Math.cbrt(t) : ((24389 / 27) * t + 16) / 116)
   const fx = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047)
   const fy = f(0.2126 * r + 0.7152 * g + 0.0722 * b)
@@ -109,15 +118,16 @@ export const AA_TEXT_CONTRAST = 4.5
 // 1 always ends the loop. Non-hex input is returned unchanged.
 export function withContrast(color: string, backgrounds: readonly string[], min: number): string {
   const rgb = parseHex(color)
-  const bgs = backgrounds.map(parseHex)
-  if (!rgb || bgs.length === 0 || bgs.some(b => !b)) return color
-  const bgRgbs = bgs as Rgb[]
-  const lighten = readableTextOn(backgrounds[0]) === '#ffffff'
+  const first = backgrounds[0]
+  const bgRgbs = backgrounds.map(parseHex).filter((b): b is Rgb => b != null)
+  if (!rgb || first === undefined || bgRgbs.length !== backgrounds.length) return color
+  const lighten = readableTextOn(first) === '#ffffff'
   const [h, s, l] = rgbToHsl(rgb)
   for (let light = l; ; light = lighten ? Math.min(1, light + 0.01) : Math.max(0, light - 0.01)) {
     const hex = light === l ? rgbToHex(rgb) : hslToHex([h, s, light])
-    const c = parseHex(hex)!
-    if (bgRgbs.every(b => contrastRgb(c, b) >= min) || light <= 0 || light >= 1) return hex
+    // rgbToHex always yields a parseable hex; a null here would only end the loop early
+    const c = parseHex(hex)
+    if (!c || bgRgbs.every(b => contrastRgb(c, b) >= min) || light <= 0 || light >= 1) return hex
   }
 }
 

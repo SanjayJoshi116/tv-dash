@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { SETTINGS_SCHEMA, readSetting, readSettingFrom, subscribeSetting, writeSetting, type SettingKey } from './settingsSchema'
-import { SETTINGS_KEY, resetSettings } from './settings'
+import { SETTINGS_KEY, SETTINGS_VERSION, resetSettings } from './settings'
 import { DEFAULT_FILTERS } from './showFilters'
 import { SYSTEM_THEME } from '../themes'
 
@@ -61,7 +61,7 @@ describe('settings schema', () => {
   it('unknown stored keys are ignored and kept on write', () => {
     store({ somethingElse: 1 })
     writeSetting('showsView', 'table')
-    expect(stored()).toEqual({ somethingElse: 1, showsView: 'table', v: 1 })
+    expect(stored()).toEqual({ somethingElse: 1, showsView: 'table', v: SETTINGS_VERSION })
   })
 
   it('readSettingFrom reads own keys only', () => {

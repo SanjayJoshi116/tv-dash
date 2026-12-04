@@ -55,11 +55,11 @@ describe('chart table', () => {
   it('a show with no age rating leaves only Age Ratings (and other unknown-based charts) empty', () => {
     const ctx = ctxFor([makeSeries({ ageRating: null, genres: ['Drama'], networks: ['HBO'] })])
     const byId = Object.fromEntries(CHARTS.map(c => [c.id, c.render(ctx)]))
-    expect(byId.ageRatings.empty).toBe(true)
-    expect(byId.ageRatings.emptyText).toBe('No age rating data')
-    expect(byId.genres.empty).toBe(false)
-    expect(byId.networks.empty).toBe(false)
-    expect(byId.status.empty).toBe(false)
+    expect(byId.ageRatings!.empty).toBe(true)
+    expect(byId.ageRatings!.emptyText).toBe('No age rating data')
+    expect(byId.genres!.empty).toBe(false)
+    expect(byId.networks!.empty).toBe(false)
+    expect(byId.status!.empty).toBe(false)
   })
 })
 

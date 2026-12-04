@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { COMMON_GENRES, FIXED_RATING_SCALE, STATUSES, completionColor, genreTagColor, ratingColor, ratingTierColors, sortStatuses, statusDescription, statusHex, statusLabel, statusShort, statusTagColor, tier } from './colors'
 import { contrastRatio, deltaE } from '../utils/color'
 import { presetPrimaryColors } from '@ant-design/colors'
-import { THEMES, THEME_NAMES } from '../themes'
+import { THEMES } from '../themes'
+import { THEME_NAMES } from '../types/theme'
 import { KNOWN_GENRES } from '../types/series'
 
 describe('tier / ratingTierColors / ratingColor / completionColor', () => {

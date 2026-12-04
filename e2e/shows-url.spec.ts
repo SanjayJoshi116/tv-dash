@@ -1,4 +1,4 @@
-import { test, expect, content, CSV_GLOB, pickOption, row, selectById, showCards, type Page, scrollContent, seedSettings, sidebarItem, storedSettings } from './fixtures'
+import { test, expect, content, CSV_GLOB, exactText, pickOption, row, selectById, showCards, type Page, scrollContent, seedSettings, sidebarItem, storedSettings } from './fixtures'
 import { csv } from '../src/utils/parseSeriesCsv.fixture'
 
 // 60 shows (Show 01 … Show 60, CSV order) so paging has 5 pages at 12 / 3 at 24; genres cycle
@@ -64,6 +64,45 @@ test('saved filters seed only once per mount: Shows in the nav after paging is u
   await expect(page).toHaveURL(/\/shows$/)
   // Default recentFirst order, not the saved name sort
   await expect(showCards(page).first()).toHaveAttribute('aria-label', /^Show 60,/)
+})
+
+test('several statuses: one `status` param each, any of them listed; removing a chip keeps the other', async ({ page }) => {
+  await page.goto('/shows?genre=Drama')
+  await expect(content(page)).toContainText('20 of 60 shows')
+  await pickOption(page, 'shows-status-filter', 'Ended')
+  await expect(page).toHaveURL(/\?genre=Drama&status=Ended$/)
+  await expect(content(page)).toContainText('10 of 60 shows')
+  await pickOption(page, 'shows-status-filter', 'Returning Series')
+  await expect(page).toHaveURL(/\?genre=Drama&status=Ended&status=Returning\+Series$/)
+  await expect(content(page)).toContainText('20 of 60 shows')
+  const endedChip = content(page).locator('.ant-tag:has(.ant-tag-close-icon)').filter({ hasText: exactText('Ended') })
+  await endedChip.locator('.ant-tag-close-icon').click()
+  await expect(page).toHaveURL(/\?genre=Drama&status=Returning\+Series$/)
+  await expect(content(page)).toContainText('10 of 60 shows')
+})
+
+test('a single-status link from an earlier version still works; a stale status is dropped alone', async ({ page }) => {
+  await page.goto('/shows?status=Ended')
+  await expect(content(page)).toContainText('30 of 60 shows')
+  await expect(selectById(page, 'shows-status-filter')).toContainText('Ended')
+  await page.goto('/shows?status=Ended&status=Pilot')
+  await expect(page).toHaveURL(/\/shows\?status=Ended$/)
+  await expect(content(page)).toContainText('30 of 60 shows')
+})
+
+test('saved filters and a saved view from before multi-status keep their status', async ({ page }) => {
+  await seedSettings(page, {
+    filters: { search: '', genres: [], status: 'Ended', sortBy: 'recentFirst' },
+    filterPresets: [{ name: 'Returning', filters: { search: '', genres: [], status: 'Returning Series', sortBy: 'recentFirst' } }],
+    v: 1,
+  })
+  await page.goto('/shows')
+  await expect(page).toHaveURL(/\/shows\?status=Ended$/)
+  await expect(content(page)).toContainText('30 of 60 shows')
+  await page.locator('#shows-saved-views').getByRole('button', { name: 'Returning', exact: true }).click()
+  await expect(page).toHaveURL(/\/shows\?status=Returning\+Series$/)
+  await expect(selectById(page, 'shows-status-filter')).toContainText('Returning Series')
+  await expect(selectById(page, 'shows-status-filter')).not.toContainText('Ended')
 })
 
 test.describe('failed CSV load', () => {

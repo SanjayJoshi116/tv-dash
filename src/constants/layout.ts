@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import type { Screens } from '../utils/responsiveColumns'
-import type { Theme } from '../themes'
+import type { Theme } from '../types/theme'
 
 // Layout constants: sizes, spacing, grid columns and the shared card look
 

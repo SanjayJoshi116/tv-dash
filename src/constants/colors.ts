@@ -1,6 +1,6 @@
 import { KNOWN_STATUSES, type KnownStatus, type TvGenre } from '../types/series'
 import { lookup } from '../utils/lookup'
-import type { Theme, Tier } from '../themes'
+import type { Theme, Tier } from '../types/theme'
 
 // Semantic color tables and tier math: genres, rating / completion tiers, statuses
 
@@ -55,8 +55,12 @@ export const parseRatingTiers = (raw: unknown): RatingTiers => (raw === 'relativ
 
 // A rating's tier colors: `fill` + `onFill` (text on that fill, ≥ 4.5:1 — rating badges).
 // Unknown rating (null) -> undefined: callers pick the fallback (`?? theme.chartText`, or inherit)
-export const ratingTierColors = (v: number | null, theme: Theme, scale: RatingScale = FIXED_RATING_SCALE): Theme['tiers'][Tier] | undefined =>
-  v == null ? undefined : theme.tiers[tier(v, scale.high, scale.mid)]
+// A known (number) rating always has a tier; only null gives undefined
+export function ratingTierColors(v: number, theme: Theme, scale?: RatingScale): Theme['tiers'][Tier]
+export function ratingTierColors(v: number | null, theme: Theme, scale?: RatingScale): Theme['tiers'][Tier] | undefined
+export function ratingTierColors(v: number | null, theme: Theme, scale: RatingScale = FIXED_RATING_SCALE): Theme['tiers'][Tier] | undefined {
+  return v == null ? undefined : theme.tiers[tier(v, scale.high, scale.mid)]
+}
 export const ratingColor = (v: number | null, theme: Theme, scale: RatingScale = FIXED_RATING_SCALE): string | undefined =>
   ratingTierColors(v, theme, scale)?.fill
 export const completionColor = (v: number, theme: Theme): string => theme.tiers[tier(v, 75, 40)].fill

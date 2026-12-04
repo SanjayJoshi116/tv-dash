@@ -144,7 +144,7 @@ describe('notes helpers', () => {
 
   it('mergeNotes applies several sources in order; each changed key once', () => {
     const r = mergeNotes(notes({ '1': ['old', 1] }), notes({ '1': ['mid', 2] }), notes({ '1': ['new', 3], '2': ['x', 1] }))
-    expect(r.notes['1'].text).toBe('new')
+    expect(r.notes['1']!.text).toBe('new')
     expect(r.changed.sort()).toEqual(['1', '2'])
     expect(mergeNotes(notes({ '1': ['keep', 5] }), notes({ '1': ['older', 4] })).changed).toEqual([])
   })

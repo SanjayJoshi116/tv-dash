@@ -1,5 +1,5 @@
 TV Dashboard — Feature List
-Version 0.4.153
+Version 0.4.159
 
 ═══════════════════════════════════════
 DASHBOARD PAGE
@@ -108,7 +108,8 @@ SHOWS PAGE
   A search with a typo that matches nothing ("breking bad") lists close
   matches instead, closest first, under "No exact matches for … — showing
   close matches" (other filters still apply; any exact match wins)
-- Filter by genre (multi-select) and status — both option lists built from
+- Filter by genre and status (both multi-select; a show matches any of the
+  selected statuses, one chip per status) — both option lists built from
   the loaded CSV (no options that always give 0 results); statuses in a
   fixed order (Returning Series, Ended, Canceled, …), unknown ones last
 - Filter by watch progress: Not started / In progress / Completed (same
@@ -528,7 +529,9 @@ TECHNICAL
   array methods, no polyfills)
 - Type-safe data and routes: the library is read-only, show IDs and dates
   are checked types, unknown values are null, and a mistyped app route
-  fails to compile
+  fails to compile; list / map reads that can miss and optional fields
+  are checked by the compiler (noUncheckedIndexedAccess,
+  exactOptionalPropertyTypes)
 - Deployable at a domain root or under a sub-path (e.g. GitHub Pages at
   /tv-dash/): `npm run build -- --base=/tv-dash/` — routes, the CSV, the
   PWA manifest and service worker follow the base; `npm run build:pages`

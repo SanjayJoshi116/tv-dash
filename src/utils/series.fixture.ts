@@ -39,12 +39,20 @@ export function makeSeries(overrides: Partial<Omit<TvSeries, 'tvId'>> & { tvId?:
   }
 }
 
+// Index into a list in a test, failing loudly on a miss (noUncheckedIndexedAccess types every read
+// as possibly undefined; `!` is fine too where the index is obviously in range)
+export function at<T>(list: ArrayLike<T>, i: number): T {
+  const v = i < 0 ? list[list.length + i] : list[i]
+  if (v === undefined) throw new Error(`at(${i}): no element (length ${list.length})`)
+  return v
+}
+
 // A deterministic random source for generated test libraries (xorshift32): `rnd()` in [0, 1),
 // `pick(pool)`, and `some(pool)` = 0–3 picks
 export function seededRandom(seed = 2463534242) {
   let x = seed
   const rnd = () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return (x >>> 0) / 4294967296 }
-  const pick = <T,>(pool: readonly T[]): T => pool[Math.floor(rnd() * pool.length)]
+  const pick = <T,>(pool: readonly T[]): T => at(pool, Math.floor(rnd() * pool.length))
   const some = <T,>(pool: readonly T[]): T[] => Array.from({ length: Math.floor(rnd() * 4) }, () => pick(pool))
   return { rnd, pick, some }
 }

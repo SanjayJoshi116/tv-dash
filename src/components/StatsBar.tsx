@@ -16,7 +16,8 @@ import {
 import type { TvData } from '../types/series'
 import { avgEpisodeRuntime, avgRating, completionRate, maxBy, networkDistribution, showName, topGenreByWatchTime, totalEpisodesWatched, totalHoursWatched, totalMinutesWatched, totalYearsWatched, uniqueGenres } from '../utils/derive'
 import { formatCount, formatRating } from '../utils/format'
-import { progressOf, type Scope } from '../utils/showFilters'
+import { type Scope } from '../utils/showFilters'
+import { getTvIndex } from '../utils/tvIndex'
 import { showsLink } from '../utils/showsLink'
 import { SECTION_GAP, SPACING, STATS_BAR_COLUMNS, cardShadow } from '../constants/layout'
 import { STATS_TILE_INFO } from '../constants/labels'
@@ -29,7 +30,7 @@ import { showPath } from '../routes/paths'
 interface Props {
   data: TvData
   // Active Statistics scope (undefined = whole library) — list links keep it, like chart drill-down
-  scope?: Scope
+  scope?: Scope | undefined
   // Rating cutoffs in effect (the page's useRatingScale() — the whole library's, not `data`'s)
   ratingScale: RatingScale
 }
@@ -44,8 +45,7 @@ export const StatsBar = memo(function StatsBar({ data, scope, ratingScale }: Pro
   const stats = useMemo(() => {
     let completed = 0
     let notStarted = 0
-    for (const s of data) {
-      const p = progressOf(s)
+    for (const { progressState: p } of getTvIndex(data).views) {
       if (p === 'completed') completed++
       else if (p === 'notStarted') notStarted++
     }

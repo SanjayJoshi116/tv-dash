@@ -60,7 +60,7 @@ it('a failed move keeps the notes in localStorage and shows them', async () => {
   vi.stubGlobal('indexedDB', undefined)
   await mount()
   expect(personalEntry(api.entries, tvId(1))?.notes).toBe('one')
-  expect(storedRaw()['1'].notes).toBe('one')
+  expect(storedRaw()['1']!.notes).toBe('one')
 })
 
 it('an older IndexedDB note loses to a newer old-format one; a second run changes nothing', async () => {

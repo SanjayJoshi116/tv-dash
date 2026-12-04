@@ -120,6 +120,21 @@ export default ts.config(
     ignores: ['src/**/*.test.{ts,tsx}', 'src/**/*.fixture.{ts,tsx}', 'src/**/*.bench.{ts,tsx}', 'src/constants/layout.ts', 'src/routes/paths.ts'],
     rules: { 'no-restricted-syntax': ['error', ...LAYOUT_SYNTAX] },
   },
+  // Boot-script modules (v0.4.158): vite.config.ts bundles themes.ts + settings.ts into the inline
+  // index.html script, so they import nothing but the import-free types/theme.ts
+  {
+    files: ['src/themes.ts', 'src/utils/settings.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [{ regex: '^(?!\\.\\.?/types/theme$)', message: 'themes.ts / settings.ts may import only types/theme.ts (boot script).' }] }],
+    },
+  },
+  // noUncheckedIndexedAccess (v0.4.156): app code handles a missing index instead of asserting it
+  // away with `!` (tests may use it)
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/**/*.test.{ts,tsx}', 'src/**/*.fixture.{ts,tsx}', 'src/**/*.bench.{ts,tsx}'],
+    rules: { '@typescript-eslint/no-non-null-assertion': 'error' },
+  },
   // node_modules is ignored by default, dist/ is not (matters for `eslint .` / editor plugins)
   { ignores: ['dist/'] }
 )

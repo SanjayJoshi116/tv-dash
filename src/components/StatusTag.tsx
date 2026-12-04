@@ -43,7 +43,7 @@ export function StatusTag({ status, plain = false, style }: Props) {
       icon={statusIcon(status)}
       title={plain ? description : undefined}
       tabIndex={tooltip ? 0 : undefined}
-      style={style}
+      {...(style ? { style } : {})}
     >
       {statusLabel(status)}
     </Tag>

@@ -50,7 +50,10 @@ export function GlobalShortcuts({ data }: { data: TvData }) {
       if (!onShows) go('/shows')
     },
     // Same setter as the theme selector (saves it), next option in the selector's order
-    t: () => setPreference(THEME_OPTIONS[(THEME_OPTIONS.indexOf(preference) + 1) % THEME_OPTIONS.length]),
+    t: () => {
+      const next = THEME_OPTIONS[(THEME_OPTIONS.indexOf(preference) + 1) % THEME_OPTIONS.length]
+      if (next) setPreference(next)
+    },
     '?': () => setHelpOpen(true),
   }
   useHotkeys(handlers as HotkeyMap)

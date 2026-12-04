@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { theme as antTheme } from 'antd'
 import { antdThemeConfig } from '../antdTheme'
-import { THEMES, THEME_NAMES } from '../themes'
+import { THEMES } from '../themes'
+import { THEME_NAMES } from '../types/theme'
 import { contrastRgb, hslToHex, parseHex, type Rgb } from './color'
 import {
   HERO_TEXT_ALPHAS,

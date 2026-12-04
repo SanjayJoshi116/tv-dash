@@ -39,35 +39,35 @@ function setup(...bodies: string[]) {
 
 it('an unchanged refresh changes only the meta value', async () => {
   const probe = setup(VALID_CSV, VALID_CSV)
-  await waitFor(() => expect(probe.last().data.status).toBe('ready'))
+  await waitFor(() => expect(probe.last().data!.status).toBe('ready'))
   const before = probe.last()
-  await act(async () => { await before.meta.refresh() })
+  await act(async () => { await before.meta!.refresh() })
   const after = probe.last()
   expect(after.data).toBe(before.data)
   expect(after.meta).not.toBe(before.meta)
-  expect(after.meta.loadedAt).not.toBeNull()
+  expect(after.meta!.loadedAt).not.toBeNull()
 })
 
 it('a changed refresh changes the data value too, with a new index', async () => {
   const probe = setup(VALID_CSV, csv(VALID_ROW, withId('2')))
-  await waitFor(() => expect(probe.last().data.status).toBe('ready'))
+  await waitFor(() => expect(probe.last().data!.status).toBe('ready'))
   const before = probe.last().data
-  await act(async () => { await probe.last().meta.refresh() })
+  await act(async () => { await probe.last().meta!.refresh() })
   const after = probe.last().data
   expect(after).not.toBe(before)
-  expect(after.status === 'ready' && getTvIndex(after.data).byId.has(tvId(2))).toBe(true)
+  expect(after!.status === 'ready' && getTvIndex(after!.data).byId.has(tvId(2))).toBe(true)
 })
 
 it('a changed refresh changes the meta value as well (new loadedAt, same actions)', async () => {
   const probe = setup(VALID_CSV, csv(VALID_ROW, withId('2')))
-  await waitFor(() => expect(probe.last().data.status).toBe('ready'))
+  await waitFor(() => expect(probe.last().data!.status).toBe('ready'))
   const before = probe.last().meta
   await new Promise(r => setTimeout(r, 5))
-  await act(async () => { await before.refresh() })
+  await act(async () => { await before!.refresh() })
   const after = probe.last().meta
   expect(after).not.toBe(before)
-  expect(after.loadedAt!).toBeGreaterThan(before.loadedAt!)
-  expect(after.refresh).toBe(before.refresh)
+  expect(after!.loadedAt!).toBeGreaterThan(before!.loadedAt!)
+  expect(after!.refresh).toBe(before!.refresh)
 })
 
 it('a big-file progress step re-renders neither a data nor a meta consumer', async () => {

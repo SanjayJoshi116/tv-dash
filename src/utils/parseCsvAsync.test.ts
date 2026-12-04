@@ -24,7 +24,7 @@ describe('parseCsvAsync', () => {
   it('the worker path matches headers as loosely as the main thread', async () => {
     const text = big().replace(/^[^\n]*/, head => head.split(',').map(h => ` ${h.toLowerCase()} `).join(','))
     const result = await parseCsvAsync(text, { createWorker: workerOf(fakeParseWorker()) })
-    expect(result.rows[0].tvId).toBe(1)
+    expect(result.rows[0]!.tvId).toBe(1)
     expect(result.warnings).toEqual([])
   })
 
@@ -36,14 +36,14 @@ describe('parseCsvAsync', () => {
 
   it('the worker path: the standard header beats an alias before it', async () => {
     const result = await parseCsvAsync(castFirst(big()), { createWorker: workerOf(fakeParseWorker()) })
-    expect(result.rows[0].actors).toEqual(['Bryan Cranston'])
+    expect(result.rows[0]!.actors).toEqual(['Bryan Cranston'])
   })
 
   it('a Blob, small or big: the standard header beats an alias before it', async () => {
     const small = await parseCsvAsync(new Blob([castFirst(VALID_CSV)]), { createWorker: vi.fn() })
-    expect(small.rows[0].actors).toEqual(['Bryan Cranston'])
+    expect(small.rows[0]!.actors).toEqual(['Bryan Cranston'])
     const bigResult = await parseCsvAsync(new Blob([castFirst(big())]), { createWorker: workerOf(fakeParseWorker()) })
-    expect(bigResult.rows[0].actors).toEqual(['Bryan Cranston'])
+    expect(bigResult.rows[0]!.actors).toEqual(['Bryan Cranston'])
   })
 
   it('small text rejects with the parser error', async () => {
@@ -114,7 +114,7 @@ describe('parseCsvAsync', () => {
     const text = big()
     const blob = new Blob([text])
     const result = await parseCsvAsync(blob, { createWorker: workerOf(w) })
-    expect(w.created[0].received).toBe(blob)
+    expect(w.created[0]!.received).toBe(blob)
     expect(result.rows.length).toBe(parseSeriesCsv(text).rows.length)
   })
 
@@ -137,7 +137,7 @@ describe('parseCsvAsync', () => {
     const w = fake()
     const text = big()
     await parseCsvAsync(text, { createWorker: workerOf(w) })
-    expect(w.created[0].received).toBe(text)
+    expect(w.created[0]!.received).toBe(text)
   })
 })
 

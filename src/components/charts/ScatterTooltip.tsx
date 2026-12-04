@@ -16,8 +16,8 @@ type Point = ScatterPayload['payload']
 
 // The shared body: show name, two value lines, the click hint
 function PointTooltip({ payload, style, lines }: Props & { lines: (d: Point) => [string, string][] }) {
-  if (!payload?.length) return null
-  const d = payload[0].payload
+  const d = payload?.[0]?.payload
+  if (!d) return null
   return (
     <div style={style}>
       <div style={{ fontWeight: 600, marginBottom: 4 }}>{d.name}</div>

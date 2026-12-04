@@ -22,7 +22,7 @@ describe('showsLink', () => {
   it('round-trips every value as the same literal text through the Shows codec', () => {
     for (const v of HOSTILE) {
       expect(back(showsLink({ genre: v }))?.genres).toEqual([v])
-      expect(back(showsLink({ status: v }))?.status).toBe(v)
+      expect(back(showsLink({ status: v }))?.statuses).toEqual([v])
       expect(back(showsLink({ q: v }))?.search).toBe(v)
       expect(back(showsLink({ network: v }))?.networks).toEqual([v])
       expect(back(showsLink({ language: v }))?.languages).toEqual([v])

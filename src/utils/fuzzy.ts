@@ -77,16 +77,23 @@ export function bestShowMatches(text: string, data: TvData, n = 3): TvData {
 }
 
 // Optimal string alignment distance (Damerau–Levenshtein with adjacent transpositions)
+// One flat typed table, row-major (cell (i, j) at i * w + j). Every read is in range by the loop
+// bounds; `?? 0` only satisfies the index type and keeps the inner loop allocation-free
 export function editDistance(a: string, b: string): number {
-  const d = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)))
+  const w = b.length + 1
+  const d = new Uint32Array((a.length + 1) * w)
+  for (let j = 0; j < w; j++) d[j] = j
   for (let i = 1; i <= a.length; i++) {
+    d[i * w] = i
+    const row = i * w, up = row - w, up2 = up - w
     for (let j = 1; j <= b.length; j++) {
       const cost = a[i - 1] === b[j - 1] ? 0 : 1
-      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost)
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1)
+      let v = Math.min((d[up + j] ?? 0) + 1, (d[row + j - 1] ?? 0) + 1, (d[up + j - 1] ?? 0) + cost)
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, (d[up2 + j - 2] ?? 0) + 1)
+      d[row + j] = v
     }
   }
-  return d[a.length][b.length]
+  return d[a.length * w + b.length] ?? 0
 }
 
 // Largest edit distance still suggested

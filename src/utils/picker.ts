@@ -1,6 +1,6 @@
 import type { TvSeries, TvData } from '../types/series'
 import { avgRating, rankedValues } from './derive'
-import { progressOf } from './showFilters'
+import { getTvIndex } from './tvIndex'
 
 // "What should I watch?" — pure: candidate pool, weights, one weighted draw (RNG injected).
 
@@ -31,8 +31,9 @@ export const pickerMean = (data: TvData): number => avgRating(data) ?? FALLBACK_
 
 // Not started / in progress shows for the mode, before genre narrowing (the chips' source)
 export function pickerPool(data: TvData, mode: PickerMode): TvData {
+  const index = getTvIndex(data)
   return data.filter(s => {
-    const p = progressOf(s)
+    const p = index.view(s).progressState
     if (p === 'completed') return false
     return mode === 'either' || (mode === 'continue' ? p === 'inProgress' : p === 'notStarted')
   })
@@ -93,8 +94,8 @@ export function pickWeighted(
   const weights = pool.map(s => pickerWeight(s, mean, isFavorite(s)))
   let target = random() * weights.reduce((sum, w) => sum + w, 0)
   for (let i = 0; i < pool.length; i++) {
-    target -= weights[i]
-    if (target < 0) return pool[i]
+    target -= weights[i] ?? 0
+    if (target < 0) return pool[i] ?? null
   }
-  return pool[pool.length - 1] // random() → 1 edge / float rounding
+  return pool.at(-1) ?? null // random() → 1 edge / float rounding
 }

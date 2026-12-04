@@ -1,4 +1,4 @@
-import type { Theme } from '../themes'
+import type { Theme } from '../types/theme'
 import { AA_TEXT_CONTRAST, contrastRgb, parseHex, rgbToHex, rgbToHsl, type Rgb } from './color'
 import { tmdbSized } from './posterUrl'
 
@@ -17,7 +17,8 @@ const MIN_SATURATION = 0.2
 export function dominantColor(rgba: ArrayLike<number>): string | null {
   const buckets = new Map<number, { weight: number; r: number; g: number; b: number; n: number }>()
   for (let i = 0; i + 3 < rgba.length; i += 4) {
-    const r = rgba[i], g = rgba[i + 1], b = rgba[i + 2], a = rgba[i + 3]
+    // In range by the loop bound; `?? 0` only satisfies the index type (no allocation per pixel)
+    const r = rgba[i] ?? 0, g = rgba[i + 1] ?? 0, b = rgba[i + 2] ?? 0, a = rgba[i + 3] ?? 0
     if (a < MIN_ALPHA) continue
     const max = Math.max(r, g, b), min = Math.min(r, g, b)
     if (max < 24 || min > 232) continue

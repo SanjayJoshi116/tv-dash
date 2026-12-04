@@ -1,5 +1,88 @@
 # Changelog
 
+## [0.4.159] — 2026-12-04
+
+`/simplify` + `/code-review` fixes for 0.4.154–0.4.158. Verified 2026-12-04: typecheck + lint green, unit 102 files / 1596 tests (`App.test.tsx` and e2e not rerun).
+
+### Fixed
+
+- Show Detail: a show with an unknown episode total but some watched (Completed) reads 100%, not a red 0% — `progressShare` gives 1 for it (the Shows Progress sort follows)
+- A negative, hand-edited watched count no longer inflates episodes / time left (counts as 0 watched)
+
+### Changed
+
+- Shows sort by Progress uses the clamped share (as the bar shows): an over-watched row ties with a completed one
+- Internal: the boot-script modules (`tsconfig.node.json`) get `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`; Dashboard / Stats bar / milestones / picker read progress from `getTvIndex(data)` views; `progress.ts` is the only import path for the progress helpers (`progressPercent` added); `ratingTierColors(number)` is typed non-undefined
+
+### Docs
+
+- `CLAUDE.md` progress rule (`progressPercent`); `Claude_History.md` (series view, boot-script type checks); `BUG_BACKLOG.md` (completion above 100 % closed — clamped since 0.4.154)
+
+## [0.4.158] — 2026-12-03
+
+10 of 13 Types changes (`theme-type-module`). 0.4.154–0.4.158 archived under `openspec/changes/archive/2026-12-03-*`; `multi-select-status`'s delta specs synced (`shows-url-state` modified, `shows-filters` / `filter-presets` added), the other four have none. Applied and verified 2026-12-03: typecheck + lint + build green, unit 103 files / 1610 tests, targeted e2e 210 / 210 (14 specs; 4 `cross-navigation` load failures green on rerun); boot script checked: no module syntax.
+
+### Changed
+
+- Internal: theme types (`Theme`, `ThemeDef`, `ThemeName`, `Tier`, `ChartColors`), the built-in theme names (`THEME_NAMES`, picker order) and `CUSTOM_THEME` live in `src/types/theme.ts`; `themes.ts` keeps the theme objects and functions, and `THEME_DEFS` must match `THEME_NAMES` exactly (compile error otherwise; the contract test checks the order). `themes.ts` / `settings.ts` may import only that module — lint-fenced. No visible change
+
+### Docs
+
+- `CLAUDE.md` theme rule; `Claude_History.md` (boot script, theme types module); `IDEAS.md` (Types P3 "Theme type in src/types/" removed)
+
+## [0.4.157] — 2026-12-03
+
+9 of 13 Types changes (`exact-optional-props`). Applied and verified 2026-12-03: typecheck + lint + build green, unit 103 files / 1610 tests, targeted e2e 210 / 210 (14 specs; 4 `cross-navigation` load failures green on rerun).
+
+### Changed
+
+- Internal: TypeScript's `exactOptionalPropertyTypes` is on — an optional field is either absent or set, and passing `undefined` must be declared. Props that wrappers forward say `| undefined`; antd / Recharts / router options and stored records get a field only when it has a value. No visible change
+
+### Docs
+
+- `Claude_History.md`; `IDEAS.md` (Types P3 "exactOptionalPropertyTypes" removed)
+
+## [0.4.156] — 2026-12-03
+
+8 of 13 Types changes (`no-unchecked-indexed-access`). Applied and verified 2026-12-03: typecheck + lint + build green, unit 103 files / 1610 tests, targeted e2e 210 / 210 (14 specs; 4 `cross-navigation` load failures green on rerun). Bench gate: edit distance 5.4× faster (flat typed table); poster color within noise (order-dependent ±6–19 %, mean ≈ 6 % slower, same fastest run) — under the 10 % gate.
+
+### Changed
+
+- Internal: TypeScript's `noUncheckedIndexedAccess` is on — reading an array or map slot is typed as possibly missing, so empty lists are handled on purpose. Fixed-shape values became tuples (RGB / HSL / Lab, the 10 chart colors, page sizes); a computed chart-color index goes through `paletteAt`. `!` assertions are banned in app code by lint; the ten existing ones were replaced. Edit distance uses one flat typed table. No real edge-case bug turned up: every new fallback sits behind an existing guard. No visible change
+
+### Docs
+
+- `CLAUDE.md` (no `!` in app code, `paletteAt`); `Claude_History.md`; `IDEAS.md` (Types P2 "noUncheckedIndexedAccess" removed)
+
+## [0.4.155] — 2026-12-03
+
+7 of 13 Types changes (`multi-select-status`). Applied and verified 2026-12-03: typecheck + lint + build green, unit 103 files / 1610 tests, targeted e2e 210 / 210 (14 specs; 4 `cross-navigation` load failures green on rerun).
+
+### Added
+
+- Shows: the status filter takes several statuses at once ("Returning Series" or "In Production"); a show matches any of them. Each selected status gets its own removable chip and its own `status=` parameter in the URL. The Statistics scope's status works the same way
+
+### Changed
+
+- Old single-status links (`/shows?status=Ended`), saved filters and saved views keep their status: settings move to version 2, which turns each saved `status` into a one-item list. A status no show has any more is dropped on its own, keeping the other selected ones
+
+### Docs
+
+- README / `features.txt` filter description; `Claude_History.md` (settings v2, multi-select status); `IDEAS.md` (Types P2 "Multi-select status" removed)
+
+## [0.4.154] — 2026-12-03
+
+6 of 13 Types changes (`series-view`). Applied and verified 2026-12-03: typecheck + lint + build green, unit 103 files / 1610 tests, targeted e2e 210 / 210 (14 specs; 4 `cross-navigation` load failures green on rerun).
+
+### Changed
+
+- Internal: per-show derived values (share watched, progress state, watch position, minutes left) are computed once per loaded library — `getTvIndex(data).view(show)` / `.views` (`TvSeriesView`) — instead of each page recomputing them. The definitions moved to `utils/progress.ts`. Shows progress sort / filter, Dashboard Continue Watching, Show Detail, watch-order navigation and the completed-vs-not-started rating insight read the view
+- A show with more episodes watched than its total (the parser already notes it) now shows 100 % in the Shows table and on Show Detail, not e.g. 120 %
+
+### Docs
+
+- `CLAUDE.md` progress helpers; `Claude_History.md` "Series view"; `IDEAS.md` (Types P2 "Enriched series type" removed)
+
 ## [0.4.153] — 2026-12-03
 
 Code-review fixes for 0.4.148–0.4.152 (uncommitted batch). Verified 2026-12-03 (typecheck, lint, unit 103 files / 1597 tests). Open changes: 8, now planned 0.4.154–0.4.161.

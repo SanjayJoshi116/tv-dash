@@ -43,7 +43,7 @@ interface Props {
   actions?: ReactNode
   // Opens a show (the "Did you mean <name>?" suggestion chosen with the keyboard; a click follows
   // its link). Without it, no "Did you mean" is offered
-  onOpenShow?: (tvId: TvId) => void
+  onOpenShow?: ((tvId: TvId) => void) | undefined
 }
 
 export function FilterBar({ data, filters, onChange, resultCount, closeMatches = false, onExport, hasPersonal = false, notesLoaded = true, actions, onOpenShow }: Props) {
@@ -136,7 +136,7 @@ export function FilterBar({ data, filters, onChange, resultCount, closeMatches =
   const chips: { key: string; label: ReactNode; patch: Partial<Filters> }[] = [
     ...(searchActive(filters) ? [{ key: 'search', label: <>Search: &quot;{filters.search}&quot;</>, patch: { search: '' } }] : []),
     ...filters.genres.map(g => ({ key: `genre:${g}`, label: g, patch: { genres: without(filters.genres, g) } })),
-    ...(filters.status ? [{ key: 'status', label: filters.status, patch: { status: '' } }] : []),
+    ...filters.statuses.map(s => ({ key: `status:${s}`, label: s, patch: { statuses: without(filters.statuses, s) } })),
     ...(filters.progress !== 'all' ? [{ key: 'progress', label: PROGRESS_LABELS[filters.progress], patch: { progress: 'all' as const } }] : []),
     ...(filters.genreMode === 'any' && filters.genres.length ? [{ key: 'genreMode', label: 'Any genre', patch: { genreMode: 'all' as const } }] : []),
     ...(filters.rating ? [{ key: 'rating', label: `Rating ${formatRange(filters.rating, 1)}`, patch: { rating: null } }] : []),
@@ -191,13 +191,15 @@ export function FilterBar({ data, filters, onChange, resultCount, closeMatches =
   const statusEl = (
     <Select
       id="shows-status-filter"
+      mode="multiple"
       placeholder="Status"
       aria-label="Filter by status"
       style={{ width: '100%' }}
-      value={filters.status || undefined}
-      onChange={status => onChange({ ...filters, status: status ?? '' })}
+      value={filters.statuses}
+      onChange={statuses => onChange({ ...filters, statuses })}
       allowClear
       options={statusOptions}
+      maxTagCount="responsive"
     />
   )
   const progressEl = (

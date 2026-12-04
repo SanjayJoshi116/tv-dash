@@ -13,20 +13,20 @@ interface Props {
   value: string | number
   color: string
   prefix: ReactNode
-  suffix?: string
-  precision?: number
+  suffix?: string | undefined
+  precision?: number | undefined
   // e.g. String for a year: no thousands separator ("2,019"), and a formatted value doesn't count up
-  formatter?: StatisticProps['formatter']
+  formatter?: StatisticProps['formatter'] | undefined
   shadow: string
   // compact: smaller icon badge + value, ellipsized (full value on hover) — for dense grids
-  compact?: boolean
+  compact?: boolean | undefined
   // Hover text override for compact tiles (e.g. Hours Watched → "72 h · 4,350 min · 0.01 years")
   hover?: string
   // One-sentence definition behind an info button (hover + keyboard focus)
   info?: string
   // The tile is a link: only from showsLink() or /shows/<integer id> (safe link sources). Ignored
   // for an unknown value ('–').
-  to?: To
+  to?: To | undefined
   // What the link does, appended to its name ("Top Genre: Drama — view shows")
   toLabel?: string
 }
@@ -57,8 +57,8 @@ function TileValue({ title, value, suffix, precision, formatter, color, compact 
         title={title}
         value={shown}
         suffix={suffix}
-        precision={precision}
-        formatter={formatter}
+        {...(precision != null ? { precision } : {})}
+        {...(formatter ? { formatter } : {})}
         valueStyle={compact
           ? { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color, fontWeight: 700, fontSize: FONT.stat }
           : { color, fontWeight: 700 }}

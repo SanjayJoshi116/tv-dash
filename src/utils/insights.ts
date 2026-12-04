@@ -1,7 +1,7 @@
 import type { TvData } from '../types/series'
 import { avgRating, watchTimeByDecade } from './derive'
 import { rank, summarize } from './summary'
-import { progressOf } from './showFilters'
+import { getTvIndex } from './tvIndex'
 
 // Auto insights: numbers only (pure, tested); the sentences live in InsightsCard.
 
@@ -54,15 +54,17 @@ export function completionGap(data: TvData): Extract<Insight, { kind: 'completio
     .filter(([, a]) => a.shows >= INSIGHT_MIN.genreShows)
     .map(([genre, a]) => ({ genre, pct: Math.round((a.watched / a.total) * 100) }))
     .sort((a, b) => b.pct - a.pct || a.genre.localeCompare(b.genre))
-  if (rows.length < 2) return null
   const high = rows[0]
-  const low = rows[rows.length - 1]
+  const low = rows.at(-1)
+  // Fewer than two genres → nothing to compare
+  if (rows.length < 2 || !high || !low) return null
   return high.pct - low.pct >= INSIGHT_MIN.completionGapPoints ? { kind: 'completionGap', high, low } : null
 }
 
 // Average rating of completed vs not-started shows, each from ≥ ratedPerGroup rated shows
 export function ratingByProgress(data: TvData): { completed: number; notStarted: number } | null {
-  const rated = (p: 'completed' | 'notStarted') => data.filter(s => s.voteAverage != null && progressOf(s) === p)
+  const { view } = getTvIndex(data)
+  const rated = (p: 'completed' | 'notStarted') => data.filter(s => s.voteAverage != null && view(s).progressState === p)
   const completed = rated('completed')
   const notStarted = rated('notStarted')
   if (completed.length < INSIGHT_MIN.ratedPerGroup || notStarted.length < INSIGHT_MIN.ratedPerGroup) return null

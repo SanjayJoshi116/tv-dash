@@ -12,7 +12,7 @@ interface Props {
   radius?: number
   style?: CSSProperties
   // Drawn width for the srcset (e.g. a grid column); a numeric `width` gives `<width>px` by itself
-  sizes?: string
+  sizes?: string | undefined
 }
 
 // Poster image with VideoCameraOutlined fallback for an unknown (null) OR broken/404 posterUrl

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ConfigProvider } from 'antd'
-import type { CustomThemeSettings, Theme, ThemePreference } from './themes'
+import type { CustomThemeSettings, ThemePreference } from './themes'
+import type { Theme } from './types/theme'
 import { DEFAULT_THEME_NAME, THEMES, readThemeOverride } from './themes'
 import { themeForPreference } from './customTheme'
 import { antdThemeConfig } from './antdTheme'

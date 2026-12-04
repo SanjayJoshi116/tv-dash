@@ -41,7 +41,7 @@ const rowCellsArb = (id: number): fc.Arbitrary<string[]> =>
 const parseOne = (cells: readonly string[]): TvSeries => {
   const { rows } = parseSeriesCsv(csv(line(cells)))
   expect(rows).toHaveLength(1)
-  return rows[0]
+  return rows[0]!
 }
 
 // What the parser accepts as a TV ID (the oracle for property 7): a positive integer after Number()
@@ -109,7 +109,7 @@ describe('parseSeriesCsv properties', () => {
     const text = fc.string({ unit: 'grapheme', maxLength: 40 })
     fc.assert(fc.property(rowCellsArb(1), text, fc.constantFrom('=', '+', '-', '@', '\t'), (cells, value, formula) => {
       const nameIndex = CSV_COLUMNS.findIndex(c => c.field === 'name')
-      const plain = cells.map((cell, i) => (CSV_COLUMNS[i].kind === 'string' ? (unguardCell(value) === value ? value : `x${value}`) : cell))
+      const plain = cells.map((cell, i) => (CSV_COLUMNS[i]!.kind === 'string' ? (unguardCell(value) === value ? value : `x${value}`) : cell))
       const s = parseOne(plain)
       for (const f of textFields) expect(s[f], f).toBe(plain[CSV_COLUMNS.findIndex(c => c.field === f)])
       const guarded = [...plain]

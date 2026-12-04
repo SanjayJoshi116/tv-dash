@@ -11,12 +11,12 @@ describe('drillTo (chart clicks and table links share it)', () => {
 
   it('a list → showsLink output, with and without scope', () => {
     expect(drillTo({ kind: 'shows', link: { genre: 'Drama' } })).toEqual(showsLink({ genre: 'Drama' }))
-    const scope = { ...DEFAULT_SCOPE, status: 'Ended' }
+    const scope = { ...DEFAULT_SCOPE, statuses: ['Ended'] }
     expect(drillTo({ kind: 'shows', link: { genre: 'Drama' } }, scope)).toEqual(showsLink({ genre: 'Drama' }, scope))
   })
 
   it('a show target ignores the scope', () => {
-    expect(drillTo({ kind: 'show', tvId: tvId(7) }, { ...DEFAULT_SCOPE, status: 'Ended' })).toBe('/shows/7')
+    expect(drillTo({ kind: 'show', tvId: tvId(7) }, { ...DEFAULT_SCOPE, statuses: ['Ended'] })).toBe('/shows/7')
   })
 })
 

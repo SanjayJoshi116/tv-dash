@@ -1,7 +1,7 @@
 import { Button, Card } from 'antd'
 import { HeartFilled } from '@ant-design/icons'
 import type { TvData } from '../../types/series'
-import type { Theme } from '../../themes'
+import type { Theme } from '../../types/theme'
 import type { PersonalData } from '../../types/personal'
 import { episodesLabel, showAccessibleName } from '../../utils/derive'
 import { personalEntry } from '../../utils/personal'

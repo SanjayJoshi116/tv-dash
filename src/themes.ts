@@ -1,30 +1,7 @@
-// Keep this module dependency-free (pure data + pure functions, no imports): vite.config.ts
-// imports it to generate the index.html boot script, and tsconfig.node.json type-checks it.
-
-// Everything a theme defines; `name` is added from its THEME_DEFS key
-type ThemeDef = {
-  isDark: boolean
-  token: { colorPrimary: string; colorBgBase: string; colorTextBase?: string }
-  headerBg: string
-  contentBg: string
-  borderColor: string
-  posterFallbackBg: string
-  chartColors: readonly string[]
-  chartGrid: string
-  chartText: string
-  // Good / medium / poor values (ratings, completion): fill ≥ 3:1 vs contentBg, onFill ≥ 4.5:1 vs fill,
-  // and every pair of fills ≥ 1.4:1 apart in luminance (tiers readable without color vision / in grayscale)
-  tiers: Record<Tier, { fill: string; onFill: string }>
-  // Star icon next to ratings in compact lists (same for every rating) — ≥ 3:1 vs contentBg
-  star: string
-  // Card look (layout.ts cardStyle / cardShadow): corner radius in px + a CSS box-shadow
-  card: { radius: number; shadow: string }
-}
-
-export type Tier = 'success' | 'warning' | 'danger'
-
-// `name`: a built-in theme, or 'Custom' (customTheme.ts builds it on a built-in base)
-export type Theme = ThemeDef & { name: ThemeName | typeof CUSTOM_THEME }
+// Imports only the import-free src/types/theme.ts (pure data + pure functions otherwise):
+// vite.config.ts imports this module to generate the index.html boot script, and
+// tsconfig.node.json type-checks it. Theme types and the name list live in types/theme.ts.
+import { CUSTOM_THEME, THEME_NAMES, type Theme, type ThemeDef, type ThemeName } from './types/theme'
 
 const THEME_DEFS = {
   'Default Dark': {
@@ -157,16 +134,12 @@ const THEME_DEFS = {
     star: '#8a6500',
     card: { radius: 10, shadow: '0 4px 16px rgba(30,30,63,0.08)' },
   },
-} as const satisfies Record<string, ThemeDef>
+} as const satisfies Record<ThemeName, ThemeDef>
 
-export type ThemeName = keyof typeof THEME_DEFS
-
-// Key order = THEME_DEFS order (string keys keep insertion order)
-export const THEME_NAMES = Object.keys(THEME_DEFS) as ThemeName[]
-
-// The key is the theme's `name` — written once
+// The key is the theme's `name` — written once. Built from THEME_DEFS' own key order, so the
+// contract test can check it against THEME_NAMES (the picker order)
 export const THEMES = Object.fromEntries(
-  THEME_NAMES.map((name): [ThemeName, Theme] => {
+  (Object.keys(THEME_DEFS) as ThemeName[]).map((name): [ThemeName, Theme] => {
     const def: ThemeDef = THEME_DEFS[name]
     return [name, { ...def, name }]
   }),
@@ -176,7 +149,6 @@ export const THEMES = Object.fromEntries(
 // Theme preference: follow the OS color scheme, an explicit theme name, or the user's Custom
 // accent theme (accent + base saved separately as `customTheme`, see parseCustomTheme)
 export const SYSTEM_THEME = 'System'
-export const CUSTOM_THEME = 'Custom'
 export type ThemePreference = ThemeName | typeof SYSTEM_THEME | typeof CUSTOM_THEME
 export const THEME_OPTIONS: readonly ThemePreference[] = [SYSTEM_THEME, ...THEME_NAMES, CUSTOM_THEME]
 const SYSTEM_DARK: ThemeName = 'Default Dark'
@@ -184,9 +156,9 @@ const SYSTEM_LIGHT: ThemeName = 'Default Light'
 // Fallback *resolved* theme (ThemeContext default). The default *preference* is SYSTEM_THEME.
 export const DEFAULT_THEME_NAME: ThemeName = SYSTEM_DARK
 
-// Own-key check (not `name in THEMES`): 'constructor' / 'toString' must not count as themes
+// A listed name (not `name in THEMES`): 'constructor' / 'toString' must not count as themes
 export function isThemeName(name: unknown): name is ThemeName {
-  return typeof name === 'string' && Object.prototype.hasOwnProperty.call(THEME_DEFS, name)
+  return typeof name === 'string' && (THEME_NAMES as readonly string[]).includes(name)
 }
 
 // 'System', 'Custom' or a known theme name (own-key check, like isThemeName)
@@ -208,7 +180,7 @@ export function resolveThemeName(pref: Exclude<ThemePreference, typeof CUSTOM_TH
 
 // ── Custom theme settings (`customTheme` in tvdash-settings) ──
 // Kept here (not in customTheme.ts) because the boot script needs the base → theme mapping and
-// this module must stay import-free.
+// this module imports only types/theme.ts.
 export type CustomBase = 'dark' | 'light'
 export const CUSTOM_BASES: Record<CustomBase, ThemeName> = { dark: 'Default Dark', light: 'Default Light' }
 export type CustomThemeSettings = { accent: string; base: CustomBase }

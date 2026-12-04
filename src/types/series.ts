@@ -1,3 +1,5 @@
+import type { Progress } from './filters'
+
 // TMDB statuses the UI knows (order = display order, e.g. FilterBar / sortStatuses). Colors per
 // status live in constants/colors.ts STATUSES, keyed off this list.
 export const KNOWN_STATUSES = ['Returning Series', 'Ended', 'Canceled', 'In Production', 'Planned', 'Pilot'] as const
@@ -56,6 +58,19 @@ export interface TvSeries {
 // The published library: read-only, so no page can reorder or edit the shared rows (CSV order =
 // watch order, and getTvIndex caches per array identity)
 export type TvData = readonly TvSeries[]
+
+// Per-show derived values, computed once per data array (getTvIndex(data).view(show) / .views).
+// Holds the show instead of extending it, so show identity (byId, React keys, memo) is kept
+export interface TvSeriesView {
+  readonly show: TvSeries
+  // episodesWatched / totalEpisodes clamped to [0, 1]; null when the total is unknown (0)
+  readonly progress: number | null
+  readonly progressState: Exclude<Progress, 'all'>
+  // Position in the data array: 0 = watched first, last = most recently watched
+  readonly watchIndex: number
+  // Minutes of unwatched episodes; null when the runtime is unknown
+  readonly remainingMinutes: number | null
+}
 
 // Shared { name, value } / { name, count } rows for derive.ts distributions and AnimatedPie.
 // Bucketed helpers (ratingBuckets, showsByYear, …) keep their own field names.

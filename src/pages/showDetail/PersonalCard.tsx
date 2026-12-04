@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 import { Button, Card, Input, Rate, Space, Switch, Typography } from 'antd'
 import { HeartFilled, HeartOutlined } from '@ant-design/icons'
 import type { TvSeries } from '../../types/series'
-import type { Theme } from '../../themes'
+import type { Theme } from '../../types/theme'
 import { PERSONAL_NOTES_MAX, type PersonalEntry, type PersonalPatch } from '../../types/personal'
 import { formatRating } from '../../utils/format'
 
@@ -24,7 +24,7 @@ export function PersonalCard({ series, entry, onChange, theme, style, notesLoade
   const favorite = entry?.favorite === true
   const myRating = entry?.myRating ?? null
   return (
-    <Card id="personal" title="Your take" size="small" style={style}>
+    <Card id="personal" title="Your take" size="small" {...(style ? { style } : {})}>
       <Space direction="vertical" size={12} style={{ width: '100%' }}>
         <Space wrap size={16} align="center">
           <Button

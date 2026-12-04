@@ -30,7 +30,8 @@ export function parseDashboardLayout(raw: unknown): DashboardLayout {
     // Right after the nearest section that precedes it in the default order, else first
     let at = 0
     for (let p = i - 1; p >= 0; p--) {
-      const idx = out.findIndex(e => e.id === DASHBOARD_SECTIONS[p].id)
+      const prev = DASHBOARD_SECTIONS[p]
+      const idx = prev ? out.findIndex(e => e.id === prev.id) : -1
       if (idx !== -1) {
         at = idx + 1
         break
@@ -46,14 +47,16 @@ export function parseDashboardLayout(raw: unknown): DashboardLayout {
 // hidden section keeps its slot). At the column's end → the same layout.
 export function moveSection(layout: DashboardLayout, id: SectionId, dir: 'up' | 'down'): DashboardLayout {
   const i = layout.findIndex(e => e.id === id)
-  if (i === -1) return layout
+  const self = layout[i]
+  if (!self) return layout
   const column = sectionDef(id).column
   const step = dir === 'up' ? -1 : 1
   for (let j = i + step; j >= 0 && j < layout.length; j += step) {
-    if (sectionDef(layout[j].id).column !== column) continue
+    const other = layout[j]
+    if (!other || sectionDef(other.id).column !== column) continue
     const next = [...layout]
-    next[i] = layout[j]
-    next[j] = layout[i]
+    next[i] = other
+    next[j] = self
     return next
   }
   return layout

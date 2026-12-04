@@ -5,7 +5,8 @@ import { test as base, expect, type Locator, type Page } from '@playwright/test'
 import { csv } from '../src/utils/parseSeriesCsv.fixture'
 import { SETTINGS_KEY } from '../src/utils/settings'
 import { CSV_FILE } from '../src/constants/csvFile'
-import { THEMES, type ThemeName } from '../src/themes'
+import { THEMES } from '../src/themes'
+import type { ThemeName } from '../src/types/theme'
 
 // Posters must be https on image.tmdb.org (the parser's allow-list, v0.4.113), so both test posters
 // are TMDB-shaped URLs the `page` fixture serves itself (every rendition: srcset asks for w92–w500).

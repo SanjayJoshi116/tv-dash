@@ -18,7 +18,7 @@ const data = [
   makeSeries({ tvId: 1, genres: ['Drama'], status: 'Ended' }),
   makeSeries({ tvId: 2, genres: ['Crime'], status: 'Ended' }),
 ]
-const filters: Filters = { ...DEFAULT_FILTERS, genres: ['Drama', 'Crime'], status: 'Ended' }
+const filters: Filters = { ...DEFAULT_FILTERS, genres: ['Drama', 'Crime'], statuses: ['Ended'] }
 
 const bar = (onChange = vi.fn()) =>
   render(<FilterBar data={data} filters={filters} onChange={onChange} resultCount={0} onExport={() => {}} />)

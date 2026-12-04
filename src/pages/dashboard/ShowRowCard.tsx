@@ -28,7 +28,7 @@ export function ShowRowCard({ series, bg, children, thumb = DEFAULT_THUMB, heade
     <Card
       hoverable
       size="small"
-      style={style}
+      {...(style ? { style } : {})}
       styles={{ body: { padding } }}
     >
       {header}

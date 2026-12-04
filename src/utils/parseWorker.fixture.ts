@@ -23,7 +23,7 @@ export function rowsCsv(n: number): string {
   for (let i = 1; i <= n; i++) {
     rows.push(withId(String(i), VALID_ROW)
       .replace('Breaking Bad', `Show ${i}`)
-      .replace('"Drama,Crime"', GENRES[i % GENRES.length])
+      .replace('"Drama,Crime"', GENRES[i % GENRES.length]!)
       .replace('Vince Gilligan', `Creator ${i % 97}`)
       .replace(',AMC,', `,${NETWORKS[i % NETWORKS.length]},`))
   }

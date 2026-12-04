@@ -46,7 +46,7 @@ export function stubFetch(...responses: (FakeResponse | Promise<FakeResponse>)[]
 }
 
 // The RequestInit of the `i`-th recorded request
-export const requestInit = (fn: ReturnType<typeof vi.fn>, i: number) => fn.mock.calls[i][1] as RequestInit
+export const requestInit = (fn: ReturnType<typeof vi.fn>, i: number) => fn.mock.calls[i]![1] as RequestInit
 
 // A fetch that never answers on its own — it rejects when its signal aborts (timeouts)
 export function stubHangingFetch() {

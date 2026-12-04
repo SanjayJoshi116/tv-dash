@@ -411,12 +411,12 @@ describe('load timing', () => {
     stubFetch(fakeResponse(VALID_CSV))
     const { result } = startStore()
     await vi.waitFor(() => expect(result.current.status).toBe('ready'))
-    expect(m.named('tvdash:fetch')[0].detail).toMatchObject({ origin: 'cache' })
+    expect(m.named('tvdash:fetch')[0]!.detail).toMatchObject({ origin: 'cache' })
     const text = csv(VALID_ROW, withId('2'))
     const file = { name: 'mine.csv', type: 'text/csv', size: text.length, text: () => Promise.resolve(text) } as unknown as File
     await act(async () => { await result.current.openFile(file) })
     expect(result.current.loadTiming).toMatchObject({ origin: 'local' })
-    expect(m.named('tvdash:parse').slice(-1)[0].detail).toMatchObject({ origin: 'local', bytes: text.length })
+    expect(m.named('tvdash:parse').slice(-1)[0]!.detail).toMatchObject({ origin: 'local', bytes: text.length })
   })
 
   it('a browser without performance.measure loads normally', async () => {

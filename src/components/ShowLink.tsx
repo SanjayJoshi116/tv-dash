@@ -14,7 +14,7 @@ interface Props extends AnchorProps {
   children: ReactNode
   style?: CSSProperties
   // Shows grid roving focus: the card's index for arrow-key navigation (tabIndex passes through)
-  gridIndex?: number
+  gridIndex?: number | undefined
 }
 
 // Every element that opens a show (Shows grid cards, Dashboard cards / rows, More like this): a

@@ -60,12 +60,14 @@ export function StatsScopeBar({ data, scope, onChange }: Props) {
       <Col xs={24} md={8} xl={4}>
         <Select
           id="stats-scope-status"
+          mode="multiple"
           placeholder="Status"
           aria-label="Scope by status"
           style={{ width: '100%' }}
-          value={scope.status || undefined}
-          onChange={status => onChange({ ...scope, status: status ?? '' })}
+          value={scope.statuses}
+          onChange={statuses => onChange({ ...scope, statuses })}
           options={statusOptions}
+          maxTagCount="responsive"
           allowClear
         />
       </Col>

@@ -1,7 +1,7 @@
 import { Button, Card, Typography } from 'antd'
 import { CheckCircleOutlined, StarFilled } from '@ant-design/icons'
 import type { TvData } from '../../types/series'
-import type { Theme } from '../../themes'
+import type { Theme } from '../../types/theme'
 import { showAccessibleName } from '../../utils/derive'
 import { formatRating } from '../../utils/format'
 import { STATUSES } from '../../constants/colors'

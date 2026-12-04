@@ -13,7 +13,7 @@ interface Props {
   // The chart's height — the table scrolls inside it, so the card keeps its size
   height: number
   // Active Statistics scope — a label link leads where a click on the chart element does
-  scope?: Scope
+  scope?: Scope | undefined
 }
 
 // Full names (no truncation). A row with a drill target links where the chart element leads: one

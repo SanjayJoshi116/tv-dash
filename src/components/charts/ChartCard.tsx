@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Card, Empty, Typography } from 'antd'
 import { FONT, cardStyle } from '../../constants/layout'
 import { useFirstChartMark } from '../../hooks/useFirstChartMark'
-import type { Theme } from '../../themes'
+import type { Theme } from '../../types/theme'
 
 const { Text } = Typography
 
@@ -19,7 +19,7 @@ interface Props {
   title: string
   theme: Theme
   // Short secondary line in the header (what the chart measures)
-  subtitle?: string
+  subtitle?: string | undefined
   // Header actions (per-chart buttons)
   extra?: ReactNode
   empty: boolean

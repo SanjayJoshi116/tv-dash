@@ -1,6 +1,6 @@
 import { Button, Card, Col, Row, Typography } from 'antd'
 import { BarChartOutlined, UnorderedListOutlined } from '@ant-design/icons'
-import type { Theme } from '../../themes'
+import type { Theme } from '../../types/theme'
 import { FONT, cardStyle, GUTTER } from '../../constants/layout'
 import { CHART_COUNT } from '../../components/charts/chartCount'
 import type { Go } from '../../routes/useGo'

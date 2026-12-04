@@ -1,7 +1,7 @@
 import { memo } from 'react'
 import { Card, Typography } from 'antd'
 import { BulbOutlined } from '@ant-design/icons'
-import type { Theme } from '../themes'
+import type { Theme } from '../types/theme'
 import type { Insight } from '../utils/insights'
 import type { Scope } from '../utils/showFilters'
 import { formatRating } from '../utils/format'
@@ -15,7 +15,7 @@ interface Props {
   insights: Insight[]
   theme: Theme
   // Statistics: the active scope, kept by the links (like chart drill-down)
-  scope?: Scope
+  scope?: Scope | undefined
 }
 
 // The sentences for buildInsights' numbers. Hidden when there's nothing to say.

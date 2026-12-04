@@ -1,8 +1,9 @@
 import { Button, Col, Progress, Row, Segmented, Tag, Typography } from 'antd'
 import { PlayCircleOutlined } from '@ant-design/icons'
 import type { TvData } from '../../types/series'
-import type { Theme } from '../../themes'
-import { completionRate, minutesLeft, showName } from '../../utils/derive'
+import type { Theme } from '../../types/theme'
+import { showName } from '../../utils/derive'
+import { minutesLeft, progressPercent, progressShare } from '../../utils/progress'
 import { formatDuration } from '../../utils/format'
 import type { ContinueOrder } from '../../utils/showFilters'
 import { showsLink } from '../../utils/showsLink'
@@ -39,7 +40,8 @@ export function ContinueWatching({ shows, order, onOrderChange, theme, go }: Pro
       </div>
       <Row gutter={GUTTER.inner}>
         {shows.map(series => {
-          const pct = completionRate([series])
+          // In progress ⇒ the share is known
+          const pct = progressPercent(progressShare(series))
           const left = minutesLeft(series)
           return (
             <Col key={series.tvId} xs={24} sm={12} xl={8}>

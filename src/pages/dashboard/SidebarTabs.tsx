@@ -4,7 +4,7 @@ import { Card, Progress, Tabs, Typography } from 'antd'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { BarChartOutlined, StarOutlined, TagsOutlined } from '@ant-design/icons'
 import type { NameValue } from '../../types/series'
-import type { Theme } from '../../themes'
+import type { Theme } from '../../types/theme'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { FONT, cardStyle } from '../../constants/layout'
 import { statusHex } from '../../constants/colors'
@@ -15,6 +15,7 @@ import { tooltipProps } from '../../components/charts/tooltipProps'
 import { useFirstChartMark } from '../../hooks/useFirstChartMark'
 import { countLabel } from '../../utils/format'
 import { TIMING } from '../../constants/motion'
+import { paletteAt } from '../../utils/color'
 
 const { Text } = Typography
 
@@ -74,7 +75,7 @@ export const SidebarTabs = memo(function SidebarTabs({ topGenres, statuses, rati
           {
             key: 'status',
             label: <><BarChartOutlined style={{ marginRight: 6 }} />Watch Status</>,
-            children: statuses.map(({ name, value }, i) => renderBar(name, value, Math.round((value / statusTotal) * 100), statusHex(name, theme.chartColors[i % theme.chartColors.length]), { to: showsLink({ status: name }), label: `${countLabel(value, ['show', 'shows'])} with status ${name}` }, statusIcon(name, { marginRight: 6 }))),
+            children: statuses.map(({ name, value }, i) => renderBar(name, value, Math.round((value / statusTotal) * 100), statusHex(name, paletteAt(theme.chartColors, i)), { to: showsLink({ status: name }), label: `${countLabel(value, ['show', 'shows'])} with status ${name}` }, statusIcon(name, { marginRight: 6 }))),
           },
           {
             key: 'ratings',

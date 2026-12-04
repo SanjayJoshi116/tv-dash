@@ -241,8 +241,43 @@ describe('versioned settings', () => {
   it('subscribers get migrated settings without `v`', () => {
     const listener = vi.fn()
     const off = subscribeSettings(listener)
-    fire({ key: 'tvdash-settings', newValue: JSON.stringify({ themeName: 'Nord', v: 1 }) })
+    fire({ key: 'tvdash-settings', newValue: JSON.stringify({ themeName: 'Nord', v: SETTINGS_VERSION }) })
     expect(listener).toHaveBeenCalledWith({ themeName: 'Nord' })
     off()
+  })
+})
+
+describe('settings migration 1 → 2: single status → statuses', () => {
+  it('saved filters: a status becomes a one-item list, an empty one no list entry', () => {
+    expect(migrateSettings({ filters: { genres: ['Drama'], status: 'Ended' }, v: 1 })).toEqual({ filters: { genres: ['Drama'], statuses: ['Ended'] } })
+    expect(migrateSettings({ filters: { status: '' }, v: 1 })).toEqual({ filters: { statuses: [] } })
+  })
+
+  it('missing or odd shapes are left for the parsers', () => {
+    expect(migrateSettings({ filters: { genres: [] }, v: 1 })).toEqual({ filters: { genres: [] } })
+    expect(migrateSettings({ filters: 'junk', v: 1 })).toEqual({ filters: 'junk' })
+    expect(migrateSettings({ filters: { status: 7 }, v: 1 })).toEqual({ filters: {} })
+    expect(migrateSettings({ themeName: 'Nord', v: 1 })).toEqual({ themeName: 'Nord' })
+  })
+
+  it('every saved view (preset) is migrated', () => {
+    const filterPresets = [
+      { name: 'Canceled', filters: { status: 'Canceled' } },
+      { name: 'All', filters: { status: '' } },
+      { name: 'No status', filters: { genres: ['Crime'] } },
+      'junk',
+    ]
+    expect(migrateSettings({ filterPresets, v: 1 })).toEqual({
+      filterPresets: [
+        { name: 'Canceled', filters: { statuses: ['Canceled'] } },
+        { name: 'All', filters: { statuses: [] } },
+        { name: 'No status', filters: { genres: ['Crime'] } },
+        'junk',
+      ],
+    })
+  })
+
+  it('unversioned settings run both steps', () => {
+    expect(migrateSettings({ filters: { status: 'Ended' } })).toEqual({ filters: { statuses: ['Ended'] } })
   })
 })

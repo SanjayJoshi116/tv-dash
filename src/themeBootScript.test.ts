@@ -3,7 +3,8 @@
 // so its inline resolution can't drift from readThemeOverride / parseCustomTheme / System.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { BOOT_SETTINGS_VERSION, BOOT_THEME_COLOR, themeBootScript } from './themeBootScript'
-import { CUSTOM_BASES, CUSTOM_THEME, SYSTEM_THEME, THEMES, THEME_OPTIONS, resolveThemeName, type ThemeName } from './themes'
+import { CUSTOM_BASES, SYSTEM_THEME, THEMES, THEME_OPTIONS, resolveThemeName } from './themes'
+import { CUSTOM_THEME, type ThemeName } from './types/theme'
 import { SETTINGS_KEY, SETTINGS_VERSION, migrateStored } from './utils/settings'
 import { readSettingFrom } from './utils/settingsSchema'
 import { stubMatchMedia } from './hooks/matchMedia.fixture'
@@ -136,7 +137,7 @@ describe('theme boot script vs settings migrations', () => {
       name => probe(name) === bg && THEMES[name].headerBg === header,
     )
     if (hits.length !== 1) throw new Error(`painted ${bg} / ${header} matches ${hits.length} themes`)
-    return hits[0]
+    return hits[0]!
   }
 
   const SAMPLES: Settings[] = [

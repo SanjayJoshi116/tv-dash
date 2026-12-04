@@ -34,17 +34,20 @@ export function DataSourceButton({ source, opening, openFile, switchToSiteData, 
   // Where supported, the File System Access picker (a handle → the file is followed); otherwise,
   // or if it fails for another reason than a cancel, the hidden input. Called inside a click.
   const pick = async () => {
-    if (!canFollowFiles()) {
+    const showPicker = window.showOpenFilePicker
+    if (!canFollowFiles() || !showPicker) {
       inputRef.current?.click()
       return
     }
-    let handle: FileSystemFileHandle
+    let handle: FileSystemFileHandle | undefined
     try {
-      ;[handle] = await window.showOpenFilePicker!({ types: [{ description: 'CSV', accept: { 'text/csv': ['.csv'] } }] })
+      ;[handle] = await showPicker({ types: [{ description: 'CSV', accept: { 'text/csv': ['.csv'] } }] })
     } catch (err) {
       if ((err as { name?: string })?.name !== 'AbortError') inputRef.current?.click()
       return
     }
+    // The picker resolves with at least one handle (or throws on cancel)
+    if (!handle) return
     setOpen(false)
     try {
       announceOpen(messageApi, await openFile(await handle.getFile(), handle))

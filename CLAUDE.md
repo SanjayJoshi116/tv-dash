@@ -32,14 +32,14 @@ Lean rules only. Details, rationale, past bugs, tests: **`Claude_History.md`** (
 
 - Built-in themes: `THEME_DEFS` (`src/themes.ts`). A new theme is data only and must pass the contract test (`themes.test.ts`).
 - **Every theme-dependent color comes from the `Theme` object.** Never hardcode dark / light hexes. Access it with `useTheme()`. Tier colors come from `ratingTierColors` / `ratingColor` / `completionColor`. Tier fills stay ≥ 1.4:1 apart; status / genre / tier / star colors ΔE ≥ 15 (`colors.test.ts`).
-- **`src/themes.ts` and `src/utils/settings.ts` must stay import-free**: the theme boot script imports them.
+- **`src/themes.ts` and `src/utils/settings.ts` may import only `src/types/theme.ts`** (boot script; lint-fenced). Theme types come from `types/theme`.
 - Validate input with `isThemeName` / `parseThemePreference` / `parseCustomTheme`, never `THEMES[x] ?? fallback`.
 - `?theme=` overrides the theme for the visit and is never saved.
-- Color math lives in `src/utils/color.ts` only. Never append alpha digits to a color string; use `withAlpha`.
+- Color math lives in `src/utils/color.ts` only. Never append alpha digits to a color string; use `withAlpha`. A computed palette index: `paletteAt(colors, i)`.
 
 ## Shared helpers (`src/constants/{layout,colors,labels}.ts`, `src/utils/derive.ts`)
 
-- Display formatting lives in `utils/format.ts` (pinned `en-US`; never a bare `toLocaleString`). Counts in labels: `countLabel(n, [one, many])`. Ratings: `formatRating(v)` (never `toFixed`) and `<RatingBadge>`. Names: `showName(s)`. Progress: `progressOf(s)`. Statuses: the `STATUSES` table + its helpers; a status tag is `<StatusTag>`.
+- Display formatting lives in `utils/format.ts` (pinned `en-US`; never a bare `toLocaleString`). Counts in labels: `countLabel(n, [one, many])`. Ratings: `formatRating(v)` (never `toFixed`) and `<RatingBadge>`. Names: `showName(s)`. Progress: `getTvIndex(data).view(s)`; without an index, `utils/progress.ts` (the only import path; a percent is `progressPercent`). Statuses: the `STATUSES` table + its helpers; a status tag is `<StatusTag>`.
 - Cards: `cardStyle(theme)` / `cardShadow(theme)` (`theme.card`). Spacing: `SECTION_GAP` (24), `SPACING` (`SPACING.inner` = 10), Row gutters `GUTTER.outer` / `GUTTER.inner` (lint-fenced). Font sizes: `FONT` (lint-fenced on the scale); chart axis ticks use `FONT.caption`.
 - **Never index a plain object with a CSV string.** CSV-keyed runtime maps are `Map`s; `lookup()` (own-key) + `Object.create(null)` only for static config and persisted records. Counts / weighted sums: `countBy` / `sumBy` / `summarize`.
 - Dates are `YYYY-MM-DD` and parse as UTC; display them with `formatDate`.
@@ -82,6 +82,7 @@ Lean rules only. Details, rationale, past bugs, tests: **`Claude_History.md`** (
 - Every animation reads `usePrefersReducedMotion()`: Recharts `isAnimationActive={!reducedMotion}`, CSS via `transition(MOTION.x, reducedMotion)`; never wait for an animation event under reduced motion. Durations / delays: `constants/motion.ts` (`TIMING` ignores reduced motion). `ResponsiveContainer` gets `debounce={TIMING.chartResizeDebounce}`.
 - Every `Input` / `Select` / `Slider` / `Segmented` needs an `id` (and `name` where it applies).
 - `react-hooks/set-state-in-effect`: don't use the render-time-adjustment pattern by reflex (it breaks under StrictMode). Suppress the rule with a comment instead.
+- Indexed reads may be `undefined`: handle it; no `!` in app code (tests: `!` / `at()`).
 - `react-hooks/refs`: never create ref-reading objects during render. Create them lazily behind a `useState` facade.
 
 ## CSV order

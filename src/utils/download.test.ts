@@ -39,9 +39,9 @@ describe('downloadBlob', () => {
     expect(document.body.contains(a)).toBe(false)
 
     expect(created).toHaveLength(1)
-    expect(created[0].type).toBe('text/csv;charset=utf-8')
+    expect(created[0]!.type).toBe('text/csv;charset=utf-8')
     // Blob#text() isn't in every jsdom version: the byte size pins the content length
-    expect(created[0].size).toBe('a,b\r\n1,2'.length)
+    expect(created[0]!.size).toBe('a,b\r\n1,2'.length)
 
     // Revoked only long after the click: Safari reads the blob asynchronously
     expect(revokeObjectURL).not.toHaveBeenCalled()

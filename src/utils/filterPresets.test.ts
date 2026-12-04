@@ -27,10 +27,10 @@ describe('parsePresets', () => {
 
   it('corrupt / old filters fall back per field', () => {
     const [e] = parsePresets([{ name: 'Old', filters: { genres: ['Drama'], sortBy: 'nope', rating: 'x' } }])
-    expect(e.filters.genres).toEqual(['Drama'])
-    expect(e.filters.sortBy).toBe(DEFAULT_FILTERS.sortBy)
-    expect(e.filters.rating).toBeNull()
-    expect(parsePresets([{ name: 'No filters' }])[0].filters).toEqual(DEFAULT_FILTERS)
+    expect(e!.filters.genres).toEqual(['Drama'])
+    expect(e!.filters.sortBy).toBe(DEFAULT_FILTERS.sortBy)
+    expect(e!.filters.rating).toBeNull()
+    expect(parsePresets([{ name: 'No filters' }])[0]!.filters).toEqual(DEFAULT_FILTERS)
   })
 
   it('inherited-key names are plain names', () => {

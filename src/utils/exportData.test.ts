@@ -44,8 +44,8 @@ describe('toSeriesCsv', () => {
   it("a text that already starts with ' + a formula character loses that apostrophe on re-import", () => {
     const rows = [makeSeries({ tvId: 1, name: "'=not a formula", tagline: "'quoted stays" })]
     const [back] = parseSeriesCsv(toSeriesCsv(rows)).rows
-    expect(back.name).toBe('=not a formula')
-    expect(back.tagline).toBe("'quoted stays")
+    expect(back!.name).toBe('=not a formula')
+    expect(back!.tagline).toBe("'quoted stays")
   })
 
   it('no rows → just the header', () => {
@@ -61,7 +61,7 @@ describe('statsExport', () => {
   ]
 
   it('date, scope, summary and every chart', () => {
-    const scope = { genres: ['Crime'], genreMode: DEFAULT_FILTERS.genreMode, status: DEFAULT_FILTERS.status, progress: DEFAULT_FILTERS.progress, years: null }
+    const scope = { genres: ['Crime'], genreMode: DEFAULT_FILTERS.genreMode, statuses: DEFAULT_FILTERS.statuses, progress: DEFAULT_FILTERS.progress, years: null }
     const out = statsExport(data, scope, new Date('2026-11-25T10:00:00Z'))
     expect(out.exportedAt).toBe('2026-11-25T10:00:00.000Z')
     expect(out.scope).toEqual(scope)
@@ -96,9 +96,9 @@ describe('toSeriesCsv with personal columns', () => {
   it('adds Favorite / My Rating / Dropped / Notes after the standard columns; notes guarded', () => {
     const text = toSeriesCsv(rows, personal)
     const lines = text.replace(/^\uFEFF/, '').split('\r\n')
-    expect(lines[0].endsWith(PERSONAL_EXPORT_COLUMNS.join(','))).toBe(true)
-    expect(lines[1].endsWith(",yes,8,,'=SUM(A1)")).toBe(true)
-    expect(lines[2].endsWith(',,,,')).toBe(true)
+    expect(lines[0]!.endsWith(PERSONAL_EXPORT_COLUMNS.join(','))).toBe(true)
+    expect(lines[1]!.endsWith(",yes,8,,'=SUM(A1)")).toBe(true)
+    expect(lines[2]!.endsWith(',,,,')).toBe(true)
   })
 
   // Re-import with personal columns: exportData.property.test.ts

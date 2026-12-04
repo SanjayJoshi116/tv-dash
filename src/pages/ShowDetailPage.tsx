@@ -13,7 +13,9 @@ import {
   VideoCameraOutlined,
 } from '@ant-design/icons'
 import { readyData, useShow, useTvData } from '../context/useTvDataContext'
-import { completionRate, episodesLeft, isTopTenth, languageName, libraryRank, minutesLeft, nextSeason, showAccessibleName, showName, similarShows, watchOrderNeighbors, type LibraryRank } from '../utils/derive'
+import { getTvIndex } from '../utils/tvIndex'
+import { isTopTenth, languageName, libraryRank, nextSeason, showAccessibleName, showName, similarShows, watchOrderNeighbors, type LibraryRank } from '../utils/derive'
+import { episodesLeft, progressPercent } from '../utils/progress'
 import { countLabel, formatCount, formatDate, formatDuration, formatRating } from '../utils/format'
 import { useTheme } from '../ThemeContext'
 import { FONT, SECTION_GAP, SHOW_DETAIL_LIMITS, SPACING, cardStyle as baseCardStyle, GUTTER } from '../constants/layout'
@@ -53,7 +55,7 @@ const { Title, Text } = Typography
 function SearchTagLink({ value, fontSize }: { value: string; fontSize?: number }) {
   return (
     <FilterLink to={showsLink({ q: value })} ariaLabel={`Shows matching ${value}`}>
-      <Tag style={fontSize ? { fontSize } : undefined}>{value}</Tag>
+      <Tag {...(fontSize ? { style: { fontSize } } : {})}>{value}</Tag>
     </FilterLink>
   )
 }
@@ -172,9 +174,10 @@ export function ShowDetailPage() {
     }
 
     const badge = ratingTierColors(series.voteAverage, theme, ratingScale)
-    const completion = completionRate([series])
+    const view = getTvIndex(data).view(series)
+    const completion = progressPercent(view.progress)
     const leftEps = episodesLeft(series)
-    const leftMins = minutesLeft(series)
+    const leftMins = view.remainingMinutes
     const next = nextSeason(series)
     const allSeasons = Array.from({ length: series.seasons ?? 0 }, (_, i) => i + 1)
     const cardStyle = baseCardStyle(theme)

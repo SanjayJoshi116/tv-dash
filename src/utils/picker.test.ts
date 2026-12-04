@@ -102,7 +102,7 @@ describe('favorites', () => {
 
   it('a favorite weighs FAVORITE_WEIGHT times as much', () => {
     expect(FAVORITE_WEIGHT).toBe(2)
-    expect(pickerWeight(data[3], 7, true)).toBe(2 * pickerWeight(data[3], 7))
+    expect(pickerWeight(data[3]!, 7, true)).toBe(2 * pickerWeight(data[3]!, 7))
   })
 
   it('the weighted draw counts the favorite double (stub RNG on cumulative weights)', () => {

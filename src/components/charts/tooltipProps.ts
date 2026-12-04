@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import type { Theme } from '../../themes'
+import type { Theme } from '../../types/theme'
 import { FONT } from '../../constants/layout'
 
 // Recharts <Tooltip> props in theme colors — spread into every chart tooltip (Statistics and the
