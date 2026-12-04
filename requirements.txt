@@ -1,2 +1,2 @@
 # series-search.py runtime (pip install -r requirements.txt). Dependabot (pip) bumps this file.
-requests>=2.32
+requests>=2.34.2
