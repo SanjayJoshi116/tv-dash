@@ -35,17 +35,22 @@ test.describe('mobile bottom nav', () => {
     await expectHidden(page)
     await spaNavigate(page, '/shows')
     await expectShown(page)
-    await expect.poll(() => content(page).evaluate(el => el.scrollTop)).toBe(0)
+    await expect.poll(() => content(page).evaluate((el) => el.scrollTop)).toBe(0)
   })
 
   test('nav buttons navigate and mark the current page', async ({ page }) => {
     await page.goto('/')
     await nav(page).getByRole('button', { name: 'Shows' }).click()
     await expect(page).toHaveURL(/\/shows$/)
-    await expect(nav(page).getByRole('button', { name: 'Shows' })).toHaveAttribute('aria-current', 'page')
+    await expect(nav(page).getByRole('button', { name: 'Shows' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    )
   })
 
-  test('tapping the current (unfiltered) page scrolls to the top: no navigation, no history entry', async ({ page }) => {
+  test('tapping the current (unfiltered) page scrolls to the top: no navigation, no history entry', async ({
+    page,
+  }) => {
     await page.goto('/shows')
     await expect(content(page)).toContainText('of 6 shows')
     await scrollContent(page, 300)
@@ -53,12 +58,14 @@ test.describe('mobile bottom nav', () => {
     await expectShown(page)
     const entries = await page.evaluate(() => window.history.length)
     await nav(page).getByRole('button', { name: 'Shows' }).click()
-    await expect.poll(() => content(page).evaluate(el => el.scrollTop)).toBe(0)
+    await expect.poll(() => content(page).evaluate((el) => el.scrollTop)).toBe(0)
     await expect(page).toHaveURL(/\/shows$/)
     expect(await page.evaluate(() => window.history.length)).toBe(entries)
   })
 
-  test('on a filtered Shows list, Shows goes to the unfiltered list (like the sidebar)', async ({ page }) => {
+  test('on a filtered Shows list, Shows goes to the unfiltered list (like the sidebar)', async ({
+    page,
+  }) => {
     await page.goto('/shows?genre=Drama')
     await expect(content(page)).toContainText('of 6 shows')
     await nav(page).getByRole('button', { name: 'Shows' }).click()
@@ -84,7 +91,9 @@ test('the desktop sidebar stays collapsed across desktop → mobile → desktop'
   await page.goto('/')
   await page.getByRole('button', { name: 'Collapse sidebar' }).click()
   await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible()
-  const railWidth = await page.locator('.ant-layout-sider').evaluate(el => el.getBoundingClientRect().width)
+  const railWidth = await page
+    .locator('.ant-layout-sider')
+    .evaluate((el) => el.getBoundingClientRect().width)
 
   await page.setViewportSize(MOBILE)
   await expect(nav(page)).toHaveCount(1)
@@ -92,5 +101,9 @@ test('the desktop sidebar stays collapsed across desktop → mobile → desktop'
   await expect(nav(page)).toHaveCount(0)
 
   await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible()
-  await expect.poll(() => page.locator('.ant-layout-sider').evaluate(el => el.getBoundingClientRect().width)).toBe(railWidth)
+  await expect
+    .poll(() =>
+      page.locator('.ant-layout-sider').evaluate((el) => el.getBoundingClientRect().width)
+    )
+    .toBe(railWidth)
 })

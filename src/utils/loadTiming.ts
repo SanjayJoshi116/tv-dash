@@ -40,16 +40,25 @@ export const fetchTimer = () => {
 }
 
 // Run a parse that reports its path (`onStrategy(worker)`), timed: the one place parse timing is taken
-export async function timedParse<T>(run: (onStrategy: (worker: boolean) => void) => Promise<T>): Promise<{ result: T; parseMs: number; worker: boolean }> {
+export async function timedParse<T>(
+  run: (onStrategy: (worker: boolean) => void) => Promise<T>
+): Promise<{ result: T; parseMs: number; worker: boolean }> {
   let worker = false
   const start = now()
-  const result = await run(w => { worker = w })
+  const result = await run((w) => {
+    worker = w
+  })
   return { result, parseMs: now() - start, worker }
 }
 
 // One measure from `start` to `end` (ms on the performance clock). The previous measure of the same
 // name is cleared first, so a long session keeps only the latest load's pair.
-export function recordMeasure(name: string, start: number, end: number, detail?: Record<string, unknown>): void {
+export function recordMeasure(
+  name: string,
+  start: number,
+  end: number,
+  detail?: Record<string, unknown>
+): void {
   const p = perf()
   if (!p || typeof p.measure !== 'function') return
   try {
@@ -65,7 +74,8 @@ export function recordLoad(timing: LoadTiming, fetchStart: number, bytes: number
   const fetchEnd = fetchStart + timing.fetchMs
   const detail = { origin: timing.origin, worker: timing.worker, bytes }
   recordMeasure(MEASURE.fetch, fetchStart, fetchEnd, detail)
-  if (timing.parseMs !== null) recordMeasure(MEASURE.parse, fetchEnd, fetchEnd + timing.parseMs, detail)
+  if (timing.parseMs !== null)
+    recordMeasure(MEASURE.parse, fetchEnd, fetchEnd + timing.parseMs, detail)
 }
 
 // Once per page load: from the start of the page load (time origin, 0) to now
@@ -87,4 +97,3 @@ export function resetMilestones(): void {
   markDataShown = once(MEASURE.dataShown)
   markFirstChart = once(MEASURE.firstChart)
 }
-

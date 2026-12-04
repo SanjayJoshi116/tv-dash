@@ -6,8 +6,8 @@ const PAGES = ['DashboardPage', 'ShowsPage', 'StatisticsPage', 'ShowDetailPage']
 type PageName = (typeof PAGES)[number]
 
 function trackPageRequests(page: Page): Record<PageName, number> {
-  const counts = Object.fromEntries(PAGES.map(p => [p, 0])) as Record<PageName, number>
-  page.on('request', req => {
+  const counts = Object.fromEntries(PAGES.map((p) => [p, 0])) as Record<PageName, number>
+  page.on('request', (req) => {
     const { pathname } = new URL(req.url())
     for (const p of PAGES) if (pathname === `/src/pages/${p}.tsx`) counts[p]++
   })
@@ -16,13 +16,18 @@ function trackPageRequests(page: Page): Record<PageName, number> {
 
 async function enableDataSaver(page: Page) {
   await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'connection', { configurable: true, value: { saveData: true, effectiveType: '4g' } })
+    Object.defineProperty(navigator, 'connection', {
+      configurable: true,
+      value: { saveData: true, effectiveType: '4g' },
+    })
   })
 }
 
 // Resolves after the app's own idle callback (registered earlier) has run — plus one more round
 const afterIdle = (page: Page) =>
-  page.evaluate(() => new Promise(r => requestIdleCallback(() => requestIdleCallback(() => r(null)))))
+  page.evaluate(
+    () => new Promise((r) => requestIdleCallback(() => requestIdleCallback(() => r(null))))
+  )
 
 test.describe('with Data Saver', () => {
   test.beforeEach(async ({ page }) => enableDataSaver(page))
@@ -59,5 +64,7 @@ test.describe('with Data Saver', () => {
 test('without Data Saver, idle prefetch still loads every page', async ({ page }) => {
   const counts = trackPageRequests(page)
   await page.goto('/')
-  await expect.poll(() => counts).toMatchObject({ ShowsPage: 1, StatisticsPage: 1, ShowDetailPage: 1 })
+  await expect
+    .poll(() => counts)
+    .toMatchObject({ ShowsPage: 1, StatisticsPage: 1, ShowDetailPage: 1 })
 })

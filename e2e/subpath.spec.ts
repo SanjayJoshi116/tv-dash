@@ -6,10 +6,13 @@ import { CSV_FILE } from '../src/constants/csvFile'
 // deep links, 404s and the PWA manifest / service worker all stay under the base.
 const BASE = '/sub/'
 
-
-test('Dashboard loads its data from under the base — nothing from the domain root', async ({ page }) => {
+test('Dashboard loads its data from under the base — nothing from the domain root', async ({
+  page,
+}) => {
   const csvRequests: string[] = []
-  page.on('request', r => { if (r.url().endsWith(`/${CSV_FILE}`)) csvRequests.push(new URL(r.url()).pathname) })
+  page.on('request', (r) => {
+    if (r.url().endsWith(`/${CSV_FILE}`)) csvRequests.push(new URL(r.url()).pathname)
+  })
   await page.goto(BASE)
   await expect(page.getByText('Highlights')).toBeVisible()
   await expect(header(page, 'Dashboard')).toBeVisible()
@@ -51,7 +54,9 @@ test('a Show Detail genre link stays under the base', async ({ page }) => {
   await expect(page).toHaveURL(/\/sub\/shows\?genre=Drama$/)
 })
 
-test('an unknown path under the base shows the not-found page inside the shell', async ({ page }) => {
+test('an unknown path under the base shows the not-found page inside the shell', async ({
+  page,
+}) => {
   await page.goto(`${BASE}nope`)
   await expect(header(page, 'Page not found')).toBeVisible()
   await expect(page.locator('.ant-layout-sider')).toBeVisible()
@@ -74,7 +79,11 @@ test('the PWA manifest points at the base and its icons load', async ({ page, re
   const href = await page.locator('link[rel="manifest"]').getAttribute('href')
   expect(href?.startsWith(BASE)).toBe(true)
   const manifestUrl = new URL(href!, page.url())
-  const manifest = await (await request.get(manifestUrl.href)).json() as { start_url: string; scope: string; icons: { src: string }[] }
+  const manifest = (await (await request.get(manifestUrl.href)).json()) as {
+    start_url: string
+    scope: string
+    icons: { src: string }[]
+  }
   expect(manifest.start_url).toBe(BASE)
   expect(manifest.scope).toBe(BASE)
   for (const icon of manifest.icons) {

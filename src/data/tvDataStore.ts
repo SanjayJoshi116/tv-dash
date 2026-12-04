@@ -10,7 +10,15 @@ import { parseCsvAsync, type ParseResult } from '../utils/parseCsvAsync'
 import { csvSize, type CsvInput } from '../utils/csvInput'
 import { CSV_URL } from '../constants/paths'
 import type { TvDataError } from '../utils/dataError'
-import type { DataSource, LocalFollow, LocalRefreshResult, OpenFileResult, OpenProgress, TvDataState, TvMetaValue } from '../context/useTvDataContext'
+import type {
+  DataSource,
+  LocalFollow,
+  LocalRefreshResult,
+  OpenFileResult,
+  OpenProgress,
+  TvDataState,
+  TvMetaValue,
+} from '../context/useTvDataContext'
 import {
   confirmCachedCsv,
   deleteCachedCsv,
@@ -23,7 +31,16 @@ import {
 } from '../utils/csvCache'
 import { isCsvFile } from '../utils/dataSourceEvents'
 import { errorMessage } from '../utils/errorMessage'
-import { fetchTimer, markDataShown, now, recordLoad, timedParse, type FetchTiming, type LoadOrigin, type LoadTiming } from '../utils/loadTiming'
+import {
+  fetchTimer,
+  markDataShown,
+  now,
+  recordLoad,
+  timedParse,
+  type FetchTiming,
+  type LoadOrigin,
+  type LoadTiming,
+} from '../utils/loadTiming'
 import type { Validators } from '../utils/csvFetch'
 import { createCsvResource } from '../utils/csvResource'
 import { reuseRows } from '../utils/reuseRows'
@@ -90,14 +107,29 @@ interface PublishTiming {
 // Fields and TvMetaValue must be listed here (else the build fails) — a change to one of these, and
 // only to these, replaces the meta object.
 const META_FIELD: Record<keyof Fields & keyof TvMetaValue, true> = {
-  warnings: true, refreshing: true, loadedAt: true, revalidateFailed: true, loadTiming: true, source: true, opening: true,
+  warnings: true,
+  refreshing: true,
+  loadedAt: true,
+  revalidateFailed: true,
+  loadTiming: true,
+  source: true,
+  opening: true,
 }
 const META_KEYS: ReadonlySet<string> = new Set(Object.keys(META_FIELD))
 
 export function createTvDataStore(): TestableTvDataStore {
   let fields: Fields = {
-    data: [], loading: true, error: null, warnings: [], loadedAt: null, refreshing: false,
-    loadTiming: null, revalidateFailed: false, source: SITE, opening: false, openProgress: null,
+    data: [],
+    loading: true,
+    error: null,
+    warnings: [],
+    loadedAt: null,
+    refreshing: false,
+    loadTiming: null,
+    revalidateFailed: false,
+    source: SITE,
+    opening: false,
+    openProgress: null,
   }
   const listeners = new Set<() => void>()
   // Lifecycle on the epoch: aborted before start() and after dispose(), live in between — so actions
@@ -138,14 +170,16 @@ export function createTvDataStore(): TestableTvDataStore {
   // after opening a file can't be undone by the file's put landing after the delete
   // Work started without a caller awaiting it (whenIdle waits for it)
   const pending = new Set<Promise<unknown>>()
-  const track = <T,>(p: Promise<T>): Promise<T> => {
+  const track = <T>(p: Promise<T>): Promise<T> => {
     pending.add(p)
-    const done = () => { pending.delete(p) }
+    const done = () => {
+      pending.delete(p)
+    }
     p.then(done, done)
     return p
   }
   let localQueue: Promise<unknown> = Promise.resolve()
-  const queueLocal = <T,>(op: () => Promise<T>): Promise<T> => {
+  const queueLocal = <T>(op: () => Promise<T>): Promise<T> => {
     const next = localQueue.then(op, op)
     localQueue = next.catch(() => undefined)
     return track(next)
@@ -158,26 +192,39 @@ export function createTvDataStore(): TestableTvDataStore {
     for (const key of Object.keys(patch) as (keyof Fields)[]) {
       if (Object.is(fields[key], patch[key])) continue
       changed = true
-      if (META_KEYS.has(key)) { metaChanged = true; break }
+      if (META_KEYS.has(key)) {
+        metaChanged = true
+        break
+      }
     }
     if (!changed) return
     fields = { ...fields, ...patch }
     snapshot = null
     if (metaChanged) meta = null
-    listeners.forEach(l => l())
+    listeners.forEach((l) => l())
   }
 
   // Publish parsed data (data, warnings and loadedAt together); `parsed` null = the text is unchanged
   // (same data array). Rows equal to the current ones keep their objects (reuseRows), so per-show
   // consumers skip unchanged shows.
-  const publish = (parsed: ParseResult | null, origin: LoadOrigin, at: number, timing: PublishTiming) => {
+  const publish = (
+    parsed: ParseResult | null,
+    origin: LoadOrigin,
+    at: number,
+    timing: PublishTiming
+  ) => {
     // Any successful publish clears "may be out of date"
-    const t: LoadTiming = { origin, fetchMs: timing.fetch.ms, parseMs: timing.parseMs, worker: timing.worker }
+    const t: LoadTiming = {
+      origin,
+      fetchMs: timing.fetch.ms,
+      parseMs: timing.parseMs,
+      worker: timing.worker,
+    }
     recordLoad(t, timing.fetch.start, timing.bytes)
     const patch: Partial<Fields> = { loadedAt: at, revalidateFailed: false, loadTiming: t }
     markDataShown()
     if (parsed) {
-      parsed.warnings.forEach(w => console.warn(w.message))
+      parsed.warnings.forEach((w) => console.warn(w.message))
       patch.data = reuseRows(fields.data, parsed.rows)
       patch.warnings = parsed.warnings
     }
@@ -195,11 +242,15 @@ export function createTvDataStore(): TestableTvDataStore {
       // a later confirmation rewrites the text instead of confirming one that isn't stored
       savedTextAt = null
       textWriteAt = at
-      void track(writeCachedCsv(CSV_URL, { text, savedAt: at, ...validators }).then(ok => {
-        if (ok && textWriteAt === at) savedTextAt = at
-      }))
+      void track(
+        writeCachedCsv(CSV_URL, { text, savedAt: at, ...validators }).then((ok) => {
+          if (ok && textWriteAt === at) savedTextAt = at
+        })
+      )
     } else {
-      void track(confirmCachedCsv(CSV_URL, { textSavedAt: savedTextAt, savedAt: at, ...validators }))
+      void track(
+        confirmCachedCsv(CSV_URL, { textSavedAt: savedTextAt, savedAt: at, ...validators })
+      )
     }
   }
 
@@ -214,10 +265,12 @@ export function createTvDataStore(): TestableTvDataStore {
       if (via === 'load') set({ loading: false })
     },
     // One contract for every page: on error there is no data (no stale rows from a prior load)
-    onFailed: error => set({ data: [], warnings: [], error, loading: false }),
+    onFailed: (error) => set({ data: [], warnings: [], error, loading: false }),
     // Still showing the unconfirmed saved copy → say it may be out of date
-    onRefreshFailed: () => { if (fromCache) set({ revalidateFailed: true }) },
-    onRefreshingChange: refreshing => set({ refreshing }),
+    onRefreshFailed: () => {
+      if (fromCache) set({ revalidateFailed: true })
+    },
+    onRefreshingChange: (refreshing) => set({ refreshing }),
   })
 
   const changeSource = (source: DataSource) => set({ source })
@@ -231,9 +284,17 @@ export function createTvDataStore(): TestableTvDataStore {
   // saved copy, a remembered local file, the demo set. A parse error throws before anything is
   // recorded. Resolves false when the result arrived for a superseded load.
   const apply = async (
-    input: CsvInput, origin: Exclude<LoadOrigin, 'network'>, at: number, isStale: () => boolean, fetch: FetchTiming,
+    input: CsvInput,
+    origin: Exclude<LoadOrigin, 'network'>,
+    at: number,
+    isStale: () => boolean,
+    fetch: FetchTiming
   ) => {
-    const { result: parsed, parseMs, worker } = await timedParse(onStrategy => parseCsvAsync(input, { onStrategy }))
+    const {
+      result: parsed,
+      parseMs,
+      worker,
+    } = await timedParse((onStrategy) => parseCsvAsync(input, { onStrategy }))
     if (isStale()) return false
     publish(parsed, origin, at, { fetch, parseMs, worker, bytes: csvSize(input) })
     return true
@@ -259,7 +320,11 @@ export function createTvDataStore(): TestableTvDataStore {
   // The site's CSV: the saved copy first (instant paint, then a background check), else the full
   // load. A saved copy that no longer parses is deleted and the normal load runs.
   // `saved` lets boot start this read together with the local-file read.
-  const startSite = async (isActive: () => boolean, saved: Promise<SavedCsv | null> = readCachedCsv(CSV_URL), savedRead = fetchTimer()) => {
+  const startSite = async (
+    isActive: () => boolean,
+    saved: Promise<SavedCsv | null> = readCachedCsv(CSV_URL),
+    savedRead = fetchTimer()
+  ) => {
     const entry = await saved
     const read = savedRead()
     if (!isActive()) return
@@ -289,61 +354,88 @@ export function createTvDataStore(): TestableTvDataStore {
     // Superseded once the user opens a file / switches source during boot, and on dispose
     const signal = epoch.signal
     const isActive = () => !signal.aborted
-    void track((async () => {
-      // Dev builds only: `?data=demo` shows the bundled synthetic dataset for the visit (never saved).
-      // The `import.meta.env.DEV &&` must stay inline here: Vite 8's bundler doesn't inline a helper,
-      // and only a literal `false && …` at this `if` drops the demo chunk from a production build
-      if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('data') === 'demo') {
-        const imported = fetchTimer()
-        const { DEMO_CSV } = await import('../demo/demoCsv')
-        if (!isActive()) return
-        changeSource({ kind: 'demo' })
-        try {
-          if (await apply(DEMO_CSV, 'demo', Date.now(), () => !isActive(), imported())) set({ loading: false })
-        } catch (err) {
-          // The demo set no longer parses (e.g. a stricter parser): say so instead of loading forever
-          if (isActive()) set({ data: [], warnings: [], error: { kind: 'parse', message: errorMessage(err) }, loading: false })
-        }
-        return
-      }
-      // One IndexedDB transaction: the remembered local file, and the saved site copy only without one
-      const reads = fetchTimer()
-      const boot = await readBoot(CSV_URL)
-      const { local } = boot
-      // A remembered record that can't be read back would fail every boot: forget it
-      if (boot.localUnreadable) void queueLocal(deleteLocalSource)
-      if (!isActive()) return
-      if (local) {
-        try {
-          // A remembered Blob (v0.4.94) is read only where it's parsed; older entries hold the text
-          if (await apply(local.content, 'local', local.openedAt, () => !isActive(), reads())) {
-            handle = local.handle ?? null
-            lastModified = local.lastModified ?? null
-            // Read access to a remembered handle usually has to be granted again after a reload
-            let follow: LocalFollow = 'none'
-            if (local.handle) {
-              const state = await local.handle.queryPermission?.({ mode: 'read' }).catch(() => 'prompt' as const)
-              follow = state === 'granted' || state === undefined ? 'active' : 'needs-permission'
-            }
-            if (!isActive()) return
-            changeSource({ kind: 'local', name: local.name, size: local.size, openedAt: local.openedAt, follow })
-            set({ loading: false })
+    void track(
+      (async () => {
+        // Dev builds only: `?data=demo` shows the bundled synthetic dataset for the visit (never saved).
+        // The `import.meta.env.DEV &&` must stay inline here: Vite 8's bundler doesn't inline a helper,
+        // and only a literal `false && …` at this `if` drops the demo chunk from a production build
+        if (
+          import.meta.env.DEV &&
+          new URLSearchParams(window.location.search).get('data') === 'demo'
+        ) {
+          const imported = fetchTimer()
+          const { DEMO_CSV } = await import('../demo/demoCsv')
+          if (!isActive()) return
+          changeSource({ kind: 'demo' })
+          try {
+            if (await apply(DEMO_CSV, 'demo', Date.now(), () => !isActive(), imported()))
+              set({ loading: false })
+          } catch (err) {
+            // The demo set no longer parses (e.g. a stricter parser): say so instead of loading forever
+            if (isActive())
+              set({
+                data: [],
+                warnings: [],
+                error: { kind: 'parse', message: errorMessage(err) },
+                loading: false,
+              })
           }
           return
-        } catch {
-          // No longer readable (e.g. the parser got stricter): forget it, use the site's data
-          void queueLocal(deleteLocalSource)
         }
-      }
-      // (A remembered file that no longer parses: the site copy wasn't read with it — read it now)
-      await startSite(isActive, local ? readCachedCsv(CSV_URL) : Promise.resolve(boot.site), reads)
-    })())
+        // One IndexedDB transaction: the remembered local file, and the saved site copy only without one
+        const reads = fetchTimer()
+        const boot = await readBoot(CSV_URL)
+        const { local } = boot
+        // A remembered record that can't be read back would fail every boot: forget it
+        if (boot.localUnreadable) void queueLocal(deleteLocalSource)
+        if (!isActive()) return
+        if (local) {
+          try {
+            // A remembered Blob (v0.4.94) is read only where it's parsed; older entries hold the text
+            if (await apply(local.content, 'local', local.openedAt, () => !isActive(), reads())) {
+              handle = local.handle ?? null
+              lastModified = local.lastModified ?? null
+              // Read access to a remembered handle usually has to be granted again after a reload
+              let follow: LocalFollow = 'none'
+              if (local.handle) {
+                const state = await local.handle
+                  .queryPermission?.({ mode: 'read' })
+                  .catch(() => 'prompt' as const)
+                follow = state === 'granted' || state === undefined ? 'active' : 'needs-permission'
+              }
+              if (!isActive()) return
+              changeSource({
+                kind: 'local',
+                name: local.name,
+                size: local.size,
+                openedAt: local.openedAt,
+                follow,
+              })
+              set({ loading: false })
+            }
+            return
+          } catch {
+            // No longer readable (e.g. the parser got stricter): forget it, use the site's data
+            void queueLocal(deleteLocalSource)
+          }
+        }
+        // (A remembered file that no longer parses: the site copy wasn't read with it — read it now)
+        await startSite(
+          isActive,
+          local ? readCachedCsv(CSV_URL) : Promise.resolve(boot.site),
+          reads
+        )
+      })()
+    )
   }
 
   // Open a CSV from disk: read in the browser only, same parser + warnings. On success the data is
   // replaced in place (status ready, no skeleton) and the file is remembered; any failure leaves the
   // current data and source untouched.
-  const openFile = async (file: File, fileHandle?: FileSystemFileHandle): Promise<OpenFileResult> => {
+  const openFile = async (
+    file: File,
+    fileHandle?: FileSystemFileHandle
+  ): Promise<OpenFileResult> => {
     const fail = (reason: string): OpenFileResult => ({ status: 'failed', name: file.name, reason })
     const overtaken = (): OpenFileResult => ({ status: 'superseded', name: file.name })
     if (!running()) return overtaken()
@@ -365,10 +457,14 @@ export function createTvDataStore(): TestableTvDataStore {
       const textTime: FetchTiming = { start: now(), ms: 0 }
       let timed: { result: ParseResult; parseMs: number; worker: boolean }
       try {
-        timed = await timedParse(onStrategy => parseCsvAsync(file, {
-          onStrategy,
-          onProgress: percent => { if (latest()) set({ openProgress: { name: file.name, percent } }) },
-        }))
+        timed = await timedParse((onStrategy) =>
+          parseCsvAsync(file, {
+            onStrategy,
+            onProgress: (percent) => {
+              if (latest()) set({ openProgress: { name: file.name, percent } })
+            },
+          })
+        )
       } catch (err) {
         return fail(errorMessage(err))
       }
@@ -384,9 +480,21 @@ export function createTvDataStore(): TestableTvDataStore {
       set({ error: null, loading: false })
       handle = fileHandle ?? null
       lastModified = file.lastModified
-      changeSource({ kind: 'local', name: file.name, size: file.size, openedAt, follow: fileHandle ? 'active' : 'none' })
+      changeSource({
+        kind: 'local',
+        name: file.name,
+        size: file.size,
+        openedAt,
+        follow: fileHandle ? 'active' : 'none',
+      })
       // Skipped once another source was chosen (its own write / delete is queued after this one)
-      const remembered = await queueLocal(() => rememberLocalFile(file, { openedAt }, { ...(fileHandle ? { handle: fileHandle } : {}), signal: chosen }))
+      const remembered = await queueLocal(() =>
+        rememberLocalFile(
+          file,
+          { openedAt },
+          { ...(fileHandle ? { handle: fileHandle } : {}), signal: chosen }
+        )
+      )
       return { status: 'opened', name: file.name, shows: parsed.rows.length, remembered }
     } catch (err) {
       return fail(errorMessage(err))
@@ -419,7 +527,8 @@ export function createTvDataStore(): TestableTvDataStore {
   const refreshLocal = async (): Promise<LocalRefreshResult> => {
     const src = fields.source
     const h = handle
-    if (!running() || src.kind !== 'local' || src.follow !== 'active' || !h) return { kind: 'skipped' }
+    if (!running() || src.kind !== 'local' || src.follow !== 'active' || !h)
+      return { kind: 'skipped' }
     // The user may switch source (or open another file) while we wait — then this check is moot.
     // (A `follow` change of the same file — e.g. reconnect() — is not a source choice.)
     const signal = epoch.signal
@@ -453,7 +562,8 @@ export function createTvDataStore(): TestableTvDataStore {
     const signal = epoch.signal
     const state = await h.requestPermission?.({ mode: 'read' }).catch(() => 'denied' as const)
     if (signal.aborted) return { kind: 'skipped' }
-    if (state !== undefined && state !== 'granted') return { kind: 'unavailable', reason: 'permission was not granted' }
+    if (state !== undefined && state !== 'granted')
+      return { kind: 'unavailable', reason: 'permission was not granted' }
     setFollow('active')
     return refreshLocal()
   }
@@ -469,24 +579,60 @@ export function createTvDataStore(): TestableTvDataStore {
   const getMeta = (): TvMetaValue => {
     if (meta) return meta
     const { warnings, refreshing, loadedAt, revalidateFailed, loadTiming, source, opening } = fields
-    meta = { warnings, refreshing, loadedAt, revalidateFailed, loadTiming, source, opening, ...metaActions }
+    meta = {
+      warnings,
+      refreshing,
+      loadedAt,
+      revalidateFailed,
+      loadTiming,
+      source,
+      opening,
+      ...metaActions,
+    }
     return meta
   }
   let snapshot: TvDataState | null = null
   const getSnapshot = (): TvDataState => {
     if (snapshot) return snapshot
-    const { data, loading, error, warnings, loadedAt, refreshing, loadTiming, revalidateFailed, source, opening, openProgress } = fields
-    const common = { warnings, refreshing, loadedAt, revalidateFailed, loadTiming, source, opening, openProgress, ...actions, meta: getMeta() }
-    snapshot = loading ? { ...common, status: 'loading' }
-      : error ? { ...common, status: 'error', error }
+    const {
+      data,
+      loading,
+      error,
+      warnings,
+      loadedAt,
+      refreshing,
+      loadTiming,
+      revalidateFailed,
+      source,
+      opening,
+      openProgress,
+    } = fields
+    const common = {
+      warnings,
+      refreshing,
+      loadedAt,
+      revalidateFailed,
+      loadTiming,
+      source,
+      opening,
+      openProgress,
+      ...actions,
+      meta: getMeta(),
+    }
+    snapshot = loading
+      ? { ...common, status: 'loading' }
+      : error
+        ? { ...common, status: 'error', error }
         : { ...common, status: 'ready', data }
     return snapshot
   }
 
   return {
-    subscribe: listener => {
+    subscribe: (listener) => {
       listeners.add(listener)
-      return () => { listeners.delete(listener) }
+      return () => {
+        listeners.delete(listener)
+      }
     },
     getSnapshot,
     start,

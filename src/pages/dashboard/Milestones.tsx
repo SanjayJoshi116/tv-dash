@@ -11,7 +11,12 @@ import {
 } from '@ant-design/icons'
 import type { Theme } from '../../types/theme'
 import { FONT, SPACING, cardStyle } from '../../constants/layout'
-import { formatMilestone, milestonePercent, type MilestoneProgress, type MilestoneTrackId } from '../../utils/milestones'
+import {
+  formatMilestone,
+  milestonePercent,
+  type MilestoneProgress,
+  type MilestoneTrackId,
+} from '../../utils/milestones'
 import { formatCount } from '../../utils/format'
 
 const { Text } = Typography
@@ -36,7 +41,12 @@ export function Milestones({ milestones, theme }: Props) {
     <Card
       id="milestones"
       size="small"
-      title={<><TrophyOutlined style={{ marginRight: 8 }} />Milestones</>}
+      title={
+        <>
+          <TrophyOutlined style={{ marginRight: 8 }} />
+          Milestones
+        </>
+      }
       style={cardStyle(theme)}
     >
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: SPACING.md }}>

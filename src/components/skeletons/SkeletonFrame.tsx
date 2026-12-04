@@ -8,9 +8,14 @@ import { VISUALLY_HIDDEN, cardStyle } from '../../constants/layout'
 // so they live in the main bundle and use only antd pieces already there. Shapes are antd
 // Skeleton elements, colored by ConfigProvider — no hardcoded greys.
 
-
 // The busy region: announced as "Loading…", its shapes hidden from assistive tech
-export function SkeletonFrame({ label = 'Loading…', children }: { label?: string; children: ReactNode }) {
+export function SkeletonFrame({
+  label = 'Loading…',
+  children,
+}: {
+  label?: string
+  children: ReactNode
+}) {
   return (
     <div role="status" aria-busy="true" aria-live="polite" className="page-skeleton">
       <span style={VISUALLY_HIDDEN}>{label}</span>
@@ -18,7 +23,6 @@ export function SkeletonFrame({ label = 'Loading…', children }: { label?: stri
     </div>
   )
 }
-
 
 interface BoxProps {
   active: boolean
@@ -41,12 +45,26 @@ export function SkeletonBox({ active, height, width, radius = 6, style }: BoxPro
 }
 
 // One text line
-export const SkeletonLine = ({ active, width = '60%', height = 14 }: { active: boolean; width?: number | string; height?: number }) => (
-  <SkeletonBox active={active} height={height} width={width} radius={4} />
-)
+export const SkeletonLine = ({
+  active,
+  width = '60%',
+  height = 14,
+}: {
+  active: boolean
+  width?: number | string
+  height?: number
+}) => <SkeletonBox active={active} height={height} width={width} radius={4} />
 
 // A Card like the pages' (same radius / shadow), with an optional title placeholder
-export function SkeletonCard({ title, children, style }: { title?: boolean; children: ReactNode; style?: CSSProperties }) {
+export function SkeletonCard({
+  title,
+  children,
+  style,
+}: {
+  title?: boolean
+  children: ReactNode
+  style?: CSSProperties
+}) {
   const theme = useTheme()
   const active = !usePrefersReducedMotion()
   return (

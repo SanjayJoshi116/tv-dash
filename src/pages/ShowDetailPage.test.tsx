@@ -18,7 +18,9 @@ const storedPersonal = () => readPersonalRaw() as Record<string, Record<string, 
 it('a known id renders the show with its TMDB link', async () => {
   at('/shows/1')
   expect(await screen.findByRole('heading', { name: 'Breaking Bad' })).toBeTruthy()
-  expect(document.getElementById('open-on-tmdb')?.getAttribute('href')).toBe('https://www.themoviedb.org/tv/1')
+  expect(document.getElementById('open-on-tmdb')?.getAttribute('href')).toBe(
+    'https://www.themoviedb.org/tv/1'
+  )
 })
 
 it('the language shows by name, with the code on hover', async () => {

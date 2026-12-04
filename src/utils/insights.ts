@@ -19,11 +19,16 @@ export const INSIGHT_MIN = {
 
 export type Insight =
   | { kind: 'genreShare'; genre: string; pct: number }
-  | { kind: 'completionGap'; high: { genre: string; pct: number }; low: { genre: string; pct: number } }
+  | {
+      kind: 'completionGap'
+      high: { genre: string; pct: number }
+      low: { genre: string; pct: number }
+    }
   | { kind: 'ratingByProgress'; completed: number; notStarted: number }
   | { kind: 'topDecade'; decade: string; from: number; to: number; hours: number }
 
-const totalMinutes = (data: TvData) => data.reduce((sum, s) => sum + Math.max(0, s.totalRuntimeWatched), 0)
+const totalMinutes = (data: TvData) =>
+  data.reduce((sum, s) => sum + Math.max(0, s.totalRuntimeWatched), 0)
 
 // The genre whose shows hold the most watch time, as a whole-number % of all watch time. A
 // multi-genre show counts fully for each of its genres (like the charts), so this is "Drama shows
@@ -42,7 +47,7 @@ export function completionGap(data: TvData): Extract<Insight, { kind: 'completio
   const acc = new Map<string, { shows: number; watched: number; total: number }>()
   for (const s of data) {
     if (s.totalEpisodes <= 0) continue
-    new Set(s.genres).forEach(g => {
+    new Set(s.genres).forEach((g) => {
       const a = acc.get(g) ?? { shows: 0, watched: 0, total: 0 }
       a.shows++
       a.watched += Math.max(0, Math.min(s.episodesWatched, s.totalEpisodes))
@@ -58,26 +63,35 @@ export function completionGap(data: TvData): Extract<Insight, { kind: 'completio
   const low = rows.at(-1)
   // Fewer than two genres → nothing to compare
   if (rows.length < 2 || !high || !low) return null
-  return high.pct - low.pct >= INSIGHT_MIN.completionGapPoints ? { kind: 'completionGap', high, low } : null
+  return high.pct - low.pct >= INSIGHT_MIN.completionGapPoints
+    ? { kind: 'completionGap', high, low }
+    : null
 }
 
 // Average rating of completed vs not-started shows, each from ≥ ratedPerGroup rated shows
 export function ratingByProgress(data: TvData): { completed: number; notStarted: number } | null {
   const { view } = getTvIndex(data)
-  const rated = (p: 'completed' | 'notStarted') => data.filter(s => s.voteAverage != null && view(s).progressState === p)
+  const rated = (p: 'completed' | 'notStarted') =>
+    data.filter((s) => s.voteAverage != null && view(s).progressState === p)
   const completed = rated('completed')
   const notStarted = rated('notStarted')
-  if (completed.length < INSIGHT_MIN.ratedPerGroup || notStarted.length < INSIGHT_MIN.ratedPerGroup) return null
+  if (completed.length < INSIGHT_MIN.ratedPerGroup || notStarted.length < INSIGHT_MIN.ratedPerGroup)
+    return null
   return { completed: avgRating(completed) as number, notStarted: avgRating(notStarted) as number }
 }
 
 // The first-air decade with the most watch time (earliest on a tie)
-export function topDecadeByWatchTime(data: TvData): Omit<Extract<Insight, { kind: 'topDecade' }>, 'kind'> | null {
+export function topDecadeByWatchTime(
+  data: TvData
+): Omit<Extract<Insight, { kind: 'topDecade' }>, 'kind'> | null {
   if (totalMinutes(data) < INSIGHT_MIN.totalWatchMinutes) return null
   const top = watchTimeByDecade(data).reduce<ReturnType<typeof watchTimeByDecade>[number] | null>(
-    (best, d) => (best == null || d.value > best.value ? d : best), null
+    (best, d) => (best == null || d.value > best.value ? d : best),
+    null
   )
-  return top && top.value > 0 ? { decade: top.key, from: top.from, to: top.to, hours: top.value } : null
+  return top && top.value > 0
+    ? { decade: top.key, from: top.from, to: top.to, hours: top.value }
+    : null
 }
 
 // Every insight that meets its minimum data, in a fixed order

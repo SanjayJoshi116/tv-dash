@@ -6,7 +6,7 @@ import { useEffect, useState, type RefObject } from 'react'
 // last answer. `contentKey` (the text) re-checks when the content changes. No ResizeObserver → false.
 export function useClampOverflow(
   ref: RefObject<HTMLElement | null>,
-  { enabled = true, contentKey }: { enabled?: boolean; contentKey?: unknown } = {},
+  { enabled = true, contentKey }: { enabled?: boolean; contentKey?: unknown } = {}
 ): boolean {
   const [overflows, setOverflows] = useState(false)
   useEffect(() => {

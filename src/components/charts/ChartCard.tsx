@@ -30,17 +30,29 @@ interface Props {
 }
 
 // One Statistics chart card: title, optional subtitle / actions, the chart or its empty state
-export function ChartCard({ title, theme, subtitle, extra, empty, emptyText, height, children }: Props) {
+export function ChartCard({
+  title,
+  theme,
+  subtitle,
+  extra,
+  empty,
+  emptyText,
+  height,
+  children,
+}: Props) {
   // Only a card showing its chart counts as the first chart
   useFirstChartMark(!empty)
-  const header = subtitle || extra
-    ? (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-          {subtitle && <Text type="secondary" style={{ fontSize: FONT.caption }}>{subtitle}</Text>}
-          {extra}
-        </span>
-      )
-    : undefined
+  const header =
+    subtitle || extra ? (
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+        {subtitle && (
+          <Text type="secondary" style={{ fontSize: FONT.caption }}>
+            {subtitle}
+          </Text>
+        )}
+        {extra}
+      </span>
+    ) : undefined
   return (
     <Card title={title} size="small" style={cardStyle(theme)} extra={header}>
       {empty ? <ChartEmpty text={emptyText} height={height} /> : children}

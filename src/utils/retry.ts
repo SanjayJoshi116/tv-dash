@@ -56,8 +56,14 @@ export function anySignal(a: AbortSignal, b: AbortSignal): LinkedSignal {
     a.removeEventListener('abort', fromA)
     b.removeEventListener('abort', fromB)
   }
-  function fromA() { detach(); child.abort(a.reason) }
-  function fromB() { detach(); child.abort(b.reason) }
+  function fromA() {
+    detach()
+    child.abort(a.reason)
+  }
+  function fromB() {
+    detach()
+    child.abort(b.reason)
+  }
   if (a.aborted) child.abort(a.reason)
   else if (b.aborted) child.abort(b.reason)
   else {

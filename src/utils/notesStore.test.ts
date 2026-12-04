@@ -11,7 +11,10 @@ describe('notesStore', () => {
     expect(await readAllNotes()).toEqual({})
     expect(await writeNote(1, { text: 'one', updatedAt: 5 })).toBe(true)
     expect(await writeNote(22, { text: 'two', updatedAt: 6 })).toBe(true)
-    expect(await readAllNotes()).toEqual({ '1': { text: 'one', updatedAt: 5 }, '22': { text: 'two', updatedAt: 6 } })
+    expect(await readAllNotes()).toEqual({
+      '1': { text: 'one', updatedAt: 5 },
+      '22': { text: 'two', updatedAt: 6 },
+    })
     expect(await writeNote(1, null)).toBe(true)
     expect(Object.keys((await readAllNotes())!)).toEqual(['22'])
     expect(await clearNotes()).toBe(true)
@@ -19,7 +22,7 @@ describe('notesStore', () => {
   })
 
   it('skips malformed records and non-canonical keys', async () => {
-    await new Promise<void>(resolve => {
+    await new Promise<void>((resolve) => {
       const req = indexedDB.open(NOTES_DB_NAME, 1)
       req.onupgradeneeded = () => {
         const store = req.result.createObjectStore('notes')
@@ -28,7 +31,10 @@ describe('notesStore', () => {
         store.put({ text: 'x', updatedAt: 1 }, 'constructor')
         store.put({ text: '   ', updatedAt: 1 }, '6')
       }
-      req.onsuccess = () => { req.result.close(); resolve() }
+      req.onsuccess = () => {
+        req.result.close()
+        resolve()
+      }
     })
     expect(await readAllNotes()).toEqual({ '3': { text: 'ok', updatedAt: 1 } })
   })
@@ -37,7 +43,11 @@ describe('notesStore', () => {
     vi.stubGlobal('indexedDB', undefined)
     expect(await readAllNotes()).toBeNull()
     expect(await writeNote(1, { text: 'a', updatedAt: 1 })).toBe(false)
-    vi.stubGlobal('indexedDB', { open: () => { throw new Error('blocked') } })
+    vi.stubGlobal('indexedDB', {
+      open: () => {
+        throw new Error('blocked')
+      },
+    })
     expect(await readAllNotes()).toBeNull()
   })
 
@@ -51,8 +61,17 @@ describe('notesStore', () => {
 
   it('writes several notes (and deletions) in one batch', async () => {
     await writeNote(9, { text: 'old', updatedAt: 1 })
-    expect(await writeNotes([[1, { text: 'a', updatedAt: 2 }], [2, { text: 'b', updatedAt: 3 }], [9, null]])).toBe(true)
-    expect(await readAllNotes()).toEqual({ '1': { text: 'a', updatedAt: 2 }, '2': { text: 'b', updatedAt: 3 } })
+    expect(
+      await writeNotes([
+        [1, { text: 'a', updatedAt: 2 }],
+        [2, { text: 'b', updatedAt: 3 }],
+        [9, null],
+      ])
+    ).toBe(true)
+    expect(await readAllNotes()).toEqual({
+      '1': { text: 'a', updatedAt: 2 },
+      '2': { text: 'b', updatedAt: 3 },
+    })
     expect(await writeNotes([])).toBe(true)
   })
 })

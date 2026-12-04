@@ -1,5 +1,16 @@
 import type { Page } from '@playwright/test'
-import { test, expect, expectDocTheme, holdRoute, pickTheme, rgb, seedSettings, selectedTheme, storedSettings, stableList } from './fixtures'
+import {
+  test,
+  expect,
+  expectDocTheme,
+  holdRoute,
+  pickTheme,
+  rgb,
+  seedSettings,
+  selectedTheme,
+  storedSettings,
+  stableList,
+} from './fixtures'
 import { channels } from '../src/utils/contrast.fixture'
 import { THEMES } from '../src/themes'
 
@@ -10,7 +21,8 @@ const baseSwitch = (page: Page) => page.locator('#theme-base')
 // Dark base: antd's dark Menu fills the selected item with a colorPrimary-derived shade (the
 // dark algorithm shifts it, so compare against what a known primary renders, not the raw hex)
 const selectedMenuItem = (page: Page) => page.locator('.ant-layout-sider .ant-menu-item-selected')
-const menuBg = (page: Page) => selectedMenuItem(page).evaluate(el => getComputedStyle(el).backgroundColor)
+const menuBg = (page: Page) =>
+  selectedMenuItem(page).evaluate((el) => getComputedStyle(el).backgroundColor)
 
 async function seedSettingsReloaded(page: Page, settings: Record<string, unknown>) {
   await seedSettings(page, settings)
@@ -25,7 +37,6 @@ async function setAccent(page: Page, hex: string) {
   await page.locator('.ant-layout-header h4').click()
   await expect(page.locator('.ant-popover:visible')).toHaveCount(0)
 }
-
 
 test('Custom shows the picker + base switch only while selected', async ({ page }) => {
   await page.goto('/')
@@ -44,10 +55,17 @@ test('an accent applies live and survives a reload', async ({ page }) => {
   const defaultBg = await menuBg(page) // Custom's default accent = Default Dark's primary
   await setAccent(page, '#e11d48')
   // Applied live: the selection turns red
-  await expect.poll(async () => { const [r, g, b] = channels(await menuBg(page)); return r > 150 && g < 80 && b < 120 }).toBe(true)
+  await expect
+    .poll(async () => {
+      const [r, g, b] = channels(await menuBg(page))
+      return r > 150 && g < 80 && b < 120
+    })
+    .toBe(true)
   const accentBg = await menuBg(page)
   expect(accentBg).not.toBe(defaultBg)
-  await expect.poll(() => storedSettings(page)).toMatchObject({ themeName: 'Custom', customTheme: { accent: '#e11d48', base: 'dark' } })
+  await expect
+    .poll(() => storedSettings(page))
+    .toMatchObject({ themeName: 'Custom', customTheme: { accent: '#e11d48', base: 'dark' } })
 
   await page.reload()
   await expect(selectedTheme(page)).toHaveText('Custom')
@@ -73,16 +91,24 @@ test('an accent picked right before a reload is still saved (pagehide flush)', a
 })
 
 test('the base switch changes surfaces and color scheme, keeping the accent', async ({ page }) => {
-  await seedSettingsReloaded(page, { themeName: 'Custom', customTheme: { accent: '#e11d48', base: 'dark' } })
+  await seedSettingsReloaded(page, {
+    themeName: 'Custom',
+    customTheme: { accent: '#e11d48', base: 'dark' },
+  })
   await expectDocTheme(page, 'dark', rgb(THEMES['Default Dark'].contentBg))
   await baseSwitch(page).getByText('Light').click()
   await expectDocTheme(page, 'light', rgb(THEMES['Default Light'].contentBg))
   await expect(accentButton(page)).toHaveAttribute('aria-label', 'Accent color #e11d48')
-  await expect.poll(() => storedSettings(page)).toMatchObject({ customTheme: { accent: '#e11d48', base: 'light' } })
+  await expect
+    .poll(() => storedSettings(page))
+    .toMatchObject({ customTheme: { accent: '#e11d48', base: 'light' } })
 })
 
 test('leaving Custom and coming back restores accent and base', async ({ page }) => {
-  await seedSettingsReloaded(page, { themeName: 'Custom', customTheme: { accent: '#e11d48', base: 'light' } })
+  await seedSettingsReloaded(page, {
+    themeName: 'Custom',
+    customTheme: { accent: '#e11d48', base: 'light' },
+  })
   await pickTheme(page, 'Dracula')
   await pickTheme(page, 'Custom')
   await expect(accentButton(page)).toHaveAttribute('aria-label', 'Accent color #e11d48')
@@ -94,15 +120,24 @@ test('a corrupt saved accent falls back to the base primary', async ({ page }) =
   test.slow()
   await seedSettingsReloaded(page, { themeName: 'Default Dark' })
   const defaultDarkBg = await menuBg(page)
-  await seedSettingsReloaded(page, { themeName: 'Custom', customTheme: { accent: 'javascript:alert(1)', base: 'dark' } })
+  await seedSettingsReloaded(page, {
+    themeName: 'Custom',
+    customTheme: { accent: 'javascript:alert(1)', base: 'dark' },
+  })
   await expect(selectedTheme(page)).toHaveText('Custom')
-  await expect(accentButton(page)).toHaveAttribute('aria-label', `Accent color ${THEMES['Default Dark'].token.colorPrimary}`)
+  await expect(accentButton(page)).toHaveAttribute(
+    'aria-label',
+    `Accent color ${THEMES['Default Dark'].token.colorPrimary}`
+  )
   await expect(selectedMenuItem(page)).toHaveCSS('background-color', defaultDarkBg)
 })
 
 test('first paint: Custom uses its saved base before the app loads', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' })
-  await seedSettingsReloaded(page, { themeName: 'Custom', customTheme: { accent: '#e11d48', base: 'light' } })
+  await seedSettingsReloaded(page, {
+    themeName: 'Custom',
+    customTheme: { accent: '#e11d48', base: 'light' },
+  })
   const release = await holdRoute(page, '**/src/main.tsx*')
   await page.reload({ waitUntil: 'commit' })
   await expectDocTheme(page, 'light', rgb(THEMES['Default Light'].contentBg))
@@ -114,7 +149,10 @@ test.describe('narrow phone', () => {
   test.use({ viewport: { width: 360, height: 740 } })
 
   test('Custom controls move into a Customize popover; the header fits', async ({ page }) => {
-    await seedSettingsReloaded(page, { themeName: 'Custom', customTheme: { accent: '#e11d48', base: 'dark' } })
+    await seedSettingsReloaded(page, {
+      themeName: 'Custom',
+      customTheme: { accent: '#e11d48', base: 'dark' },
+    })
     await expect(selectedTheme(page)).toHaveText('Custom')
     await expect(accentButton(page)).toHaveCount(0)
     const customize = page.locator('#theme-customize')
@@ -134,6 +172,8 @@ test('accent presets are listed once each', async ({ page }) => {
   await accentButton(page).click()
   const swatches = page.locator('.ant-color-picker-presets-color')
   await expect(swatches.first()).toBeVisible()
-  const colors = await stableList(swatches, els => els.map(el => getComputedStyle(el.querySelector('*') ?? el).backgroundColor))
+  const colors = await stableList(swatches, (els) =>
+    els.map((el) => getComputedStyle(el.querySelector('*') ?? el).backgroundColor)
+  )
   expect(new Set(colors).size).toBe(colors.length)
 })

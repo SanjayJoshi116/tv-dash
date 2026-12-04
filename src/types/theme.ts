@@ -4,7 +4,15 @@
 
 // The built-in themes, in picker order. themes.ts' THEME_DEFS `satisfies Record<ThemeName, ThemeDef>`
 // (a missing / extra theme fails to compile); the contract test checks the key order
-export const THEME_NAMES = ['Default Dark', 'Default Light', 'Dracula', 'High Contrast', 'OLED Black', 'Nord', 'Solarized Light'] as const
+export const THEME_NAMES = [
+  'Default Dark',
+  'Default Light',
+  'Dracula',
+  'High Contrast',
+  'OLED Black',
+  'Nord',
+  'Solarized Light',
+] as const
 export type ThemeName = (typeof THEME_NAMES)[number]
 
 // The user's accent theme (customTheme.ts builds it on a built-in base)
@@ -14,7 +22,18 @@ export type Tier = 'success' | 'warning' | 'danger'
 
 // Exactly 10 chart colors (the contract test checks them): a fixed index 0–9 is always defined.
 // A computed index goes through paletteAt (utils/color.ts)
-export type ChartColors = readonly [string, string, string, string, string, string, string, string, string, string]
+export type ChartColors = readonly [
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+]
 
 // Everything a theme defines; `name` is added from its THEME_DEFS key
 export type ThemeDef = {

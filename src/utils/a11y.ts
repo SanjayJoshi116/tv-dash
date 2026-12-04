@@ -8,11 +8,13 @@ const spaceArmed = new WeakSet<EventTarget>()
 // Enter fires on keydown (a held, auto-repeating Enter fires once); Space fires on keyup, and its
 // keydown is default-prevented so the page doesn't scroll. Spread it: `{...activateOnKey(open)}`.
 // Moving focus away before releasing Space cancels it (the keyup lands elsewhere).
-export const activateOnKey = (fn: () => void): {
+export const activateOnKey = (
+  fn: () => void
+): {
   onKeyDown: (e: KeyboardEvent) => void
   onKeyUp: (e: KeyboardEvent) => void
 } => ({
-  onKeyDown: e => {
+  onKeyDown: (e) => {
     if (e.key === 'Enter') {
       e.preventDefault()
       if (!e.repeat) fn()
@@ -21,7 +23,7 @@ export const activateOnKey = (fn: () => void): {
       spaceArmed.add(e.currentTarget)
     }
   },
-  onKeyUp: e => {
+  onKeyUp: (e) => {
     if (e.key !== ' ') return
     e.preventDefault()
     if (spaceArmed.delete(e.currentTarget)) fn()
@@ -31,6 +33,8 @@ export const activateOnKey = (fn: () => void): {
 // antd Modal `afterOpenChange` handler: focus the element with `id` once the dialog is open. Not
 // earlier — `autoFocus` or a child effect runs before rc-dialog records the opener, which then gets
 // no focus back on close — and not `autoFocus` anyway (jsx-a11y/no-autofocus).
-export const focusOnOpen = (id: string) => (open: boolean): void => {
-  if (open) document.getElementById(id)?.focus()
-}
+export const focusOnOpen =
+  (id: string) =>
+  (open: boolean): void => {
+    if (open) document.getElementById(id)?.focus()
+  }

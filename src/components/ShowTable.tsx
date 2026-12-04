@@ -43,7 +43,15 @@ interface Props {
 
 // Dense, sortable view of the Shows list. Sorting is controlled: the page sorts (one pipeline for
 // both views), the headers only reflect / set Filters.sortBy + sortDir.
-export const ShowTable = memo(function ShowTable({ data, sortBy, sortDir, onSortChange, emptyAction, personal, ratingScale }: Props) {
+export const ShowTable = memo(function ShowTable({
+  data,
+  sortBy,
+  sortDir,
+  onSortChange,
+  emptyAction,
+  personal,
+  ratingScale,
+}: Props) {
   const theme = useTheme()
 
   const columns = useMemo<TableColumnsType<TvSeries>>(() => {
@@ -65,7 +73,15 @@ export const ShowTable = memo(function ShowTable({ data, sortBy, sortDir, onSort
         key: 'poster',
         title: '',
         width: 48,
-        render: (_, s) => <PosterThumb series={s} width={32} height={48} iconSize={14} bg={theme.posterFallbackBg} />,
+        render: (_, s) => (
+          <PosterThumb
+            series={s}
+            width={32}
+            height={48}
+            iconSize={14}
+            bg={theme.posterFallbackBg}
+          />
+        ),
       },
       {
         ...sortable('name'),
@@ -74,24 +90,49 @@ export const ShowTable = memo(function ShowTable({ data, sortBy, sortDir, onSort
           const mine = personal && personalEntry(personal, s.tvId)
           return (
             <>
-              <Link to={showPath(s.tvId)} onMouseEnter={prefetchShowDetail} onFocus={prefetchShowDetail} style={{ fontWeight: 500 }}>
+              <Link
+                to={showPath(s.tvId)}
+                onMouseEnter={prefetchShowDetail}
+                onFocus={prefetchShowDetail}
+                style={{ fontWeight: 500 }}
+              >
                 {showName(s)}
                 {/* The marks below are decorative; the link's name carries them */}
                 {mine?.favorite && <span style={VISUALLY_HIDDEN}>, favorite</span>}
                 {mine?.dropped && <span style={VISUALLY_HIDDEN}>, dropped</span>}
               </Link>
-              {mine?.favorite && <HeartFilled aria-hidden="true" className="show-row-favorite" style={{ color: theme.star, marginLeft: 6 }} />}
-              {mine?.dropped && <Tag aria-hidden="true" className="show-row-dropped" style={{ marginLeft: 6 }}>Dropped</Tag>}
+              {mine?.favorite && (
+                <HeartFilled
+                  aria-hidden="true"
+                  className="show-row-favorite"
+                  style={{ color: theme.star, marginLeft: 6 }}
+                />
+              )}
+              {mine?.dropped && (
+                <Tag aria-hidden="true" className="show-row-dropped" style={{ marginLeft: 6 }}>
+                  Dropped
+                </Tag>
+              )}
             </>
           )
         },
       },
-      { ...sortable('firstAirYear'), title: 'Year', align: 'right', render: (_, s) => s.firstAirYear ?? '–' },
+      {
+        ...sortable('firstAirYear'),
+        title: 'Year',
+        align: 'right',
+        render: (_, s) => s.firstAirYear ?? '–',
+      },
       {
         ...sortable('voteAverage'),
         title: 'Rating',
         align: 'right',
-        render: (_, s) => (s.voteAverage == null ? '–' : <RatingBadge value={s.voteAverage} theme={theme} scale={ratingScale} />),
+        render: (_, s) =>
+          s.voteAverage == null ? (
+            '–'
+          ) : (
+            <RatingBadge value={s.voteAverage} theme={theme} scale={ratingScale} />
+          ),
       },
       {
         ...sortable('myRating'),
@@ -107,7 +148,8 @@ export const ShowTable = memo(function ShowTable({ data, sortBy, sortDir, onSort
           const share = SORT_VALUE.progress(s)
           return (
             <span style={{ whiteSpace: 'nowrap' }}>
-              {s.episodesWatched} / {s.totalEpisodes} · {share == null ? '–' : `${Math.round(share * 100)}%`}
+              {s.episodesWatched} / {s.totalEpisodes} ·{' '}
+              {share == null ? '–' : `${Math.round(share * 100)}%`}
             </span>
           )
         },
@@ -116,47 +158,60 @@ export const ShowTable = memo(function ShowTable({ data, sortBy, sortDir, onSort
         ...sortable('totalRuntimeWatched'),
         title: 'Watch time',
         align: 'right',
-        render: (_, s) => <span style={{ whiteSpace: 'nowrap' }}>{formatDuration(s.totalRuntimeWatched)}</span>,
+        render: (_, s) => (
+          <span style={{ whiteSpace: 'nowrap' }}>{formatDuration(s.totalRuntimeWatched)}</span>
+        ),
       },
       {
         key: 'status',
         title: 'Status',
-        render: (_, s) => (s.status ? <StatusTag status={s.status} plain style={{ margin: 0 }} /> : '–'),
+        render: (_, s) =>
+          s.status ? <StatusTag status={s.status} plain style={{ margin: 0 }} /> : '–',
       },
       {
         key: 'genres',
         title: 'Genres',
-        render: (_, s) => s.genres.length ? (
-          <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 4 }}>
-            {s.genres.slice(0, MAX_GENRES).map(g => (
-              <GenreTag key={g} genre={g} />
-            ))}
-            {s.genres.length > MAX_GENRES && <Tag style={{ fontSize: FONT.caption, margin: 0 }}>+{s.genres.length - MAX_GENRES}</Tag>}
-          </span>
-        ) : '–',
+        render: (_, s) =>
+          s.genres.length ? (
+            <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 4 }}>
+              {s.genres.slice(0, MAX_GENRES).map((g) => (
+                <GenreTag key={g} genre={g} />
+              ))}
+              {s.genres.length > MAX_GENRES && (
+                <Tag style={{ fontSize: FONT.caption, margin: 0 }}>
+                  +{s.genres.length - MAX_GENRES}
+                </Tag>
+              )}
+            </span>
+          ) : (
+            '–'
+          ),
       },
     ]
   }, [sortBy, sortDir, theme, personal, ratingScale])
 
-  const locale = useMemo(() => ({ emptyText: <Empty description="No shows match your filters">{emptyAction}</Empty> }), [emptyAction])
+  const locale = useMemo(
+    () => ({ emptyText: <Empty description="No shows match your filters">{emptyAction}</Empty> }),
+    [emptyAction]
+  )
 
   return (
     <div id="shows-table">
-    <Table<TvSeries>
-      dataSource={data}
-      columns={columns}
-      rowKey="tvId"
-      size="middle"
-      pagination={false}
-      scroll={SCROLL}
-      showSorterTooltip={false}
-      locale={locale}
-      onChange={(_pagination, _filters, sorter) => {
-        const s = Array.isArray(sorter) ? sorter[0] : sorter
-        if (!s?.order || typeof s.columnKey !== 'string') return
-        onSortChange(s.columnKey as SortKey, s.order === 'ascend' ? 'asc' : 'desc')
-      }}
-    />
+      <Table<TvSeries>
+        dataSource={data}
+        columns={columns}
+        rowKey="tvId"
+        size="middle"
+        pagination={false}
+        scroll={SCROLL}
+        showSorterTooltip={false}
+        locale={locale}
+        onChange={(_pagination, _filters, sorter) => {
+          const s = Array.isArray(sorter) ? sorter[0] : sorter
+          if (!s?.order || typeof s.columnKey !== 'string') return
+          onSortChange(s.columnKey as SortKey, s.order === 'ascend' ? 'asc' : 'desc')
+        }}
+      />
     </div>
   )
 })

@@ -11,7 +11,9 @@ it('Drama: icon (hidden from screen readers) and the name, in its genre color', 
   expect(screen.getByText('Drama')).toBeTruthy()
   const icon = container.querySelector('.anticon')
   expect(icon?.getAttribute('aria-hidden')).toBe('true')
-  expect(container.querySelector('.ant-tag')?.className).toContain(`ant-tag-${genreTagColor('Drama')}`)
+  expect(container.querySelector('.ant-tag')?.className).toContain(
+    `ant-tag-${genreTagColor('Drama')}`
+  )
 })
 
 it('icon={false}: name only', () => {
@@ -20,7 +22,7 @@ it('icon={false}: name only', () => {
   expect(container.querySelector('.anticon')).toBeNull()
 })
 
-it.each(['Telenovela', 'constructor'])('unknown genre %s: text only, no icon', genre => {
+it.each(['Telenovela', 'constructor'])('unknown genre %s: text only, no icon', (genre) => {
   const { container } = render(<GenreTag genre={genre} />)
   expect(screen.getByText(genre)).toBeTruthy()
   expect(container.querySelector('.anticon')).toBeNull()

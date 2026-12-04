@@ -5,8 +5,7 @@ import { parseSeriesCsv } from '../utils/parseSeriesCsv'
 import { csvText, type CsvInput } from '../utils/csvInput'
 
 export type ParseWorkerResult =
-  | { ok: true; result: ReturnType<typeof parseSeriesCsv> }
-  | { ok: false; message: string }
+  { ok: true; result: ReturnType<typeof parseSeriesCsv> } | { ok: false; message: string }
 
 // Whole percent processed so far
 export type ParseWorkerProgress = { progress: number }
@@ -30,7 +29,7 @@ self.onmessage = async (e: MessageEvent<CsvInput>) => {
   let reply: ParseWorkerResult
   try {
     const text = await csvText(e.data)
-    reply = { ok: true, result: parseSeriesCsv(text, f => post(Math.floor(f * 100))) }
+    reply = { ok: true, result: parseSeriesCsv(text, (f) => post(Math.floor(f * 100))) }
   } catch (err) {
     reply = { ok: false, message: err instanceof Error ? err.message : String(err) }
   }

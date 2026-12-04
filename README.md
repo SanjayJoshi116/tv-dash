@@ -71,7 +71,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`. The dev server also binds `0.0.0.0`, so it's reachable from other devices on the same network via the Network URL Vite prints alongside the local one — handy for checking the mobile layout on an actual phone.
+Open `http://localhost:5173`. The dev server listens on localhost only. To check the mobile layout on an actual phone, run `npm run dev:lan` instead: it binds `0.0.0.0` and prints a Network URL reachable from other devices on the same network — which also serves your `public/tv_series.csv` to them, so use it on a network you trust. `npm run preview` is localhost-only too; `npm run preview:lan` serves a production build to the network (for checking the installable app on a phone).
 
 ## Production Build
 
@@ -155,10 +155,11 @@ Required columns: `TV ID`, `Name`, `Vote Average`, `Genres`, `Status` — a file
 
 `series-search.py` is a Tkinter desktop app that builds and maintains `tv_series.csv` by querying the [TMDB API](https://www.themoviedb.org/documentation/api). It updates incrementally — re-adding a show with newly watched seasons updates its existing row instead of recreating the whole file. Network calls run in background threads, so the window stays responsive, and the API key is stripped from any error message. Writes are safe: a rewrite goes through a temp file (never a half-written CSV), a file re-saved by Excel (UTF-8 BOM) still works, and any save error is shown in a dialog.
 
-**Requirements:**
+**Requirements:** Python 3.13 (`.python-version`, with Tk) and `requests` — declared in `requirements.txt`:
 
 ```bash
-pip install requests
+pip install -r requirements.txt
+pip install -r requirements-dev.txt   # optional: + pinned ruff, mypy, pytest
 ```
 
 Set your TMDB API key as an env var (get one free at [themoviedb.org](https://www.themoviedb.org/documentation/api); see `.env.example`):
@@ -251,6 +252,7 @@ python series-search.py
 ```bash
 npm run test        # run once
 npm run test:watch  # watch mode
+npm run test:coverage # once, with v8 coverage (HTML in coverage/; CI runs this)
 npm run bench       # parser / Dashboard / Statistics timings on 1k–50k-row libraries (local only, not in CI)
 ```
 
@@ -263,10 +265,11 @@ npm run e2e:pwa                   # PWA suite: builds, then runs against vite pr
 npm run e2e:subpath               # sub-path suite: builds with --base=/sub/, then vite preview on :5299
 ```
 
-**CSV generator** — `scripts/test_series_search.py` imports `series-search.py` and drives its real Tk window with TMDB faked and a temp CSV (your CSV and API key are never used) — including checks that the window stays responsive while a request is slow. Needs a display, so it's local-only. `npm run test:gen` finds `python` / `py` / `python3` itself (`scripts/run-python.mjs`).
+**CSV generator** — `scripts/test_series_search.py` imports `series-search.py` and drives its real Tk window with TMDB faked and a temp CSV (your CSV and API key are never used) — including checks that the window stays responsive while a request is slow. Needs a display, so it's local-only. `npm run test:gen` finds `python` / `py` / `python3` itself (`scripts/run-python.mjs`). The pure functions (`new_row`, `us_certification`, `first_runtime`, `redact`, `saved_seasons`, `CsvStore`) are also tested without Tk in `tests/` (pytest), and CI's `python` job runs those with ruff and mypy.
 
 ```bash
 npm run test:gen
+ruff check && ruff format --check && mypy && pytest
 ```
 
 ## Performance
@@ -290,7 +293,7 @@ npm run test:gen
 
 ## CI
 
-[GitHub Actions](.github/workflows/ci.yml) runs on every push/PR to `main`: Node 24 (from `.nvmrc`): `npm run lint` (ESLint on `src`, `e2e/` and the Playwright configs, then a type-check of `e2e/`; also keeps the test-only helpers `createTvDataStore`, `resetBreakpointStores` and `writeLocalSource` out of app code), `npm run test`, `npm run build` (type-check + production bundle), and a separate `e2e` job (`npm run e2e` on Chromium with one retry, then `npm run e2e:pwa` on a production build + `vite preview`, then `npm run e2e:subpath` on a `--base=/sub/` build). Tests that passed only on the retry are listed in the job summary, per suite (`scripts/flaky-summary.mjs`), and each suite's HTML report is uploaded on every run.
+[GitHub Actions](.github/workflows/ci.yml) runs on every push/PR to `main`: Node 24 (from `.nvmrc`): `npm run lint` (ESLint on `src`, `e2e/` and the Playwright configs, then a type-check of `e2e/`; also keeps the test-only helpers `createTvDataStore`, `resetBreakpointStores` and `writeLocalSource` out of app code), `npm run format:check` (Prettier on `src` + `e2e`), `npm run test:coverage` (unit tests with v8 coverage, HTML report uploaded), `npm run build` (type-check + production bundle), a bundle budget (`scripts/bundle-budget.mjs`: each chunk's gzip size against `bundle-budget.json`), a `python` job (`ruff check`, `ruff format --check`, `mypy`, `pytest` for `series-search.py`), and a separate `e2e` job (`npm run e2e` on Chromium with one retry, then `npm run e2e:pwa` on a production build + `vite preview`, then `npm run e2e:subpath` on a `--base=/sub/` build). Tests that passed only on the retry are listed in the job summary, per suite (`scripts/flaky-summary.mjs`), and each suite's HTML report is uploaded on every run. [Dependabot](.github/dependabot.yml) opens grouped weekly PRs (npm dev / prod, GitHub Actions, pip); CI's `npm ci` is their lock-file gate.
 
 ## Project Structure
 
@@ -453,23 +456,37 @@ public/
 ├── tv.svg                     # Favicon + source of the PWA icons
 ├── pwa-*.png, apple-touch-icon.png # Generated app icons (192 / 512 / maskable)
 └── tv_series.csv              # Your data (gitignored)
+
+series-search.py               # TMDB → tv_series.csv generator (Tk); deps in requirements*.txt, ruff / mypy / pytest config in pyproject.toml
+tests/                         # pytest for the generator's pure functions (no Tk)
+scripts/
+├── test_series_search.py      # Tk-driven generator check (npm run test:gen)
+├── run-python.mjs             # Finds python / py / python3 for test:gen
+├── analyze.mjs                # npm run analyze (bundle treemap)
+├── bundle-budget.mjs          # CI: chunk gzip sizes vs bundle-budget.json
+├── flaky-summary.mjs          # CI: e2e tests that passed only on retry
+└── copy-404.mjs               # build:pages deep-link fallback
 ```
 
 ## Scripts
 
 | Script | Description |
 |--------|-------------|
-| `npm run dev` | Start dev server |
+| `npm run dev` | Start dev server (localhost only) |
+| `npm run dev:lan` | Start dev server on the local network (phone testing) |
 | `npm run build` | Type-check + production build |
-| `npm run preview` | Preview production build |
+| `npm run preview` | Preview production build (localhost only) |
+| `npm run preview:lan` | Preview it on the local network (e.g. the PWA on a phone) |
 | `npm run test` | Run unit tests (Vitest) |
+| `npm run test:coverage` | Unit tests with v8 coverage + the `src/utils` / `src/hooks` floors (CI) |
 | `npm run e2e` | Run browser e2e tests (Playwright) |
 | `npm run e2e:pwa` | Run the PWA / offline e2e suite (builds first) |
 | `npm run e2e:subpath` | Run the sub-path deploy e2e suite (builds with `--base=/sub/` first) |
 | `npm run build:pages` | Build for GitHub Pages at `/tv-dash/`, with `404.html` deep-link fallback |
 | `npm run test:gen` | Check `series-search.py` (Tk, local only) |
 | `npm run lint` | ESLint |
-| `npm run format` | Prettier |
+| `npm run analyze` | Production build + bundle treemap (`reports/bundle-stats.html`) |
+| `npm run format` | Prettier (`src`, `e2e`, `scripts`, root configs); `format:check` is the CI check |
 
 ## Project Docs
 

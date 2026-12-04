@@ -31,7 +31,7 @@ export function parseDashboardLayout(raw: unknown): DashboardLayout {
     let at = 0
     for (let p = i - 1; p >= 0; p--) {
       const prev = DASHBOARD_SECTIONS[p]
-      const idx = prev ? out.findIndex(e => e.id === prev.id) : -1
+      const idx = prev ? out.findIndex((e) => e.id === prev.id) : -1
       if (idx !== -1) {
         at = idx + 1
         break
@@ -45,8 +45,12 @@ export function parseDashboardLayout(raw: unknown): DashboardLayout {
 
 // Swaps the section with the previous / next entry of the same column (hidden ones included, so a
 // hidden section keeps its slot). At the column's end → the same layout.
-export function moveSection(layout: DashboardLayout, id: SectionId, dir: 'up' | 'down'): DashboardLayout {
-  const i = layout.findIndex(e => e.id === id)
+export function moveSection(
+  layout: DashboardLayout,
+  id: SectionId,
+  dir: 'up' | 'down'
+): DashboardLayout {
+  const i = layout.findIndex((e) => e.id === id)
   const self = layout[i]
   if (!self) return layout
   const column = sectionDef(id).column
@@ -62,10 +66,14 @@ export function moveSection(layout: DashboardLayout, id: SectionId, dir: 'up' | 
   return layout
 }
 
-export function setVisible(layout: DashboardLayout, id: SectionId, visible: boolean): DashboardLayout {
-  return layout.map(e => (e.id === id ? { ...e, visible } : e))
+export function setVisible(
+  layout: DashboardLayout,
+  id: SectionId,
+  visible: boolean
+): DashboardLayout {
+  return layout.map((e) => (e.id === id ? { ...e, visible } : e))
 }
 
 // One column's entries, in layout order
 export const columnEntries = (layout: DashboardLayout, column: DashboardColumn): LayoutEntry[] =>
-  layout.filter(e => sectionDef(e.id).column === column)
+  layout.filter((e) => sectionDef(e.id).column === column)

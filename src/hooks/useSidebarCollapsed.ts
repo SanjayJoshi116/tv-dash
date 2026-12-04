@@ -6,11 +6,19 @@ import { SIDEBAR_KEY } from '../utils/settings'
 // storage → expanded, and a failed write just isn't remembered.
 export function useSidebarCollapsed(): [boolean, (collapsed: boolean) => void] {
   const [collapsed, setCollapsedState] = useState(() => {
-    try { return localStorage.getItem(SIDEBAR_KEY) === 'true' } catch { return false }
+    try {
+      return localStorage.getItem(SIDEBAR_KEY) === 'true'
+    } catch {
+      return false
+    }
   })
   const setCollapsed = useCallback((v: boolean) => {
     setCollapsedState(v)
-    try { localStorage.setItem(SIDEBAR_KEY, String(v)) } catch { /* ignore storage errors */ }
+    try {
+      localStorage.setItem(SIDEBAR_KEY, String(v))
+    } catch {
+      /* ignore storage errors */
+    }
   }, [])
   return [collapsed, setCollapsed]
 }

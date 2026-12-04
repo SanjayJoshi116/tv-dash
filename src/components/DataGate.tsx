@@ -38,7 +38,13 @@ export function DataGate({ state, tip, fallback, children }: Props) {
       return <>{fallback ?? <LoadingState tip={tip} />}</>
     case 'error': {
       if (!online) {
-        return <ErrorState message="You're offline" description="The data will load when you're back online." onRetry={refetch} />
+        return (
+          <ErrorState
+            message="You're offline"
+            description="The data will load when you're back online."
+            onRetry={refetch}
+          />
+        )
       }
       const { title, description, action } = describeDataError(state.error)
       return (
@@ -48,9 +54,13 @@ export function DataGate({ state, tip, fallback, children }: Props) {
           onRetry={refetch}
           copyable
           copyText={`${title}\n${description}\n${errorCause(state.error)}`}
-          actions={action === 'open-file' && (
-            <Button id="error-open-file" size="small" onClick={requestOpenFile}>Open a CSV file…</Button>
-          )}
+          actions={
+            action === 'open-file' && (
+              <Button id="error-open-file" size="small" onClick={requestOpenFile}>
+                Open a CSV file…
+              </Button>
+            )
+          }
         />
       )
     }

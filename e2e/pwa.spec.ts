@@ -1,5 +1,14 @@
 import type { BrowserContext, Page } from '@playwright/test'
-import { test, expect, content, CSV_GLOB, showCards, pickTheme, spaNavigate, TEST_CSV } from './fixtures'
+import {
+  test,
+  expect,
+  content,
+  CSV_GLOB,
+  showCards,
+  pickTheme,
+  spaNavigate,
+  TEST_CSV,
+} from './fixtures'
 import { THEMES } from '../src/themes'
 
 // Runs only via playwright.pwa.config.ts (`npm run e2e:pwa`): a production build on `vite preview`,
@@ -13,9 +22,10 @@ import { THEMES } from '../src/themes'
 // app's own saved copy in IndexedDB (written on the online visit).
 test.use({ csv: null, allowConsoleErrors: /ERR_INTERNET_DISCONNECTED|Failed to load resource/ })
 
-
 async function serveCsv(context: BrowserContext) {
-  await context.route(CSV_GLOB, r => r.fulfill({ status: 200, contentType: 'text/csv', body: TEST_CSV }))
+  await context.route(CSV_GLOB, (r) =>
+    r.fulfill({ status: 200, contentType: 'text/csv', body: TEST_CSV })
+  )
 }
 
 // First visit installs the SW, but (prompt mode, no clients.claim) it only controls the page
@@ -38,13 +48,17 @@ test('exposes a valid manifest and registers a service worker', async ({ page, c
   const sizes = manifest.icons.map((i: { sizes: string }) => i.sizes)
   expect(sizes).toEqual(expect.arrayContaining(['192x192', '512x512']))
   expect(manifest.icons.some((i: { purpose?: string }) => i.purpose === 'maskable')).toBe(true)
-  for (const icon of manifest.icons) expect((await page.request.get(icon.src)).ok(), icon.src).toBe(true)
+  for (const icon of manifest.icons)
+    expect((await page.request.get(icon.src)).ok(), icon.src).toBe(true)
 
-  const scope = await page.evaluate(() => navigator.serviceWorker.ready.then(r => r.scope))
+  const scope = await page.evaluate(() => navigator.serviceWorker.ready.then((r) => r.scope))
   expect(scope).toBe(new URL('/', page.url()).href)
 })
 
-test('works offline after one visit: every page, cached data, offline notice', async ({ page, context }) => {
+test('works offline after one visit: every page, cached data, offline notice', async ({
+  page,
+  context,
+}) => {
   await serveCsv(context)
   await visitControlled(page)
   const notice = page.getByText('Offline — showing saved data')
@@ -71,7 +85,10 @@ test('works offline after one visit: every page, cached data, offline notice', a
   await expect(notice).toHaveCount(0)
 })
 
-test('a file URL opened in a tab is not swallowed by the app-shell fallback', async ({ page, context }) => {
+test('a file URL opened in a tab is not swallowed by the app-shell fallback', async ({
+  page,
+  context,
+}) => {
   await serveCsv(context)
   await visitControlled(page)
   // Chrome downloads a text/csv navigation — the app shell would have rendered "Page not found"
@@ -91,12 +108,21 @@ test('theme-color meta follows the active theme', async ({ page, context }) => {
   await expect(meta).toHaveAttribute('content', THEMES['Default Light'].headerBg)
 })
 
-test('a refresh through the service worker works with an unchanged CSV (304 or 200)', async ({ page, context }) => {
+test('a refresh through the service worker works with an unchanged CSV (304 or 200)', async ({
+  page,
+  context,
+}) => {
   // The CSV answers 304 to a matching If-None-Match — it must pass through the SW-controlled page
-  await context.route(CSV_GLOB, r =>
+  await context.route(CSV_GLOB, (r) =>
     r.request().headers()['if-none-match'] === '"v1"'
       ? r.fulfill({ status: 304, headers: { ETag: '"v1"' } })
-      : r.fulfill({ status: 200, contentType: 'text/csv', headers: { ETag: '"v1"' }, body: TEST_CSV }))
+      : r.fulfill({
+          status: 200,
+          contentType: 'text/csv',
+          headers: { ETag: '"v1"' },
+          body: TEST_CSV,
+        })
+  )
   await visitControlled(page)
   await page.locator('#refresh-data').click()
   await expect(page.locator('#refresh-data')).not.toHaveAttribute('aria-busy', 'true')

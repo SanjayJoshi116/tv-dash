@@ -13,9 +13,10 @@ export function resolveBase(base: string, pageUrl: string): string {
   return path.endsWith('/') ? path : `${path}/`
 }
 
-const BASE = typeof document === 'undefined'
-  ? import.meta.env.BASE_URL
-  : resolveBase(import.meta.env.BASE_URL, document.baseURI)
+const BASE =
+  typeof document === 'undefined'
+    ? import.meta.env.BASE_URL
+    : resolveBase(import.meta.env.BASE_URL, document.baseURI)
 
 export const BASE_PATH = BASE.replace(/\/+$/, '') // '' at the domain root
 export const CSV_URL = `${BASE}${CSV_FILE}`

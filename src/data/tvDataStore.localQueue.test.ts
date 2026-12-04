@@ -11,12 +11,14 @@ import { fakeResponse } from '../utils/csvFetch.fixture'
 // The held put: released by the test
 const held = vi.hoisted(() => ({ release: null as null | (() => void) }))
 
-vi.mock('../utils/csvCache', async importOriginal => {
+vi.mock('../utils/csvCache', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../utils/csvCache')>()
   return {
     ...actual,
     rememberLocalFile: vi.fn(async (...args: Parameters<typeof actual.rememberLocalFile>) => {
-      await new Promise<void>(r => { held.release = r })
+      await new Promise<void>((r) => {
+        held.release = r
+      })
       return actual.rememberLocalFile(...args)
     }),
   }
@@ -26,7 +28,7 @@ import { createTvDataStore } from './tvDataStore'
 import { readLocalSource } from '../utils/csvCache'
 
 // Gives an unqueued delete every chance to overtake the held put (deliberately a real wait)
-const pause = (ms: number) => new Promise(r => setTimeout(r, ms))
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -43,7 +45,12 @@ describe('remembered local file write order', () => {
     await vi.waitFor(() => expect(store.getSnapshot().status).toBe('ready'))
 
     const text = csv(VALID_ROW, withId('2'))
-    const file = { name: 'mine.csv', type: 'text/csv', size: text.length, text: () => Promise.resolve(text) } as unknown as File
+    const file = {
+      name: 'mine.csv',
+      type: 'text/csv',
+      size: text.length,
+      text: () => Promise.resolve(text),
+    } as unknown as File
     const pending = store.getSnapshot().openFile(file)
     // The data is published and the save is waiting on the held put
     await vi.waitFor(() => expect(held.release).not.toBeNull())

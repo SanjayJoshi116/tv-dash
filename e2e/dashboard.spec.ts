@@ -1,4 +1,19 @@
-import { test, expect, content, CSV_GLOB, fallbackIcon, SHOW_LINK, showLinkNamed, row, seedSettings, storedSettings, type Page, stableBox, stableList, type StableOptions } from './fixtures'
+import {
+  test,
+  expect,
+  content,
+  CSV_GLOB,
+  fallbackIcon,
+  SHOW_LINK,
+  showLinkNamed,
+  row,
+  seedSettings,
+  storedSettings,
+  type Page,
+  stableBox,
+  stableList,
+  type StableOptions,
+} from './fixtures'
 import { DASHBOARD_SECTIONS } from '../src/pages/dashboard/sections'
 import { csv } from '../src/utils/parseSeriesCsv.fixture'
 
@@ -12,7 +27,9 @@ test.describe('CSV warning banner', () => {
     await expect(banner).toContainText('duplicate TV ID 1')
     await expect(banner).toContainText('invalid TV ID')
     // Summary by reason, fixed order
-    await expect(page.locator('#csv-warnings-summary')).toHaveText('1 wrong field count · 1 invalid TV ID · 1 duplicate TV ID')
+    await expect(page.locator('#csv-warnings-summary')).toHaveText(
+      '1 wrong field count · 1 invalid TV ID · 1 duplicate TV ID'
+    )
     await banner.locator('.ant-alert-close-icon').click()
     await expect(banner).toHaveCount(0)
     // Remembered for the same set of warnings
@@ -37,7 +54,7 @@ test.describe('CSV warning banner', () => {
     test.use({
       csv: csv(
         row({ id: 1, name: 'Alpha' }),
-        ...Array.from({ length: 6 }, (_, i) => `${i + 10},Too,Few`),
+        ...Array.from({ length: 6 }, (_, i) => `${i + 10},Too,Few`)
       ),
     })
 
@@ -54,11 +71,17 @@ test.describe('CSV warning banner', () => {
 
   test.describe('poster URL allow-list', () => {
     const FOREIGN = 'https://tracker.example/pixel.gif'
-    test.use({ csv: csv(row({ id: 1, name: 'Alpha' }), row({ id: 2, name: 'Tracked', poster: FOREIGN })) })
+    test.use({
+      csv: csv(row({ id: 1, name: 'Alpha' }), row({ id: 2, name: 'Tracked', poster: FOREIGN })),
+    })
 
-    test('a foreign-host poster shows the placeholder, is never requested, and is reported', async ({ page }) => {
+    test('a foreign-host poster shows the placeholder, is never requested, and is reported', async ({
+      page,
+    }) => {
       const foreign: string[] = []
-      page.on('request', r => { if (new URL(r.url()).hostname === 'tracker.example') foreign.push(r.url()) })
+      page.on('request', (r) => {
+        if (new URL(r.url()).hostname === 'tracker.example') foreign.push(r.url())
+      })
       await page.goto('/shows')
       const tracked = showLinkNamed(page, 'Tracked')
       await expect(fallbackIcon(tracked)).toHaveCount(1)
@@ -66,7 +89,9 @@ test.describe('CSV warning banner', () => {
       await expect(showLinkNamed(page, 'Alpha').locator('img')).toHaveCount(1) // TMDB poster still loads
       const banner = page.locator('#csv-warnings')
       await expect(banner).toContainText('1 row in tv_series.csv looks inconsistent')
-      await expect(banner).toContainText('record 2 (Tracked) — poster URL not allowed, placeholder shown')
+      await expect(banner).toContainText(
+        'record 2 (Tracked) — poster URL not allowed, placeholder shown'
+      )
       await expect(banner).not.toContainText('tracker.example')
       await expect(page.locator('#csv-warnings-summary')).toHaveText('1 poster URL not allowed')
       expect(foreign).toEqual([])
@@ -108,7 +133,12 @@ test.describe('Dashboard highlights', () => {
     await page.goBack()
     await expect(page).toHaveTitle(/^Dashboard · /)
     // Not Started rows are links too
-    const huge = showLinkNamed(page.locator('.ant-card', { has: page.locator('.ant-card-head-title', { hasText: 'Not Started' }) }), 'Huge')
+    const huge = showLinkNamed(
+      page.locator('.ant-card', {
+        has: page.locator('.ant-card-head-title', { hasText: 'Not Started' }),
+      }),
+      'Huge'
+    )
     await expect(huge).toHaveAttribute('href', '/shows/4')
     await huge.focus()
     await page.keyboard.press('Enter')
@@ -119,7 +149,9 @@ test.describe('Dashboard highlights', () => {
 
 test('Not Started list: unknowns show "–", rated shows first, no N/A', async ({ page }) => {
   await page.goto('/')
-  const card = page.locator('.ant-card', { has: page.locator('.ant-card-head-title', { hasText: 'Not Started' }) })
+  const card = page.locator('.ant-card', {
+    has: page.locator('.ant-card-head-title', { hasText: 'Not Started' }),
+  })
   await expect(card.locator(SHOW_LINK).first()).toContainText('Huge')
   const unknowny = showLinkNamed(card, 'Unknowny')
   await expect(unknowny).toContainText('–')
@@ -162,10 +194,14 @@ test.describe('What should I watch?', () => {
     await expect(content(page)).toContainText(name)
   })
 
-  test('Escape closes it and focus returns to the button; shortcuts are off while open', async ({ page }) => {
+  test('Escape closes it and focus returns to the button; shortcuts are off while open', async ({
+    page,
+  }) => {
     await openPicker(page)
     // antd moves focus into the dialog once its open animation ends; Escape is handled there
-    await expect.poll(() => dialog(page).evaluate(d => d.contains(document.activeElement))).toBe(true)
+    await expect
+      .poll(() => dialog(page).evaluate((d) => d.contains(document.activeElement)))
+      .toBe(true)
     await page.keyboard.press('g')
     await page.keyboard.press('s')
     await expect(page).toHaveURL(/\/$/)
@@ -178,7 +214,12 @@ test.describe('What should I watch?', () => {
   })
 
   test.describe('everything finished', () => {
-    test.use({ csv: csv(row({ id: 1, name: 'Done', episodesWatched: '30', totalEpisodes: '30' }), row({ id: 2, name: 'Also done', episodesWatched: '30', totalEpisodes: '30' })) })
+    test.use({
+      csv: csv(
+        row({ id: 1, name: 'Done', episodesWatched: '30', totalEpisodes: '30' }),
+        row({ id: 2, name: 'Also done', episodesWatched: '30', totalEpisodes: '30' })
+      ),
+    })
 
     test('says there is nothing to suggest', async ({ page }) => {
       await openPicker(page)
@@ -192,10 +233,14 @@ test.describe('insights', () => {
   const insights = (page: Page) => page.locator('#insights')
 
   // TEST_CSV: every show with watch time is Drama; the 2020s hold the most (Fraction + Newbie = 58h)
-  test('Dashboard states the genre share and the top decade; the genre links to Shows', async ({ page }) => {
+  test('Dashboard states the genre share and the top decade; the genre links to Shows', async ({
+    page,
+  }) => {
     await page.goto('/')
     await expect(insights(page)).toContainText('Drama shows make up 100% of your watch time.')
-    await expect(insights(page)).toContainText('Shows from the 2020s hold the most watch time (58h).')
+    await expect(insights(page)).toContainText(
+      'Shows from the 2020s hold the most watch time (58h).'
+    )
     await insights(page).getByRole('link', { name: 'Shows in genre Drama' }).click()
     await expect(page).toHaveURL(/\/shows\?genre=Drama$/)
   })
@@ -204,7 +249,9 @@ test.describe('insights', () => {
     await page.goto('/stats')
     await expect(insights(page)).toContainText('2020s')
     await page.goto('/stats?progress=completed') // Finished only: 2010, 450 min
-    await expect(insights(page)).toContainText('Shows from the 2010s hold the most watch time (8h).')
+    await expect(insights(page)).toContainText(
+      'Shows from the 2010s hold the most watch time (8h).'
+    )
     await insights(page).getByRole('link', { name: 'Shows first aired 2010–2019' }).click()
     await expect(page).toHaveURL(/\/shows\?progress=completed&years=2010-2019$/)
   })
@@ -230,8 +277,13 @@ test.describe('milestones', () => {
 
     // Completed: badge + next step
     await expect(tile(page, 'completed').locator('.milestone-badge')).toHaveText('1 completed')
-    await expect(tile(page, 'completed').locator('.milestone-next')).toContainText('1 / 5 completed')
-    await expect(tile(page, 'completed').getByRole('progressbar')).toHaveAttribute('aria-valuenow', '20')
+    await expect(tile(page, 'completed').locator('.milestone-next')).toContainText(
+      '1 / 5 completed'
+    )
+    await expect(tile(page, 'completed').getByRole('progressbar')).toHaveAttribute(
+      'aria-valuenow',
+      '20'
+    )
 
     // Nothing earned yet: next step only
     for (const [id, next, pct] of [
@@ -245,7 +297,8 @@ test.describe('milestones', () => {
       await expect(tile(page, id).getByRole('progressbar')).toHaveAttribute('aria-valuenow', pct)
     }
     await expect(tile(page, 'hours').getByRole('progressbar')).toHaveAttribute(
-      'aria-label', 'Hours watched: 72 of 100 toward the next milestone'
+      'aria-label',
+      'Hours watched: 72 of 100 toward the next milestone'
     )
   })
 
@@ -254,7 +307,11 @@ test.describe('milestones', () => {
     await page.goto('/')
     const card = page.locator('#milestones')
     await expect(card).toBeVisible()
-    const overflow = await card.evaluate(el => ({ card: el.scrollWidth - el.clientWidth, content: el.closest('main')?.scrollWidth ?? 0, view: window.innerWidth }))
+    const overflow = await card.evaluate((el) => ({
+      card: el.scrollWidth - el.clientWidth,
+      content: el.closest('main')?.scrollWidth ?? 0,
+      view: window.innerWidth,
+    }))
     expect(overflow.card).toBeLessThanOrEqual(0)
     expect(overflow.content).toBeLessThanOrEqual(overflow.view)
     // Every tile stays inside the card
@@ -267,20 +324,25 @@ test.describe('milestones', () => {
   })
 })
 
-
 test.describe('customizable dashboard', () => {
   const section = (page: Page, id: string) => page.locator(`#dashboard-section-${id}`)
   const drawer = (page: Page) => page.getByRole('dialog', { name: 'Customize dashboard' })
   // Section ids in DOM order
   const order = (page: Page, options?: StableOptions) =>
-    stableList(page.locator('[id^="dashboard-section-"]'), els => els.map(e => e.id.replace('dashboard-section-', '')), options)
+    stableList(
+      page.locator('[id^="dashboard-section-"]'),
+      (els) => els.map((e) => e.id.replace('dashboard-section-', '')),
+      options
+    )
   const openCustomize = async (page: Page) => {
     await page.locator('#customize-dashboard').click()
     await expect(drawer(page)).toBeVisible()
   }
   // With TEST_CSV every section has content (3 in-progress shows, insights qualify) → table order,
   // except Favorites, which renders nothing without favorites (none are marked here)
-  const defaultIds = DASHBOARD_SECTIONS.map(s => s.id).filter(id => id !== 'favorites') as string[]
+  const defaultIds = DASHBOARD_SECTIONS.map((s) => s.id).filter(
+    (id) => id !== 'favorites'
+  ) as string[]
 
   test('hiding a section removes it and survives a reload', async ({ page }) => {
     await page.goto('/')
@@ -306,7 +368,12 @@ test.describe('customizable dashboard', () => {
 
     await openCustomize(page)
     await page.getByRole('button', { name: 'Move Not Started up' }).click()
-    await expect.poll(async () => { ids = await order(page, { once: true }); return ids.indexOf('notStarted') < ids.indexOf('tabs') }).toBe(true)
+    await expect
+      .poll(async () => {
+        ids = await order(page, { once: true })
+        return ids.indexOf('notStarted') < ids.indexOf('tabs')
+      })
+      .toBe(true)
     // Still in the side column, under Insights
     expect(ids.indexOf('insights')).toBeLessThan(ids.indexOf('notStarted'))
   })
@@ -339,7 +406,9 @@ test.describe('customizable dashboard', () => {
 
   test('Reset to default restores every section in its default order', async ({ page }) => {
     await seedSettings(page, {
-      dashboardLayout: [...DASHBOARD_SECTIONS].reverse().map(s => ({ id: s.id, visible: s.id !== 'explore' })),
+      dashboardLayout: [...DASHBOARD_SECTIONS]
+        .reverse()
+        .map((s) => ({ id: s.id, visible: s.id !== 'explore' })),
     })
     await page.reload()
     await expect(section(page, 'explore')).toHaveCount(0)
@@ -351,7 +420,9 @@ test.describe('customizable dashboard', () => {
   })
 
   test('every section hidden → message + Customize opens the panel', async ({ page }) => {
-    await seedSettings(page, { dashboardLayout: DASHBOARD_SECTIONS.map(s => ({ id: s.id, visible: false })) })
+    await seedSettings(page, {
+      dashboardLayout: DASHBOARD_SECTIONS.map((s) => ({ id: s.id, visible: false })),
+    })
     await page.reload()
     const empty = page.locator('#dashboard-all-hidden')
     await expect(empty).toContainText('Every Dashboard section is hidden')
@@ -360,7 +431,11 @@ test.describe('customizable dashboard', () => {
     await expect(drawer(page)).toBeVisible()
   })
 
-  for (const [name, value] of [['not a list', { stats: false }], ['a string', 'stats'], ['unknown ids only', [{ id: 'constructor', visible: false }]]] as const) {
+  for (const [name, value] of [
+    ['not a list', { stats: false }],
+    ['a string', 'stats'],
+    ['unknown ids only', [{ id: 'constructor', visible: false }]],
+  ] as const) {
     test(`corrupt saved layout (${name}) → default`, async ({ page }) => {
       await seedSettings(page, { dashboardLayout: value })
       await page.reload()
@@ -370,7 +445,9 @@ test.describe('customizable dashboard', () => {
   }
 
   test('?reset restores the default layout', async ({ page }) => {
-    await seedSettings(page, { dashboardLayout: DASHBOARD_SECTIONS.map(s => ({ id: s.id, visible: s.id === 'stats' })) })
+    await seedSettings(page, {
+      dashboardLayout: DASHBOARD_SECTIONS.map((s) => ({ id: s.id, visible: s.id === 'stats' })),
+    })
     await page.goto('/?reset')
     await expect(section(page, 'explore')).toBeVisible()
     expect(await order(page)).toEqual(defaultIds)
@@ -380,18 +457,21 @@ test.describe('customizable dashboard', () => {
 test.describe('offline data error', () => {
   test.use({ allowConsoleErrors: /Failed to fetch|net::ERR_|Failed to load resource|CSV/ })
 
-  test("\"You're offline\", then the data loads by itself when back online", async ({ page }) => {
+  test('"You\'re offline", then the data loads by itself when back online', async ({ page }) => {
     let held: import('@playwright/test').Route | undefined
-    const hold = async (r: import('@playwright/test').Route) => { held = r }
+    const hold = async (r: import('@playwright/test').Route) => {
+      held = r
+    }
     await page.route(CSV_GLOB, hold)
     await page.goto('/')
     await expect.poll(() => held != null).toBe(true)
     // navigator.onLine + the event, in the page: context.setOffline would also cut Vite's dev
     // websocket, and its client reloads the page when it reconnects
-    const setOnline = (online: boolean) => page.evaluate(on => {
-      Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => on })
-      window.dispatchEvent(new Event(on ? 'online' : 'offline'))
-    }, online)
+    const setOnline = (online: boolean) =>
+      page.evaluate((on) => {
+        Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => on })
+        window.dispatchEvent(new Event(on ? 'online' : 'offline'))
+      }, online)
     await setOnline(false)
     await held!.abort('internetdisconnected')
     const alert = content(page).locator('.ant-alert-error')

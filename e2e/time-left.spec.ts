@@ -1,10 +1,23 @@
-import { test, expect, content, continueSection, SHOW_LINK, showLinkNamed, type Page, stableList, stableBox, cardOrder, type StableOptions } from './fixtures'
+import {
+  test,
+  expect,
+  content,
+  continueSection,
+  SHOW_LINK,
+  showLinkNamed,
+  type Page,
+  stableList,
+  stableBox,
+  cardOrder,
+  type StableOptions,
+} from './fixtures'
 
 // TEST_CSV in-progress shows — Alpha: 10/30 × 45m → 15h left, seasons 3 with S1 watched → next S2;
 // Fraction: 5/10, runtime 0 (unknown) → no time left; Newbie: 20/40 × 30m → 10h left.
 // Most watched: Fraction / Newbie (50%, data order) then Alpha (33%). Least time left: Newbie, Alpha, Fraction.
 
-const rowNames = (page: Page, options?: StableOptions) => cardOrder(continueSection(page).locator(SHOW_LINK), options)
+const rowNames = (page: Page, options?: StableOptions) =>
+  cardOrder(continueSection(page).locator(SHOW_LINK), options)
 
 test('Show Detail shows time left and the next season', async ({ page }) => {
   await page.goto('/shows/1')
@@ -26,7 +39,9 @@ test('Show Detail hides time left for an unknown runtime and a finished show', a
   await expect(card).not.toContainText('Time left')
 })
 
-test('Continue Watching order toggle: Most watched by default, Least time left puts unknown runtime last', async ({ page }) => {
+test('Continue Watching order toggle: Most watched by default, Least time left puts unknown runtime last', async ({
+  page,
+}) => {
   await page.goto('/')
   const section = continueSection(page)
   await expect(section.locator(SHOW_LINK)).toHaveCount(3)
@@ -48,12 +63,18 @@ for (const width of [375, 768, 1280]) {
     await page.goto('/')
     const rows = continueSection(page).locator(SHOW_LINK)
     await expect(rows).toHaveCount(3)
-    const overflowing = await stableList(rows, els =>
-      els.filter(el => {
-        const card = el.getBoundingClientRect()
-        return Array.from(el.querySelectorAll('span')).some(t => t.getBoundingClientRect().right > card.right + 0.5)
-      }).map(el => el.getAttribute('aria-label')),
-      { allowEmpty: true },
+    const overflowing = await stableList(
+      rows,
+      (els) =>
+        els
+          .filter((el) => {
+            const card = el.getBoundingClientRect()
+            return Array.from(el.querySelectorAll('span')).some(
+              (t) => t.getBoundingClientRect().right > card.right + 0.5
+            )
+          })
+          .map((el) => el.getAttribute('aria-label')),
+      { allowEmpty: true }
     )
     expect(overflowing).toEqual([])
     // the order toggle stays on screen too

@@ -11,7 +11,18 @@ const THEME_DEFS = {
     contentBg: '#0a0a0a',
     borderColor: '#2a2a2a',
     posterFallbackBg: '#1a1a2e',
-    chartColors: ['#6366f1', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#3b82f6', '#ef4444', '#14b8a6', '#f97316', '#84cc16'],
+    chartColors: [
+      '#6366f1',
+      '#8b5cf6',
+      '#ec4899',
+      '#f59e0b',
+      '#10b981',
+      '#3b82f6',
+      '#ef4444',
+      '#14b8a6',
+      '#f97316',
+      '#84cc16',
+    ],
     chartGrid: '#333',
     chartText: '#ccc',
     tiers: {
@@ -29,7 +40,18 @@ const THEME_DEFS = {
     contentBg: '#f5f5f7',
     borderColor: '#d9d9d9',
     posterFallbackBg: '#e8e8ed',
-    chartColors: ['#4f46e5', '#7c3aed', '#db2777', '#b45309', '#059669', '#2563eb', '#dc2626', '#0d9488', '#ea580c', '#4d7c0f'],
+    chartColors: [
+      '#4f46e5',
+      '#7c3aed',
+      '#db2777',
+      '#b45309',
+      '#059669',
+      '#2563eb',
+      '#dc2626',
+      '#0d9488',
+      '#ea580c',
+      '#4d7c0f',
+    ],
     chartGrid: '#e0e0e0',
     chartText: '#1a1a1a',
     tiers: {
@@ -40,14 +62,25 @@ const THEME_DEFS = {
     star: '#a05e00',
     card: { radius: 10, shadow: '0 4px 16px rgba(30,30,63,0.08)' },
   },
-  'Dracula': {
+  Dracula: {
     isDark: true,
     token: { colorPrimary: '#bd93f9', colorBgBase: '#282a36' },
     headerBg: '#21222c',
     contentBg: '#282a36',
     borderColor: '#44475a',
     posterFallbackBg: '#1e1f29',
-    chartColors: ['#bd93f9', '#ff79c6', '#50fa7b', '#f1fa8c', '#8be9fd', '#ffb86c', '#ff5555', '#6272a4', '#94e6ff', '#45b3e0'],
+    chartColors: [
+      '#bd93f9',
+      '#ff79c6',
+      '#50fa7b',
+      '#f1fa8c',
+      '#8be9fd',
+      '#ffb86c',
+      '#ff5555',
+      '#6272a4',
+      '#94e6ff',
+      '#45b3e0',
+    ],
     chartGrid: '#44475a',
     chartText: '#f8f8f2',
     tiers: {
@@ -66,7 +99,18 @@ const THEME_DEFS = {
     contentBg: '#000000',
     borderColor: '#a3a3a3',
     posterFallbackBg: '#1a1a1a',
-    chartColors: ['#ffd60a', '#4cc9f0', '#ff6b9d', '#7cff6b', '#ff9f1c', '#c77dff', '#00f5d4', '#ff5c5c', '#a3e635', '#60a5fa'],
+    chartColors: [
+      '#ffd60a',
+      '#4cc9f0',
+      '#ff6b9d',
+      '#7cff6b',
+      '#ff9f1c',
+      '#c77dff',
+      '#00f5d4',
+      '#ff5c5c',
+      '#a3e635',
+      '#60a5fa',
+    ],
     chartGrid: '#5c5c5c',
     chartText: '#ffffff',
     tiers: {
@@ -85,7 +129,18 @@ const THEME_DEFS = {
     contentBg: '#000000',
     borderColor: '#1f1f1f',
     posterFallbackBg: '#111111',
-    chartColors: ['#6366f1', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#3b82f6', '#ef4444', '#14b8a6', '#f97316', '#84cc16'],
+    chartColors: [
+      '#6366f1',
+      '#8b5cf6',
+      '#ec4899',
+      '#f59e0b',
+      '#10b981',
+      '#3b82f6',
+      '#ef4444',
+      '#14b8a6',
+      '#f97316',
+      '#84cc16',
+    ],
     chartGrid: '#262626',
     chartText: '#cccccc',
     tiers: {
@@ -97,14 +152,25 @@ const THEME_DEFS = {
     card: { radius: 10, shadow: '0 6px 20px rgba(0,0,0,0.35)' },
   },
   // Nord (nordtheme.com, MIT): Polar Night surfaces, Frost + Aurora accents
-  'Nord': {
+  Nord: {
     isDark: true,
     token: { colorPrimary: '#88c0d0', colorBgBase: '#2e3440', colorTextBase: '#eceff4' },
     headerBg: '#3b4252',
     contentBg: '#2e3440',
     borderColor: '#4c566a',
     posterFallbackBg: '#434c5e',
-    chartColors: ['#88c0d0', '#81a1c1', '#b48ead', '#ebcb8b', '#a3be8c', '#d08770', '#bf616a', '#8fbcbb', '#b3d4f0', '#d8dee9'],
+    chartColors: [
+      '#88c0d0',
+      '#81a1c1',
+      '#b48ead',
+      '#ebcb8b',
+      '#a3be8c',
+      '#d08770',
+      '#bf616a',
+      '#8fbcbb',
+      '#b3d4f0',
+      '#d8dee9',
+    ],
     chartGrid: '#4c566a',
     chartText: '#eceff4',
     tiers: {
@@ -123,7 +189,18 @@ const THEME_DEFS = {
     contentBg: '#fdf6e3',
     borderColor: '#d3cbb7',
     posterFallbackBg: '#e4ddc8',
-    chartColors: ['#268bd2', '#6c71c4', '#d33682', '#a07800', '#6f8000', '#1f8a82', '#dc322f', '#cb4b16', '#586e75', '#9c4fa0'],
+    chartColors: [
+      '#268bd2',
+      '#6c71c4',
+      '#d33682',
+      '#a07800',
+      '#6f8000',
+      '#1f8a82',
+      '#dc322f',
+      '#cb4b16',
+      '#586e75',
+      '#9c4fa0',
+    ],
     chartGrid: '#e4ddc8',
     chartText: '#073642',
     tiers: {
@@ -142,15 +219,18 @@ export const THEMES = Object.fromEntries(
   (Object.keys(THEME_DEFS) as ThemeName[]).map((name): [ThemeName, Theme] => {
     const def: ThemeDef = THEME_DEFS[name]
     return [name, { ...def, name }]
-  }),
+  })
 ) as Record<ThemeName, Theme>
-
 
 // Theme preference: follow the OS color scheme, an explicit theme name, or the user's Custom
 // accent theme (accent + base saved separately as `customTheme`, see parseCustomTheme)
 export const SYSTEM_THEME = 'System'
 export type ThemePreference = ThemeName | typeof SYSTEM_THEME | typeof CUSTOM_THEME
-export const THEME_OPTIONS: readonly ThemePreference[] = [SYSTEM_THEME, ...THEME_NAMES, CUSTOM_THEME]
+export const THEME_OPTIONS: readonly ThemePreference[] = [
+  SYSTEM_THEME,
+  ...THEME_NAMES,
+  CUSTOM_THEME,
+]
 const SYSTEM_DARK: ThemeName = 'Default Dark'
 const SYSTEM_LIGHT: ThemeName = 'Default Light'
 // Fallback *resolved* theme (ThemeContext default). The default *preference* is SYSTEM_THEME.
@@ -173,7 +253,10 @@ export function parseThemePreference(raw: unknown): ThemePreference {
 
 // Preference + OS dark preference → the built-in theme to render. Not for Custom: that's built
 // by AppThemeProvider (buildCustomTheme) and painted by the boot script from CUSTOM_BASES.
-export function resolveThemeName(pref: Exclude<ThemePreference, typeof CUSTOM_THEME>, prefersDark: boolean): ThemeName {
+export function resolveThemeName(
+  pref: Exclude<ThemePreference, typeof CUSTOM_THEME>,
+  prefersDark: boolean
+): ThemeName {
   if (isThemeName(pref)) return pref
   return prefersDark ? SYSTEM_DARK : SYSTEM_LIGHT
 }
@@ -182,7 +265,10 @@ export function resolveThemeName(pref: Exclude<ThemePreference, typeof CUSTOM_TH
 // Kept here (not in customTheme.ts) because the boot script needs the base → theme mapping and
 // this module imports only types/theme.ts.
 export type CustomBase = 'dark' | 'light'
-export const CUSTOM_BASES: Record<CustomBase, ThemeName> = { dark: 'Default Dark', light: 'Default Light' }
+export const CUSTOM_BASES: Record<CustomBase, ThemeName> = {
+  dark: 'Default Dark',
+  light: 'Default Light',
+}
 export type CustomThemeSettings = { accent: string; base: CustomBase }
 
 const HEX6 = /^#[0-9a-f]{6}$/i
@@ -193,9 +279,10 @@ export const isCustomBase = (raw: unknown): raw is CustomBase => raw === 'dark' 
 export function parseCustomTheme(raw: unknown): CustomThemeSettings {
   const obj = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {}
   const base = isCustomBase(obj.base) ? obj.base : 'dark'
-  const accent = typeof obj.accent === 'string' && HEX6.test(obj.accent)
-    ? obj.accent.toLowerCase()
-    : THEMES[CUSTOM_BASES[base]].token.colorPrimary
+  const accent =
+    typeof obj.accent === 'string' && HEX6.test(obj.accent)
+      ? obj.accent.toLowerCase()
+      : THEMES[CUSTOM_BASES[base]].token.colorPrimary
   return { accent, base }
 }
 
@@ -210,5 +297,5 @@ export function readThemeOverride(search: string): ThemePreference | null {
   if (raw === null) return null
   const wanted = raw.trim().toLowerCase()
   if (!wanted) return null
-  return THEME_OPTIONS.find(o => o.toLowerCase() === wanted) ?? null
+  return THEME_OPTIONS.find((o) => o.toLowerCase() === wanted) ?? null
 }

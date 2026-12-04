@@ -1,8 +1,16 @@
 import type { CSSProperties } from 'react'
 import { Tag } from 'antd'
 import {
-  BgColorsOutlined, ExperimentOutlined, HeartOutlined, QuestionCircleOutlined, RocketOutlined, SafetyOutlined,
-  SmileOutlined, TeamOutlined, ThunderboltOutlined, VideoCameraOutlined,
+  BgColorsOutlined,
+  ExperimentOutlined,
+  HeartOutlined,
+  QuestionCircleOutlined,
+  RocketOutlined,
+  SafetyOutlined,
+  SmileOutlined,
+  TeamOutlined,
+  ThunderboltOutlined,
+  VideoCameraOutlined,
 } from '@ant-design/icons'
 import { genreTagColor } from '../constants/colors'
 import { FONT } from '../constants/layout'
@@ -15,14 +23,14 @@ import { lookup } from '../utils/lookup'
 type IconComponent = typeof HeartOutlined
 const GENRE_ICONS = {
   'Action & Adventure': ThunderboltOutlined,
-  'Animation': BgColorsOutlined,
-  'Comedy': SmileOutlined,
-  'Crime': SafetyOutlined,
-  'Documentary': VideoCameraOutlined,
-  'Drama': HeartOutlined,
-  'Family': TeamOutlined,
-  'Kids': RocketOutlined,
-  'Mystery': QuestionCircleOutlined,
+  Animation: BgColorsOutlined,
+  Comedy: SmileOutlined,
+  Crime: SafetyOutlined,
+  Documentary: VideoCameraOutlined,
+  Drama: HeartOutlined,
+  Family: TeamOutlined,
+  Kids: RocketOutlined,
+  Mystery: QuestionCircleOutlined,
   'Sci-Fi & Fantasy': ExperimentOutlined,
 } as const satisfies Partial<Record<TvGenre, IconComponent>>
 

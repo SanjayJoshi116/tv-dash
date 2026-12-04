@@ -8,8 +8,11 @@ export type Go = (to: AppTo | -1, options?: NavigateOptions) => void
 
 export function useGo(): Go {
   const navigate = useNavigate()
-  return useCallback((to: AppTo | -1, options?: NavigateOptions) => {
-    if (to === -1) void navigate(-1)
-    else void navigate(to, options)
-  }, [navigate])
+  return useCallback(
+    (to: AppTo | -1, options?: NavigateOptions) => {
+      if (to === -1) void navigate(-1)
+      else void navigate(to, options)
+    },
+    [navigate]
+  )
 }

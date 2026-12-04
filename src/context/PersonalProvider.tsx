@@ -79,25 +79,31 @@ export function PersonalProvider({ children }: { children: ReactNode }) {
     const key = String(tvId)
     const m = lookup(marksRef.current, key)
     const text = backendRef.current !== 'idb' ? lookup(notesRef.current, key)?.text : undefined
-    const entry = m || text != null ? { ...m, ...(text != null ? { notes: text } : {}), updatedAt: m?.updatedAt ?? Date.now() } : null
+    const entry =
+      m || text != null
+        ? { ...m, ...(text != null ? { notes: text } : {}), updatedAt: m?.updatedAt ?? Date.now() }
+        : null
     writePersonalRaw(withEntry(stored, tvId, entry))
   }, [])
 
   // Runs when a show's delayed save is due (or flushed) — it's no longer pending by then
-  const saveNote = useCallback(async (tvId: TvId) => {
-    if (backendRef.current !== 'idb') {
-      saveLocal(tvId)
-      return
-    }
-    const note = lookup(notesRef.current, String(tvId)) ?? null
-    if (await writeNote(tvId, note)) {
-      failedRef.current.delete(tvId)
-      channelRef.current?.postMessage({ tvId, note })
-    } else if (!failedRef.current.has(tvId)) {
-      failedRef.current.add(tvId)
-      messageApi.error("Couldn't save your note")
-    }
-  }, [saveLocal, messageApi])
+  const saveNote = useCallback(
+    async (tvId: TvId) => {
+      if (backendRef.current !== 'idb') {
+        saveLocal(tvId)
+        return
+      }
+      const note = lookup(notesRef.current, String(tvId)) ?? null
+      if (await writeNote(tvId, note)) {
+        failedRef.current.delete(tvId)
+        channelRef.current?.postMessage({ tvId, note })
+      } else if (!failedRef.current.has(tvId)) {
+        failedRef.current.add(tvId)
+        messageApi.error("Couldn't save your note")
+      }
+    },
+    [saveLocal, messageApi]
+  )
 
   // On unload IndexedDB may not finish, so the pending notes are also written synchronously to the
   // small pending key (folded in on the next load); the hook then saves each one as usual
@@ -114,24 +120,33 @@ export function PersonalProvider({ children }: { children: ReactNode }) {
 
   // Notes: one delayed save per show, flushed on unmount and pagehide (closing / reloading the tab
   // within the delay never runs an unmount)
-  const notesSave = useKeyedDebouncedSave<TvId>(tvId => void saveNote(tvId), TIMING.notesSave /* after typing stops; flushed on unmount / pagehide */, { onPageHide: writePendingCopy })
+  const notesSave = useKeyedDebouncedSave<TvId>(
+    (tvId) => void saveNote(tvId),
+    TIMING.notesSave /* after typing stops; flushed on unmount / pagehide */,
+    { onPageHide: writePendingCopy }
+  )
 
-  const update = useCallback((tvId: TvId, patch: PersonalPatch) => {
-    const now = Date.now()
-    const current = combinedEntry(marksRef.current, notesRef.current, tvId)
-    const next = applyPatch(current, patch, now)
-    const { notes: text, ...markPart } = next ?? { updatedAt: now }
-    const marksChanged = Object.keys(patch).some(k => k !== 'notes')
-    if (marksChanged) {
-      const hasMarks = markPart.favorite || markPart.myRating != null || markPart.dropped
-      commitMarks(withEntry(marksRef.current, tvId, hasMarks ? markPart : null))
-      saveLocal(tvId)
-    }
-    if (patch.notes !== undefined) {
-      commitNotes(withNote(notesRef.current, tvId, text != null ? { text, updatedAt: now } : null))
-      notesSave.schedule(tvId)
-    }
-  }, [commitMarks, commitNotes, saveLocal, notesSave])
+  const update = useCallback(
+    (tvId: TvId, patch: PersonalPatch) => {
+      const now = Date.now()
+      const current = combinedEntry(marksRef.current, notesRef.current, tvId)
+      const next = applyPatch(current, patch, now)
+      const { notes: text, ...markPart } = next ?? { updatedAt: now }
+      const marksChanged = Object.keys(patch).some((k) => k !== 'notes')
+      if (marksChanged) {
+        const hasMarks = markPart.favorite || markPart.myRating != null || markPart.dropped
+        commitMarks(withEntry(marksRef.current, tvId, hasMarks ? markPart : null))
+        saveLocal(tvId)
+      }
+      if (patch.notes !== undefined) {
+        commitNotes(
+          withNote(notesRef.current, tvId, text != null ? { text, updatedAt: now } : null)
+        )
+        notesSave.schedule(tvId)
+      }
+    },
+    [commitMarks, commitNotes, saveLocal, notesSave]
+  )
 
   // Load notes from IndexedDB and move old-format / pending notes there. Nothing is deleted from
   // localStorage until every write succeeded; any failure keeps notes in localStorage for this
@@ -151,7 +166,9 @@ export function PersonalProvider({ children }: { children: ReactNode }) {
       const legacy = initial.notes
       // Notes typed since mount (field disabled while loading — normally none) win
       const { notes: merged, changed } = mergeLoadedNotes(stored, legacy, pending, notesRef.current)
-      const written = await writeNotes(changed.map(key => [Number(key), lookup(merged, key) ?? null] as const))
+      const written = await writeNotes(
+        changed.map((key) => [Number(key), lookup(merged, key) ?? null] as const)
+      )
       if (!active) return
       if (written) {
         backendRef.current = 'idb'
@@ -171,23 +188,31 @@ export function PersonalProvider({ children }: { children: ReactNode }) {
     }
   }, [initial, commitNotes])
 
-  const importData = useCallback(async (incoming: PersonalData) => {
-    notesSave.flushAll()
-    const current = combineNotes(splitNotes(parsePersonal(readPersonalRaw())).marks, notesRef.current)
-    const { data, added, updated } = mergePersonal(current, incoming)
-    const split = splitNotes(data)
-    commitMarks(split.marks)
-    if (backendRef.current === 'idb') {
-      writePersonalRaw(split.marks)
-      const { changed } = mergeNotes(notesRef.current, split.notes)
-      commitNotes(split.notes)
-      await writeNotes(changed.map(key => [Number(key), lookup(split.notes, key) ?? null] as const))
-    } else {
-      commitNotes(split.notes)
-      writePersonalRaw(data)
-    }
-    return { added, updated }
-  }, [commitMarks, commitNotes, notesSave])
+  const importData = useCallback(
+    async (incoming: PersonalData) => {
+      notesSave.flushAll()
+      const current = combineNotes(
+        splitNotes(parsePersonal(readPersonalRaw())).marks,
+        notesRef.current
+      )
+      const { data, added, updated } = mergePersonal(current, incoming)
+      const split = splitNotes(data)
+      commitMarks(split.marks)
+      if (backendRef.current === 'idb') {
+        writePersonalRaw(split.marks)
+        const { changed } = mergeNotes(notesRef.current, split.notes)
+        commitNotes(split.notes)
+        await writeNotes(
+          changed.map((key) => [Number(key), lookup(split.notes, key) ?? null] as const)
+        )
+      } else {
+        commitNotes(split.notes)
+        writePersonalRaw(data)
+      }
+      return { added, updated }
+    },
+    [commitMarks, commitNotes, notesSave]
+  )
 
   const clearAll = useCallback(async () => {
     notesSave.cancelAll()
@@ -200,19 +225,23 @@ export function PersonalProvider({ children }: { children: ReactNode }) {
 
   // Other tabs, marks (and old-format notes while they're stored in localStorage): their saved
   // state wins, except a note still being typed here
-  useEffect(() => subscribePersonal(raw => {
-    const split = splitNotes(parsePersonal(raw))
-    commitMarks(split.marks)
-    if (backendRef.current !== 'idb') {
-      const next = split.notes
-      for (const tvId of notesSave.pendingKeys()) {
-        const mine = lookup(notesRef.current, String(tvId))
-        if (mine) next[String(tvId)] = mine
-        else delete next[String(tvId)]
-      }
-      commitNotes(next)
-    }
-  }), [commitMarks, commitNotes, notesSave])
+  useEffect(
+    () =>
+      subscribePersonal((raw) => {
+        const split = splitNotes(parsePersonal(raw))
+        commitMarks(split.marks)
+        if (backendRef.current !== 'idb') {
+          const next = split.notes
+          for (const tvId of notesSave.pendingKeys()) {
+            const mine = lookup(notesRef.current, String(tvId))
+            if (mine) next[String(tvId)] = mine
+            else delete next[String(tvId)]
+          }
+          commitNotes(next)
+        }
+      }),
+    [commitMarks, commitNotes, notesSave]
+  )
 
   // Other tabs, notes in IndexedDB
   useEffect(() => {
@@ -224,7 +253,9 @@ export function PersonalProvider({ children }: { children: ReactNode }) {
       // Another tab's message: re-checked like any outside value, through the one TV ID parser
       const tvId = typeof raw === 'number' ? parseTvId(String(raw)) : null
       if (tvId == null || notesSave.isPending(tvId)) return
-      commitNotes(withNote(notesRef.current, tvId, note && typeof note.text === 'string' ? note : null))
+      commitNotes(
+        withNote(notesRef.current, tvId, note && typeof note.text === 'string' ? note : null)
+      )
     }
     return () => {
       channel.close()
@@ -235,7 +266,7 @@ export function PersonalProvider({ children }: { children: ReactNode }) {
   const entries = useMemo(() => combineNotes(marks, notes), [marks, notes])
   const value = useMemo(
     (): PersonalValue => ({ entries, marks, notesLoaded, update, importData, clearAll }),
-    [entries, marks, notesLoaded, update, importData, clearAll],
+    [entries, marks, notesLoaded, update, importData, clearAll]
   )
   return (
     <PersonalContext.Provider value={value}>
@@ -244,4 +275,3 @@ export function PersonalProvider({ children }: { children: ReactNode }) {
     </PersonalContext.Provider>
   )
 }
-

@@ -1,4 +1,21 @@
-import { test, expect, cardName, content, pickOption, row, scrollContent, seedSettings, selectById, showCardOrder, showCards, showLinkNamed, storedSettings, type Page, stableTexts, type StableOptions } from './fixtures'
+import {
+  test,
+  expect,
+  cardName,
+  content,
+  pickOption,
+  row,
+  scrollContent,
+  seedSettings,
+  selectById,
+  showCardOrder,
+  showCards,
+  showLinkNamed,
+  storedSettings,
+  type Page,
+  stableTexts,
+  type StableOptions,
+} from './fixtures'
 import { csv } from '../src/utils/parseSeriesCsv.fixture'
 
 test('show card with unknown year / rating shows "–", no 0.0 or N/A', async ({ page }) => {
@@ -23,9 +40,20 @@ test('form fields have ids', async ({ page }) => {
   await page.goto('/shows')
   await page.locator('#shows-more-filters').click()
   for (const id of [
-    '#theme-select', '#shows-search', '#shows-genre-filter', '#shows-status-filter', '#shows-progress-filter', '#shows-sort',
-    '#shows-sort-dir', '#shows-view',
-    '#shows-more-filters', '#shows-rating-filter', '#shows-year-filter', '#shows-language-filter', '#shows-network-filter', '#shows-genre-mode',
+    '#theme-select',
+    '#shows-search',
+    '#shows-genre-filter',
+    '#shows-status-filter',
+    '#shows-progress-filter',
+    '#shows-sort',
+    '#shows-sort-dir',
+    '#shows-view',
+    '#shows-more-filters',
+    '#shows-rating-filter',
+    '#shows-year-filter',
+    '#shows-language-filter',
+    '#shows-network-filter',
+    '#shows-genre-mode',
   ]) {
     await expect(page.locator(id), id).toHaveCount(1)
   }
@@ -37,11 +65,57 @@ test.describe('more filters', () => {
   // has as a keyword / inside "HBO Max" (so a network link must not match it)
   test.use({
     csv: csv(
-      row({ id: 1, name: 'Ronin', lang: 'ja', year: '1994', rating: '8.5', genres: 'Crime', networks: 'HBO', poster: '' }),
-      row({ id: 2, name: 'Seoul', lang: 'ko', year: '1998', rating: '6.0', genres: 'Mystery', networks: 'AMC', poster: '' }),
-      row({ id: 3, name: 'Mystery Box', lang: 'en', year: '', rating: '', genres: 'Crime,Mystery', networks: 'HBO Max', keywords: 'HBO', poster: '' }),
-      row({ id: 4, name: 'Drama Club', lang: 'en', year: '2010', rating: '9.1', genres: 'Drama', networks: 'Netflix', poster: '' }),
-      row({ id: 5, name: 'Paris', lang: 'fr', year: '2020', rating: '7.0', genres: 'Crime', networks: 'HBO,Netflix', poster: '' }),
+      row({
+        id: 1,
+        name: 'Ronin',
+        lang: 'ja',
+        year: '1994',
+        rating: '8.5',
+        genres: 'Crime',
+        networks: 'HBO',
+        poster: '',
+      }),
+      row({
+        id: 2,
+        name: 'Seoul',
+        lang: 'ko',
+        year: '1998',
+        rating: '6.0',
+        genres: 'Mystery',
+        networks: 'AMC',
+        poster: '',
+      }),
+      row({
+        id: 3,
+        name: 'Mystery Box',
+        lang: 'en',
+        year: '',
+        rating: '',
+        genres: 'Crime,Mystery',
+        networks: 'HBO Max',
+        keywords: 'HBO',
+        poster: '',
+      }),
+      row({
+        id: 4,
+        name: 'Drama Club',
+        lang: 'en',
+        year: '2010',
+        rating: '9.1',
+        genres: 'Drama',
+        networks: 'Netflix',
+        poster: '',
+      }),
+      row({
+        id: 5,
+        name: 'Paris',
+        lang: 'fr',
+        year: '2020',
+        rating: '7.0',
+        genres: 'Crime',
+        networks: 'HBO,Netflix',
+        poster: '',
+      })
     ),
   })
 
@@ -50,7 +124,9 @@ test.describe('more filters', () => {
   const toggle = (page: Page) => page.locator('#shows-more-filters')
   const params = (page: Page) => new URL(page.url()).searchParams
 
-  test('rating 8–10 excludes unknown ratings; the panel opens with the filter active', async ({ page }) => {
+  test('rating 8–10 excludes unknown ratings; the panel opens with the filter active', async ({
+    page,
+  }) => {
     await page.goto('/shows?rating=8-10')
     await count(page, 2)
     await expect(card(page, 'Ronin')).toBeVisible()
@@ -61,7 +137,9 @@ test.describe('more filters', () => {
     await expect(content(page).locator('.ant-tag', { hasText: 'Rating 8.0–10.0' })).toBeVisible()
   })
 
-  test('a narrowed year range excludes unknown years; the full range is dropped from the URL', async ({ page }) => {
+  test('a narrowed year range excludes unknown years; the full range is dropped from the URL', async ({
+    page,
+  }) => {
     await page.goto('/shows?years=1990-1999')
     await count(page, 2)
     await expect(card(page, 'Mystery Box')).toHaveCount(0)
@@ -148,13 +226,16 @@ test.describe('more filters', () => {
 
 test.describe('table view', () => {
   const table = (page: Page) => page.locator('#shows-table')
-  const tableNames = (page: Page, options?: StableOptions) => stableTexts(table(page).locator('tbody a'), options)
+  const tableNames = (page: Page, options?: StableOptions) =>
+    stableTexts(table(page).locator('tbody a'), options)
   const showTable = async (page: Page) => {
     await page.locator('#shows-view').getByText('Table').click()
     await expect(table(page)).toBeVisible()
   }
-  const header = (page: Page, name: string) => table(page).getByRole('columnheader', { name, exact: true })
-  const tableRow = (page: Page, name: string) => table(page).locator('tbody tr', { has: page.getByRole('link', { name, exact: true }) })
+  const header = (page: Page, name: string) =>
+    table(page).getByRole('columnheader', { name, exact: true })
+  const tableRow = (page: Page, name: string) =>
+    table(page).locator('tbody tr', { has: page.getByRole('link', { name, exact: true }) })
 
   test('lists the same shows as the grid, in the same order', async ({ page }) => {
     await page.goto('/shows')
@@ -188,19 +269,29 @@ test.describe('table view', () => {
     await header(page, 'Year').click()
     await expect(page).toHaveURL(/sort=firstAirYear&dir=asc$/)
     // Rows follow the deferred filters a beat after the URL
-    await expect.poll(() => tableNames(page, { once: true })).toEqual(['Finished', 'Alpha', 'Fraction', 'Huge', 'Newbie', 'Unknowny']) // unknown last
-    await expect(selectById(page, 'shows-sort').locator('.ant-select-selection-item')).toHaveText('Year')
+    await expect
+      .poll(() => tableNames(page, { once: true }))
+      .toEqual(['Finished', 'Alpha', 'Fraction', 'Huge', 'Newbie', 'Unknowny']) // unknown last
+    await expect(selectById(page, 'shows-sort').locator('.ant-select-selection-item')).toHaveText(
+      'Year'
+    )
     await expect(page.locator('#shows-sort-dir')).toHaveAccessibleName('Sort direction: ascending')
   })
 
-  test('rating ascending from the menu: lowest first, unknown last (grid too)', async ({ page }) => {
+  test('rating ascending from the menu: lowest first, unknown last (grid too)', async ({
+    page,
+  }) => {
     await page.goto('/shows')
     await pickOption(page, 'shows-sort', 'Rating')
     await page.locator('#shows-sort-dir').click()
     await expect(page).toHaveURL(/sort=voteAverage&dir=asc$/)
-    await expect.poll(() => showCardOrder(page, { once: true })).toEqual(['Newbie', 'Fraction', 'Finished', 'Alpha', 'Huge', 'Unknowny'])
+    await expect
+      .poll(() => showCardOrder(page, { once: true }))
+      .toEqual(['Newbie', 'Fraction', 'Finished', 'Alpha', 'Huge', 'Unknowny'])
     await showTable(page)
-    await expect.poll(() => tableNames(page, { once: true })).toEqual(['Newbie', 'Fraction', 'Finished', 'Alpha', 'Huge', 'Unknowny'])
+    await expect
+      .poll(() => tableNames(page, { once: true }))
+      .toEqual(['Newbie', 'Fraction', 'Finished', 'Alpha', 'Huge', 'Unknowny'])
   })
 
   test('progress sort: completed first, not started last', async ({ page }) => {
@@ -226,19 +317,24 @@ test.describe('table view', () => {
     test('the page never scrolls sideways; the table does', async ({ page }) => {
       await page.goto('/shows')
       await showTable(page)
-      expect(await content(page).evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+      expect(
+        await content(page).evaluate((el) => el.scrollWidth - el.clientWidth)
+      ).toBeLessThanOrEqual(0)
       const inner = table(page).locator('.ant-table-content').first()
-      expect(await inner.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true)
+      expect(await inner.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
     })
   })
 })
-
 
 test.describe('grid keyboard navigation', () => {
   // 20 shows: at 1280px the grid has 6 columns → rows of 6, 6, 6, 2; more than one page size
   // option (12), so the pagination follows the grid
   test.use({
-    csv: csv(...Array.from({ length: 20 }, (_, i) => row({ id: i + 1, name: `Show ${String(i + 1).padStart(2, '0')}` }))),
+    csv: csv(
+      ...Array.from({ length: 20 }, (_, i) =>
+        row({ id: i + 1, name: `Show ${String(i + 1).padStart(2, '0')}` })
+      )
+    ),
     viewport: { width: 1280, height: 800 },
   })
 
@@ -248,7 +344,8 @@ test.describe('grid keyboard navigation', () => {
   // Focus the grid's Tab stop the way a keyboard user would: from the view switch
   const tabIntoGrid = async (page: Page) => {
     await page.locator('#shows-view').locator('input:checked').focus()
-    for (let i = 0; i < 5 && (await focusedIndex(page)) == null; i++) await page.keyboard.press('Tab')
+    for (let i = 0; i < 5 && (await focusedIndex(page)) == null; i++)
+      await page.keyboard.press('Tab')
   }
 
   test('one Tab stop: Tab from the grid goes on to the pagination', async ({ page }) => {
@@ -259,7 +356,9 @@ test.describe('grid keyboard navigation', () => {
     expect(await focusedIndex(page)).toBe('0')
     await page.keyboard.press('Tab')
     expect(await focusedIndex(page)).toBeNull()
-    expect(await page.evaluate(() => !!document.activeElement?.closest('.ant-pagination'))).toBe(true)
+    expect(await page.evaluate(() => !!document.activeElement?.closest('.ant-pagination'))).toBe(
+      true
+    )
   })
 
   test('arrows move by card / row (6 columns), edges stop, Ctrl+End → last', async ({ page }) => {
@@ -320,14 +419,16 @@ test.describe('grid keyboard navigation', () => {
     await expect(page.locator('.ant-layout-content h3').first()).toHaveText(name!)
   })
 
-  test("handled keys don't scroll the page; app shortcuts still work from a card", async ({ page }) => {
+  test("handled keys don't scroll the page; app shortcuts still work from a card", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 1280, height: 500 })
     await page.goto('/shows')
     await tabIntoGrid(page)
-    const top = await content(page).evaluate(el => el.scrollTop)
+    const top = await content(page).evaluate((el) => el.scrollTop)
     await page.keyboard.press('ArrowUp') // edge: handled, nothing to move to
     await page.keyboard.press('ArrowLeft')
-    expect(await content(page).evaluate(el => el.scrollTop)).toBe(top)
+    expect(await content(page).evaluate((el) => el.scrollTop)).toBe(top)
     expect(await focusedIndex(page)).toBe('0')
     await page.keyboard.press('g')
     await page.keyboard.press('t')
@@ -349,14 +450,21 @@ test.describe('show cards', () => {
     await expect(alpha).toHaveAttribute('href', '/shows/1')
     await expect(alpha).toHaveAccessibleName('Alpha, 2015, rated 8.5, 10 of 30 episodes watched')
     // Unknown year / rating left out
-    await expect(showLinkNamed(page, 'Unknowny')).toHaveAccessibleName(/^Unknowny, 0 of 30 episodes watched$/)
+    await expect(showLinkNamed(page, 'Unknowny')).toHaveAccessibleName(
+      /^Unknowny, 0 of 30 episodes watched$/
+    )
   })
 
-  test('Ctrl-click opens the show in a new tab; this tab stays on Shows', async ({ page, context }) => {
+  test('Ctrl-click opens the show in a new tab; this tab stays on Shows', async ({
+    page,
+    context,
+  }) => {
     await page.goto('/shows')
     const [popup] = await Promise.all([
       context.waitForEvent('page'),
-      showLinkNamed(page, 'Alpha').click({ modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] }),
+      showLinkNamed(page, 'Alpha').click({
+        modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'],
+      }),
     ])
     await popup.waitForLoadState()
     expect(new URL(popup.url()).pathname).toBe('/shows/1')
@@ -369,7 +477,10 @@ test.describe('show cards', () => {
     const finished = showLinkNamed(page, 'Finished')
     await expect(finished.locator('.show-card-meta')).toHaveText('2010 · 30 / 30 eps')
     await expect(finished.locator('.show-card-completed')).toHaveText('Completed')
-    await expect(finished.locator('.show-card-progress > div')).toHaveAttribute('style', /width: 100%/)
+    await expect(finished.locator('.show-card-progress > div')).toHaveAttribute(
+      'style',
+      /width: 100%/
+    )
     const newbie = showLinkNamed(page, 'Newbie')
     await expect(newbie.locator('.show-card-meta')).toHaveText('2024 · 20 / 40 eps')
     await expect(newbie.locator('.show-card-completed')).toHaveCount(0)
@@ -403,13 +514,18 @@ test.describe('show cards', () => {
       csv: csv(
         row({ id: 1, name: 'Tmdb', poster: TMDB }),
         // `original` is TMDB but has no sized renditions (any other host never loads: allow-list)
-        row({ id: 2, name: 'Original', poster: 'https://image.tmdb.org/t/p/original/poster.png' }),
+        row({ id: 2, name: 'Original', poster: 'https://image.tmdb.org/t/p/original/poster.png' })
       ),
     })
 
     test('TMDB sized posters offer smaller renditions; original unchanged', async ({ page }) => {
-      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
-      await page.route('https://image.tmdb.org/**', r => r.fulfill({ status: 200, contentType: 'image/png', body: png }))
+      const png = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+        'base64'
+      )
+      await page.route('https://image.tmdb.org/**', (r) =>
+        r.fulfill({ status: 200, contentType: 'image/png', body: png })
+      )
       await page.goto('/shows')
       const tmdb = showLinkNamed(page, 'Tmdb').locator('img')
       await expect(tmdb).toHaveAttribute('src', TMDB)
@@ -423,7 +539,8 @@ test.describe('show cards', () => {
 })
 
 test.describe('search suggestions', () => {
-  const option = (page: Page, text: string) => page.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: text })
+  const option = (page: Page, text: string) =>
+    page.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: text })
 
   test('picking a show name fills the search and filters', async ({ page }) => {
     await page.goto('/shows')
@@ -452,7 +569,9 @@ test.describe('search suggestions', () => {
     await page.keyboard.type('fractoin')
     await expect(option(page, 'Did you mean Fraction?')).toBeVisible()
     // The only option; AutoComplete has none active until an arrow key picks it
-    await expect(page.locator('.ant-select-dropdown:visible .ant-select-item-option')).toHaveCount(1)
+    await expect(page.locator('.ant-select-dropdown:visible .ant-select-item-option')).toHaveCount(
+      1
+    )
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/\/shows\/3$/)
@@ -486,7 +605,9 @@ test.describe('search suggestions', () => {
 test.describe('close-match search', () => {
   const notice = (page: Page) => page.locator('#shows-close-matches')
 
-  test('a typo finds the show under a "close matches" notice; fixing it removes the notice', async ({ page }) => {
+  test('a typo finds the show under a "close matches" notice; fixing it removes the notice', async ({
+    page,
+  }) => {
     await page.goto('/shows')
     await page.locator('#shows-search').click()
     await page.keyboard.type('fracton')
@@ -498,7 +619,9 @@ test.describe('close-match search', () => {
     await expect(notice(page)).toHaveCount(0)
   })
 
-  test('other filters still apply: a typo outside the genre shows the empty state', async ({ page }) => {
+  test('other filters still apply: a typo outside the genre shows the empty state', async ({
+    page,
+  }) => {
     await page.goto(`/shows?genre=${encodeURIComponent('Sci-Fi & Fantasy')}&q=fracton`)
     await expect(content(page)).toContainText('No shows match your filters')
     await expect(notice(page)).toHaveCount(0)
@@ -520,9 +643,17 @@ test.describe('phone filters', () => {
     await page.locator('#shows-filters-button').click()
     await expect(page.locator('.ant-drawer-open')).toBeVisible()
     await pickOption(page, 'shows-genre-filter', 'Drama')
-    await page.locator('.ant-drawer-open').getByRole('button', { name: /^Show \d+ shows?$/ }).click()
+    await page
+      .locator('.ant-drawer-open')
+      .getByRole('button', { name: /^Show \d+ shows?$/ })
+      .click()
     await expect(page.locator('#shows-filters-button')).toHaveText(/Filters \(1\)/)
-    await expect(content(page).locator('.ant-tag', { has: page.locator('.ant-tag-close-icon'), hasText: 'Drama' })).toBeVisible()
+    await expect(
+      content(page).locator('.ant-tag', {
+        has: page.locator('.ant-tag-close-icon'),
+        hasText: 'Drama',
+      })
+    ).toBeVisible()
     await expect(page).toHaveURL(/[?&]genre=Drama/)
   })
 })
@@ -552,7 +683,7 @@ test.describe('saved views', () => {
     await page.reload()
     await expect(views(page).getByRole('button', { name: 'To start', exact: true })).toBeVisible()
     const saved = (await storedSettings(page))?.filterPresets as { name: string }[]
-    expect(saved.map(v => v.name)).toEqual(['To start'])
+    expect(saved.map((v) => v.name)).toEqual(['To start'])
   })
 
   test('applying a view filters (new history entry); Back returns', async ({ page }) => {
@@ -596,11 +727,17 @@ test.describe('show all (size=all)', () => {
   const pad3 = (n: number) => String(n).padStart(3, '0')
   test.use({
     viewport: { width: 1280, height: 900 },
-    csv: csv(...Array.from({ length: 300 }, (_, i) => row({ id: i + 1, name: `Show ${pad3(i + 1)}`, poster: '' }))),
+    csv: csv(
+      ...Array.from({ length: 300 }, (_, i) =>
+        row({ id: i + 1, name: `Show ${pad3(i + 1)}`, poster: '' })
+      )
+    ),
   })
   const grid = (page: Page) => page.locator('#shows-grid')
 
-  test('picking All: size=all, no page, only nearby cards rendered, the end reachable by scrolling', async ({ page }) => {
+  test('picking All: size=all, no page, only nearby cards rendered, the end reachable by scrolling', async ({
+    page,
+  }) => {
     await page.goto('/shows?page=2')
     await pickOption(page, 'shows-page-size', 'All')
     await expect(page).toHaveURL(/\/shows\?size=all$/)
@@ -609,10 +746,12 @@ test.describe('show all (size=all)', () => {
     expect(await showCards(page).count()).toBeLessThan(300)
     // recentFirst: the last card is the first CSV row. Scroll to the end until it's rendered (the
     // measured row height can still settle after the first scroll, which changes the full height)
-    await expect.poll(async () => {
-      await scrollContent(page, 1e7)
-      return showLinkNamed(page, 'Show 001').count()
-    }).toBe(1)
+    await expect
+      .poll(async () => {
+        await scrollContent(page, 1e7)
+        return showLinkNamed(page, 'Show 001').count()
+      })
+      .toBe(1)
     await expect(showLinkNamed(page, 'Show 001')).toBeInViewport()
   })
 
@@ -625,7 +764,9 @@ test.describe('show all (size=all)', () => {
     await expect(grid(page).locator('[data-grid-index="299"]')).toBeInViewport()
   })
 
-  test('Tab back into the grid returns to the last-focused card even after it scrolled out of the rendered rows', async ({ page }) => {
+  test('Tab back into the grid returns to the last-focused card even after it scrolled out of the rendered rows', async ({
+    page,
+  }) => {
     await page.goto('/shows?size=all')
     const card = (i: number) => grid(page).locator(`[data-grid-index="${i}"]`)
     await card(0).focus()
@@ -645,20 +786,24 @@ test.describe('show all (size=all)', () => {
     await page.goto('/shows?size=all')
     await expect(showCards(page).first()).toBeVisible()
     await scrollContent(page, 6000)
-    await expect.poll(() => content(page).evaluate(el => el.scrollTop)).toBe(6000)
+    await expect.poll(() => content(page).evaluate((el) => el.scrollTop)).toBe(6000)
     const card = showCards(page).nth(4)
     await card.dispatchEvent('click')
     await expect(page).toHaveURL(/\/shows\/\d+$/)
     await page.goBack()
-    await expect.poll(() => content(page).evaluate(el => el.scrollTop)).toBe(6000)
+    await expect.poll(() => content(page).evaluate((el) => el.scrollTop)).toBe(6000)
     // The window follows the restored scroll: some rendered card is on screen (the first rendered
     // one is in the overscan above it)
-    await expect.poll(() => content(page).evaluate(el => {
-      const box = el.getBoundingClientRect()
-      return [...el.querySelectorAll('[data-grid-index]')].some(c => {
-        const r = c.getBoundingClientRect()
-        return r.bottom > box.top && r.top < box.bottom
-      })
-    })).toBe(true)
+    await expect
+      .poll(() =>
+        content(page).evaluate((el) => {
+          const box = el.getBoundingClientRect()
+          return [...el.querySelectorAll('[data-grid-index]')].some((c) => {
+            const r = c.getBoundingClientRect()
+            return r.bottom > box.top && r.top < box.bottom
+          })
+        })
+      )
+      .toBe(true)
   })
 })

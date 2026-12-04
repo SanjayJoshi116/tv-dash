@@ -88,14 +88,23 @@ const pwa = VitePWA({
   },
 })
 
+// `npm run analyze` (ANALYZE=1): treemap of every chunk with gzip sizes → reports/bundle-stats.html.
+// Opt-in so a normal build writes nothing extra. Never at the repo root: the dev server would answer
+// `/stats` (the Statistics route) with a root `stats.html`.
+// Imported only then (Vite awaits a plugin promise), so dev / build / Vitest don't load it.
+const analyze =
+  process.env.ANALYZE === '1' &&
+  import('rollup-plugin-visualizer').then(({ visualizer }) =>
+    visualizer({ filename: 'reports/bundle-stats.html', gzipSize: true, template: 'treemap' })
+  )
+
 export default defineConfig({
-  plugins: [react(), themeBoot(), csvWatch(), pwa],
-  server: {
-    host: true,
-  },
+  plugins: [react(), themeBoot(), csvWatch(), pwa, analyze],
   // Browser floor = first versions with ES2023 array methods (toSorted / toReversed / findLast),
   // which the app calls at runtime. esbuild transpiles syntax only and adds no polyfills.
   build: {
     target: ['es2022', 'chrome110', 'edge110', 'firefox115', 'safari16'],
+    // No vendor chunk groups: every split measured grew first-load JS (Claude_History → Tests,
+    // bundle budget). Chunk budgets: bundle-budget.json (CI).
   },
 })

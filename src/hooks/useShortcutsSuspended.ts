@@ -6,7 +6,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 // the shortcut hooks that read it, not the shell.
 let holds = 0
 const listeners = new Set<() => void>()
-const notify = () => listeners.forEach(l => l())
+const notify = () => listeners.forEach((l) => l())
 
 // Take a hold; the returned release is idempotent (StrictMode re-runs effects)
 export function suspendShortcuts(): () => void {
@@ -31,7 +31,11 @@ export function subscribeShortcutsSuspended(listener: () => void): () => void {
 export const getShortcutsSuspended = () => holds > 0
 
 export function useShortcutsSuspended(): boolean {
-  return useSyncExternalStore(subscribeShortcutsSuspended, getShortcutsSuspended, getShortcutsSuspended)
+  return useSyncExternalStore(
+    subscribeShortcutsSuspended,
+    getShortcutsSuspended,
+    getShortcutsSuspended
+  )
 }
 
 // Hold a suspension while `active` (a dialog's `open`), released on close / unmount

@@ -6,12 +6,25 @@ import { getSettings, resetSettings } from '../utils/settings'
 import { hashWarnings } from '../utils/hash'
 import type { CsvWarning } from '../utils/parseSeriesCsv'
 
-const warning = (record: number, reason: CsvWarning['reason'] = 'field-count'): CsvWarning =>
-  ({ record, name: null, tvId: null, reason, message: `Skipped record ${record}: wrong number of fields` })
-const notice = (record: number, reason: CsvWarning['reason'] = 'episodes-over-total'): CsvWarning =>
-  ({ record, name: 'Show', tvId: record, reason, message: `tv_series.csv: record ${record} (Show) — inconsistent` })
+const warning = (record: number, reason: CsvWarning['reason'] = 'field-count'): CsvWarning => ({
+  record,
+  name: null,
+  tvId: null,
+  reason,
+  message: `Skipped record ${record}: wrong number of fields`,
+})
+const notice = (
+  record: number,
+  reason: CsvWarning['reason'] = 'episodes-over-total'
+): CsvWarning => ({
+  record,
+  name: 'Show',
+  tvId: record,
+  reason,
+  message: `tv_series.csv: record ${record} (Show) — inconsistent`,
+})
 const TWELVE = Array.from({ length: 12 }, (_, i) => warning(i + 1))
-const TWELVE_TEXT = TWELVE.map(w => w.message)
+const TWELVE_TEXT = TWELVE.map((w) => w.message)
 
 beforeEach(() => localStorage.clear())
 afterEach(() => {
@@ -52,7 +65,14 @@ it('dismiss saves the set hash: same set stays hidden after a remount, a differe
   again.unmount()
 
   // A new problem → shown
-  const changed = render(<CsvWarningBanner warnings={[...TWELVE, { ...warning(13, 'duplicate-id'), message: 'Skipped record 13: duplicate TV ID' }]} />)
+  const changed = render(
+    <CsvWarningBanner
+      warnings={[
+        ...TWELVE,
+        { ...warning(13, 'duplicate-id'), message: 'Skipped record 13: duplicate TV ID' },
+      ]}
+    />
+  )
   expect(screen.getByText('13 rows in tv_series.csv skipped')).toBeTruthy()
   changed.unmount()
 
@@ -62,26 +82,52 @@ it('dismiss saves the set hash: same set stays hidden after a remount, a differe
 })
 
 it('summarizes the warnings by reason', () => {
-  render(<CsvWarningBanner warnings={[warning(1), warning(2, 'duplicate-id'), warning(3, 'duplicate-id')]} />)
+  render(
+    <CsvWarningBanner
+      warnings={[warning(1), warning(2, 'duplicate-id'), warning(3, 'duplicate-id')]}
+    />
+  )
   expect(screen.getByText('1 wrong field count · 2 duplicate TV IDs')).toBeTruthy()
 })
 
 it('counts skipped and inconsistent rows separately; notices are summarized after skips', () => {
-  render(<CsvWarningBanner warnings={[warning(1), warning(2, 'duplicate-id'), notice(3), notice(4, 'bad-date'), notice(5, 'bad-date')]} />)
-  expect(screen.getByText('2 rows in tv_series.csv skipped · 3 rows look inconsistent')).toBeTruthy()
-  expect(screen.getByText('1 wrong field count · 1 duplicate TV ID · 1 episodes watched over total · 2 unreadable first air dates')).toBeTruthy()
+  render(
+    <CsvWarningBanner
+      warnings={[
+        warning(1),
+        warning(2, 'duplicate-id'),
+        notice(3),
+        notice(4, 'bad-date'),
+        notice(5, 'bad-date'),
+      ]}
+    />
+  )
+  expect(
+    screen.getByText('2 rows in tv_series.csv skipped · 3 rows look inconsistent')
+  ).toBeTruthy()
+  expect(
+    screen.getByText(
+      '1 wrong field count · 1 duplicate TV ID · 1 episodes watched over total · 2 unreadable first air dates'
+    )
+  ).toBeTruthy()
   expect(document.querySelector('.ant-alert-warning')).toBeTruthy()
 })
 
 it('counts rows, not warnings: several notices on one row are one inconsistent row', () => {
-  render(<CsvWarningBanner warnings={[notice(4), notice(4, 'bad-date'), notice(4, 'negative-value'), notice(6)]} />)
+  render(
+    <CsvWarningBanner
+      warnings={[notice(4), notice(4, 'bad-date'), notice(4, 'negative-value'), notice(6)]}
+    />
+  )
   expect(screen.getByText('2 rows in tv_series.csv look inconsistent')).toBeTruthy()
 })
 
 it("lists and copies a notice's values, but dismissal ignores them", () => {
   const withValues = (detail: string) => [{ ...notice(1), detail }]
   const { unmount } = render(<CsvWarningBanner warnings={withValues('24 watched, 13 total')} />)
-  expect(screen.getByText('tv_series.csv: record 1 (Show) — inconsistent (24 watched, 13 total)')).toBeTruthy()
+  expect(
+    screen.getByText('tv_series.csv: record 1 (Show) — inconsistent (24 watched, 13 total)')
+  ).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: /close/i }))
   unmount()
   // The values changed (a season was added), the problem didn't: still dismissed
@@ -112,5 +158,5 @@ it('caps notices per reason: 50 listed + a "more" line, summary / hash cover all
   expect(copied).toHaveLength(52)
   expect(copied[51]).toBe('+ 70 more unreadable first air dates')
   fireEvent.click(screen.getByRole('button', { name: /close/i }))
-  expect(getSettings().dismissedWarnings).toBe(hashWarnings(all.map(w => w.message)))
+  expect(getSettings().dismissedWarnings).toBe(hashWarnings(all.map((w) => w.message)))
 })

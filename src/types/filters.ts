@@ -4,11 +4,15 @@ import type { TvSeries } from './series'
 // Shows-page filter state (FilterBar UI + ShowsPage filtering/persistence)
 
 // TvSeries fields holding a number (or null = unknown)
-type NumericField = { [K in keyof TvSeries]: TvSeries[K] extends number | null ? K : never }[keyof TvSeries]
+type NumericField = {
+  [K in keyof TvSeries]: TvSeries[K] extends number | null ? K : never
+}[keyof TvSeries]
 type AssertNumeric<K extends NumericField> = K
 
 // Sorted by the field's value, nulls last — a rename or a non-numeric field fails to compile
-export type NumericSortKey = AssertNumeric<'voteAverage' | 'popularity' | 'firstAirYear' | 'totalRuntimeWatched' | 'episodesWatched'>
+export type NumericSortKey = AssertNumeric<
+  'voteAverage' | 'popularity' | 'firstAirYear' | 'totalRuntimeWatched' | 'episodesWatched'
+>
 // progress = share of episodes watched (derived, so not a NumericSortKey); myRating = the user's own
 // rating (personal data, not a TvSeries field)
 export type SortKey = 'recentFirst' | 'name' | 'progress' | 'myRating' | NumericSortKey

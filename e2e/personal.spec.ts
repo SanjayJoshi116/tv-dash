@@ -1,4 +1,15 @@
-import { test, expect, continueSection, content, pickOption, showCards, showLinkNamed, type Page, stableBox, showCardOrder } from './fixtures'
+import {
+  test,
+  expect,
+  continueSection,
+  content,
+  pickOption,
+  showCards,
+  showLinkNamed,
+  type Page,
+  stableBox,
+  showCardOrder,
+} from './fixtures'
 import { PERSONAL_KEY } from '../src/utils/settings'
 
 // Personal data: favorite / own rating / dropped / notes on Show Detail, marks on Shows, the Mine
@@ -37,7 +48,9 @@ test('favorite + 4 stars on Show Detail: saved, shown on cards, filterable', asy
   await expect(showCards(page)).toHaveCount(1)
 })
 
-test('dropping an in-progress show removes it from Continue Watching; the In progress filter still lists it', async ({ page }) => {
+test('dropping an in-progress show removes it from Continue Watching; the In progress filter still lists it', async ({
+  page,
+}) => {
   // ~34 s in a full parallel run (2026-12-04) against the 30 s limit
   test.slow()
   await page.goto('/')
@@ -88,18 +101,26 @@ test('export → delete → import restores; a wrong file is refused', async ({ 
   await expect(favorite(page)).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('#personal-notes')).toHaveValue('mine')
 
-  await page.locator('#personal-import-file').setInputFiles({ name: 'other.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"x"}') })
-  await expect(page.getByText(/Couldn't import other\.json: it is not a TV Dashboard notes export/)).toBeVisible()
+  await page.locator('#personal-import-file').setInputFiles({
+    name: 'other.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{"app":"x"}'),
+  })
+  await expect(
+    page.getByText(/Couldn't import other\.json: it is not a TV Dashboard notes export/)
+  ).toBeVisible()
 })
 
-test("another tab sees a favorite without reloading", async ({ page, newTab }) => {
+test('another tab sees a favorite without reloading', async ({ page, newTab }) => {
   await page.goto('/shows')
   await expect(showCards(page)).toHaveCount(6)
   const other = await newTab()
   await other.goto('/shows/1')
   await other.locator('#personal-favorite').click()
   await expect(showLinkNamed(page, 'Alpha').locator('.show-card-favorite')).toBeVisible()
-  expect(await page.evaluate(k => localStorage.getItem(k), PERSONAL_KEY)).toContain('"favorite":true')
+  expect(await page.evaluate((k) => localStorage.getItem(k), PERSONAL_KEY)).toContain(
+    '"favorite":true'
+  )
   await expect(content(page)).toBeVisible()
 })
 
@@ -113,7 +134,9 @@ test.describe('your ratings', () => {
     await expect(page.locator('#personal-rating-compare')).toContainText(`You ${stars * 2}`)
   }
 
-  test('sort by My rating (unrated last) + table column; Statistics compares with TMDB', async ({ page }) => {
+  test('sort by My rating (unrated last) + table column; Statistics compares with TMDB', async ({
+    page,
+  }) => {
     // Measured 2026-12-04: ~20 s alone (3 Show Detail visits + Shows + Statistics) against the 30 s
     // limit; timed out every time with 3 parallel copies
     test.slow()
@@ -150,7 +173,9 @@ test.describe('favorites on the Dashboard', () => {
   }
   const section = (page: Page) => page.locator('#dashboard-section-favorites')
 
-  test('no favorites → no section; two → listed most recent first, View all → ?mine=favorites', async ({ page }) => {
+  test('no favorites → no section; two → listed most recent first, View all → ?mine=favorites', async ({
+    page,
+  }) => {
     // ~24 s in a full parallel run (2026-12-04) against the 30 s limit
     test.slow()
     await page.goto('/')
@@ -168,7 +193,9 @@ test.describe('favorites on the Dashboard', () => {
     await expect(showCards(page)).toHaveCount(2)
   })
 
-  test('picker: Favorites only suggests the in-progress favorite; no toggle without favorites', async ({ page }) => {
+  test('picker: Favorites only suggests the in-progress favorite; no toggle without favorites', async ({
+    page,
+  }) => {
     // ~22 s in a full parallel run (2026-12-04) against the 30 s limit
     test.slow()
     await page.goto('/')
@@ -189,21 +216,32 @@ test.describe('favorites on the Dashboard', () => {
 })
 
 test.describe('notes in IndexedDB', () => {
-  test('old-format notes are moved: shown, exported, and gone from localStorage', async ({ page }) => {
+  test('old-format notes are moved: shown, exported, and gone from localStorage', async ({
+    page,
+  }) => {
     // ~20 s in a full parallel run (2026-12-04) against the 30 s limit
     test.slow()
     await page.goto('/')
-    await page.evaluate(k => localStorage.setItem(k, JSON.stringify({ '1': { favorite: true, notes: 'from 0.4.71', updatedAt: 5 } })), PERSONAL_KEY)
+    await page.evaluate(
+      (k) =>
+        localStorage.setItem(
+          k,
+          JSON.stringify({ '1': { favorite: true, notes: 'from 0.4.71', updatedAt: 5 } })
+        ),
+      PERSONAL_KEY
+    )
     await page.goto('/shows/1')
     await expect(page.locator('#personal-notes')).toHaveValue('from 0.4.71')
     await expect(page.locator('#personal-favorite')).toHaveAttribute('aria-pressed', 'true')
-    await expect.poll(() => page.evaluate(k => localStorage.getItem(k), PERSONAL_KEY)).not.toContain('from 0.4.71')
+    await expect
+      .poll(() => page.evaluate((k) => localStorage.getItem(k), PERSONAL_KEY))
+      .not.toContain('from 0.4.71')
     // Still there after a reload (now from IndexedDB) and after ?reset
     await page.goto('/shows/1?reset')
     await expect(page.locator('#personal-notes')).toHaveValue('from 0.4.71')
   })
 
-  test("another tab sees a note change without reloading", async ({ page, newTab }) => {
+  test('another tab sees a note change without reloading', async ({ page, newTab }) => {
     await page.goto('/shows/1')
     await expect(page.locator('#personal-notes')).toBeEnabled()
     const other = await newTab()

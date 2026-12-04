@@ -16,7 +16,10 @@ import { AA_TEXT_CONTRAST, contrastRatio, readableTextOn, withContrast } from '.
 export function antdThemeConfig(theme: Theme, reducedMotion: boolean): ThemeConfig {
   const algorithm = theme.isDark ? antTheme.darkAlgorithm : antTheme.defaultAlgorithm
   const { colorTextLightSolid, colorLink } = derivedColors(theme, algorithm)
-  return { algorithm, token: { ...theme.token, motion: !reducedMotion, colorTextLightSolid, colorLink } }
+  return {
+    algorithm,
+    token: { ...theme.token, motion: !reducedMotion, colorTextLightSolid, colorLink },
+  }
 }
 
 // Each getDesignToken is a full token derivation (several ms) and the colorLink search may take a
@@ -37,8 +40,11 @@ function derivedColors(theme: Theme, algorithm: NonNullable<ThemeConfig['algorit
   // few derivations on a cache miss — a Custom accent drag misses on every value)
   const seedFor = (target: number) => withContrast(rendered.colorPrimary, bgs, target)
   const passes = (seed: string) => {
-    const out = antTheme.getDesignToken({ algorithm, token: { ...token, colorLink: seed } }).colorLink
-    return bgs.every(bg => contrastRatio(out, bg) >= AA_TEXT_CONTRAST)
+    const out = antTheme.getDesignToken({
+      algorithm,
+      token: { ...token, colorLink: seed },
+    }).colorLink
+    return bgs.every((bg) => contrastRatio(out, bg) >= AA_TEXT_CONTRAST)
   }
   let colorLink = seedFor(AA_TEXT_CONTRAST)
   if (!passes(colorLink)) {

@@ -7,8 +7,17 @@ import { closeMatchScore, distinctWords, normalizeText } from './fuzzy'
 // content is destroyed on close).
 
 // words: the normalized name's distinct words (the "Did you mean" close match, v0.4.129)
-interface ShowEntry { series: TvSeries; norm: string; order: number; words: readonly string[] }
-interface PersonEntry { name: string; norm: string; count: number }
+interface ShowEntry {
+  series: TvSeries
+  norm: string
+  order: number
+  words: readonly string[]
+}
+interface PersonEntry {
+  name: string
+  norm: string
+  count: number
+}
 
 export interface SuggestionIndex {
   shows: ShowEntry[]
@@ -63,27 +72,38 @@ function rank(norm: string, q: string): number {
   return ` ${norm}`.includes(` ${q}`) ? 1 : 2
 }
 
-function best<T extends { norm: string }>(entries: T[], q: string, n: number, tie: (a: T, b: T) => number): T[] {
+function best<T extends { norm: string }>(
+  entries: T[],
+  q: string,
+  n: number,
+  tie: (a: T, b: T) => number
+): T[] {
   return entries
-    .flatMap(e => {
+    .flatMap((e) => {
       const r = rank(e.norm, q)
       return r < 0 ? [] : [{ e, r }]
     })
     .sort((a, b) => a.r - b.r || tie(a.e, b.e))
     .slice(0, n)
-    .map(x => x.e)
+    .map((x) => x.e)
 }
 
 // Case- and accent-insensitive substring matches, word-prefix matches first; shows then by recency
 // (later CSV row first), people by number of shows, then name. Blank text → the most recently
 // watched shows and no people.
-export function suggest(index: SuggestionIndex, text: string, { perGroup = DEFAULT_PER_GROUP } = {}): Suggestions {
+export function suggest(
+  index: SuggestionIndex,
+  text: string,
+  { perGroup = DEFAULT_PER_GROUP } = {}
+): Suggestions {
   const q = normalizeText(text)
-  if (!q) return { shows: index.recent.slice(0, perGroup), actors: [], creators: [], didYouMean: null }
-  const byPeople = (a: PersonEntry, b: PersonEntry) => b.count - a.count || a.name.localeCompare(b.name)
-  const shows = best(index.shows, q, perGroup, (a, b) => b.order - a.order).map(e => e.series)
-  const actors = best(index.actors, q, perGroup, byPeople).map(e => e.name)
-  const creators = best(index.creators, q, perGroup, byPeople).map(e => e.name)
+  if (!q)
+    return { shows: index.recent.slice(0, perGroup), actors: [], creators: [], didYouMean: null }
+  const byPeople = (a: PersonEntry, b: PersonEntry) =>
+    b.count - a.count || a.name.localeCompare(b.name)
+  const shows = best(index.shows, q, perGroup, (a, b) => b.order - a.order).map((e) => e.series)
+  const actors = best(index.actors, q, perGroup, byPeople).map((e) => e.name)
+  const creators = best(index.creators, q, perGroup, byPeople).map((e) => e.name)
   // A typo only when nothing matched: a correct person name is not a misspelled show name
   const nothing = shows.length === 0 && actors.length === 0 && creators.length === 0
   return {

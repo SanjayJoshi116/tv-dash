@@ -14,7 +14,20 @@ import {
   WifiOutlined,
 } from '@ant-design/icons'
 import type { TvData } from '../types/series'
-import { avgEpisodeRuntime, avgRating, completionRate, maxBy, networkDistribution, showName, topGenreByWatchTime, totalEpisodesWatched, totalHoursWatched, totalMinutesWatched, totalYearsWatched, uniqueGenres } from '../utils/derive'
+import {
+  avgEpisodeRuntime,
+  avgRating,
+  completionRate,
+  maxBy,
+  networkDistribution,
+  showName,
+  topGenreByWatchTime,
+  totalEpisodesWatched,
+  totalHoursWatched,
+  totalMinutesWatched,
+  totalYearsWatched,
+  uniqueGenres,
+} from '../utils/derive'
 import { formatCount, formatRating } from '../utils/format'
 import { type Scope } from '../utils/showFilters'
 import { getTvIndex } from '../utils/tvIndex'
@@ -63,7 +76,7 @@ export const StatsBar = memo(function StatsBar({ data, scope, ratingScale }: Pro
       completed,
       notStarted,
       runtime: avgEpisodeRuntime(data),
-      mostWatched: maxBy(data, s => s.totalRuntimeWatched),
+      mostWatched: maxBy(data, (s) => s.totalRuntimeWatched),
     }
   }, [data])
 
@@ -75,52 +88,122 @@ export const StatsBar = memo(function StatsBar({ data, scope, ratingScale }: Pro
     count > 0 && (!scope || scope.progress === 'all' || scope.progress === progress)
       ? showsLink({ progress }, scope)
       : undefined
-  const most = stats.mostWatched && stats.mostWatched.totalRuntimeWatched > 0 ? stats.mostWatched : undefined
+  const most =
+    stats.mostWatched && stats.mostWatched.totalRuntimeWatched > 0 ? stats.mostWatched : undefined
 
   const cards: Tile[] = [
-    { key: 'shows-watched', title: 'Shows Watched', value: data.length, prefix: <VideoCameraOutlined />, color: chartColors[0] },
-    { key: 'avg-rating', title: 'Avg Rating', value: formatRating(stats.rating), prefix: <StarOutlined />, suffix: '/ 10', color: ratingColor(stats.rating, theme, ratingScale) ?? theme.chartText, info: STATS_TILE_INFO.avgRating },
-    { key: 'unique-genres', title: 'Unique Genres', value: stats.genres, prefix: <TagsOutlined />, color: chartColors[1] },
-    { key: 'completion-rate', title: 'Completion Rate', value: stats.completion, prefix: <TrophyOutlined />, suffix: '%', color: completionColor(stats.completion, theme), info: STATS_TILE_INFO.completion },
-    { key: 'episodes-watched', title: 'Episodes Watched', value: stats.totalEpisodes, prefix: <PlayCircleOutlined />, color: chartColors[2] },
     {
-      key: 'top-genre', title: 'Top Genre', value: stats.topGenre, prefix: <FireOutlined />, color: chartColors[3], info: STATS_TILE_INFO.topGenre,
+      key: 'shows-watched',
+      title: 'Shows Watched',
+      value: data.length,
+      prefix: <VideoCameraOutlined />,
+      color: chartColors[0],
+    },
+    {
+      key: 'avg-rating',
+      title: 'Avg Rating',
+      value: formatRating(stats.rating),
+      prefix: <StarOutlined />,
+      suffix: '/ 10',
+      color: ratingColor(stats.rating, theme, ratingScale) ?? theme.chartText,
+      info: STATS_TILE_INFO.avgRating,
+    },
+    {
+      key: 'unique-genres',
+      title: 'Unique Genres',
+      value: stats.genres,
+      prefix: <TagsOutlined />,
+      color: chartColors[1],
+    },
+    {
+      key: 'completion-rate',
+      title: 'Completion Rate',
+      value: stats.completion,
+      prefix: <TrophyOutlined />,
+      suffix: '%',
+      color: completionColor(stats.completion, theme),
+      info: STATS_TILE_INFO.completion,
+    },
+    {
+      key: 'episodes-watched',
+      title: 'Episodes Watched',
+      value: stats.totalEpisodes,
+      prefix: <PlayCircleOutlined />,
+      color: chartColors[2],
+    },
+    {
+      key: 'top-genre',
+      title: 'Top Genre',
+      value: stats.topGenre,
+      prefix: <FireOutlined />,
+      color: chartColors[3],
+      info: STATS_TILE_INFO.topGenre,
       to: showsLink({ genre: stats.topGenre }, scope),
     },
     {
-      key: 'top-network', title: 'Top Network', value: stats.topNetwork, prefix: <WifiOutlined />, color: chartColors[4],
+      key: 'top-network',
+      title: 'Top Network',
+      value: stats.topNetwork,
+      prefix: <WifiOutlined />,
+      color: chartColors[4],
       to: showsLink({ network: stats.topNetwork }, scope),
     },
     {
-      key: 'hours-watched', title: 'Hours Watched', value: stats.hours, prefix: <ClockCircleOutlined />, suffix: 'h', color: chartColors[5], info: STATS_TILE_INFO.hours,
+      key: 'hours-watched',
+      title: 'Hours Watched',
+      value: stats.hours,
+      prefix: <ClockCircleOutlined />,
+      suffix: 'h',
+      color: chartColors[5],
+      info: STATS_TILE_INFO.hours,
       hover: `${formatCount(stats.hours)} h · ${formatCount(stats.minutes)} min · ${stats.years.toFixed(2)} years`,
     },
     {
-      key: 'completed', title: 'Completed Shows', value: stats.completed, prefix: <CheckCircleOutlined />, color: chartColors[6],
+      key: 'completed',
+      title: 'Completed Shows',
+      value: stats.completed,
+      prefix: <CheckCircleOutlined />,
+      color: chartColors[6],
       to: progressLink('completed', stats.completed),
     },
     {
-      key: 'not-started', title: 'Not Started', value: stats.notStarted, prefix: <HourglassOutlined />, color: chartColors[7],
+      key: 'not-started',
+      title: 'Not Started',
+      value: stats.notStarted,
+      prefix: <HourglassOutlined />,
+      color: chartColors[7],
       to: progressLink('notStarted', stats.notStarted),
     },
     {
-      key: 'avg-runtime', title: 'Avg Episode Runtime', value: stats.runtime ?? '–', prefix: <FieldTimeOutlined />, suffix: stats.runtime != null ? 'min' : undefined,
-      color: chartColors[8], info: STATS_TILE_INFO.runtime,
+      key: 'avg-runtime',
+      title: 'Avg Episode Runtime',
+      value: stats.runtime ?? '–',
+      prefix: <FieldTimeOutlined />,
+      suffix: stats.runtime != null ? 'min' : undefined,
+      color: chartColors[8],
+      info: STATS_TILE_INFO.runtime,
     },
     {
-      key: 'most-watched', title: 'Most-Watched Show', value: most ? showName(most) : '–', prefix: <CrownOutlined />, color: chartColors[9],
+      key: 'most-watched',
+      title: 'Most-Watched Show',
+      value: most ? showName(most) : '–',
+      prefix: <CrownOutlined />,
+      color: chartColors[9],
       // Integer id from the parser — the documented /shows/<id> link
-      to: most ? showPath(most.tvId) : undefined, toLabel: 'open show',
+      to: most ? showPath(most.tvId) : undefined,
+      toLabel: 'open show',
     },
   ]
 
   return (
-    <div style={{
-      display: 'grid',
-      gridTemplateColumns: `repeat(${cols}, 1fr)`,
-      gap: SPACING.lg,
-      marginBottom: SECTION_GAP,
-    }}>
+    <div
+      style={{
+        display: 'grid',
+        gridTemplateColumns: `repeat(${cols}, 1fr)`,
+        gap: SPACING.lg,
+        marginBottom: SECTION_GAP,
+      }}
+    >
       {cards.map(({ key, ...card }) => (
         <StatCard key={key} {...card} shadow={shadow} compact />
       ))}

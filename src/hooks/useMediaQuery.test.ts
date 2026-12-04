@@ -9,7 +9,9 @@ afterEach(() => vi.unstubAllGlobals())
 describe('useMediaQuery', () => {
   it('returns the initial match state', () => {
     stubMatchMedia(true)
-    expect(renderHook(() => useMediaQuery('(prefers-color-scheme: dark)')).result.current).toBe(true)
+    expect(renderHook(() => useMediaQuery('(prefers-color-scheme: dark)')).result.current).toBe(
+      true
+    )
   })
 
   it('updates live on a change event', () => {
@@ -32,6 +34,8 @@ describe('useMediaQuery', () => {
 
   it('returns false without matchMedia', () => {
     vi.stubGlobal('matchMedia', undefined)
-    expect(renderHook(() => useMediaQuery('(prefers-color-scheme: dark)')).result.current).toBe(false)
+    expect(renderHook(() => useMediaQuery('(prefers-color-scheme: dark)')).result.current).toBe(
+      false
+    )
   })
 })

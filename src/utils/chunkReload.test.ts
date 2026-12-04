@@ -1,9 +1,18 @@
 import { describe, it, expect } from 'vitest'
-import { CHUNK_RELOAD_KEY, CHUNK_RELOAD_WINDOW_MS, isChunkLoadError, shouldAutoReload } from './chunkReload'
+import {
+  CHUNK_RELOAD_KEY,
+  CHUNK_RELOAD_WINDOW_MS,
+  isChunkLoadError,
+  shouldAutoReload,
+} from './chunkReload'
 
 const memoryStorage = () => {
   const map = new Map<string, string>()
-  return { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => void map.set(k, v), map }
+  return {
+    getItem: (k: string) => map.get(k) ?? null,
+    setItem: (k: string, v: string) => void map.set(k, v),
+    map,
+  }
 }
 
 describe('isChunkLoadError', () => {
@@ -12,12 +21,18 @@ describe('isChunkLoadError', () => {
     'error loading dynamically imported module: https://x/a.js', // Firefox
     'Importing a module script failed.', // Safari
     'ChunkLoadError: Loading chunk 3 failed.',
-  ])('%s', msg => {
+  ])('%s', (msg) => {
     expect(isChunkLoadError(new TypeError(msg))).toBe(true)
   })
 
   it('other errors are not', () => {
-    for (const e of [new Error('Cannot read properties of undefined'), undefined, null, 'boom', new Error('HTTP 500')]) {
+    for (const e of [
+      new Error('Cannot read properties of undefined'),
+      undefined,
+      null,
+      'boom',
+      new Error('HTTP 500'),
+    ]) {
       expect(isChunkLoadError(e)).toBe(false)
     }
   })
@@ -44,7 +59,14 @@ describe('shouldAutoReload', () => {
   })
 
   it('blocked storage → false', () => {
-    const throwing = { getItem: () => { throw new Error('denied') }, setItem: () => { throw new Error('denied') } }
+    const throwing = {
+      getItem: () => {
+        throw new Error('denied')
+      },
+      setItem: () => {
+        throw new Error('denied')
+      },
+    }
     expect(shouldAutoReload(1, throwing)).toBe(false)
     expect(shouldAutoReload(1, null)).toBe(false)
   })

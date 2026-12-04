@@ -26,7 +26,11 @@ export const SHOW_DETAIL_LIMITS = { actors: 15, keywords: 20 } as const
 export const SHOW_GRID_COLUMNS = { xxl: 8, xl: 6, lg: 6, md: 4, sm: 3, base: 2 } as const
 // A router link wrapping a card / row: block, the content's own color, no underline (ShowLink,
 // linked StatCards). Focus ring stays the browser's default <a> outline.
-export const PLAIN_LINK: CSSProperties = { display: 'block', color: 'inherit', textDecoration: 'none' }
+export const PLAIN_LINK: CSSProperties = {
+  display: 'block',
+  color: 'inherit',
+  textDecoration: 'none',
+}
 
 // Statistics tiles (StatsBar and StatisticsSkeleton).
 // 6 across only from xxl: at xl (sidebar open) six compact tiles fall below ~170px

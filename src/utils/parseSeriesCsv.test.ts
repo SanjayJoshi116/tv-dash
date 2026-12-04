@@ -1,7 +1,14 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, it, expect } from 'vitest'
-import { CSV_COLUMNS, checkRow, parseSeriesCsv, summarizeWarnings, unguardCell, warningLevel } from './parseSeriesCsv'
+import {
+  CSV_COLUMNS,
+  checkRow,
+  parseSeriesCsv,
+  summarizeWarnings,
+  unguardCell,
+  warningLevel,
+} from './parseSeriesCsv'
 import { makeSeries } from './series.fixture'
 import { VALID_CSV, VALID_ROW, csv, withId } from './parseSeriesCsv.fixture'
 
@@ -9,7 +16,7 @@ import { VALID_CSV, VALID_ROW, csv, withId } from './parseSeriesCsv.fixture'
 function readGeneratorFieldnames(): string[] {
   const py = readFileSync(fileURLToPath(new URL('../../series-search.py', import.meta.url)), 'utf8')
   const body = /^FIELDNAMES = \[([\s\S]*?)^\]/m.exec(py)?.[1] ?? ''
-  return [...body.matchAll(/["']([^"']*)["']/g)].map(m => m[1] ?? '')
+  return [...body.matchAll(/["']([^"']*)["']/g)].map((m) => m[1] ?? '')
 }
 
 describe('parseSeriesCsv', () => {
@@ -18,13 +25,20 @@ describe('parseSeriesCsv', () => {
     expect(warnings).toEqual([])
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({
-      tvId: 1, name: 'Breaking Bad', voteAverage: 9.5, episodeRuntime: 47,
-      genres: ['Drama', 'Crime'], seasonsWatched: [1], totalRuntimeWatched: 2914,
+      tvId: 1,
+      name: 'Breaking Bad',
+      voteAverage: 9.5,
+      episodeRuntime: 47,
+      genres: ['Drama', 'Crime'],
+      seasonsWatched: [1],
+      totalRuntimeWatched: 2914,
     })
   })
 
   it('dedupes list fields (a name listed twice counts once in charts)', () => {
-    const { rows } = parseSeriesCsv(csv(VALID_ROW.replace('"Drama,Crime"', '"Drama, Crime,Drama ,"')))
+    const { rows } = parseSeriesCsv(
+      csv(VALID_ROW.replace('"Drama,Crime"', '"Drama, Crime,Drama ,"'))
+    )
     expect(rows[0]!.genres).toEqual(['Drama', 'Crime'])
   })
 
@@ -34,7 +48,7 @@ describe('parseSeriesCsv', () => {
 
   it('skips a malformed row with a warning instead of failing the whole file', () => {
     const { rows, warnings } = parseSeriesCsv(csv(VALID_ROW, '2,Broken Row,en'))
-    expect(rows.map(s => s.name)).toEqual(['Breaking Bad'])
+    expect(rows.map((s) => s.name)).toEqual(['Breaking Bad'])
     expect(warnings).toHaveLength(1)
     expect(warnings[0]).toMatchObject({ record: 2, name: null, tvId: null, reason: 'field-count' })
     // Same text as before warnings were structured (saved dismissals hash it)
@@ -42,22 +56,30 @@ describe('parseSeriesCsv', () => {
   })
 
   it('treats a broken quote as fatal instead of silently swallowing later rows', () => {
-    expect(() => parseSeriesCsv(csv(VALID_ROW.replace('"Drama,Crime"', '"Drama,Crime'), withId('2'))))
-      .toThrow('CSV parse error')
+    expect(() =>
+      parseSeriesCsv(csv(VALID_ROW.replace('"Drama,Crime"', '"Drama,Crime'), withId('2')))
+    ).toThrow('CSV parse error')
   })
 
   it('skips rows with a blank or invalid TV ID', () => {
     const { rows, warnings } = parseSeriesCsv(csv(VALID_ROW, withId(''), withId('abc')))
-    expect(rows.map(s => s.tvId)).toEqual([1])
+    expect(rows.map((s) => s.tvId)).toEqual([1])
     expect(warnings).toHaveLength(2)
-    expect(warnings[0]).toMatchObject({ record: 2, name: 'Breaking Bad', tvId: null, reason: 'invalid-id' })
-    expect(warnings[0]!.message).toBe('tv_series.csv: skipped record 2 (Breaking Bad) — invalid TV ID')
+    expect(warnings[0]).toMatchObject({
+      record: 2,
+      name: 'Breaking Bad',
+      tvId: null,
+      reason: 'invalid-id',
+    })
+    expect(warnings[0]!.message).toBe(
+      'tv_series.csv: skipped record 2 (Breaking Bad) — invalid TV ID'
+    )
   })
 
   it('skips a TV ID past 2^53 (parseTvId could never open it)', () => {
     const { rows, warnings } = parseSeriesCsv(csv(VALID_ROW, withId('9007199254740993')))
-    expect(rows.map(s => s.tvId)).toEqual([1])
-    expect(warnings.map(w => w.reason)).toEqual(['invalid-id'])
+    expect(rows.map((s) => s.tvId)).toEqual([1])
+    expect(warnings.map((w) => w.reason)).toEqual(['invalid-id'])
   })
 
   it('numbers records by data row, not file line, when an earlier field spans lines', () => {
@@ -68,12 +90,19 @@ describe('parseSeriesCsv', () => {
   })
 
   it('skips duplicate TV IDs, keeping the first', () => {
-    const { rows, warnings } = parseSeriesCsv(csv(VALID_ROW, VALID_ROW.replace('Breaking Bad', 'Dupe')))
-    expect(rows.map(s => s.name)).toEqual(['Breaking Bad'])
-    expect(warnings).toEqual([{
-      record: 2, name: 'Dupe', tvId: 1, reason: 'duplicate-id',
-      message: 'tv_series.csv: skipped record 2 (Dupe) — duplicate TV ID 1',
-    }])
+    const { rows, warnings } = parseSeriesCsv(
+      csv(VALID_ROW, VALID_ROW.replace('Breaking Bad', 'Dupe'))
+    )
+    expect(rows.map((s) => s.name)).toEqual(['Breaking Bad'])
+    expect(warnings).toEqual([
+      {
+        record: 2,
+        name: 'Dupe',
+        tvId: 1,
+        reason: 'duplicate-id',
+        message: 'tv_series.csv: skipped record 2 (Dupe) — duplicate TV ID 1',
+      },
+    ])
   })
 
   it('names a row without a Name "unnamed" in the message', () => {
@@ -92,7 +121,9 @@ describe('parseSeriesCsv', () => {
   })
 
   it('throws when every data row is skipped', () => {
-    expect(() => parseSeriesCsv(csv('2,Broken Row,en', '3,Also Broken,en'))).toThrow('CSV has no valid rows — all 2 skipped')
+    expect(() => parseSeriesCsv(csv('2,Broken Row,en', '3,Also Broken,en'))).toThrow(
+      'CSV has no valid rows — all 2 skipped'
+    )
   })
 
   it('returns no rows (not an error) for an empty or header-only file', () => {
@@ -103,28 +134,35 @@ describe('parseSeriesCsv', () => {
   it('maps blank / 0 year, rating and seasons to null', () => {
     // VALID_ROW: seasons=5 (field 4), year=2008 (field 6), vote average=9.5 (field 15)
     const fields = VALID_ROW.replace('"Drama,Crime"', 'Drama').split(',')
-    fields[3] = ''; fields[5] = '0'; fields[14] = '0'
+    fields[3] = ''
+    fields[5] = '0'
+    fields[14] = '0'
     const [s] = parseSeriesCsv(csv(fields.join(','))).rows
     expect([s!.seasons, s!.firstAirYear, s!.voteAverage]).toEqual([null, null, null])
   })
 
   it('maps a fractional or absurd season count to null', () => {
-    const { rows } = parseSeriesCsv(csv(
-      VALID_ROW.replace(',en,5,', ',en,2.5,'),
-      withId('2', VALID_ROW.replace(',en,5,', ',en,1e7,')),
-      withId('3', VALID_ROW.replace(',en,5,', ',en,1000,')),
-    ))
-    expect(rows.map(r => r.seasons)).toEqual([null, null, 1000])
+    const { rows } = parseSeriesCsv(
+      csv(
+        VALID_ROW.replace(',en,5,', ',en,2.5,'),
+        withId('2', VALID_ROW.replace(',en,5,', ',en,1e7,')),
+        withId('3', VALID_ROW.replace(',en,5,', ',en,1000,'))
+      )
+    )
+    expect(rows.map((r) => r.seasons)).toEqual([null, null, 1000])
   })
 
   it('maps a zero or negative episode runtime to null', () => {
-    const { rows } = parseSeriesCsv(csv(VALID_ROW.replace(',47,', ',0,'), withId('2', VALID_ROW.replace(',47,', ',-5,'))))
-    expect(rows.map(r => r.episodeRuntime)).toEqual([null, null])
+    const { rows } = parseSeriesCsv(
+      csv(VALID_ROW.replace(',47,', ',0,'), withId('2', VALID_ROW.replace(',47,', ',-5,')))
+    )
+    expect(rows.map((r) => r.episodeRuntime)).toEqual([null, null])
   })
 
   it('maps blank or N/A language / age rating to null', () => {
     const fields = VALID_ROW.replace('"Drama,Crime"', 'Drama').split(',')
-    fields[2] = 'N/A'; fields[21] = ''
+    fields[2] = 'N/A'
+    fields[21] = ''
     const [s] = parseSeriesCsv(csv(fields.join(','))).rows
     expect([s!.language, s!.ageRating]).toEqual([null, null])
   })
@@ -135,7 +173,8 @@ describe('parseSeriesCsv', () => {
   })
 
   it('maps N/A or garbage runtime to null and keeps fractional numbers', () => {
-    const row = (runtime: string, watched: string) => VALID_ROW.replace(',47,', `,${runtime},`).replace(/,2914$/, `,${watched}`)
+    const row = (runtime: string, watched: string) =>
+      VALID_ROW.replace(',47,', `,${runtime},`).replace(/,2914$/, `,${watched}`)
     const { rows } = parseSeriesCsv(csv(row('N/A', '125.5'), withId('2', row('abc', 'x'))))
     expect(rows[0]!.episodeRuntime).toBeNull()
     expect(rows[0]!.totalRuntimeWatched).toBe(125.5)
@@ -152,12 +191,24 @@ const field = (row: string, from: string, to: string) => {
 
 describe('notices (kept rows that look inconsistent)', () => {
   it('checkRow flags each contradiction once, and nothing for a consistent row', () => {
-    expect(checkRow(makeSeries({ totalEpisodes: 10, episodesWatched: 10, seasons: 2, seasonsWatched: [1, 2] }))).toEqual([])
+    expect(
+      checkRow(
+        makeSeries({ totalEpisodes: 10, episodesWatched: 10, seasons: 2, seasonsWatched: [1, 2] })
+      )
+    ).toEqual([])
     expect(checkRow(makeSeries({ totalEpisodes: 100, episodesWatched: 110 }))).toEqual([
-      { reason: 'episodes-over-total', why: 'episodes watched exceed total episodes', detail: '110 watched, 100 total' },
+      {
+        reason: 'episodes-over-total',
+        why: 'episodes watched exceed total episodes',
+        detail: '110 watched, 100 total',
+      },
     ])
     expect(checkRow(makeSeries({ seasons: 5, seasonsWatched: [1, 6, 7] }))).toEqual([
-      { reason: 'season-over-count', why: 'a watched season is beyond the season count', detail: 'season 6 of 5' },
+      {
+        reason: 'season-over-count',
+        why: 'a watched season is beyond the season count',
+        detail: 'season 6 of 5',
+      },
     ])
     expect(checkRow(makeSeries({ popularity: -3, voteCount: -1 }))).toEqual([
       { reason: 'negative-value', why: 'negative Popularity', detail: '-3' },
@@ -170,7 +221,9 @@ describe('notices (kept rows that look inconsistent)', () => {
   })
 
   it('dates: a real YYYY-MM-DD is kept; blank / N/A → null quietly; anything else → null + a bad-date notice (v0.4.150)', () => {
-    expect(parseSeriesCsv(csv(field(VALID_ROW, '2008-01-20', '2020-02-29'))).rows[0]!.firstAirDate).toBe('2020-02-29')
+    expect(
+      parseSeriesCsv(csv(field(VALID_ROW, '2008-01-20', '2020-02-29'))).rows[0]!.firstAirDate
+    ).toBe('2020-02-29')
     for (const quiet of ['', 'N/A']) {
       const { rows, warnings } = parseSeriesCsv(csv(field(VALID_ROW, '2008-01-20', quiet)))
       expect(rows[0]!.firstAirDate, quiet).toBeNull()
@@ -178,10 +231,16 @@ describe('notices (kept rows that look inconsistent)', () => {
     }
     const { rows, warnings } = parseSeriesCsv(csv(field(VALID_ROW, '2008-01-20', '2021-02-30')))
     expect(rows[0]!.firstAirDate).toBeNull()
-    expect(warnings).toEqual([{
-      record: 1, name: 'Breaking Bad', tvId: 1, reason: 'bad-date',
-      message: 'tv_series.csv: record 1 (Breaking Bad) — unreadable First Air Date', detail: '2021-02-30',
-    }])
+    expect(warnings).toEqual([
+      {
+        record: 1,
+        name: 'Breaking Bad',
+        tvId: 1,
+        reason: 'bad-date',
+        message: 'tv_series.csv: record 1 (Breaking Bad) — unreadable First Air Date',
+        detail: '2021-02-30',
+      },
+    ])
     // An older export's guarded cell ("'-2021") reads back unguarded, like every text cell
     const guarded = parseSeriesCsv(csv(field(VALID_ROW, '2008-01-20', "'-2021")))
     expect(guarded.warnings[0]).toMatchObject({ reason: 'bad-date', detail: '-2021' })
@@ -192,33 +251,46 @@ describe('notices (kept rows that look inconsistent)', () => {
   })
 
   it('keeps the row unchanged and adds a notice that does not say "skipped"', () => {
-    const { rows, warnings } = parseSeriesCsv(csv(field(VALID_ROW, ',62,2013-09-29', ',100,2013-09-29').replace(',1,62,2914', ',1,110,2914')))
+    const { rows, warnings } = parseSeriesCsv(
+      csv(
+        field(VALID_ROW, ',62,2013-09-29', ',100,2013-09-29').replace(',1,62,2914', ',1,110,2914')
+      )
+    )
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({ episodesWatched: 110, totalEpisodes: 100 })
-    expect(warnings).toEqual([{
-      record: 1, name: 'Breaking Bad', tvId: 1, reason: 'episodes-over-total',
-      message: 'tv_series.csv: record 1 (Breaking Bad) — episodes watched exceed total episodes',
-      detail: '110 watched, 100 total',
-    }])
+    expect(warnings).toEqual([
+      {
+        record: 1,
+        name: 'Breaking Bad',
+        tvId: 1,
+        reason: 'episodes-over-total',
+        message: 'tv_series.csv: record 1 (Breaking Bad) — episodes watched exceed total episodes',
+        detail: '110 watched, 100 total',
+      },
+    ])
   })
 
   it('lists notices after every skip warning, leaving the skip warnings exactly as before', () => {
     const badDate = withId('2', field(VALID_ROW, '2008-01-20', '20/01/2008'))
     const { warnings } = parseSeriesCsv(csv(badDate, '3,Broken Row,en', VALID_ROW, withId('x')))
-    const messages = warnings.map(w => w.message)
+    const messages = warnings.map((w) => w.message)
     expect(messages[0]).toMatch(/^tv_series\.csv: skipped record 2 — /)
     expect(messages.slice(1)).toEqual([
       'tv_series.csv: skipped record 4 (Breaking Bad) — invalid TV ID',
       'tv_series.csv: record 1 (Breaking Bad) — unreadable First Air Date',
     ])
-    expect(warnings.map(w => warningLevel(w.reason))).toEqual(['skipped', 'skipped', 'notice'])
-    expect(summarizeWarnings(warnings).map(r => r.reason)).toEqual(['field-count', 'invalid-id', 'bad-date'])
+    expect(warnings.map((w) => warningLevel(w.reason))).toEqual(['skipped', 'skipped', 'notice'])
+    expect(summarizeWarnings(warnings).map((r) => r.reason)).toEqual([
+      'field-count',
+      'invalid-id',
+      'bad-date',
+    ])
   })
 
   it('notices never make a file fail, even when every row has one', () => {
     const { rows, warnings } = parseSeriesCsv(csv(field(VALID_ROW, '2008-01-20', 'soon')))
     expect(rows).toHaveLength(1)
-    expect(warnings.map(w => w.reason)).toEqual(['bad-date'])
+    expect(warnings.map((w) => w.reason)).toEqual(['bad-date'])
   })
 })
 
@@ -239,14 +311,25 @@ describe('poster URL allow-list (v0.4.113)', () => {
   })
 
   it('a foreign / http / data: poster becomes null with an unsafe-poster notice that does not echo the URL', () => {
-    for (const url of ['https://tracker.example/pixel.gif', 'http://image.tmdb.org/t/p/w500/bb.jpg', '"data:image/png;base64,AAAA"', 'javascript:alert(1)']) {
+    for (const url of [
+      'https://tracker.example/pixel.gif',
+      'http://image.tmdb.org/t/p/w500/bb.jpg',
+      '"data:image/png;base64,AAAA"',
+      'javascript:alert(1)',
+    ]) {
       const { rows, warnings } = parseSeriesCsv(csv(withPoster(url)))
       expect(rows, url).toHaveLength(1)
       expect(rows[0]!.posterUrl, url).toBeNull()
-      expect(warnings, url).toEqual([{
-        record: 1, name: 'Breaking Bad', tvId: 1, reason: 'unsafe-poster',
-        message: 'tv_series.csv: record 1 (Breaking Bad) — poster URL not allowed, placeholder shown',
-      }])
+      expect(warnings, url).toEqual([
+        {
+          record: 1,
+          name: 'Breaking Bad',
+          tvId: 1,
+          reason: 'unsafe-poster',
+          message:
+            'tv_series.csv: record 1 (Breaking Bad) — poster URL not allowed, placeholder shown',
+        },
+      ])
       expect(warningLevel(warnings[0]!.reason)).toBe('notice')
     }
   })
@@ -254,8 +337,8 @@ describe('poster URL allow-list (v0.4.113)', () => {
   it('unsafe-poster comes after the row’s other notices, and is summarized last', () => {
     const row = field(withPoster('https://tracker.example/p.gif'), '2008-01-20', 'soon')
     const { warnings } = parseSeriesCsv(csv(row))
-    expect(warnings.map(w => w.reason)).toEqual(['bad-date', 'unsafe-poster'])
-    expect(summarizeWarnings(warnings).map(r => r.reason)).toEqual(['bad-date', 'unsafe-poster'])
+    expect(warnings.map((w) => w.reason)).toEqual(['bad-date', 'unsafe-poster'])
+    expect(summarizeWarnings(warnings).map((r) => r.reason)).toEqual(['bad-date', 'unsafe-poster'])
   })
 })
 
@@ -264,24 +347,37 @@ const withHeaders = (edit: (headers: string[]) => string[], ...rows: string[]) =
   const [head] = VALID_CSV.split('\n')
   return [edit(head!.split(',')).join(','), ...(rows.length ? rows : [VALID_ROW])].join('\n')
 }
-const rename = (from: string, to: string) => (h: string[]) => h.map(x => (x === from ? to : x))
+const rename = (from: string, to: string) => (h: string[]) => h.map((x) => (x === from ? to : x))
 
 describe('forgiving headers', () => {
   it('ignores surrounding / repeated spaces and case', () => {
-    const text = withHeaders(h => h.map((x, i) => (i % 3 === 0 ? `  ${x.toUpperCase()} ` : i % 3 === 1 ? x.toLowerCase().replace(' ', '   ') : x)))
+    const text = withHeaders((h) =>
+      h.map((x, i) =>
+        i % 3 === 0
+          ? `  ${x.toUpperCase()} `
+          : i % 3 === 1
+            ? x.toLowerCase().replace(' ', '   ')
+            : x
+      )
+    )
     const { rows, warnings } = parseSeriesCsv(text)
     expect(warnings).toEqual([])
     expect(rows).toEqual(parseSeriesCsv(VALID_CSV).rows)
   })
 
   it('accepts each alias for its column', () => {
-    const cases: [string, string, (s: ReturnType<typeof parseSeriesCsv>['rows'][number]) => unknown, unknown][] = [
-      ['Actors/Actresses', 'Actors', s => s.actors, ['Bryan Cranston']],
-      ['Actors/Actresses', 'cast', s => s.actors, ['Bryan Cranston']],
-      ['Keywords/Tags', 'Tags', s => s.keywords, []],
-      ['Keywords/Tags', 'KEYWORDS', s => s.keywords, []],
-      ['Total Runtime Watched (min)', 'Runtime Watched', s => s.totalRuntimeWatched, 2914],
-      ['Total Runtime Watched (min)', 'total runtime watched', s => s.totalRuntimeWatched, 2914],
+    const cases: [
+      string,
+      string,
+      (s: ReturnType<typeof parseSeriesCsv>['rows'][number]) => unknown,
+      unknown,
+    ][] = [
+      ['Actors/Actresses', 'Actors', (s) => s.actors, ['Bryan Cranston']],
+      ['Actors/Actresses', 'cast', (s) => s.actors, ['Bryan Cranston']],
+      ['Keywords/Tags', 'Tags', (s) => s.keywords, []],
+      ['Keywords/Tags', 'KEYWORDS', (s) => s.keywords, []],
+      ['Total Runtime Watched (min)', 'Runtime Watched', (s) => s.totalRuntimeWatched, 2914],
+      ['Total Runtime Watched (min)', 'total runtime watched', (s) => s.totalRuntimeWatched, 2914],
     ]
     for (const [from, to, pick, want] of cases) {
       const { rows } = parseSeriesCsv(withHeaders(rename(from, to)))
@@ -291,50 +387,59 @@ describe('forgiving headers', () => {
 
   it('two headers for one column: the first wins, the later one is ignored', () => {
     // Actors/Actresses first, then an extra "Actors" column with other names
-    const text = withHeaders(h => [...h, 'Actors'], VALID_ROW + ',Somebody Else')
+    const text = withHeaders((h) => [...h, 'Actors'], VALID_ROW + ',Somebody Else')
     expect(parseSeriesCsv(text).rows[0]!.actors).toEqual(['Bryan Cranston'])
   })
 
   // v0.4.125: the standard header beats an alias wherever it is
   it('an alias column before the standard header loses to it', () => {
-    const text = withHeaders(h => ['Cast', ...h], 'Somebody Else,' + VALID_ROW)
+    const text = withHeaders((h) => ['Cast', ...h], 'Somebody Else,' + VALID_ROW)
     const { rows, warnings } = parseSeriesCsv(text)
     expect(rows[0]!.actors).toEqual(['Bryan Cranston'])
     expect(warnings).toEqual([])
   })
 
   it('a padded, differently cased standard header still beats an alias before it', () => {
-    const text = withHeaders(h => ['Cast', ...rename('Actors/Actresses', '  actors/ACTRESSES ')(h)], 'Somebody Else,' + VALID_ROW)
+    const text = withHeaders(
+      (h) => ['Cast', ...rename('Actors/Actresses', '  actors/ACTRESSES ')(h)],
+      'Somebody Else,' + VALID_ROW
+    )
     expect(parseSeriesCsv(text).rows[0]!.actors).toEqual(['Bryan Cranston'])
   })
 
   it('two aliases for one column: the first wins', () => {
-    const text = withHeaders(h => ['Cast', ...rename('Actors/Actresses', 'Actors')(h)], 'Somebody Else,' + VALID_ROW)
+    const text = withHeaders(
+      (h) => ['Cast', ...rename('Actors/Actresses', 'Actors')(h)],
+      'Somebody Else,' + VALID_ROW
+    )
     expect(parseSeriesCsv(text).rows[0]!.actors).toEqual(['Somebody Else'])
   })
 
   it('the standard header twice: the first wins', () => {
-    const text = withHeaders(h => ['Actors/Actresses', ...h], 'Somebody Else,' + VALID_ROW)
+    const text = withHeaders((h) => ['Actors/Actresses', ...h], 'Somebody Else,' + VALID_ROW)
     expect(parseSeriesCsv(text).rows[0]!.actors).toEqual(['Somebody Else'])
   })
 
   // v0.4.132: Papa skips empty lines before the header; the pre-scan must too (it read row 1 as [''])
   it('empty lines before the header (LF / CRLF) still resolve the header row', () => {
-    const text = withHeaders(h => ['Cast', ...h], 'Somebody Else,' + VALID_ROW)
+    const text = withHeaders((h) => ['Cast', ...h], 'Somebody Else,' + VALID_ROW)
     // Same line ending throughout: Papa takes the newline from the first line break
     const crlf = (s: string) => s.replace(/\n/g, '\r\n')
     for (const input of ['\n' + text, '\n\n' + text, crlf('\n' + text), crlf('\n\n' + text)]) {
       const lead = input.slice(0, 4)
       const { rows, warnings } = parseSeriesCsv(input)
-      expect(rows.map(s => s.tvId), JSON.stringify(lead)).toEqual([1])
+      expect(
+        rows.map((s) => s.tvId),
+        JSON.stringify(lead)
+      ).toEqual([1])
       expect(rows[0]!.actors).toEqual(['Bryan Cranston'])
       expect(warnings).toEqual([])
     }
-    expect(parseSeriesCsv('\n' + VALID_CSV).rows.map(s => s.tvId)).toEqual([1])
+    expect(parseSeriesCsv('\n' + VALID_CSV).rows.map((s) => s.tvId)).toEqual([1])
   })
 
   it('a quoted header with a line break in it still resolves (the pre-scan reads past the first line)', () => {
-    const text = withHeaders(h => ['"No\nte"', 'Cast', ...h], 'x,Somebody Else,' + VALID_ROW)
+    const text = withHeaders((h) => ['"No\nte"', 'Cast', ...h], 'x,Somebody Else,' + VALID_ROW)
     expect(parseSeriesCsv(text).rows[0]!.actors).toEqual(['Bryan Cranston'])
   })
 
@@ -343,7 +448,7 @@ describe('forgiving headers', () => {
     const base = parseSeriesCsv(VALID_CSV).rows[0]
     for (const c of CSV_COLUMNS) {
       for (const alias of 'aliases' in c ? c.aliases : []) {
-        const before = parseSeriesCsv(withHeaders(h => [alias, ...h], '999,' + VALID_ROW)).rows[0]
+        const before = parseSeriesCsv(withHeaders((h) => [alias, ...h], '999,' + VALID_ROW)).rows[0]
         expect(before![c.field], `${alias} before ${c.header}`).toEqual(base![c.field])
         const alone = parseSeriesCsv(withHeaders(rename(c.header, alias))).rows[0]
         expect(alone![c.field], `${alias} for ${c.header}`).toEqual(base![c.field])
@@ -352,21 +457,24 @@ describe('forgiving headers', () => {
   })
 
   it('a BOM before padded headers is still stripped', () => {
-    const text = '\uFEFF' + withHeaders(h => h.map(x => ` ${x} `))
+    const text = '\uFEFF' + withHeaders((h) => h.map((x) => ` ${x} `))
     expect(parseSeriesCsv(text).rows[0]!.tvId).toBe(1)
   })
 
   it('a BOM before a padded alias header: the standard header still wins', () => {
-    const text = '﻿' + withHeaders(h => [' Cast ', ...h.map(x => ` ${x} `)], 'Somebody Else,' + VALID_ROW)
+    const text =
+      '﻿' + withHeaders((h) => [' Cast ', ...h.map((x) => ` ${x} `)], 'Somebody Else,' + VALID_ROW)
     expect(parseSeriesCsv(text).rows[0]).toMatchObject({ tvId: 1, actors: ['Bryan Cranston'] })
   })
 
   it('a missing required column is still named by its standard header', () => {
-    expect(() => parseSeriesCsv(withHeaders(rename('Genres', 'Genre List')))).toThrow('CSV missing required columns: Genres')
+    expect(() => parseSeriesCsv(withHeaders(rename('Genres', 'Genre List')))).toThrow(
+      'CSV missing required columns: Genres'
+    )
   })
 
   it('"ID" is not an alias: a row-number "ID" column never stands in for TV ID', () => {
-    const text = withHeaders(h => ['ID', ...h], '7,' + VALID_ROW)
+    const text = withHeaders((h) => ['ID', ...h], '7,' + VALID_ROW)
     expect(parseSeriesCsv(text).rows[0]!.tvId).toBe(1)
   })
 })
@@ -380,17 +488,17 @@ describe('CSV_COLUMNS', () => {
   it('reads FIELDNAMES from series-search.py', () => {
     expect(
       FIELDNAMES.length,
-      'FIELDNAMES not found in series-search.py — check the regex in readGeneratorFieldnames()',
+      'FIELDNAMES not found in series-search.py — check the regex in readGeneratorFieldnames()'
     ).toBeGreaterThan(20)
   })
 
   it('headers match the generator FIELDNAMES and the fixture header, in order', () => {
-    expect(CSV_COLUMNS.map(c => c.header)).toEqual(FIELDNAMES)
+    expect(CSV_COLUMNS.map((c) => c.header)).toEqual(FIELDNAMES)
     expect(csv().split('\n')[0]).toBe(FIELDNAMES.join(','))
   })
 
   it('each field appears once', () => {
-    const fields = CSV_COLUMNS.map(c => c.field)
+    const fields = CSV_COLUMNS.map((c) => c.field)
     expect(new Set(fields).size).toBe(fields.length)
   })
 })
@@ -402,7 +510,7 @@ describe('BOM and guarded cells', () => {
     expect(rows[0]).toMatchObject({ tvId: 1, name: 'Breaking Bad' })
   })
 
-  it("unguardCell drops the apostrophe only before a formula character", () => {
+  it('unguardCell drops the apostrophe only before a formula character', () => {
     expect(unguardCell("'=x")).toBe('=x')
     expect(unguardCell("'+1")).toBe('+1')
     expect(unguardCell("'-1")).toBe('-1')
@@ -416,7 +524,9 @@ describe('BOM and guarded cells', () => {
 
   it("text cells read back unguarded: '=x name → =x, 'hello unchanged, lists too", () => {
     const row = VALID_ROW.replace('Breaking Bad', "'=x").replace('"Drama,Crime"', `"'@Drama,Crime"`)
-    const { rows } = parseSeriesCsv(csv(row, withId('2', VALID_ROW.replace('Breaking Bad', "'hello"))))
+    const { rows } = parseSeriesCsv(
+      csv(row, withId('2', VALID_ROW.replace('Breaking Bad', "'hello")))
+    )
     expect(rows[0]!.name).toBe('=x')
     expect(rows[0]!.genres).toEqual(['@Drama', 'Crime'])
     expect(rows[1]!.name).toBe("'hello")
@@ -426,8 +536,8 @@ describe('BOM and guarded cells', () => {
 // One driver (v0.4.94): parseSeriesCsv is Papa's step mode. These pin the outputs the former one-shot
 // driver had on the old parity cases — rows, warnings (order included) and fatal messages.
 describe('pinned outputs (former parity cases)', () => {
-  const ids = (text: string) => parseSeriesCsv(text).rows.map(s => s.tvId)
-  const warned = (text: string) => parseSeriesCsv(text).warnings.map(w => [w.record, w.reason])
+  const ids = (text: string) => parseSeriesCsv(text).rows.map((s) => s.tvId)
+  const warned = (text: string) => parseSeriesCsv(text).warnings.map((w) => [w.record, w.reason])
   const header = VALID_CSV.split('\n')[0]
 
   it('one valid row', () => {
@@ -438,13 +548,21 @@ describe('pinned outputs (former parity cases)', () => {
   it('field-count, invalid and duplicate rows mixed: field-count warnings first, then row warnings', () => {
     const text = csv(VALID_ROW, '2,Too short', withId('x'), VALID_ROW, withId('4'), '5,also,short')
     expect(ids(text)).toEqual([1, 4])
-    expect(warned(text)).toEqual([[2, 'field-count'], [6, 'field-count'], [3, 'invalid-id'], [4, 'duplicate-id']])
+    expect(warned(text)).toEqual([
+      [2, 'field-count'],
+      [6, 'field-count'],
+      [3, 'invalid-id'],
+      [4, 'duplicate-id'],
+    ])
   })
 
   it('quoted newlines and quotes', () => {
-    const quoted = withId('3', VALID_ROW.replace('A chemistry teacher', '"A chemistry\nteacher, with ""quotes"""'))
+    const quoted = withId(
+      '3',
+      VALID_ROW.replace('A chemistry teacher', '"A chemistry\nteacher, with ""quotes"""')
+    )
     const { rows, warnings } = parseSeriesCsv(csv(VALID_ROW, quoted))
-    expect(rows.map(s => s.tvId)).toEqual([1, 3])
+    expect(rows.map((s) => s.tvId)).toEqual([1, 3])
     expect(rows[1]!.overview).toBe('A chemistry\nteacher, with "quotes"')
     expect(warnings).toEqual([])
   })
@@ -455,7 +573,11 @@ describe('pinned outputs (former parity cases)', () => {
   })
 
   it('a broken quote is fatal (the quote error, not a later check)', () => {
-    const text = csv(VALID_ROW, withId('2', VALID_ROW.replace('Bryan Cranston', '"Bryan Cranston')), withId('3'))
+    const text = csv(
+      VALID_ROW,
+      withId('2', VALID_ROW.replace('Bryan Cranston', '"Bryan Cranston')),
+      withId('3')
+    )
     expect(() => parseSeriesCsv(text)).toThrow(/^CSV parse error: /)
   })
 
@@ -465,8 +587,9 @@ describe('pinned outputs (former parity cases)', () => {
   })
 
   it('every row skipped → the "no valid rows" error naming the first warning', () => {
-    expect(() => parseSeriesCsv(csv(withId('x'), withId('0'))))
-      .toThrow('CSV has no valid rows — all 2 skipped. First: tv_series.csv: skipped record 1 (Breaking Bad) — invalid TV ID')
+    expect(() => parseSeriesCsv(csv(withId('x'), withId('0')))).toThrow(
+      'CSV has no valid rows — all 2 skipped. First: tv_series.csv: skipped record 1 (Breaking Bad) — invalid TV ID'
+    )
   })
 
   it('missing required columns', () => {
@@ -474,12 +597,16 @@ describe('pinned outputs (former parity cases)', () => {
   })
 
   it('many rows', () => {
-    expect(ids(csv(...Array.from({ length: 300 }, (_, i) => withId(String(i + 1)))))).toEqual(Array.from({ length: 300 }, (_, i) => i + 1))
+    expect(ids(csv(...Array.from({ length: 300 }, (_, i) => withId(String(i + 1)))))).toEqual(
+      Array.from({ length: 300 }, (_, i) => i + 1)
+    )
   })
 
   it('reports progress from 0 to 1, never decreasing', () => {
     const seen: number[] = []
-    parseSeriesCsv(csv(...Array.from({ length: 50 }, (_, i) => withId(String(i + 1)))), f => seen.push(f))
+    parseSeriesCsv(csv(...Array.from({ length: 50 }, (_, i) => withId(String(i + 1)))), (f) =>
+      seen.push(f)
+    )
     expect(seen.length).toBeGreaterThan(10)
     expect(seen[seen.length - 1]).toBe(1)
     expect(seen.every((f, i) => f >= 0 && f <= 1 && (i === 0 || f >= seen[i - 1]!))).toBe(true)

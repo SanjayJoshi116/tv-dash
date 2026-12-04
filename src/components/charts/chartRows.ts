@@ -27,13 +27,19 @@ export function chartRows(data: TvData) {
     languages: languageDistribution(data),
     ageRatings: ageRatingDistribution(data),
     byYear: showsByYear(data),
-    topShows: topByWatchTime(data, 10).map(s => ({ name: showName(s), mins: s.totalRuntimeWatched, tvId: s.tvId })),
+    topShows: topByWatchTime(data, 10).map((s) => ({
+      name: showName(s),
+      mins: s.totalRuntimeWatched,
+      tvId: s.tvId,
+    })),
     depth: seasonsWatchedDepth(data),
     decades: watchTimeByDecade(data),
     yearWatch: watchTimeByYear(data),
     ratings: ratingBuckets(data),
-    scatter: data.flatMap(s =>
-      s.voteAverage != null && s.popularity > 0 ? [{ x: s.voteAverage, y: s.popularity, name: showName(s), tvId: s.tvId }] : []
+    scatter: data.flatMap((s) =>
+      s.voteAverage != null && s.popularity > 0
+        ? [{ x: s.voteAverage, y: s.popularity, name: showName(s), tvId: s.tvId }]
+        : []
     ),
     genreCompletion: completionByGenre(data),
     networks: networkDistribution(data, 10),

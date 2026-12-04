@@ -19,7 +19,12 @@ export interface ScrollDirectionOptions {
 // set only on an actual change, so a scroll re-renders the caller only when visibility flips.
 export function useScrollDirection(
   ref: RefObject<HTMLElement | null>,
-  { threshold = 8, topZone = 24, ignoreMs = TIMING.scrollAnchorGuard, resetKey }: ScrollDirectionOptions = {},
+  {
+    threshold = 8,
+    topZone = 24,
+    ignoreMs = TIMING.scrollAnchorGuard,
+    resetKey,
+  }: ScrollDirectionOptions = {}
 ): [boolean, () => void] {
   const [visible, setVisible] = useState(true)
   const lastScrollY = useRef(0)
@@ -49,9 +54,13 @@ export function useScrollDirection(
     const ignoreUntil = el.scrollTop > 0 ? performance.now() + ignoreMs : 0
     const handleScroll = () => {
       const y = el.scrollTop
-      if (performance.now() < ignoreUntil) { lastScrollY.current = y; return }
+      if (performance.now() < ignoreUntil) {
+        lastScrollY.current = y
+        return
+      }
       const delta = y - lastScrollY.current
-      const next = y < topZone || delta < -threshold ? true : delta > threshold ? false : visibleRef.current
+      const next =
+        y < topZone || delta < -threshold ? true : delta > threshold ? false : visibleRef.current
       if (next !== visibleRef.current) {
         visibleRef.current = next
         setVisible(next)

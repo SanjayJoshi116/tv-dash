@@ -20,12 +20,18 @@ export class HttpError extends Error {
 }
 
 // The "not found" error for a web page received instead of the CSV
-export const webPageError = () => new HttpError(404, 'Not Found (the server answered with a web page)', true)
+export const webPageError = () =>
+  new HttpError(404, 'Not Found (the server answered with a web page)', true)
 
 // A body that is an HTML page, not CSV — decided by content, not Content-Type (some hosts label CSV
 // text/html). A CSV starts with its header row, so it can never start with `<!doctype html` / `<html`.
 export function looksLikeHtml(text: string): boolean {
-  const head = text.slice(0, 512).replace(/^\uFEFF/, '').trimStart().slice(0, 14).toLowerCase()
+  const head = text
+    .slice(0, 512)
+    .replace(/^\uFEFF/, '')
+    .trimStart()
+    .slice(0, 14)
+    .toLowerCase()
   return head.startsWith('<!doctype html') || head.startsWith('<html')
 }
 

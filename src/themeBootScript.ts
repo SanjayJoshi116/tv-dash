@@ -10,7 +10,14 @@
 // try/catch: a broken storage or URL API must never block the page.
 // Only imports boot-safe modules (themes.ts, settings.ts — they import nothing but types/theme.ts): vite.config.ts (tsconfig.node.json)
 // imports this; themeBootScript.test.ts runs the generated code in jsdom.
-import { CUSTOM_BASES, SYSTEM_THEME, THEMES, THEME_OPTIONS, THEME_PARAM, resolveThemeName } from './themes'
+import {
+  CUSTOM_BASES,
+  SYSTEM_THEME,
+  THEMES,
+  THEME_OPTIONS,
+  THEME_PARAM,
+  resolveThemeName,
+} from './themes'
 import { CUSTOM_THEME } from './types/theme'
 import { RESET_PARAM, SETTINGS_KEY } from './utils/settings'
 
@@ -32,9 +39,13 @@ export const BOOT_THEME_COLOR = THEMES[SYSTEM_DARK].headerBg
 
 export function themeBootScript(): string {
   const map = Object.fromEntries(
-    Object.values(THEMES).map(t => [t.name, [t.isDark ? 'dark' : 'light', t.contentBg, t.headerBg]]),
+    Object.values(THEMES).map((t) => [
+      t.name,
+      [t.isDark ? 'dark' : 'light', t.contentBg, t.headerBg],
+    ])
   )
-  return `(function(){var m=${json(map)},o=${json(THEME_OPTIONS)},n=null,s=null,t;` +
+  return (
+    `(function(){var m=${json(map)},o=${json(THEME_OPTIONS)},n=null,s=null,t;` +
     // 1. URL override; then saved settings unless ?reset
     `try{var q=location.search,` +
     `reset=q.slice(1).split('&').some(function(p){return p.split('=')[0]===${json(RESET_PARAM)}}),` +
@@ -51,4 +62,5 @@ export function themeBootScript(): string {
     `t=m[d?${json(SYSTEM_DARK)}:${json(SYSTEM_LIGHT)}]}` +
     `var r=document.documentElement.style;r.colorScheme=t[0];r.backgroundColor=t[1];` +
     `var mt=document.querySelector('meta[name="theme-color"]');if(mt)mt.setAttribute('content',t[2])})()`
+  )
 }

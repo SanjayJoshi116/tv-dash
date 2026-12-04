@@ -8,8 +8,22 @@ import { VALID_CSV, VALID_ROW, csv, withId } from '../utils/parseSeriesCsv.fixtu
 import { CSV_URL } from '../constants/paths'
 import type { TvDataState } from '../context/useTvDataContext'
 import { IDBFactory, IDBObjectStore as FakeObjectStore } from 'fake-indexeddb'
-import { confirmCachedCsv, readCachedCsv, readLocalSource, writeCachedCsv, writeLocalSource } from '../utils/csvCache'
-import { deferred, fakeResponse, notModified, requestInit, stubFetch, stubHangingFetch, type FakeResponse } from '../utils/csvFetch.fixture'
+import {
+  confirmCachedCsv,
+  readCachedCsv,
+  readLocalSource,
+  writeCachedCsv,
+  writeLocalSource,
+} from '../utils/csvCache'
+import {
+  deferred,
+  fakeResponse,
+  notModified,
+  requestInit,
+  stubFetch,
+  stubHangingFetch,
+  type FakeResponse,
+} from '../utils/csvFetch.fixture'
 import { bigCsv, fakeParseWorker } from '../utils/parseWorker.fixture'
 
 // A fresh in-memory IndexedDB per test (tests without it run with no cache)
@@ -27,20 +41,26 @@ function startStore() {
   store.start()
   return {
     store,
-    result: { get current(): TvDataState { return store.getSnapshot() } },
+    result: {
+      get current(): TvDataState {
+        return store.getSnapshot()
+      },
+    },
     dispose: () => store.dispose(),
   }
 }
 
 // Run a step (awaited when async) — the store publishes synchronously, nothing to flush
-const act = async (step: () => unknown) => { await step() }
+const act = async (step: () => unknown) => {
+  await step()
+}
 
 // The rows of a ready state; [] otherwise (the old `data` field)
 const rowsOf = (s: TvDataState) => (s.status === 'ready' ? s.data : [])
 const errorOf = (s: TvDataState) => (s.status === 'error' ? s.error : null)
 
 // Every step the started stores began has settled (queued writes, superseded boots)
-const idle = () => Promise.all(started.map(s => s.whenIdle()))
+const idle = () => Promise.all(started.map((s) => s.whenIdle()))
 
 async function renderLoaded() {
   const { result } = startStore()
@@ -49,7 +69,7 @@ async function renderLoaded() {
 }
 
 afterEach(() => {
-  started.splice(0).forEach(s => s.dispose())
+  started.splice(0).forEach((s) => s.dispose())
   vi.restoreAllMocks()
   vi.unstubAllGlobals() // restoreAllMocks doesn't undo stubGlobal
   vi.useRealTimers()
@@ -67,7 +87,7 @@ describe('createTvDataStore', () => {
     const fetchFn = stubFetch(fakeResponse(VALID_CSV))
     const result = await renderLoaded()
     expect(result.current.status).toBe('ready')
-    expect(rowsOf(result.current).map(s => s.name)).toEqual(['Breaking Bad'])
+    expect(rowsOf(result.current).map((s) => s.name)).toEqual(['Breaking Bad'])
     // CSV_URL under Vite's base — '/' in tests, as in a root deploy
     expect(fetchFn).toHaveBeenCalledWith(CSV_URL, expect.anything())
     expect(CSV_URL).toBe('/tv_series.csv')
@@ -76,7 +96,11 @@ describe('createTvDataStore', () => {
   it('classifies a 404 with an empty status text as http, without a dangling colon', async () => {
     stubFetch(fakeResponse('Not Found', { status: 404, statusText: '' }))
     const result = await renderLoaded()
-    expect(errorOf(result.current)).toEqual({ kind: 'http', status: 404, message: 'HTTP 404 Not Found' })
+    expect(errorOf(result.current)).toEqual({
+      kind: 'http',
+      status: 404,
+      message: 'HTTP 404 Not Found',
+    })
     expect(result.current).not.toHaveProperty('data')
   })
 
@@ -111,7 +135,9 @@ describe('createTvDataStore', () => {
     stubFetch(fakeResponse(csv(VALID_ROW, '2,Broken Row,en')))
     const result = await renderLoaded()
     expect(rowsOf(result.current)).toHaveLength(1)
-    expect(result.current.warnings).toEqual([expect.objectContaining({ record: 2, reason: 'field-count' })])
+    expect(result.current.warnings).toEqual([
+      expect.objectContaining({ record: 2, reason: 'field-count' }),
+    ])
     expect(warn).toHaveBeenCalledOnce()
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('skipped record 2'))
   })
@@ -131,7 +157,9 @@ describe('createTvDataStore', () => {
     const result = await renderLoaded()
     expect(rowsOf(result.current)).toHaveLength(1)
     act(() => result.current.refetch())
-    await vi.waitFor(() => expect(errorOf(result.current)).toMatchObject({ kind: 'http', status: 404 }))
+    await vi.waitFor(() =>
+      expect(errorOf(result.current)).toMatchObject({ kind: 'http', status: 404 })
+    )
     expect(result.current.warnings).toEqual([])
   })
 
@@ -152,7 +180,9 @@ describe('createTvDataStore', () => {
     act(() => result.current.refetch())
     await vi.waitFor(() => expect(rowsOf(result.current)).toHaveLength(1))
     // First request finally answers with 2 rows — must be discarded
-    await act(async () => { slow.resolve(fakeResponse(csv(VALID_ROW, withId('2')))) })
+    await act(async () => {
+      slow.resolve(fakeResponse(csv(VALID_ROW, withId('2'))))
+    })
     expect(rowsOf(result.current)).toHaveLength(1)
     expect(result.current.status).toBe('ready')
   })
@@ -186,7 +216,9 @@ describe('refresh (background reload)', () => {
     const first = result.current.loadedAt
     expect(first).not.toBeNull()
     let ok: boolean | undefined
-    await act(async () => { ok = await result.current.refresh() })
+    await act(async () => {
+      ok = await result.current.refresh()
+    })
     expect(ok).toBe(true)
     expect(result.current.status).toBe('ready')
     expect(rowsOf(result.current)).toHaveLength(2)
@@ -198,10 +230,12 @@ describe('refresh (background reload)', () => {
     stubFetch(fakeResponse(VALID_CSV), fakeResponse('boom', { status: 500 }))
     const result = await renderLoaded()
     let ok: boolean | undefined
-    await act(async () => { ok = await result.current.refresh() })
+    await act(async () => {
+      ok = await result.current.refresh()
+    })
     expect(ok).toBe(false)
     expect(result.current.status).toBe('ready')
-    expect(rowsOf(result.current).map(s => s.name)).toEqual(['Breaking Bad'])
+    expect(rowsOf(result.current).map((s) => s.name)).toEqual(['Breaking Bad'])
   })
 
   it('a second refresh while one runs shares it (one fetch)', async () => {
@@ -211,17 +245,25 @@ describe('refresh (background reload)', () => {
     fetchFn.mockReturnValueOnce(slow.promise)
     let a!: Promise<boolean>
     let b!: Promise<boolean>
-    act(() => { a = result.current.refresh(); b = result.current.refresh() })
+    act(() => {
+      a = result.current.refresh()
+      b = result.current.refresh()
+    })
     expect(a).toBe(b)
     expect(result.current.refreshing).toBe(true)
-    await act(async () => { slow.resolve(fakeResponse(VALID_CSV)); await a })
+    await act(async () => {
+      slow.resolve(fakeResponse(VALID_CSV))
+      await a
+    })
     expect(fetchFn).toHaveBeenCalledTimes(2)
   })
 
   it('refetch after a refresh still clears data on error', async () => {
     stubFetch(fakeResponse(VALID_CSV), fakeResponse(VALID_CSV), fakeResponse('x', { status: 404 }))
     const result = await renderLoaded()
-    await act(async () => { await result.current.refresh() })
+    await act(async () => {
+      await result.current.refresh()
+    })
     act(() => result.current.refetch())
     await vi.waitFor(() => expect(result.current.status).toBe('error'))
     expect(result.current).not.toHaveProperty('data')
@@ -246,7 +288,9 @@ describe('refresh with an unchanged CSV', () => {
     const firstLoaded = result.current.loadedAt!
     // The refresh happens a second later (only Date is mocked — timers, promises, IndexedDB run as usual)
     vi.setSystemTime(firstLoaded + 1000)
-    await act(async () => { expect(await result.current.refresh()).toBe(true) })
+    await act(async () => {
+      expect(await result.current.refresh()).toBe(true)
+    })
     expect(rowsOf(result.current)).toBe(before)
     expect(result.current.loadedAt).toBe(firstLoaded + 1000)
   })
@@ -260,7 +304,9 @@ describe('refresh with a broken CSV', () => {
     const before = rowsOf(result.current)
     const loaded = result.current.loadedAt
     for (let i = 0; i < 2; i++) {
-      await act(async () => { expect(await result.current.refresh()).toBe(false) })
+      await act(async () => {
+        expect(await result.current.refresh()).toBe(false)
+      })
     }
     expect(rowsOf(result.current)).toBe(before)
     expect(result.current.loadedAt).toBe(loaded)
@@ -268,16 +314,25 @@ describe('refresh with a broken CSV', () => {
 })
 
 describe('conditional refresh', () => {
-
   it('sends the validators of the current data and treats 304 as unchanged', async () => {
-    const fetchFn = stubFetch(fakeResponse(VALID_CSV, { headers: { ETag: '"v1"', 'Last-Modified': 'Tue, 01 Dec 2026 10:00:00 GMT' } }), notModified())
+    const fetchFn = stubFetch(
+      fakeResponse(VALID_CSV, {
+        headers: { ETag: '"v1"', 'Last-Modified': 'Tue, 01 Dec 2026 10:00:00 GMT' },
+      }),
+      notModified()
+    )
     const result = await renderLoaded()
     const before = rowsOf(result.current)
     const firstLoaded = result.current.loadedAt!
     // The refresh happens a second later (only Date is mocked — timers, promises, IndexedDB run as usual)
     vi.setSystemTime(firstLoaded + 1000)
-    await act(async () => { expect(await result.current.refresh()).toBe(true) })
-    expect(requestInit(fetchFn, 1).headers).toEqual({ 'If-None-Match': '"v1"', 'If-Modified-Since': 'Tue, 01 Dec 2026 10:00:00 GMT' })
+    await act(async () => {
+      expect(await result.current.refresh()).toBe(true)
+    })
+    expect(requestInit(fetchFn, 1).headers).toEqual({
+      'If-None-Match': '"v1"',
+      'If-Modified-Since': 'Tue, 01 Dec 2026 10:00:00 GMT',
+    })
     expect(rowsOf(result.current)).toBe(before)
     expect(result.current.loadedAt).toBe(firstLoaded + 1000)
   })
@@ -285,7 +340,9 @@ describe('conditional refresh', () => {
   it('sends no conditional headers when the server gave no validators', async () => {
     const fetchFn = stubFetch(fakeResponse(VALID_CSV), fakeResponse(VALID_CSV))
     const result = await renderLoaded()
-    await act(async () => { await result.current.refresh() })
+    await act(async () => {
+      await result.current.refresh()
+    })
     expect(requestInit(fetchFn, 1).headers).toEqual({})
   })
 
@@ -299,18 +356,24 @@ describe('conditional refresh', () => {
     stubFetch(fakeResponse('', { status: 404 }), notModified())
     const result = await renderLoaded()
     expect(result.current.status).toBe('error')
-    await act(async () => { expect(await result.current.refresh()).toBe(false) })
+    await act(async () => {
+      expect(await result.current.refresh()).toBe(false)
+    })
   })
 })
 
 describe('web page instead of the CSV (SPA host fallback)', () => {
-  const PAGE = '<!doctype html>\n<html><head><title>TV</title></head><body><div id="root"></div></body></html>'
+  const PAGE =
+    '<!doctype html>\n<html><head><title>TV</title></head><body><div id="root"></div></body></html>'
 
   it('a 200 with index.html is a "not found" http error, marked as a web page', async () => {
     stubFetch(fakeResponse(PAGE))
     const result = await renderLoaded()
     expect(errorOf(result.current)).toEqual({
-      kind: 'http', status: 404, message: 'HTTP 404 Not Found (the server answered with a web page)', webPage: true,
+      kind: 'http',
+      status: 404,
+      message: 'HTTP 404 Not Found (the server answered with a web page)',
+      webPage: true,
     })
   })
 
@@ -330,7 +393,9 @@ describe('web page instead of the CSV (SPA host fallback)', () => {
     stubFetch(fakeResponse(VALID_CSV), fakeResponse(PAGE))
     const result = await renderLoaded()
     const before = rowsOf(result.current)
-    await act(async () => { expect(await result.current.refresh()).toBe(false) })
+    await act(async () => {
+      expect(await result.current.refresh()).toBe(false)
+    })
     expect(result.current.status).toBe('ready')
     expect(rowsOf(result.current)).toBe(before)
   })
@@ -347,13 +412,19 @@ describe('web page instead of the CSV (SPA host fallback)', () => {
 
 describe('HTTP cache mode', () => {
   it('the full load and Retry revalidate (no-cache); refresh bypasses the cache with its own validators (no-store)', async () => {
-    const fetchFn = stubFetch(fakeResponse('missing', { status: 404 }), fakeResponse(VALID_CSV), fakeResponse(VALID_CSV))
+    const fetchFn = stubFetch(
+      fakeResponse('missing', { status: 404 }),
+      fakeResponse(VALID_CSV),
+      fakeResponse(VALID_CSV)
+    )
     const result = await renderLoaded()
     expect(requestInit(fetchFn, 0).cache).toBe('no-cache')
     act(() => result.current.refetch())
     await vi.waitFor(() => expect(result.current.status).toBe('ready'))
     expect(requestInit(fetchFn, 1).cache).toBe('no-cache')
-    await act(async () => { await result.current.refresh() })
+    await act(async () => {
+      await result.current.refresh()
+    })
     expect(requestInit(fetchFn, 2).cache).toBe('no-store')
   })
 })
@@ -362,8 +433,12 @@ describe('load timing', () => {
   // Every measure recorded, by name → its detail
   function spyMeasures() {
     const spy = vi.spyOn(performance, 'measure')
-    const calls = () => spy.mock.calls.map(([name, opts]) => ({ name, detail: (opts as PerformanceMeasureOptions | undefined)?.detail }))
-    return { spy, calls, named: (n: string) => calls().filter(c => c.name === n) }
+    const calls = () =>
+      spy.mock.calls.map(([name, opts]) => ({
+        name,
+        detail: (opts as PerformanceMeasureOptions | undefined)?.detail,
+      }))
+    return { spy, calls, named: (n: string) => calls().filter((c) => c.name === n) }
   }
 
   it('a network load records a fetch and a parse measure and exposes the durations', async () => {
@@ -372,7 +447,10 @@ describe('load timing', () => {
     const result = await renderLoaded()
     expect(m.named('tvdash:fetch')).toHaveLength(1)
     expect(m.named('tvdash:parse')).toEqual([
-      { name: 'tvdash:parse', detail: { origin: 'network', worker: false, bytes: VALID_CSV.length } },
+      {
+        name: 'tvdash:parse',
+        detail: { origin: 'network', worker: false, bytes: VALID_CSV.length },
+      },
     ])
     expect(result.current.loadTiming).toMatchObject({ origin: 'network', worker: false })
     expect(result.current.loadTiming!.parseMs).not.toBeNull()
@@ -382,10 +460,15 @@ describe('load timing', () => {
     stubFetch(fakeResponse(VALID_CSV, { headers: { ETag: '"v1"' } }), notModified())
     const result = await renderLoaded()
     const m = spyMeasures()
-    await act(async () => { await result.current.refresh() })
+    await act(async () => {
+      await result.current.refresh()
+    })
     // The size of the text it confirmed (nothing was downloaded or parsed)
     expect(m.named('tvdash:fetch')).toEqual([
-      { name: 'tvdash:fetch', detail: { origin: 'network', worker: false, bytes: VALID_CSV.length } },
+      {
+        name: 'tvdash:fetch',
+        detail: { origin: 'network', worker: false, bytes: VALID_CSV.length },
+      },
     ])
     expect(m.named('tvdash:parse')).toHaveLength(0)
     expect(result.current.loadTiming).toMatchObject({ origin: 'network', parseMs: null })
@@ -398,7 +481,9 @@ describe('load timing', () => {
     const { result } = startStore()
     act(() => result.current.refetch())
     await vi.waitFor(() => expect(result.current.status).toBe('error'))
-    await act(async () => { slow.resolve(fakeResponse(VALID_CSV)) })
+    await act(async () => {
+      slow.resolve(fakeResponse(VALID_CSV))
+    })
     expect(m.named('tvdash:fetch')).toHaveLength(0)
     expect(m.named('tvdash:parse')).toHaveLength(0)
     expect(result.current.loadTiming).toBeNull()
@@ -413,14 +498,26 @@ describe('load timing', () => {
     await vi.waitFor(() => expect(result.current.status).toBe('ready'))
     expect(m.named('tvdash:fetch')[0]!.detail).toMatchObject({ origin: 'cache' })
     const text = csv(VALID_ROW, withId('2'))
-    const file = { name: 'mine.csv', type: 'text/csv', size: text.length, text: () => Promise.resolve(text) } as unknown as File
-    await act(async () => { await result.current.openFile(file) })
+    const file = {
+      name: 'mine.csv',
+      type: 'text/csv',
+      size: text.length,
+      text: () => Promise.resolve(text),
+    } as unknown as File
+    await act(async () => {
+      await result.current.openFile(file)
+    })
     expect(result.current.loadTiming).toMatchObject({ origin: 'local' })
-    expect(m.named('tvdash:parse').slice(-1)[0]!.detail).toMatchObject({ origin: 'local', bytes: text.length })
+    expect(m.named('tvdash:parse').slice(-1)[0]!.detail).toMatchObject({
+      origin: 'local',
+      bytes: text.length,
+    })
   })
 
   it('a browser without performance.measure loads normally', async () => {
-    vi.spyOn(performance, 'measure').mockImplementation(() => { throw new TypeError('unsupported') })
+    vi.spyOn(performance, 'measure').mockImplementation(() => {
+      throw new TypeError('unsupported')
+    })
     stubFetch(fakeResponse(VALID_CSV))
     const result = await renderLoaded()
     expect(result.current.status).toBe('ready')
@@ -438,7 +535,11 @@ describe('automatic retries of the full load', () => {
     statuses.push(store.getSnapshot().status)
     store.start()
     return {
-      result: { get current(): TvDataState { return store.getSnapshot() } },
+      result: {
+        get current(): TvDataState {
+          return store.getSnapshot()
+        },
+      },
       dispose: () => store.dispose(),
       statuses,
     }
@@ -446,7 +547,8 @@ describe('automatic retries of the full load', () => {
 
   it('a network error then a success: the data appears and no error was ever shown', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    const fetchFn = vi.fn()
+    const fetchFn = vi
+      .fn()
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
       .mockResolvedValueOnce(fakeResponse(VALID_CSV))
     vi.stubGlobal('fetch', fetchFn)
@@ -538,8 +640,15 @@ describe('automatic retries of the full load', () => {
     const { result } = renderRecording()
     await act(() => vi.advanceTimersByTimeAsync(0))
     const text = csv(VALID_ROW, withId('2'))
-    const local = { name: 'mine.csv', type: 'text/csv', size: text.length, text: () => Promise.resolve(text) } as unknown as File
-    await act(async () => { await result.current.openFile(local) })
+    const local = {
+      name: 'mine.csv',
+      type: 'text/csv',
+      size: text.length,
+      text: () => Promise.resolve(text),
+    } as unknown as File
+    await act(async () => {
+      await result.current.openFile(local)
+    })
     await act(() => vi.advanceTimersByTimeAsync(5_000))
     expect(fetchFn).toHaveBeenCalledTimes(1)
     expect(result.current.source).toMatchObject({ kind: 'local' })
@@ -561,10 +670,14 @@ describe('instant start from the saved copy', () => {
     await vi.waitFor(() => expect(result.current.status).toBe('ready'))
     expect(rowsOf(result.current)).toHaveLength(1)
     expect(result.current).toMatchObject({ revalidateFailed: false, loadedAt: SAVED_AT })
-    await act(async () => { slow.resolve(fakeResponse(csv(VALID_ROW, withId('2')))) })
+    await act(async () => {
+      slow.resolve(fakeResponse(csv(VALID_ROW, withId('2'))))
+    })
     await vi.waitFor(() => expect(rowsOf(result.current)).toHaveLength(2))
     expect(result.current.loadedAt!).toBeGreaterThan(SAVED_AT)
-    await vi.waitFor(async () => expect((await readCachedCsv(CSV_URL))?.text).toBe(csv(VALID_ROW, withId('2'))))
+    await vi.waitFor(async () =>
+      expect((await readCachedCsv(CSV_URL))?.text).toBe(csv(VALID_ROW, withId('2')))
+    )
   })
 
   it('revalidates with the saved validators; 304 confirms the same rows', async () => {
@@ -587,7 +700,9 @@ describe('instant start from the saved copy', () => {
     await vi.waitFor(() => expect(result.current.revalidateFailed).toBe(true))
     expect(result.current.status).toBe('ready')
     expect(rowsOf(result.current)).toHaveLength(1)
-    await act(async () => { expect(await result.current.refresh()).toBe(true) })
+    await act(async () => {
+      expect(await result.current.refresh()).toBe(true)
+    })
     expect(result.current.revalidateFailed).toBe(false)
   })
 
@@ -608,8 +723,14 @@ describe('instant start from the saved copy', () => {
     stubFetch(notModified())
     const { result } = startStore()
     await vi.waitFor(() => expect(result.current.loadedAt!).toBeGreaterThan(SAVED_AT))
-    await vi.waitFor(async () => expect((await readCachedCsv(CSV_URL))?.savedAt).toBe(result.current.loadedAt))
-    expect(await readCachedCsv(CSV_URL)).toMatchObject({ text: VALID_CSV, textSavedAt: SAVED_AT, etag: '"v1"' })
+    await vi.waitFor(async () =>
+      expect((await readCachedCsv(CSV_URL))?.savedAt).toBe(result.current.loadedAt)
+    )
+    expect(await readCachedCsv(CSV_URL)).toMatchObject({
+      text: VALID_CSV,
+      textSavedAt: SAVED_AT,
+      etag: '"v1"',
+    })
   })
 
   it('the same text in a 200 only writes a confirmation too', async () => {
@@ -619,7 +740,10 @@ describe('instant start from the saved copy', () => {
     const { result } = startStore()
     await vi.waitFor(() => expect(result.current.loadedAt!).toBeGreaterThan(SAVED_AT))
     await vi.waitFor(async () => expect((await readCachedCsv(CSV_URL))?.etag).toBe('"v2"'))
-    expect(await readCachedCsv(CSV_URL)).toMatchObject({ textSavedAt: SAVED_AT, savedAt: result.current.loadedAt })
+    expect(await readCachedCsv(CSV_URL)).toMatchObject({
+      textSavedAt: SAVED_AT,
+      savedAt: result.current.loadedAt,
+    })
   })
 
   it('a changed text is written whole', async () => {
@@ -649,14 +773,21 @@ describe('instant start from the saved copy', () => {
     await vi.waitFor(() => expect(put).toHaveBeenCalled())
     expect((await readCachedCsv(CSV_URL))?.text).toBe(VALID_CSV)
     // A 304: the text it confirms isn't stored — so it's written whole now
-    await act(async () => { await result.current.refresh() })
+    await act(async () => {
+      await result.current.refresh()
+    })
     await vi.waitFor(async () => expect((await readCachedCsv(CSV_URL))?.text).toBe(two))
   })
 
   it('the instant start shows the time of the newest confirmation', async () => {
     withIdb()
     await save(VALID_CSV)
-    await confirmCachedCsv(CSV_URL, { textSavedAt: SAVED_AT, savedAt: SAVED_AT + 60_000, etag: '"v9"', lastModified: null })
+    await confirmCachedCsv(CSV_URL, {
+      textSavedAt: SAVED_AT,
+      savedAt: SAVED_AT + 60_000,
+      etag: '"v9"',
+      lastModified: null,
+    })
     const slow = deferred<FakeResponse>()
     const fetchFn = stubFetch(slow.promise)
     const { result } = startStore()
@@ -685,13 +816,21 @@ describe('local CSV source', () => {
     const fetchFn = stubFetch(fakeResponse(VALID_CSV))
     const result = await renderLoaded()
     let res: Awaited<ReturnType<typeof result.current.openFile>> | undefined
-    await act(async () => { res = await result.current.openFile(file(TWO)) })
+    await act(async () => {
+      res = await result.current.openFile(file(TWO))
+    })
     expect(res).toEqual({ status: 'opened', name: 'mine.csv', shows: 2, remembered: true })
     expect(result.current.status).toBe('ready')
     expect(rowsOf(result.current)).toHaveLength(2)
-    expect(result.current.source).toMatchObject({ kind: 'local', name: 'mine.csv', size: TWO.length })
+    expect(result.current.source).toMatchObject({
+      kind: 'local',
+      name: 'mine.csv',
+      size: TWO.length,
+    })
     expect((await readLocalSource())?.content).toBe(TWO)
-    await act(async () => { expect(await result.current.refresh()).toBe(false) })
+    await act(async () => {
+      expect(await result.current.refresh()).toBe(false)
+    })
     expect(fetchFn).toHaveBeenCalledTimes(1)
   })
 
@@ -701,7 +840,9 @@ describe('local CSV source', () => {
     const first = await renderLoaded()
     // Node's File: jsdom's File / Blob can't be structured-cloned into fake-indexeddb
     const real = new NodeFile([TWO], 'mine.csv', { type: 'text/csv' }) as unknown as File
-    await act(async () => { await first.current.openFile(real) })
+    await act(async () => {
+      await first.current.openFile(real)
+    })
     const saved = await readLocalSource()
     expect(typeof saved?.content).not.toBe('string')
     expect(await (saved?.content as Blob).text()).toBe(TWO)
@@ -735,7 +876,13 @@ describe('local CSV source', () => {
     const fetchFn = stubFetch(fakeResponse(VALID_CSV))
     const result = await renderLoaded()
     expect(rowsOf(result.current)).toHaveLength(2)
-    expect(result.current.source).toEqual({ kind: 'local', name: 'mine.csv', size: TWO.length, openedAt: 42, follow: 'none' })
+    expect(result.current.source).toEqual({
+      kind: 'local',
+      name: 'mine.csv',
+      size: TWO.length,
+      openedAt: 42,
+      follow: 'none',
+    })
     expect(result.current.loadedAt).toBe(42)
     expect(fetchFn).not.toHaveBeenCalled()
   })
@@ -757,13 +904,24 @@ describe('local CSV source', () => {
     const before = rowsOf(result.current)
     const tryOpen = async (f: File) => {
       let r: Awaited<ReturnType<typeof result.current.openFile>> | undefined
-      await act(async () => { r = await result.current.openFile(f) })
+      await act(async () => {
+        r = await result.current.openFile(f)
+      })
       return r!
     }
-    expect(await tryOpen(file('ID,Title\n1,A'))).toMatchObject({ status: 'failed', reason: expect.stringContaining('missing required columns') })
-    expect(await tryOpen(file(VALID_CSV, 'notes.txt', 'text/plain'))).toMatchObject({ status: 'failed', reason: 'it is not a CSV file' })
+    expect(await tryOpen(file('ID,Title\n1,A'))).toMatchObject({
+      status: 'failed',
+      reason: expect.stringContaining('missing required columns'),
+    })
+    expect(await tryOpen(file(VALID_CSV, 'notes.txt', 'text/plain'))).toMatchObject({
+      status: 'failed',
+      reason: 'it is not a CSV file',
+    })
     const huge = { ...file(VALID_CSV), size: 21 * 1024 * 1024 } as File
-    expect(await tryOpen(huge)).toMatchObject({ status: 'failed', reason: 'it is larger than 20 MB' })
+    expect(await tryOpen(huge)).toMatchObject({
+      status: 'failed',
+      reason: 'it is larger than 20 MB',
+    })
     expect(rowsOf(result.current)).toBe(before)
     expect(result.current.source).toEqual({ kind: 'site' })
   })
@@ -773,7 +931,9 @@ describe('local CSV source', () => {
     stubFetch(fakeResponse('', { status: 404, statusText: '' }))
     const result = await renderLoaded()
     expect(result.current.status).toBe('error')
-    await act(async () => { await result.current.openFile(file(VALID_CSV)) })
+    await act(async () => {
+      await result.current.openFile(file(VALID_CSV))
+    })
     expect(result.current.status).toBe('ready')
   })
 
@@ -781,7 +941,9 @@ describe('local CSV source', () => {
     withIdb()
     stubFetch(fakeResponse(VALID_CSV), fakeResponse(VALID_CSV))
     const result = await renderLoaded()
-    await act(async () => { await result.current.openFile(file(TWO)) })
+    await act(async () => {
+      await result.current.openFile(file(TWO))
+    })
     act(() => result.current.switchToSiteData())
     await vi.waitFor(() => expect(result.current.source).toEqual({ kind: 'site' }))
     await vi.waitFor(() => expect(rowsOf(result.current)).toHaveLength(1))
@@ -794,12 +956,16 @@ describe('local CSV source', () => {
     stubFetch(fakeResponse(VALID_CSV), slow.promise)
     const result = await renderLoaded()
     // A duplicate TV ID → one skipped-row warning
-    await act(async () => { await result.current.openFile(file(csv(VALID_ROW, VALID_ROW))) })
+    await act(async () => {
+      await result.current.openFile(file(csv(VALID_ROW, VALID_ROW)))
+    })
     expect(result.current.warnings).toHaveLength(1)
     act(() => result.current.switchToSiteData())
     await vi.waitFor(() => expect(result.current.status).toBe('loading'))
     expect(result.current.warnings).toEqual([])
-    await act(async () => { slow.resolve(fakeResponse(VALID_CSV)) })
+    await act(async () => {
+      slow.resolve(fakeResponse(VALID_CSV))
+    })
     await vi.waitFor(() => expect(result.current.status).toBe('ready'))
   })
 
@@ -807,16 +973,30 @@ describe('local CSV source', () => {
     withIdb()
     stubFetch(fakeResponse(VALID_CSV), fakeResponse(VALID_CSV), fakeResponse(VALID_CSV))
     const result = await renderLoaded()
-    await act(async () => { await result.current.openFile(file(TWO)) })
+    await act(async () => {
+      await result.current.openFile(file(TWO))
+    })
     let release!: (text: string) => void
-    const slow = { ...file(TWO), name: 'slow.csv', text: () => new Promise<string>(r => { release = r }) } as File
+    const slow = {
+      ...file(TWO),
+      name: 'slow.csv',
+      text: () =>
+        new Promise<string>((r) => {
+          release = r
+        }),
+    } as File
     let pending!: ReturnType<typeof result.current.openFile>
-    act(() => { pending = result.current.openFile(slow) })
+    act(() => {
+      pending = result.current.openFile(slow)
+    })
     // The file is read inside the parse (v0.4.94): wait until that read is under way
     await vi.waitFor(() => expect(release).toBeTypeOf('function'))
     act(() => result.current.switchToSiteData())
     let res: Awaited<typeof pending> | undefined
-    await act(async () => { release(TWO); res = await pending })
+    await act(async () => {
+      release(TWO)
+      res = await pending
+    })
     expect(res).toMatchObject({ status: 'superseded', name: 'slow.csv' })
     await vi.waitFor(() => expect(rowsOf(result.current)).toHaveLength(1))
     expect(result.current.source).toEqual({ kind: 'site' })
@@ -828,12 +1008,26 @@ describe('local CSV source', () => {
     stubFetch(fakeResponse(VALID_CSV))
     const result = await renderLoaded()
     let release!: (text: string) => void
-    const slow = { ...file(VALID_CSV), name: 'old.csv', text: () => new Promise<string>(r => { release = r }) } as File
+    const slow = {
+      ...file(VALID_CSV),
+      name: 'old.csv',
+      text: () =>
+        new Promise<string>((r) => {
+          release = r
+        }),
+    } as File
     let pending!: ReturnType<typeof result.current.openFile>
-    act(() => { pending = result.current.openFile(slow) })
-    await act(async () => { await result.current.openFile(file(TWO, 'new.csv')) })
+    act(() => {
+      pending = result.current.openFile(slow)
+    })
+    await act(async () => {
+      await result.current.openFile(file(TWO, 'new.csv'))
+    })
     let res: Awaited<typeof pending> | undefined
-    await act(async () => { release(VALID_CSV); res = await pending })
+    await act(async () => {
+      release(VALID_CSV)
+      res = await pending
+    })
     expect(res).toMatchObject({ status: 'superseded', name: 'old.csv' })
     expect(result.current.source).toMatchObject({ kind: 'local', name: 'new.csv' })
     expect(rowsOf(result.current)).toHaveLength(2)
@@ -845,10 +1039,16 @@ describe('local CSV source', () => {
     stubFetch(fakeResponse(VALID_CSV), fakeResponse(VALID_CSV))
     const result = await renderLoaded()
     let pending!: ReturnType<typeof result.current.openFile>
-    act(() => { pending = result.current.openFile(file(TWO)) })
-    await vi.waitFor(() => expect(result.current.source).toMatchObject({ kind: 'local' }), { interval: 1 })
+    act(() => {
+      pending = result.current.openFile(file(TWO))
+    })
+    await vi.waitFor(() => expect(result.current.source).toMatchObject({ kind: 'local' }), {
+      interval: 1,
+    })
     act(() => result.current.switchToSiteData())
-    await act(async () => { await pending })
+    await act(async () => {
+      await pending
+    })
     await act(idle)
     expect(await readLocalSource()).toBeNull()
   })
@@ -859,7 +1059,9 @@ describe('local CSV source', () => {
     const fetchFn = stubFetch(fakeResponse(VALID_CSV))
     const { result } = startStore()
     // Before the IndexedDB reads resolve
-    await act(async () => { await result.current.openFile(file(TWO)) })
+    await act(async () => {
+      await result.current.openFile(file(TWO))
+    })
     // Let the boot's reads finish (they're superseded and must not publish)
     await act(idle)
     expect(result.current.source).toMatchObject({ kind: 'local' })
@@ -880,7 +1082,12 @@ describe('boot overtaken by a file open', () => {
     const { result } = startStore()
     await vi.waitFor(() => expect(w.created).toHaveLength(1))
     const two = csv(VALID_ROW, withId('2'))
-    const res = await result.current.openFile({ name: 'mine.csv', type: 'text/csv', size: two.length, text: () => Promise.resolve(two) } as unknown as File)
+    const res = await result.current.openFile({
+      name: 'mine.csv',
+      type: 'text/csv',
+      size: two.length,
+      text: () => Promise.resolve(two),
+    } as unknown as File)
     expect(res).toMatchObject({ status: 'opened', shows: 2 })
     // The boot's parse finishes now: superseded, it must not publish
     w.release()
@@ -896,13 +1103,26 @@ describe('followed local file (File System Access handle)', () => {
   const THREE = csv(VALID_ROW, withId('2'), withId('3'))
   // A handle whose file / permission the test controls
   function fakeHandle(text: string, lastModified = 1) {
-    const state = { text, lastModified, permission: 'granted' as PermissionState, request: 'granted' as PermissionState, missing: false }
+    const state = {
+      text,
+      lastModified,
+      permission: 'granted' as PermissionState,
+      request: 'granted' as PermissionState,
+      missing: false,
+    }
     const handle = {
-      kind: 'file', name: 'mine.csv',
+      kind: 'file',
+      name: 'mine.csv',
       getFile: async () => {
         if (state.missing) throw new DOMException('gone', 'NotFoundError')
         const text = state.text
-        return { name: 'mine.csv', type: 'text/csv', size: text.length, lastModified: state.lastModified, text: () => Promise.resolve(text) } as unknown as File
+        return {
+          name: 'mine.csv',
+          type: 'text/csv',
+          size: text.length,
+          lastModified: state.lastModified,
+          text: () => Promise.resolve(text),
+        } as unknown as File
       },
       queryPermission: async () => state.permission,
       requestPermission: async () => state.request,
@@ -915,7 +1135,9 @@ describe('followed local file (File System Access handle)', () => {
     stubFetch(fakeResponse(VALID_CSV))
     const result = await renderLoaded()
     const h = fakeHandle(text)
-    await act(async () => { await result.current.openFile(await h.handle.getFile(), h.handle) })
+    await act(async () => {
+      await result.current.openFile(await h.handle.getFile(), h.handle)
+    })
     return { result, h }
   }
 
@@ -927,11 +1149,15 @@ describe('followed local file (File System Access handle)', () => {
   it('unchanged modification time → nothing re-read; changed → new data', async () => {
     const { result, h } = await openFollowed()
     let r: Awaited<ReturnType<typeof result.current.refreshLocal>> | undefined
-    await act(async () => { r = await result.current.refreshLocal() })
+    await act(async () => {
+      r = await result.current.refreshLocal()
+    })
     expect(r).toEqual({ kind: 'unchanged' })
     h.state.text = THREE
     h.state.lastModified = 2
-    await act(async () => { r = await result.current.refreshLocal() })
+    await act(async () => {
+      r = await result.current.refreshLocal()
+    })
     expect(r).toMatchObject({ kind: 'opened', result: { status: 'opened', shows: 3 } })
     expect(rowsOf(result.current)).toHaveLength(3)
   })
@@ -939,17 +1165,23 @@ describe('followed local file (File System Access handle)', () => {
   it('no permission → needs-permission; reconnect granted → re-read; denied → unchanged', async () => {
     const { result, h } = await openFollowed()
     h.state.permission = 'prompt'
-    await act(async () => { await result.current.refreshLocal() })
+    await act(async () => {
+      await result.current.refreshLocal()
+    })
     expect(result.current.source).toMatchObject({ follow: 'needs-permission' })
     h.state.request = 'denied'
     let r: Awaited<ReturnType<typeof result.current.reconnect>> | undefined
-    await act(async () => { r = await result.current.reconnect() })
+    await act(async () => {
+      r = await result.current.reconnect()
+    })
     expect(r).toMatchObject({ kind: 'unavailable' })
     h.state.request = 'granted'
     h.state.permission = 'granted'
     h.state.text = THREE
     h.state.lastModified = 3
-    await act(async () => { r = await result.current.reconnect() })
+    await act(async () => {
+      r = await result.current.reconnect()
+    })
     expect(result.current.source).toMatchObject({ follow: 'active' })
     expect(rowsOf(result.current)).toHaveLength(3)
   })
@@ -958,7 +1190,9 @@ describe('followed local file (File System Access handle)', () => {
     const { result, h } = await openFollowed()
     h.state.missing = true
     let r: Awaited<ReturnType<typeof result.current.refreshLocal>> | undefined
-    await act(async () => { r = await result.current.refreshLocal() })
+    await act(async () => {
+      r = await result.current.refreshLocal()
+    })
     expect(r).toEqual({ kind: 'unavailable', reason: 'it was moved or deleted' })
     expect(result.current.source).toMatchObject({ follow: 'none' })
     expect(rowsOf(result.current)).toHaveLength(2)
@@ -967,13 +1201,21 @@ describe('followed local file (File System Access handle)', () => {
   it('a re-check that finishes after the user switched back to the site leaves the site source alone', async () => {
     const { result, h } = await openFollowed()
     let grant!: (s: PermissionState) => void
-    const gate = new Promise<PermissionState>(r => { grant = r })
-    ;(h.handle as unknown as { queryPermission: () => Promise<PermissionState> }).queryPermission = () => gate
+    const gate = new Promise<PermissionState>((r) => {
+      grant = r
+    })
+    ;(h.handle as unknown as { queryPermission: () => Promise<PermissionState> }).queryPermission =
+      () => gate
     let pending: Promise<unknown> | undefined
-    act(() => { pending = result.current.refreshLocal() })
+    act(() => {
+      pending = result.current.refreshLocal()
+    })
     act(() => result.current.switchToSiteData())
     let r: unknown
-    await act(async () => { grant('prompt'); r = await pending })
+    await act(async () => {
+      grant('prompt')
+      r = await pending
+    })
     expect(r).toEqual({ kind: 'skipped' })
     expect(result.current.source).toEqual({ kind: 'site' })
   })
@@ -982,18 +1224,34 @@ describe('followed local file (File System Access handle)', () => {
     const { result, h } = await openFollowed()
     stubFetch(fakeResponse(VALID_CSV), fakeResponse(VALID_CSV))
     let release!: () => void
-    const gate = new Promise<void>(r => { release = r })
-    h.handle.getFile = async () => ({
-      name: 'mine.csv', type: 'text/csv', size: THREE.length, lastModified: 2,
-      text: async () => { await gate; return THREE },
-    }) as unknown as File
+    const gate = new Promise<void>((r) => {
+      release = r
+    })
+    h.handle.getFile = async () =>
+      ({
+        name: 'mine.csv',
+        type: 'text/csv',
+        size: THREE.length,
+        lastModified: 2,
+        text: async () => {
+          await gate
+          return THREE
+        },
+      }) as unknown as File
     let pending: Promise<unknown> | undefined
-    act(() => { pending = result.current.refreshLocal() })
+    act(() => {
+      pending = result.current.refreshLocal()
+    })
     // Let refreshLocal reach the file read (a macrotask: its permission check + getFile resolve first)
-    await act(async () => { await new Promise(r => setTimeout(r, 0)) })
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0))
+    })
     act(() => result.current.switchToSiteData())
     let r: unknown
-    await act(async () => { release(); r = await pending })
+    await act(async () => {
+      release()
+      r = await pending
+    })
     expect(r).toEqual({ kind: 'skipped' })
     expect(result.current.source).toEqual({ kind: 'site' })
   })
@@ -1001,9 +1259,12 @@ describe('followed local file (File System Access handle)', () => {
   it('a re-read waiting on permission is not skipped when reconnect() only changes `follow`', async () => {
     const { result, h } = await openFollowed()
     let grant!: (s: PermissionState) => void
-    const gate = new Promise<PermissionState>(r => { grant = r })
+    const gate = new Promise<PermissionState>((r) => {
+      grant = r
+    })
     const query = h.handle.queryPermission!.bind(h.handle)
-    ;(h.handle as unknown as { queryPermission: () => Promise<PermissionState> }).queryPermission = () => gate
+    ;(h.handle as unknown as { queryPermission: () => Promise<PermissionState> }).queryPermission =
+      () => gate
     // A tab-return re-read, held on the permission check
     const pending = result.current.refreshLocal()
     // Meanwhile the user clicks Reconnect: same file, `follow` rewritten — not a source choice
@@ -1019,11 +1280,19 @@ describe('followed local file (File System Access handle)', () => {
     stubFetch(fakeResponse(VALID_CSV))
     const result = await renderLoaded()
     await act(async () => {
-      await result.current.openFile({ name: 'mine.csv', type: 'text/csv', size: TWO.length, lastModified: 1, text: () => Promise.resolve(TWO) } as unknown as File)
+      await result.current.openFile({
+        name: 'mine.csv',
+        type: 'text/csv',
+        size: TWO.length,
+        lastModified: 1,
+        text: () => Promise.resolve(TWO),
+      } as unknown as File)
     })
     expect(result.current.source).toMatchObject({ follow: 'none' })
     let r: Awaited<ReturnType<typeof result.current.refreshLocal>> | undefined
-    await act(async () => { r = await result.current.refreshLocal() })
+    await act(async () => {
+      r = await result.current.refreshLocal()
+    })
     expect(r).toEqual({ kind: 'skipped' })
   })
 })
@@ -1043,11 +1312,23 @@ describe('progress while a big local file is parsed', () => {
     stubFetch(fakeResponse(VALID_CSV))
     const result = await renderLoaded()
     const text = bigCsv()
-    const file = { name: 'export.csv', type: 'text/csv', size: text.length, text: () => Promise.resolve(text) } as unknown as File
+    const file = {
+      name: 'export.csv',
+      type: 'text/csv',
+      size: text.length,
+      text: () => Promise.resolve(text),
+    } as unknown as File
     let pending!: ReturnType<typeof result.current.openFile>
-    act(() => { pending = result.current.openFile(file) })
-    await vi.waitFor(() => expect(result.current.openProgress).toEqual({ name: 'export.csv', percent: 70 }))
-    await act(async () => { releaseResult(); await pending })
+    act(() => {
+      pending = result.current.openFile(file)
+    })
+    await vi.waitFor(() =>
+      expect(result.current.openProgress).toEqual({ name: 'export.csv', percent: 70 })
+    )
+    await act(async () => {
+      releaseResult()
+      await pending
+    })
     expect(result.current.openProgress).toBeNull()
     expect(result.current.source).toMatchObject({ kind: 'local', name: 'export.csv' })
   })
@@ -1057,19 +1338,37 @@ describe('progress while a big local file is parsed', () => {
     stubFetch(fakeResponse(VALID_CSV))
     const result = await renderLoaded()
     const text = bigCsv()
-    const big = (name: string) => ({ name, type: 'text/csv', size: text.length, text: () => Promise.resolve(text) }) as unknown as File
+    const big = (name: string) =>
+      ({
+        name,
+        type: 'text/csv',
+        size: text.length,
+        text: () => Promise.resolve(text),
+      }) as unknown as File
     let first!: ReturnType<typeof result.current.openFile>
     let second!: ReturnType<typeof result.current.openFile>
-    act(() => { first = result.current.openFile(big('a.csv')) })
+    act(() => {
+      first = result.current.openFile(big('a.csv'))
+    })
     await vi.waitFor(() => expect(result.current.openProgress?.name).toBe('a.csv'))
-    act(() => { second = result.current.openFile(big('b.csv')) })
-    await vi.waitFor(() => expect(result.current.openProgress).toEqual({ name: 'b.csv', percent: 70 }))
+    act(() => {
+      second = result.current.openFile(big('b.csv'))
+    })
+    await vi.waitFor(() =>
+      expect(result.current.openProgress).toEqual({ name: 'b.csv', percent: 70 })
+    )
     // The overtaken first open finishes: progress and "opening" stay with b.csv
-    await act(async () => { releaseResult(); await first })
+    await act(async () => {
+      releaseResult()
+      await first
+    })
     expect(await first).toMatchObject({ status: 'superseded' })
     expect(result.current.opening).toBe(true)
     expect(result.current.openProgress?.name).toBe('b.csv')
-    await act(async () => { releaseResult(); await second })
+    await act(async () => {
+      releaseResult()
+      await second
+    })
     expect(result.current.opening).toBe(false)
     expect(result.current.openProgress).toBeNull()
     expect(result.current.source).toMatchObject({ kind: 'local', name: 'b.csv' })
@@ -1082,7 +1381,12 @@ describe('progress while a big local file is parsed', () => {
     store.start()
     await vi.waitFor(() => expect(store.getSnapshot().status).toBe('ready'))
     const text = bigCsv()
-    const pending = store.getSnapshot().openFile(({ name: 'x.csv', type: 'text/csv', size: text.length, text: () => Promise.resolve(text) }) as unknown as File)
+    const pending = store.getSnapshot().openFile({
+      name: 'x.csv',
+      type: 'text/csv',
+      size: text.length,
+      text: () => Promise.resolve(text),
+    } as unknown as File)
     await vi.waitFor(() => expect(store.getSnapshot().openProgress).not.toBeNull())
     store.dispose()
     expect(store.getSnapshot()).toMatchObject({ opening: false, openProgress: null })
@@ -1095,8 +1399,15 @@ describe('progress while a big local file is parsed', () => {
     const result = await renderLoaded()
     const seen: unknown[] = []
     const text = csv(VALID_ROW, withId('2'))
-    const file = { name: 'small.csv', type: 'text/csv', size: text.length, text: () => Promise.resolve(text) } as unknown as File
-    await act(async () => { await result.current.openFile(file) })
+    const file = {
+      name: 'small.csv',
+      type: 'text/csv',
+      size: text.length,
+      text: () => Promise.resolve(text),
+    } as unknown as File
+    await act(async () => {
+      await result.current.openFile(file)
+    })
     seen.push(result.current.openProgress)
     expect(seen).toEqual([null])
   })
@@ -1115,9 +1426,16 @@ describe('whenIdle (tests)', () => {
     const { store, result } = startStore()
     await vi.waitFor(() => expect(result.current.status).toBe('ready'))
     const two = csv(VALID_ROW, withId('2'))
-    void result.current.openFile({ name: 'mine.csv', type: 'text/csv', size: two.length, text: () => Promise.resolve(two) } as unknown as File)
+    void result.current.openFile({
+      name: 'mine.csv',
+      type: 'text/csv',
+      size: two.length,
+      text: () => Promise.resolve(two),
+    } as unknown as File)
     // The open itself isn't tracked until it queues its write — wait for the source to switch
-    await vi.waitFor(() => expect(result.current.source).toMatchObject({ kind: 'local' }), { interval: 1 })
+    await vi.waitFor(() => expect(result.current.source).toMatchObject({ kind: 'local' }), {
+      interval: 1,
+    })
     await store.whenIdle()
     expect((await readLocalSource())?.name).toBe('mine.csv')
   })
@@ -1131,12 +1449,21 @@ describe('meta as one object', () => {
     const { result } = startStore()
     await vi.waitFor(() => expect(result.current.status).toBe('ready'))
     const meta = result.current.meta
-    expect(meta).toMatchObject({ source: { kind: 'site' }, opening: false, refresh: result.current.refresh })
+    expect(meta).toMatchObject({
+      source: { kind: 'site' },
+      opening: false,
+      refresh: result.current.refresh,
+    })
     expect(meta).not.toHaveProperty('openProgress')
     expect(meta).not.toHaveProperty('refetch')
     // A big file's parse: `opening` replaces meta once, progress ticks don't
     const text = bigCsv()
-    void result.current.openFile(({ name: 'x.csv', type: 'text/csv', size: text.length, text: () => Promise.resolve(text) }) as unknown as File)
+    void result.current.openFile({
+      name: 'x.csv',
+      type: 'text/csv',
+      size: text.length,
+      text: () => Promise.resolve(text),
+    } as unknown as File)
     expect(result.current.meta).not.toBe(meta)
     expect(result.current.meta.opening).toBe(true)
     const opening = result.current.meta
@@ -1148,7 +1475,9 @@ describe('meta as one object', () => {
     stubFetch(fakeResponse(VALID_CSV), fakeResponse(csv(VALID_ROW, withId('2'))))
     const result = await renderLoaded()
     const before = result.current.meta
-    await act(async () => { await result.current.refresh() })
+    await act(async () => {
+      await result.current.refresh()
+    })
     expect(result.current.meta).not.toBe(before)
     expect(result.current.meta.loadedAt).toBe(result.current.loadedAt)
   })

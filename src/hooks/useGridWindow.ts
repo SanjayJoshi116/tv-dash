@@ -24,7 +24,11 @@ const gridTopIn = (grid: HTMLElement, container: HTMLElement) =>
 // the first rendered card, and says which rows to render. The grid pads itself by the skipped rows' height, so the scroll height — and with it
 // scroll restoration on Back — is the full list's from the first render.
 export function useGridWindow(
-  enabled: boolean, gridRef: RefObject<HTMLElement>, count: number, columns: number, gap: number
+  enabled: boolean,
+  gridRef: RefObject<HTMLElement>,
+  count: number,
+  columns: number,
+  gap: number
 ): GridWindow {
   const rows = Math.ceil(count / columns)
   const [rowPitch, setRowPitch] = useState(400)
@@ -49,7 +53,9 @@ export function useGridWindow(
     const lastVisible = Math.floor((container.scrollTop + container.clientHeight - gridTop) / p)
     const firstRow = Math.max(0, Math.min(rows - 1, firstVisible - OVERSCAN_ROWS))
     const lastRow = Math.max(firstRow, Math.min(rows - 1, lastVisible + OVERSCAN_ROWS))
-    setRange(prev => (prev.firstRow === firstRow && prev.lastRow === lastRow ? prev : { firstRow, lastRow }))
+    setRange((prev) =>
+      prev.firstRow === firstRow && prev.lastRow === lastRow ? prev : { firstRow, lastRow }
+    )
   }, [gridRef, gap])
 
   // Layout effect: the window is right before paint (no blank flash after a list / size change)
@@ -64,14 +70,18 @@ export function useGridWindow(
     let frame = 0
     const onScroll = () => {
       if (frame) return
-      frame = requestAnimationFrame(() => { frame = 0; measure() })
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        measure()
+      })
     }
     container.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('resize', onScroll)
     // The grid itself (always mounted): its size follows the cards', unlike a first card that
     // scrolls out of the window and unmounts
     const grid = gridRef.current
-    const observer = typeof ResizeObserver !== 'undefined' && grid ? new ResizeObserver(onScroll) : null
+    const observer =
+      typeof ResizeObserver !== 'undefined' && grid ? new ResizeObserver(onScroll) : null
     if (observer && grid) observer.observe(grid)
     return () => {
       container.removeEventListener('scroll', onScroll)
@@ -81,16 +91,22 @@ export function useGridWindow(
     }
   }, [enabled, measure, gridRef])
 
-  const scrollToIndex = useCallback((index: number) => {
-    const grid = gridRef.current
-    const container = document.getElementById(SCROLL_CONTAINER_ID)
-    if (!grid || !container) return
-    const { columns, rowPitch } = latest.current
-    const row = Math.floor(index / columns)
-    container.scrollTop = Math.max(0, gridTopIn(grid, container) + row * rowPitch - container.clientHeight / 2 + rowPitch / 2)
-    // Next frame (no forced layout here); also covers a scroll that didn't move (no scroll event)
-    requestAnimationFrame(measure)
-  }, [gridRef, measure])
+  const scrollToIndex = useCallback(
+    (index: number) => {
+      const grid = gridRef.current
+      const container = document.getElementById(SCROLL_CONTAINER_ID)
+      if (!grid || !container) return
+      const { columns, rowPitch } = latest.current
+      const row = Math.floor(index / columns)
+      container.scrollTop = Math.max(
+        0,
+        gridTopIn(grid, container) + row * rowPitch - container.clientHeight / 2 + rowPitch / 2
+      )
+      // Next frame (no forced layout here); also covers a scroll that didn't move (no scroll event)
+      requestAnimationFrame(measure)
+    },
+    [gridRef, measure]
+  )
 
   if (!enabled) return { firstRow: 0, lastRow: Math.max(0, rows - 1), rowPitch, scrollToIndex }
   // Clamp a stale range to the current list (render before the layout effect runs)

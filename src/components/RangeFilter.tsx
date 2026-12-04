@@ -5,7 +5,8 @@ import { FONT } from '../constants/layout'
 
 const { Text } = Typography
 
-export const formatRange = ([min, max]: Range, digits: number) => `${min.toFixed(digits)}–${max.toFixed(digits)}`
+export const formatRange = ([min, max]: Range, digits: number) =>
+  `${min.toFixed(digits)}–${max.toFixed(digits)}`
 
 interface RangeFilterProps {
   id: string
@@ -21,7 +22,17 @@ interface RangeFilterProps {
 
 // A range slider that shows its live value while dragging and commits once, on release (one
 // history entry per drag). Back at the full span commits null (inactive).
-export function RangeFilter({ id, label, span, value, step, digits, handleLabels, marks, onCommit }: RangeFilterProps) {
+export function RangeFilter({
+  id,
+  label,
+  span,
+  value,
+  step,
+  digits,
+  handleLabels,
+  marks,
+  onCommit,
+}: RangeFilterProps) {
   const [draft, setDraft] = useState<Range | null>(null)
   const shown = draft ?? value ?? span
   // A range slider always reports two values; a missing one reads as its span end
@@ -37,16 +48,16 @@ export function RangeFilter({ id, label, span, value, step, digits, handleLabels
         min={span[0]}
         max={span[1]}
         step={step}
-        marks={Object.fromEntries(marks.map(m => [m, String(m)]))}
+        marks={Object.fromEntries(marks.map((m) => [m, String(m)]))}
         value={[...shown]}
-        onChange={v => setDraft(toRange(v))}
-        onChangeComplete={v => {
+        onChange={(v) => setDraft(toRange(v))}
+        onChangeComplete={(v) => {
           setDraft(null)
           const [min, max] = toRange(v)
           onCommit(min === span[0] && max === span[1] ? null : [min, max])
         }}
         ariaLabelForHandle={handleLabels}
-        tooltip={{ formatter: v => (v == null ? '' : v.toFixed(digits)) }}
+        tooltip={{ formatter: (v) => (v == null ? '' : v.toFixed(digits)) }}
         style={{ marginInline: 8 }}
       />
     </div>
@@ -57,7 +68,12 @@ export function RangeFilter({ id, label, span, value, step, digits, handleLabels
 export const isYearSpan = (span: Range | null): span is Range => span != null && span[0] < span[1]
 
 // The first-air-year slider (Shows "More filters" + Statistics scope)
-export function YearRangeFilter({ id, span, value, onCommit }: Pick<RangeFilterProps, 'id' | 'span' | 'value' | 'onCommit'>) {
+export function YearRangeFilter({
+  id,
+  span,
+  value,
+  onCommit,
+}: Pick<RangeFilterProps, 'id' | 'span' | 'value' | 'onCommit'>) {
   return (
     <RangeFilter
       id={id}

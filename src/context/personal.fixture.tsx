@@ -8,6 +8,8 @@ export function personalProbe() {
     seen.push(usePersonal())
     return null
   }
-  const api = new Proxy({} as PersonalValue, { get: (_, key: keyof PersonalValue) => seen[seen.length - 1]![key] })
+  const api = new Proxy({} as PersonalValue, {
+    get: (_, key: keyof PersonalValue) => seen[seen.length - 1]![key],
+  })
   return { seen, Probe, api }
 }

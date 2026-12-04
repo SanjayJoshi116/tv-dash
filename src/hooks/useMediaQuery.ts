@@ -13,7 +13,7 @@ export function useMediaQuery(query: string): boolean {
       mql.addEventListener('change', onChange)
       return () => mql.removeEventListener('change', onChange)
     },
-    [query],
+    [query]
   )
   const getSnapshot = () => (hasMatchMedia() ? window.matchMedia(query).matches : false)
   return useSyncExternalStore(subscribe, getSnapshot, () => false)

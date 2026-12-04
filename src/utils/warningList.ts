@@ -13,7 +13,10 @@ export interface CappedWarnings {
 
 // Display-only: the dismissal hash still covers the full list (a capped hash would bring back a
 // dismissed banner for every file with more notices than the cap)
-export function capNotices(warnings: readonly CsvWarning[], max = MAX_NOTICES_PER_REASON): CappedWarnings {
+export function capNotices(
+  warnings: readonly CsvWarning[],
+  max = MAX_NOTICES_PER_REASON
+): CappedWarnings {
   const seen = new Map<WarningReason, number>()
   const shown: CsvWarning[] = []
   for (const w of warnings) {
@@ -25,6 +28,8 @@ export function capNotices(warnings: readonly CsvWarning[], max = MAX_NOTICES_PE
     seen.set(w.reason, n)
     if (n <= max) shown.push(w)
   }
-  const more = [...seen].filter(([, n]) => n > max).map(([reason, n]) => ({ reason, count: n - max }))
+  const more = [...seen]
+    .filter(([, n]) => n > max)
+    .map(([reason, n]) => ({ reason, count: n - max }))
   return { shown, more }
 }

@@ -1,6 +1,8 @@
 // The platform modifier for `Mod+<key>` shortcuts: ⌘ on Apple platforms, Ctrl elsewhere.
 // navigator.platform is deprecated but still the most direct signal; the userAgent is the fallback.
-export function isMac(nav: Pick<Navigator, 'platform' | 'userAgent'> | undefined = globalThis.navigator): boolean {
+export function isMac(
+  nav: Pick<Navigator, 'platform' | 'userAgent'> | undefined = globalThis.navigator
+): boolean {
   if (!nav) return false
   return /Mac|iPhone|iPad|iPod/.test(nav.platform || nav.userAgent || '')
 }
@@ -9,6 +11,8 @@ export function isMac(nav: Pick<Navigator, 'platform' | 'userAgent'> | undefined
 export function formatKeys(keys: string, mac = isMac()): string {
   return keys
     .split(' ')
-    .map(k => k.replace(/^Mod\+(.+)$/, (_, key: string) => `${mac ? '⌘' : 'Ctrl'} ${key.toUpperCase()}`))
+    .map((k) =>
+      k.replace(/^Mod\+(.+)$/, (_, key: string) => `${mac ? '⌘' : 'Ctrl'} ${key.toUpperCase()}`)
+    )
     .join(' ')
 }

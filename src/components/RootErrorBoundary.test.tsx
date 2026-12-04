@@ -23,12 +23,20 @@ afterEach(() => {
 })
 
 it('renders children when nothing throws', () => {
-  render(<RootErrorBoundary><p>fine</p></RootErrorBoundary>)
+  render(
+    <RootErrorBoundary>
+      <p>fine</p>
+    </RootErrorBoundary>
+  )
   expect(screen.getByText('fine')).toBeTruthy()
 })
 
 it('a throwing child shows the recovery screen with the message', () => {
-  render(<RootErrorBoundary><Boom /></RootErrorBoundary>)
+  render(
+    <RootErrorBoundary>
+      <Boom />
+    </RootErrorBoundary>
+  )
   expect(screen.getByRole('alert').textContent).toContain('boom: shell broke')
   expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Reset saved settings' })).toBeTruthy()
@@ -42,14 +50,22 @@ it.each([
   function Throws(): never {
     throw thrown
   }
-  render(<RootErrorBoundary><Throws /></RootErrorBoundary>)
+  render(
+    <RootErrorBoundary>
+      <Throws />
+    </RootErrorBoundary>
+  )
   expect(screen.getByRole('alert').textContent).toContain('Unknown error')
 })
 
 it('Reload reloads without touching saved settings', () => {
   localStorage.setItem(SETTINGS_KEY, '{"themeName":"Dracula"}')
   const reload = vi.fn()
-  render(<RootErrorBoundary reload={reload}><Boom /></RootErrorBoundary>)
+  render(
+    <RootErrorBoundary reload={reload}>
+      <Boom />
+    </RootErrorBoundary>
+  )
   fireEvent.click(screen.getByRole('button', { name: 'Reload' }))
   expect(reload).toHaveBeenCalledOnce()
   expect(localStorage.getItem(SETTINGS_KEY)).not.toBeNull()
@@ -63,7 +79,11 @@ it('Reset saved settings clears storage, then reloads', () => {
     expect(localStorage.getItem(SETTINGS_KEY)).toBeNull()
     expect(localStorage.getItem(SIDEBAR_KEY)).toBeNull()
   })
-  render(<RootErrorBoundary reload={reload}><Boom /></RootErrorBoundary>)
+  render(
+    <RootErrorBoundary reload={reload}>
+      <Boom />
+    </RootErrorBoundary>
+  )
   fireEvent.click(screen.getByRole('button', { name: 'Reset saved settings' }))
   expect(reload).toHaveBeenCalledOnce()
 })

@@ -34,7 +34,8 @@ describe('createPrefetcher', () => {
   })
 
   it('retries after a rejection, without an unhandled rejection', async () => {
-    const load = vi.fn<() => Promise<unknown>>()
+    const load = vi
+      .fn<() => Promise<unknown>>()
       .mockRejectedValueOnce(new Error('chunk failed'))
       .mockResolvedValue({})
     const prefetch = prefetcherWith(load)

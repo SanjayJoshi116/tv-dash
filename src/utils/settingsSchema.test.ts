@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { SETTINGS_SCHEMA, readSetting, readSettingFrom, subscribeSetting, writeSetting, type SettingKey } from './settingsSchema'
+import {
+  SETTINGS_SCHEMA,
+  readSetting,
+  readSettingFrom,
+  subscribeSetting,
+  writeSetting,
+  type SettingKey,
+} from './settingsSchema'
 import { SETTINGS_KEY, SETTINGS_VERSION, resetSettings } from './settings'
 import { DEFAULT_FILTERS } from './showFilters'
 import { SYSTEM_THEME } from '../themes'
@@ -8,11 +15,12 @@ import { SYSTEM_THEME } from '../themes'
 beforeEach(() => localStorage.clear())
 afterEach(() => vi.restoreAllMocks())
 
-const stored = () => JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null') as Record<string, unknown>
+const stored = () =>
+  JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null') as Record<string, unknown>
 const store = (obj: unknown) => localStorage.setItem(SETTINGS_KEY, JSON.stringify(obj))
 
 describe('settings schema', () => {
-  it('nothing saved → each parser\'s default', () => {
+  it("nothing saved → each parser's default", () => {
     for (const key of Object.keys(SETTINGS_SCHEMA) as SettingKey[]) {
       expect(readSetting(key)).toEqual(SETTINGS_SCHEMA[key](undefined))
     }
@@ -32,11 +40,22 @@ describe('settings schema', () => {
     expect(readSetting('dismissedWarnings')).toBe('abc123')
     expect(readSetting('filters')).toEqual(filters)
     // Merged into one stored object
-    expect(stored()).toMatchObject({ themeName: 'Dracula', showsView: 'table', dismissedWarnings: 'abc123' })
+    expect(stored()).toMatchObject({
+      themeName: 'Dracula',
+      showsView: 'table',
+      dismissedWarnings: 'abc123',
+    })
   })
 
   it('garbage → the default, per key, leaving valid neighbours alone', () => {
-    store({ themeName: 42, showsView: 'nope', filters: 'x', dismissedWarnings: '', dashboardLayout: { a: 1 }, customTheme: 'red' })
+    store({
+      themeName: 42,
+      showsView: 'nope',
+      filters: 'x',
+      dismissedWarnings: '',
+      dashboardLayout: { a: 1 },
+      customTheme: 'red',
+    })
     for (const key of Object.keys(SETTINGS_SCHEMA) as SettingKey[]) {
       expect(readSetting(key)).toEqual(SETTINGS_SCHEMA[key](undefined))
     }
@@ -71,8 +90,12 @@ describe('settings schema', () => {
   })
 
   it('blocked storage → defaults, and a write does not throw', () => {
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked')
+    })
     expect(readSetting('filters')).toEqual(DEFAULT_FILTERS)
     expect(() => writeSetting('showsView', 'table')).not.toThrow()
   })
@@ -81,7 +104,9 @@ describe('settings schema', () => {
 describe('subscribeSetting', () => {
   // Another tab saved the settings (an own write fires no storage event)
   const fire = (newValue: string | null) =>
-    window.dispatchEvent(new StorageEvent('storage', { key: SETTINGS_KEY, newValue, storageArea: localStorage }))
+    window.dispatchEvent(
+      new StorageEvent('storage', { key: SETTINGS_KEY, newValue, storageArea: localStorage })
+    )
 
   it('a valid value is delivered as stored', () => {
     const listener = vi.fn()
@@ -124,7 +149,10 @@ describe('subscribeSetting', () => {
     const listener = vi.fn()
     const off = subscribeSetting('showsView', listener)
     fire(JSON.stringify({ showsView: 'nope' }))
-    expect(listener).toHaveBeenCalledWith({ value: SETTINGS_SCHEMA.showsView(undefined), stored: true })
+    expect(listener).toHaveBeenCalledWith({
+      value: SETTINGS_SCHEMA.showsView(undefined),
+      stored: true,
+    })
     off()
   })
 

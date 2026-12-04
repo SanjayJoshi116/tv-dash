@@ -29,5 +29,5 @@ export function pageTitleFor({ path, showId, data, loading, navItems }: PageTitl
     if (!show) return 'Show not found'
     return showName(show)
   }
-  return navItems.find(i => i.key === path)?.label ?? 'Page not found'
+  return navItems.find((i) => i.key === path)?.label ?? 'Page not found'
 }

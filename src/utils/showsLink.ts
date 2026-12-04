@@ -1,7 +1,13 @@
 import type { ShowsTo } from '../routes/paths'
 import type { Filters, Progress, Range } from '../types/filters'
 import type { MineFilter } from '../types/personal'
-import { DEFAULT_FILTERS, DEFAULT_PAGE_SIZE, filtersToParams, scopeFilters, type Scope } from './showFilters'
+import {
+  DEFAULT_FILTERS,
+  DEFAULT_PAGE_SIZE,
+  filtersToParams,
+  scopeFilters,
+  type Scope,
+} from './showFilters'
 
 // A link to the Shows list filtered by exactly one value (genre, status, network, language, search
 // text, progress, first-air-year or rating range) — optionally inside a Statistics scope (`scope`):
@@ -48,7 +54,10 @@ function intersect(a: Range | null, b: Range | undefined): Range | null {
 // more than its count.
 function withGenre(base: Filters, genre: string): Pick<Filters, 'genres' | 'genreMode'> {
   if (base.genreMode === 'all') {
-    return { genres: base.genres.includes(genre) ? base.genres : [...base.genres, genre], genreMode: 'all' }
+    return {
+      genres: base.genres.includes(genre) ? base.genres : [...base.genres, genre],
+      genreMode: 'all',
+    }
   }
   return { genres: [genre], genreMode: DEFAULT_FILTERS.genreMode }
 }
@@ -67,5 +76,8 @@ export function showsLink(filter: ShowsLinkInput, scope?: Scope): ShowsTo {
     progress: filter.progress ?? base.progress,
     mine: filter.mine ?? base.mine,
   }
-  return { pathname: '/shows', search: `?${filtersToParams(filters, 1, DEFAULT_PAGE_SIZE).toString()}` }
+  return {
+    pathname: '/shows',
+    search: `?${filtersToParams(filters, 1, DEFAULT_PAGE_SIZE).toString()}`,
+  }
 }

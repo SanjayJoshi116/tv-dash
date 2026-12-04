@@ -1,0 +1,27 @@
+# The CSV generator (series-search.py), run by path — not an installable package.
+# Dependencies: requirements.txt (run) / requirements-dev.txt (+ pinned checks) — pip and Dependabot
+# read those; this file holds tool config only.
+#   ruff check . && ruff format --check . && mypy && pytest
+[project]
+name = "tv-dash-generator"
+version = "0.0.0"  # the app's version lives in package.json
+description = "TMDB → public/tv_series.csv generator for the TV Dashboard"
+requires-python = ">=3.13,<3.14"
+
+[tool.ruff]
+line-length = 130  # target version: from requires-python
+include = ["series-search.py", "scripts/**/*.py", "tests/**/*.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.mypy]
+python_version = "3.13"
+files = ["series-search.py", "scripts", "tests"]
+# Tk widgets / the App class stay in normal mode (Tk stubs are loose); the pure core is typed
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

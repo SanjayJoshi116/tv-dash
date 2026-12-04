@@ -1,4 +1,11 @@
-import { CUSTOM_BASES, THEMES, resolveThemeName, type CustomBase, type CustomThemeSettings, type ThemePreference } from './themes'
+import {
+  CUSTOM_BASES,
+  THEMES,
+  resolveThemeName,
+  type CustomBase,
+  type CustomThemeSettings,
+  type ThemePreference,
+} from './themes'
 import { CUSTOM_THEME, type ChartColors, type Theme } from './types/theme'
 import { contrastRgb, hslToHex, parseHex, rgbToHsl, type Hsl, type Rgb } from './utils/color'
 
@@ -46,7 +53,10 @@ export function customChartColors(accent: string, base: CustomBase): ChartColors
   const sat = Math.min(MAX_SAT, Math.max(MIN_SAT, s))
   const startL = Math.min(START_L_MAX, Math.max(START_L_MIN, l))
   const step = (i: number) => readable([h + i * HUE_STEP, sat, startL], bgRgb, isDark)
-  const first = contrastRgb(accentRgb, bgRgb) >= MIN_CHART_CONTRAST ? accent.toLowerCase() : readable([h, s, l], bgRgb, isDark)
+  const first =
+    contrastRgb(accentRgb, bgRgb) >= MIN_CHART_CONTRAST
+      ? accent.toLowerCase()
+      : readable([h, s, l], bgRgb, isDark)
   return [first, step(1), step(2), step(3), step(4), step(5), step(6), step(7), step(8), step(9)]
 }
 
@@ -68,6 +78,12 @@ export function buildCustomTheme(accent: string, base: CustomBase): Theme {
 
 // The Theme a preference shows: Custom → built from its settings, System → the OS-matched default,
 // a name → that theme. AppThemeProvider (the live theme) and ThemeToggle's option previews share it.
-export function themeForPreference(pref: ThemePreference, prefersDark: boolean, custom: CustomThemeSettings): Theme {
-  return pref === CUSTOM_THEME ? buildCustomTheme(custom.accent, custom.base) : THEMES[resolveThemeName(pref, prefersDark)]
+export function themeForPreference(
+  pref: ThemePreference,
+  prefersDark: boolean,
+  custom: CustomThemeSettings
+): Theme {
+  return pref === CUSTOM_THEME
+    ? buildCustomTheme(custom.accent, custom.base)
+    : THEMES[resolveThemeName(pref, prefersDark)]
 }

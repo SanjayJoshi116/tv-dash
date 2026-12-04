@@ -13,7 +13,11 @@ const CODE = themeBootScript()
 
 function run(search: string, settings?: unknown, prefersDark = false) {
   window.history.replaceState(null, '', `/${search}`)
-  if (settings !== undefined) localStorage.setItem(SETTINGS_KEY, typeof settings === 'string' ? settings : JSON.stringify(settings))
+  if (settings !== undefined)
+    localStorage.setItem(
+      SETTINGS_KEY,
+      typeof settings === 'string' ? settings : JSON.stringify(settings)
+    )
   stubMatchMedia(prefersDark)
   new Function(CODE)()
 }
@@ -24,7 +28,9 @@ function expectPainted(name: ThemeName) {
   const root = document.documentElement.style
   expect(root.colorScheme).toBe(THEMES[name].isDark ? 'dark' : 'light')
   expect(root.backgroundColor).toBe(probe.backgroundColor)
-  expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe(THEMES[name].headerBg)
+  expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe(
+    THEMES[name].headerBg
+  )
 }
 
 beforeEach(() => {
@@ -66,10 +72,13 @@ describe('theme boot script', () => {
     expectPainted(expected)
   })
 
-  it.each(['?theme=Nope', '?theme=', '?theme=constructor'])('invalid override %s → saved theme', search => {
-    run(search, { themeName: 'Dracula' })
-    expectPainted('Dracula')
-  })
+  it.each(['?theme=Nope', '?theme=', '?theme=constructor'])(
+    'invalid override %s → saved theme',
+    (search) => {
+      run(search, { themeName: 'Dracula' })
+      expectPainted('Dracula')
+    }
+  )
 
   it('?theme=System overrides a saved theme with the OS scheme', () => {
     run('?theme=System', { themeName: 'Dracula' }, false)
@@ -112,7 +121,11 @@ describe('theme boot script vs settings migrations', () => {
   type Migration = (settings: Settings) => Settings
 
   // The app's choice of painted theme: migrated settings → validated preference → base theme
-  function appTheme(stored: Settings, prefersDark: boolean, migrations?: readonly Migration[]): ThemeName {
+  function appTheme(
+    stored: Settings,
+    prefersDark: boolean,
+    migrations?: readonly Migration[]
+  ): ThemeName {
     const { settings } = migrateStored(stored, migrations)
     const pref = readSettingFrom(settings, 'themeName')
     if (pref === SYSTEM_THEME) return resolveThemeName(SYSTEM_THEME, prefersDark)
@@ -134,15 +147,16 @@ describe('theme boot script vs settings migrations', () => {
     const bg = document.documentElement.style.backgroundColor
     const header = document.querySelector('meta[name="theme-color"]')?.getAttribute('content')
     const hits = (Object.keys(THEMES) as ThemeName[]).filter(
-      name => probe(name) === bg && THEMES[name].headerBg === header,
+      (name) => probe(name) === bg && THEMES[name].headerBg === header
     )
-    if (hits.length !== 1) throw new Error(`painted ${bg} / ${header} matches ${hits.length} themes`)
+    if (hits.length !== 1)
+      throw new Error(`painted ${bg} / ${header} matches ${hits.length} themes`)
     return hits[0]!
   }
 
   const SAMPLES: Settings[] = [
     {},
-    ...THEME_OPTIONS.map(themeName => ({ themeName })),
+    ...THEME_OPTIONS.map((themeName) => ({ themeName })),
     { themeName: CUSTOM_THEME, customTheme: { base: 'light', accent: '#123456' } },
     { themeName: CUSTOM_THEME, customTheme: { base: 'dark' } },
     { themeName: CUSTOM_THEME, customTheme: 'garbage' },
@@ -152,14 +166,18 @@ describe('theme boot script vs settings migrations', () => {
 
   const mismatches = (migrations?: readonly Migration[]) => {
     const out: string[] = []
-    const versions = Array.from({ length: (migrations?.length ?? SETTINGS_VERSION) + 1 }, (_, v) => v)
+    const versions = Array.from(
+      { length: (migrations?.length ?? SETTINGS_VERSION) + 1 },
+      (_, v) => v
+    )
     for (const sample of SAMPLES) {
       for (const v of versions) {
         for (const prefersDark of [false, true]) {
           const stored = { ...sample, v }
           const app = appTheme(stored, prefersDark, migrations)
           const boot = bootTheme(stored, prefersDark)
-          if (app !== boot) out.push(`${JSON.stringify(stored)} dark=${prefersDark}: app ${app}, boot ${boot}`)
+          if (app !== boot)
+            out.push(`${JSON.stringify(stored)} dark=${prefersDark}: app ${app}, boot ${boot}`)
         }
       }
     }
@@ -169,7 +187,7 @@ describe('theme boot script vs settings migrations', () => {
   it('the boot script was checked against the current settings version', () => {
     expect(
       BOOT_SETTINGS_VERSION,
-      'settings version bumped — check that themeBootScript reads the migrated theme keys, then update BOOT_SETTINGS_VERSION',
+      'settings version bumped — check that themeBootScript reads the migrated theme keys, then update BOOT_SETTINGS_VERSION'
     ).toBe(SETTINGS_VERSION)
   })
 
@@ -179,6 +197,6 @@ describe('theme boot script vs settings migrations', () => {
 
   it('a migration that renames themeName is caught', () => {
     const rename: Migration = ({ themeName, ...rest }) => ({ ...rest, theme: themeName })
-    expect(mismatches([settings => settings, rename]).length).toBeGreaterThan(0)
+    expect(mismatches([(settings) => settings, rename]).length).toBeGreaterThan(0)
   })
 })

@@ -8,13 +8,21 @@ function makeStore<S>(initial: S) {
   let snapshot = initial
   const listeners = new Set<() => void>()
   const store: ExternalStore<S> = {
-    subscribe: l => { listeners.add(l); return () => { listeners.delete(l) } },
+    subscribe: (l) => {
+      listeners.add(l)
+      return () => {
+        listeners.delete(l)
+      }
+    },
     getSnapshot: () => snapshot,
   }
   return {
     store,
     listeners,
-    set(next: S) { snapshot = next; listeners.forEach(l => l()) },
+    set(next: S) {
+      snapshot = next
+      listeners.forEach((l) => l())
+    },
   }
 }
 
@@ -26,7 +34,10 @@ describe('useStoreSelector', () => {
   it('re-renders only when the selected slice changes (equality on a fresh object)', () => {
     const s = makeStore<State>({ a: { n: 1 }, b: 0 })
     let renders = 0
-    const { result } = renderHook(() => { renders++; return useStoreSelector(s.store, selectA, sameValue) })
+    const { result } = renderHook(() => {
+      renders++
+      return useStoreSelector(s.store, selectA, sameValue)
+    })
     const first = result.current
     act(() => s.set({ a: { n: 1 }, b: 1 }))
     expect(renders).toBe(1)

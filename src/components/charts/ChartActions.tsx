@@ -14,7 +14,14 @@ interface Props {
 }
 
 // Card header actions: View as table ↔ chart, Expand
-export function ChartActions({ id, title, tableMode, onToggleTable, onExpand, idSuffix = '' }: Props) {
+export function ChartActions({
+  id,
+  title,
+  tableMode,
+  onToggleTable,
+  onExpand,
+  idSuffix = '',
+}: Props) {
   return (
     <span style={{ display: 'inline-flex', gap: 4 }}>
       <Tooltip title={tableMode ? 'View as chart' : 'View as table'}>

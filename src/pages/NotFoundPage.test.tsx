@@ -10,12 +10,18 @@ beforeEach(stubBrowser)
 afterEach(restoreBrowser)
 
 const at = (route: string) =>
-  renderWithTvData(<NotFoundPage />, {}, { path: '*', route, routes: [{ path: '/stats', element: <p>statistics page</p> }] })
+  renderWithTvData(
+    <NotFoundPage />,
+    {},
+    { path: '*', route, routes: [{ path: '/stats', element: <p>statistics page</p> }] }
+  )
 
 it('/stat suggests Statistics, and the link leads there', async () => {
   const r = at('/stat')
   const link = await screen.findByRole('link', { name: 'Statistics' })
-  expect(document.getElementById('notfound-suggestion')?.textContent).toBe('Did you mean Statistics?')
+  expect(document.getElementById('notfound-suggestion')?.textContent).toBe(
+    'Did you mean Statistics?'
+  )
   fireEvent.click(link)
   expect(await screen.findByText('statistics page')).toBeTruthy()
   expect(r.location().pathname).toBe('/stats')

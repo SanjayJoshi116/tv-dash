@@ -21,24 +21,36 @@ interface Props {
 export function SidebarMenu({ collapsed, selectedKey, isDark, onNavigate }: Props) {
   const [tipKey, setTipKey] = useState<string | null>(null)
   const items = useMemo(
-    () => NAV_PAGES.map(({ page, path, nav: { label, icon: Icon } }) => {
-      const show = () => { prefetchPage(page); if (collapsed) setTipKey(path) }
-      const hide = () => { if (collapsed) setTipKey(null) }
-      return {
-        key: path,
-        label,
-        title: '',
-        icon: collapsed
-          ? <Tooltip title={label} placement="right" open={tipKey === path}><span><Icon /></span></Tooltip>
-          : <Icon />,
-        onMouseEnter: show,
-        onFocus: show,
-        onMouseLeave: hide,
-        onBlur: hide,
-        // Per item, so the path keeps its type (antd's Menu onClick hands back a string key)
-        onClick: () => onNavigate(path),
-      }
-    }),
+    () =>
+      NAV_PAGES.map(({ page, path, nav: { label, icon: Icon } }) => {
+        const show = () => {
+          prefetchPage(page)
+          if (collapsed) setTipKey(path)
+        }
+        const hide = () => {
+          if (collapsed) setTipKey(null)
+        }
+        return {
+          key: path,
+          label,
+          title: '',
+          icon: collapsed ? (
+            <Tooltip title={label} placement="right" open={tipKey === path}>
+              <span>
+                <Icon />
+              </span>
+            </Tooltip>
+          ) : (
+            <Icon />
+          ),
+          onMouseEnter: show,
+          onFocus: show,
+          onMouseLeave: hide,
+          onBlur: hide,
+          // Per item, so the path keeps its type (antd's Menu onClick hands back a string key)
+          onClick: () => onNavigate(path),
+        }
+      }),
     [collapsed, tipKey, onNavigate]
   )
   return (

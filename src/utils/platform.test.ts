@@ -7,7 +7,9 @@ describe('isMac', () => {
     expect(isMac({ platform: 'iPhone', userAgent: '' })).toBe(true)
     expect(isMac({ platform: 'Win32', userAgent: '' })).toBe(false)
     expect(isMac({ platform: 'Linux x86_64', userAgent: '' })).toBe(false)
-    expect(isMac({ platform: '', userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)' })).toBe(true)
+    expect(isMac({ platform: '', userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)' })).toBe(
+      true
+    )
     expect(isMac({ platform: '', userAgent: 'Mozilla/5.0 (Windows NT 10.0)' })).toBe(false)
     expect(isMac(undefined)).toBe(false)
   })

@@ -1,5 +1,101 @@
 # Changelog
 
+## [0.4.174] — 2026-12-04
+
+10 of 23 Outside `src/` changes (`python-project`). Applied 2026-12-04. Verified 2026-12-04 (0.4.170–0.4.174 together): lint + `format:check` green, `test:coverage` 104 files / 1624 tests with the new floors, build + bundle budget green, e2e 337 / 337 (first run 275 / 337: `npm run analyze` had left `stats.html` at the repo root and the dev server served it for `/stats` — the 62 Statistics-page failures; the treemap now goes to `reports/bundle-stats.html`, the 62 green on rerun), e2e:pwa 5 / 5, e2e:subpath 9 / 9, pytest 17 / 17, `test:gen` 38 / 38, `dev` localhost-only / `dev:lan` network URL checked. 0.4.170–0.4.174 archived under `openspec/changes/archive/2026-12-04-*` (no delta specs).
+
+### Added
+
+- `pyproject.toml` (not a package — the script runs by path): Python `>=3.13,<3.14` (`.python-version` 3.13), tool config only; dependencies in `requirements.txt` (`requests`) and `requirements-dev.txt` (+ exact `ruff`, `mypy`, `pytest`, `types-requests` pins), the files Dependabot's pip updater reads; ruff (line length 130; E / F / W / I / B / UP), mypy and pytest config
+- `tests/` (pytest, no Tk, no network): `conftest.py` loads `series-search.py` like `test_series_search.py` does; `test_core.py` covers `redact`, `us_certification`, `first_runtime`, `new_row` (every TMDB column, blanks for unknowns), `saved_seasons` and `CsvStore` in a temp dir (new file, existing header, in-place atomic update, BOM file)
+- CI `python` job: ruff lint + format check, mypy, pytest. `npm run test:gen` (Tk) stays local
+- Dependabot: pip entry (weekly, grouped)
+
+### Review (`/simplify`)
+
+- `rollup-plugin-visualizer` is imported only for `npm run analyze` (a plugin promise), not on every dev / build / Vitest config load; `bundle-budget.mjs` fails when two chunks share a name (they would share a budget); CI runs `format:check` before lint; Dependabot / Vitest / ruff settings that restated defaults removed; measurement history moved out of config comments into `Claude_History.md`. Skipped: one shared generator loader for `tests/` and `test_series_search.py` (`python -I` drops the script dir from `sys.path`, so sharing costs as much as the 3 lines it saves), `vite --mode analyze` instead of `scripts/analyze.mjs` (a function config breaks `vitest.config.ts`'s `mergeConfig`), keeping the season vars alive without `popup.saved_vars` (Tk lifetime change), splitting CI jobs / caching mypy / uploading coverage only on failure
+
+### Review (`/code-review`)
+
+- Python: dev tools pinned exactly in `requirements-dev.txt` (a new ruff / mypy release could otherwise fail CI with no repo change); deps moved from PEP 735 groups to `requirements*.txt`, which Dependabot's pip updater reads
+- `bundle-budget.mjs` exits 1 when a budgeted chunk is missing or the build has no JS (it used to warn / pass), and looks budgets up by own key
+- `format` / `format:check` also cover `scripts/` and the root configs (`vite`, `vitest`, Playwright, ESLint); 9 files reformatted
+- `npm run preview:lan` (`vite preview --host`): removing `server.host` made `preview` localhost-only too
+- Verified after the fixes: format + lint green, `test:coverage` 1623 / 1624 (`App.test.tsx` theme test hit its 15 s limit under the parallel run, 16 / 16 alone), build + budget green (budget also checked to exit 1 on an empty / partial build), targeted e2e 52 / 52 (`statistics`, `titles`, `shell`), e2e:pwa 5 / 5, e2e:subpath 9 / 9, pytest 17 / 17, `test:gen` 38 / 38
+
+### Fixed
+
+- `series-search.py`: `CsvStore.load` read without `newline=""`, so line breaks inside quoted Overview / Tagline text were rewritten on every save; `append` wrote straight into the CSV (a locked file or full disk could leave a half row) and crashed for a bare file name with no folder — appends now go through the same temp file + `os.replace` as updates
+- `npm run analyze` (0.4.172) wrote its treemap to `stats.html` at the repo root, which the dev server served for the `/stats` route (62 e2e failures on the Statistics page); it now writes `reports/bundle-stats.html`
+
+### Changed
+
+- `series-search.py` / `scripts/test_series_search.py`: `ruff format` pass and lint fixes (import order, a redundant `open` mode), type annotations on the pure core (`redact`, `TmdbClient`, `new_row` & co., `CsvStore`) and a few typed locals; a column-sort `lambda` became `functools.partial`. No behavior change
+
+### Docs
+
+- README (generator setup, tests, CI), `CLAUDE.md` CSV generator (Python checks), `Claude_History.md` (commands, header), `IDEAS.md` (Declare Python deps and Python checks in CI removed), `BUG_BACKLOG.md` header
+- Docs after the review fixes: README (Python setup, scripts table, format scope, `preview:lan`), `CLAUDE.md` (generator deps, commands), `Claude_History.md` (pytest 17, requirements files, budget exits, commands), `features.txt` (`preview:lan`), `BUG_BACKLOG.md` (Fixed in 0.4.174: `CsvStore`), `IDEAS.md` / headers (review note)
+- Docs pass for 0.4.170–0.4.174: README (scripts table, project structure: generator, `tests/`, `scripts/`), `CLAUDE.md` (commands), `Claude_History.md` (Tests: generator pytest, coverage floors, bundle budget), `features.txt` (Technical: tests, CI checks, localhost dev server), `BUG_BACKLOG.md` (Fixed in 0.4.174), `IDEAS.md` (13 changes left)
+
+## [0.4.173] — 2026-12-04
+
+9 of 23 Outside `src/` changes (`lan-dev-opt-in`). Applied 2026-12-04; verified with 0.4.174.
+
+### Changed
+
+- `npm run dev` listens on localhost only: `vite.config.ts` no longer sets `server.host: true`, which served the app — and your `public/tv_series.csv` — to every device on the local network
+- New `npm run dev:lan` (`vite --host`) for testing on a phone; the Playwright configs already use `localhost`
+
+### Docs
+
+- README (run locally, commands), `Claude_History.md` (commands, header), `IDEAS.md` (LAN dev server opt-in removed), `BUG_BACKLOG.md` header
+
+## [0.4.172] — 2026-12-04
+
+8 of 23 Outside `src/` changes (`bundle-budget`). Applied 2026-12-04; verified with 0.4.174. Built output is unchanged (same chunk hashes as 0.4.171).
+
+### Added
+
+- `npm run analyze` (`scripts/analyze.mjs` sets `ANALYZE=1`): production build + `rollup-plugin-visualizer` treemap with gzip sizes in `reports/bundle-stats.html` (gitignored; not the repo root, where the dev server would serve a `stats.html` for the `/stats` route); normal builds write nothing extra
+- CI bundle budget: `scripts/bundle-budget.mjs` runs after the build and fails when a JS chunk's gzip size (level 9, name without hash) exceeds `bundle-budget.json` — measured + 10 % for `index`, `insights`, `RangeFilter`, the four pages and the parse worker, 12 kB for any other chunk. The `DashboardPage` budget (11 kB) catches chart code landing in the Dashboard chunk
+
+### Measured, not kept
+
+- Vendor chunks (`vendor-react` / `vendor-charts` / `vendor-antd`, Rolldown `codeSplitting` groups — Vite 8's replacement for `manualChunks`): every variant grew first-load JS (node gzip -9, shell → shell + Dashboard route; baseline 345.8 → 476.8 kB): react + charts + antd `entriesAware` 355.4 → 496.8 (antd in ~12 fragments), react + charts 355.5 → 495.5, charts alone 459.0 → 495.3 (the group pulls React in with it). Per the design (keep only splits that don't grow the initial route), none is applied. Analysis: `index` = antd ~229 kB, react-dom + router ~93, app ~88 (module-sum gzip); `insights` = recharts + lodash + d3 (shared by Statistics and the Dashboard ratings chart); `RangeFilter` = antd Table / Tree (lazy)
+
+### Docs
+
+- README (CI, commands), `Claude_History.md` (commands, header), `IDEAS.md` (Bundle budget removed), `BUG_BACKLOG.md` header
+
+## [0.4.171] — 2026-12-04
+
+7 of 23 Outside `src/` changes (`coverage-thresholds`). Applied 2026-12-04; floors set from the measured baseline and verified with 0.4.174.
+
+### Changed
+
+- `@vitest/coverage-v8` (dev); `npm run test:coverage` (`vitest run --coverage`, v8, `src/**` minus tests / fixtures / benches, text summary + HTML in `coverage/`)
+- CI's build job runs the coverage variant instead of `npm test` (one test execution) and uploads `coverage/` as the `coverage-report` artifact on every run
+- Per-directory floors (`coverage.thresholds`, baseline − 2 points, rounded down; stmts / branches / funcs / lines): `src/utils/**` 96 / 93 / 96 / 97 (measured 98.32 / 95 / 98.08 / 99.22), `src/hooks/**` 80 / 70 / 84 / 82 (measured 82.4 / 72.19 / 86.4 / 84.77). Whole `src`: 86.84 / 80.25 / 81.34 / 88.01; the coverage run took ~201 s
+
+### Docs
+
+- `CLAUDE.md` Tests (coverage floors are a floor), README (tests, CI), `Claude_History.md` (commands, header), `IDEAS.md` (Coverage report + thresholds removed), `BUG_BACKLOG.md` header
+
+## [0.4.170] — 2026-12-04
+
+6 of 23 Outside `src/` changes (`ci-format-dependabot`). Applied 2026-12-04; verified with 0.4.174.
+
+### Changed
+
+- `npm run format` covers `src` and `e2e/`; new `npm run format:check` (`prettier --check src e2e`) runs in CI's build job after lint
+- One-off Prettier pass: the code had never been formatted with `.prettierrc` (lines over 100 columns, `x =>` without parens, trailing commas against `es5`), so 289 files under `src/` and `e2e/` were reformatted — formatting only, no code change. `.prettierrc` gains `endOfLine: "auto"` so the check passes on a Windows CRLF checkout
+- `.github/dependabot.yml`: weekly grouped PRs for npm (`npm-dev`, `npm-prod`) and GitHub Actions, at most 5 open each; CI's `npm ci` stays the lock-file gate (the pip entry comes with `python-project`)
+
+### Docs
+
+- README (CI, commands), `Claude_History.md` (commands, header), `IDEAS.md` (Prettier check + Dependabot removed), `BUG_BACKLOG.md` header
+
 ## [0.4.169] — 2026-12-04
 
 `/simplify` + `/code-review` fixes for 0.4.164–0.4.168. Verified 2026-12-04: lint (incl. the e2e type-check) + `tsc -b` + build green, the three Playwright configs load in CI mode, affected e2e specs 102 / 103 (`shows.spec` "saved views › delete with confirmation" failed once under load, 3 / 3 alone, uses none of the changed helpers), e2e:pwa 5 / 5, e2e:subpath 9 / 9.

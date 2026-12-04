@@ -3,7 +3,9 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { useScrollDirection } from './useScrollDirection'
 
-afterEach(() => { vi.restoreAllMocks() })
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 // A scroll container whose scrollTop the test sets
 function scroller(initialTop = 0) {
@@ -14,7 +16,9 @@ function scroller(initialTop = 0) {
     ref: { current: el },
     scrollTo(y: number) {
       top = y
-      act(() => { el.dispatchEvent(new Event('scroll')) })
+      act(() => {
+        el.dispatchEvent(new Event('scroll'))
+      })
     },
   }
 }
@@ -72,7 +76,9 @@ describe('useScrollDirection', () => {
 
   it('a new resetKey shows it again; show() too', () => {
     const s = scroller()
-    const { result, rerender } = renderHook(({ k }) => useScrollDirection(s.ref, { resetKey: k }), { initialProps: { k: '/a' } })
+    const { result, rerender } = renderHook(({ k }) => useScrollDirection(s.ref, { resetKey: k }), {
+      initialProps: { k: '/a' },
+    })
     s.scrollTo(300)
     expect(result.current[0]).toBe(false)
     rerender({ k: '/b' })
@@ -86,7 +92,10 @@ describe('useScrollDirection', () => {
   it('re-renders only when visibility flips', () => {
     const s = scroller()
     let renders = 0
-    renderHook(() => { renders++; return useScrollDirection(s.ref) })
+    renderHook(() => {
+      renders++
+      return useScrollDirection(s.ref)
+    })
     s.scrollTo(100) // flips to hidden
     const afterFlip = renders
     s.scrollTo(200)

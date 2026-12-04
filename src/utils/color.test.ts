@@ -1,5 +1,19 @@
 import { describe, it, expect } from 'vitest'
-import { contrastRatio, paletteAt, deltaE, hexToHsl, hexToLab, withAlpha, hslToHex, parseHex, readableTextOn, rgbToHex, rgbToHsl, relativeLuminance, withContrast } from './color'
+import {
+  contrastRatio,
+  paletteAt,
+  deltaE,
+  hexToHsl,
+  hexToLab,
+  withAlpha,
+  hslToHex,
+  parseHex,
+  readableTextOn,
+  rgbToHex,
+  rgbToHsl,
+  relativeLuminance,
+  withContrast,
+} from './color'
 import { contrast } from './contrast.fixture'
 
 describe('parseHex / rgbToHex', () => {
@@ -8,9 +22,12 @@ describe('parseHex / rgbToHex', () => {
     expect(parseHex('#FFF')).toEqual([255, 255, 255])
   })
 
-  it.each(['', 'e11d48', '#e11d4', '#e11d488', '#gggggg', 'red', 'constructor'])('rejects %j', s => {
-    expect(parseHex(s)).toBeNull()
-  })
+  it.each(['', 'e11d48', '#e11d4', '#e11d488', '#gggggg', 'red', 'constructor'])(
+    'rejects %j',
+    (s) => {
+      expect(parseHex(s)).toBeNull()
+    }
+  )
 
   it('formats lowercase, clamped, rounded', () => {
     expect(rgbToHex([255, 0, 127.6])).toBe('#ff0080')
@@ -19,9 +36,12 @@ describe('parseHex / rgbToHex', () => {
 })
 
 describe('HSL round trips', () => {
-  it.each(['#000000', '#ffffff', '#808080', '#e11d48', '#6366f1', '#fef08a', '#10b981', '#bd93f9'])('%s', hex => {
-    expect(hslToHex(hexToHsl(hex)!)).toBe(hex)
-  })
+  it.each(['#000000', '#ffffff', '#808080', '#e11d48', '#6366f1', '#fef08a', '#10b981', '#bd93f9'])(
+    '%s',
+    (hex) => {
+      expect(hslToHex(hexToHsl(hex)!)).toBe(hex)
+    }
+  )
 
   it('known values', () => {
     expect(rgbToHsl([255, 0, 0])).toEqual([0, 1, 0.5])
@@ -112,7 +132,8 @@ describe('withAlpha', () => {
   })
 
   it('unparseable input comes back unchanged', () => {
-    for (const bad of ['red', 'rgb(1, 2, 3)', '#12', '', 'constructor']) expect(withAlpha(bad, 0.5)).toBe(bad)
+    for (const bad of ['red', 'rgb(1, 2, 3)', '#12', '', 'constructor'])
+      expect(withAlpha(bad, 0.5)).toBe(bad)
   })
 })
 
@@ -147,7 +168,13 @@ describe('paletteAt', () => {
   const palette = ['#000001', '#000002', '#000003'] as const
 
   it('indexes in range and wraps past the end (and below 0)', () => {
-    expect([0, 1, 2, 3, 7].map(i => paletteAt(palette, i))).toEqual(['#000001', '#000002', '#000003', '#000001', '#000002'])
+    expect([0, 1, 2, 3, 7].map((i) => paletteAt(palette, i))).toEqual([
+      '#000001',
+      '#000002',
+      '#000003',
+      '#000001',
+      '#000002',
+    ])
     expect(paletteAt(palette, -1)).toBe('#000003')
   })
 })

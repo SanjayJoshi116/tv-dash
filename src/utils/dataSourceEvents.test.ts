@@ -18,7 +18,11 @@ describe('announceOpen', () => {
 
   it('a real failure still says why', () => {
     const api = fakeApi()
-    announceOpen(asApi(api), { status: 'failed', name: 'big.csv', reason: 'it is larger than 20 MB' })
+    announceOpen(asApi(api), {
+      status: 'failed',
+      name: 'big.csv',
+      reason: 'it is larger than 20 MB',
+    })
     expect(api.error).toHaveBeenCalledWith("Couldn't use big.csv: it is larger than 20 MB")
   })
 
@@ -27,6 +31,8 @@ describe('announceOpen', () => {
     announceOpen(asApi(api), { status: 'opened', name: 'mine.csv', shows: 3, remembered: true })
     expect(api.success).toHaveBeenCalledWith('Loaded mine.csv · 3 shows')
     announceOpen(asApi(api), { status: 'opened', name: 'mine.csv', shows: 1, remembered: false })
-    expect(api.warning).toHaveBeenCalledWith("Loaded mine.csv · 1 show — it couldn't be saved for your next visit")
+    expect(api.warning).toHaveBeenCalledWith(
+      "Loaded mine.csv · 1 show — it couldn't be saved for your next visit"
+    )
   })
 })

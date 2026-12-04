@@ -1,28 +1,40 @@
 import type { TvSeries, TvId } from '../types/series'
-import { PERSONAL_NOTES_MAX, type MineFilter, type PersonalData, type PersonalEntry, type PersonalPatch } from '../types/personal'
+import {
+  PERSONAL_NOTES_MAX,
+  type MineFilter,
+  type PersonalData,
+  type PersonalEntry,
+  type PersonalPatch,
+} from '../types/personal'
 import { lookup } from './lookup'
 import { parseTvId } from './tvId'
 
 // Pure helpers for personal data: validation of untrusted stored / imported values, edits, merge,
 // export. Storage lives in settings.ts (raw JSON), state in PersonalProvider.
 
-const empty = (): Record<string, PersonalEntry> => Object.create(null) as Record<string, PersonalEntry>
+const empty = (): Record<string, PersonalEntry> =>
+  Object.create(null) as Record<string, PersonalEntry>
 
-const isRating = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 10
+const isRating = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 10
 
 // One entry, field by field: invalid fields dropped, notes truncated, nothing set → null
 function parseEntry(raw: unknown): PersonalEntry | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const r = raw as Record<string, unknown>
-  const entry: PersonalEntry = { updatedAt: typeof r.updatedAt === 'number' && Number.isFinite(r.updatedAt) ? r.updatedAt : 0 }
+  const entry: PersonalEntry = {
+    updatedAt: typeof r.updatedAt === 'number' && Number.isFinite(r.updatedAt) ? r.updatedAt : 0,
+  }
   if (r.favorite === true) entry.favorite = true
   if (isRating(r.myRating)) entry.myRating = r.myRating
   if (r.dropped === true) entry.dropped = true
-  if (typeof r.notes === 'string' && r.notes.trim() !== '') entry.notes = r.notes.slice(0, PERSONAL_NOTES_MAX)
+  if (typeof r.notes === 'string' && r.notes.trim() !== '')
+    entry.notes = r.notes.slice(0, PERSONAL_NOTES_MAX)
   return hasContent(entry) ? entry : null
 }
 
-const hasContent = (e: PersonalEntry) => e.favorite === true || e.myRating != null || e.dropped === true || e.notes != null
+const hasContent = (e: PersonalEntry) =>
+  e.favorite === true || e.myRating != null || e.dropped === true || e.notes != null
 
 // Untrusted stored value → personal data. Non-object → {}; keys must be canonical TV IDs (so
 // `constructor` / `__proto__` / `01` never become entries); each entry validated on its own.
@@ -43,7 +55,11 @@ export function personalEntry(data: PersonalData, tvId: TvId): PersonalEntry | u
 }
 
 // An entry after an edit (null = nothing left → delete it)
-export function applyPatch(current: PersonalEntry | undefined, patch: PersonalPatch, now: number): PersonalEntry | null {
+export function applyPatch(
+  current: PersonalEntry | undefined,
+  patch: PersonalPatch,
+  now: number
+): PersonalEntry | null {
   const next: PersonalEntry = { ...current, updatedAt: now }
   if (patch.favorite !== undefined) {
     if (patch.favorite) next.favorite = true
@@ -66,7 +82,11 @@ export function applyPatch(current: PersonalEntry | undefined, patch: PersonalPa
 }
 
 // A copy of `data` with one show's entry replaced (null = removed)
-export function withEntry(data: PersonalData, tvId: TvId, entry: PersonalEntry | null): PersonalData {
+export function withEntry(
+  data: PersonalData,
+  tvId: TvId,
+  entry: PersonalEntry | null
+): PersonalData {
   const out = Object.assign(empty(), data)
   if (entry) out[String(tvId)] = entry
   else delete out[String(tvId)]
@@ -74,7 +94,10 @@ export function withEntry(data: PersonalData, tvId: TvId, entry: PersonalEntry |
 }
 
 // Import: per show, the more recently edited entry wins (ties keep the current one)
-export function mergePersonal(current: PersonalData, incoming: PersonalData): { data: PersonalData; added: number; updated: number } {
+export function mergePersonal(
+  current: PersonalData,
+  incoming: PersonalData
+): { data: PersonalData; added: number; updated: number } {
   const out = Object.assign(empty(), current)
   let added = 0
   let updated = 0
@@ -100,11 +123,19 @@ export interface PersonalExport {
 }
 
 export function exportPersonal(data: PersonalData, now: Date): PersonalExport {
-  return { app: 'tvdash', kind: 'personal', version: 1, exportedAt: now.toISOString(), entries: { ...data } }
+  return {
+    app: 'tvdash',
+    kind: 'personal',
+    version: 1,
+    exportedAt: now.toISOString(),
+    entries: { ...data },
+  }
 }
 
 // An export file's text → its entries, or an error message (wrong file / version / not JSON)
-export function parsePersonalExport(text: string): { ok: true; data: PersonalData } | { ok: false; reason: string } {
+export function parsePersonalExport(
+  text: string
+): { ok: true; data: PersonalData } | { ok: false; reason: string } {
   let raw: unknown
   try {
     raw = JSON.parse(text)
@@ -112,26 +143,33 @@ export function parsePersonalExport(text: string): { ok: true; data: PersonalDat
     return { ok: false, reason: 'it is not a JSON file' }
   }
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
-  if (r.app !== 'tvdash' || r.kind !== 'personal') return { ok: false, reason: 'it is not a TV Dashboard notes export' }
+  if (r.app !== 'tvdash' || r.kind !== 'personal')
+    return { ok: false, reason: 'it is not a TV Dashboard notes export' }
   if (r.version !== 1) return { ok: false, reason: 'it was made by a newer version' }
   return { ok: true, data: parsePersonal(r.entries) }
 }
 
-export const isFavorite = (data: PersonalData, s: TvSeries) => personalEntry(data, s.tvId)?.favorite === true
-export const isDropped = (data: PersonalData, s: TvSeries) => personalEntry(data, s.tvId)?.dropped === true
-export const hasMyRating = (data: PersonalData, s: TvSeries) => personalEntry(data, s.tvId)?.myRating != null
+export const isFavorite = (data: PersonalData, s: TvSeries) =>
+  personalEntry(data, s.tvId)?.favorite === true
+export const isDropped = (data: PersonalData, s: TvSeries) =>
+  personalEntry(data, s.tvId)?.dropped === true
+export const hasMyRating = (data: PersonalData, s: TvSeries) =>
+  personalEntry(data, s.tvId)?.myRating != null
 
 // The Shows "Mine" filter
 export function matchesMine(data: PersonalData, s: TvSeries, mine: MineFilter): boolean {
   switch (mine) {
-    case 'favorites': return isFavorite(data, s)
-    case 'rated': return hasMyRating(data, s)
-    case 'dropped': return isDropped(data, s)
+    case 'favorites':
+      return isFavorite(data, s)
+    case 'rated':
+      return hasMyRating(data, s)
+    case 'dropped':
+      return isDropped(data, s)
   }
 }
 
 const MINE_FILTERS: readonly MineFilter[] = ['favorites', 'rated', 'dropped']
-export const isMineFilter = (v: unknown): v is MineFilter => MINE_FILTERS.some(m => m === v)
+export const isMineFilter = (v: unknown): v is MineFilter => MINE_FILTERS.some((m) => m === v)
 
 // ── Marks vs notes (v0.4.74) ─────────────────────────────────────────────────────────────────
 // Favorites / ratings / dropped stay in localStorage (sync, first paint); notes live in IndexedDB
@@ -170,7 +208,11 @@ export function combineNotes(marks: PersonalData, notes: NotesById): PersonalDat
 }
 
 // The combined entry of one show, without combining everything
-export function combinedEntry(marks: PersonalData, notes: NotesById, tvId: TvId): PersonalEntry | undefined {
+export function combinedEntry(
+  marks: PersonalData,
+  notes: NotesById,
+  tvId: TvId
+): PersonalEntry | undefined {
   const key = String(tvId)
   const m = lookup(marks, key)
   const note = lookup(notes, key)
@@ -187,7 +229,10 @@ export function withNote(notes: NotesById, tvId: TvId, note: StoredNote | null):
 
 // Per show, the more recently edited note wins (a missing one always loses); sources apply in
 // order. `changed` = the keys whose note differs from `base` (each once).
-export function mergeNotes(base: NotesById, ...sources: NotesById[]): { notes: NotesById; changed: string[] } {
+export function mergeNotes(
+  base: NotesById,
+  ...sources: NotesById[]
+): { notes: NotesById; changed: string[] } {
   const notes = Object.assign(emptyNotes(), base)
   const changed = new Set<string>()
   for (const incoming of sources) {
@@ -215,7 +260,8 @@ export function parsePendingNotes(raw: unknown): PendingNotes {
     for (const [key, v] of Object.entries(raw)) {
       if (parseTvId(key) == null || !v || typeof v !== 'object') continue
       const n = v as Record<string, unknown>
-      if (n.text === '' && typeof n.updatedAt === 'number' && Number.isFinite(n.updatedAt)) deletions.set(key, n.updatedAt)
+      if (n.text === '' && typeof n.updatedAt === 'number' && Number.isFinite(n.updatedAt))
+        deletions.set(key, n.updatedAt)
     }
   }
   return { notes: parseNotesById(raw), deletions }
@@ -223,7 +269,12 @@ export function parsePendingNotes(raw: unknown): PendingNotes {
 
 // Notes at load: IndexedDB's, then old-format (localStorage) and pending ones (newer wins), pending
 // deletions (when newer than the note), then notes typed since mount. `changed` = keys to write back.
-export function mergeLoadedNotes(stored: NotesById, legacy: NotesById, pending: PendingNotes, typed: NotesById): { notes: NotesById; changed: string[] } {
+export function mergeLoadedNotes(
+  stored: NotesById,
+  legacy: NotesById,
+  pending: PendingNotes,
+  typed: NotesById
+): { notes: NotesById; changed: string[] } {
   const { notes, changed } = mergeNotes(stored, legacy, pending.notes)
   const all = new Set(changed)
   for (const [key, at] of pending.deletions) {
@@ -245,7 +296,12 @@ export function parseNotesById(raw: unknown): NotesById {
   for (const [key, v] of Object.entries(raw)) {
     if (parseTvId(key) == null || !v || typeof v !== 'object') continue
     const n = v as Record<string, unknown>
-    if (typeof n.text === 'string' && n.text.trim() !== '' && typeof n.updatedAt === 'number' && Number.isFinite(n.updatedAt)) {
+    if (
+      typeof n.text === 'string' &&
+      n.text.trim() !== '' &&
+      typeof n.updatedAt === 'number' &&
+      Number.isFinite(n.updatedAt)
+    ) {
       out[key] = { text: n.text.slice(0, PERSONAL_NOTES_MAX), updatedAt: n.updatedAt }
     }
   }

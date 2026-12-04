@@ -19,12 +19,24 @@ export interface TvIndex {
 }
 
 // The fields a search looks in, in order
-export const searchFields = (s: TvSeries): string[] => [s.name, ...s.actors, ...s.keywords, ...s.genres, ...s.creators, ...s.networks]
+export const searchFields = (s: TvSeries): string[] => [
+  s.name,
+  ...s.actors,
+  ...s.keywords,
+  ...s.genres,
+  ...s.creators,
+  ...s.networks,
+]
 
 // One show's search text: fields joined with '\n' (a newline inside a field → a space, as the
 // per-field normalize made it), normalized in one call
 const showSearchText = (s: TvSeries): string =>
-  normalizeText(searchFields(s).map(f => f.replace(/\n/g, ' ')).join('\n'), { keepNewlines: true })
+  normalizeText(
+    searchFields(s)
+      .map((f) => f.replace(/\n/g, ' '))
+      .join('\n'),
+    { keepNewlines: true }
+  )
 
 const makeView = (show: TvSeries, watchIndex: number): TvSeriesView => ({
   show,
@@ -44,25 +56,25 @@ export function getTvIndex(data: TvData): TvIndex {
     // The search text is built on first use (only the Shows search needs it)
     let search: Map<TvSeries, string> | null = null
     let searchWords: Map<TvSeries, readonly string[]> | null = null
-    const searchText = () => (search ??= new Map(data.map(s => [s, showSearchText(s)])))
+    const searchText = () => (search ??= new Map(data.map((s) => [s, showSearchText(s)])))
     let views: readonly TvSeriesView[] | null = null
     let viewOf: Map<TvSeries, TvSeriesView> | null = null
     const allViews = () => (views ??= data.map(makeView))
     index = {
-      byId: new Map(data.map(s => [s.tvId, s])),
+      byId: new Map(data.map((s) => [s.tvId, s])),
       get search() {
         return searchText()
       },
       // Built on first use too — only a search with no exact match needs it
       get searchWords() {
         const text = searchText()
-        return (searchWords ??= new Map(data.map(s => [s, distinctWords(text.get(s) ?? '')])))
+        return (searchWords ??= new Map(data.map((s) => [s, distinctWords(text.get(s) ?? '')])))
       },
       get views() {
         return allViews()
       },
       view(show) {
-        viewOf ??= new Map(allViews().map(v => [v.show, v]))
+        viewOf ??= new Map(allViews().map((v) => [v.show, v]))
         return viewOf.get(show) ?? makeView(show, -1)
       },
     }

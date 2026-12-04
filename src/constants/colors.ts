@@ -13,27 +13,35 @@ import type { Theme, Tier } from '../types/theme'
 // Pilot orange) — allowed: those statuses are rare (colors.test.ts 'palette collisions' keeps the
 // frequent ones disjoint and every color ΔE ≥ 15 from tier fills / star). Unknown genres: 'default'.
 const GENRE_COLORS = {
-  'Drama': 'blue',
+  Drama: 'blue',
   'Sci-Fi & Fantasy': 'geekblue',
   'Action & Adventure': 'orange',
-  'Animation': 'purple',
-  'Comedy': 'gold',
-  'Crime': 'magenta',
-  'Mystery': 'cyan',
-  'Documentary': 'lime',
-  'News': 'lime',
-  'Reality': 'lime',
-  'Talk': 'lime',
-  'Family': 'volcano',
-  'Kids': 'volcano',
+  Animation: 'purple',
+  Comedy: 'gold',
+  Crime: 'magenta',
+  Mystery: 'cyan',
+  Documentary: 'lime',
+  News: 'lime',
+  Reality: 'lime',
+  Talk: 'lime',
+  Family: 'volcano',
+  Kids: 'volcano',
   'War & Politics': 'orange',
-  'Western': 'orange',
-  'Soap': 'magenta',
+  Western: 'orange',
+  Soap: 'magenta',
 } as const satisfies Record<TvGenre, string>
 
 // The genres most libraries are made of (each its own color) — tests check they stay distinct
 export const COMMON_GENRES = [
-  'Drama', 'Sci-Fi & Fantasy', 'Action & Adventure', 'Animation', 'Comedy', 'Crime', 'Mystery', 'Documentary', 'Family',
+  'Drama',
+  'Sci-Fi & Fantasy',
+  'Action & Adventure',
+  'Animation',
+  'Comedy',
+  'Crime',
+  'Mystery',
+  'Documentary',
+  'Family',
 ] as const satisfies readonly TvGenre[]
 
 export function genreTagColor(genre: string): string {
@@ -51,19 +59,32 @@ export const FIXED_RATING_SCALE: RatingScale = Object.freeze({ high: 8, mid: 6 }
 
 // Setting `ratingTiers`: fixed cutoffs (default) or relative to the library
 export type RatingTiers = 'fixed' | 'relative'
-export const parseRatingTiers = (raw: unknown): RatingTiers => (raw === 'relative' ? 'relative' : 'fixed')
+export const parseRatingTiers = (raw: unknown): RatingTiers =>
+  raw === 'relative' ? 'relative' : 'fixed'
 
 // A rating's tier colors: `fill` + `onFill` (text on that fill, ≥ 4.5:1 — rating badges).
 // Unknown rating (null) -> undefined: callers pick the fallback (`?? theme.chartText`, or inherit)
 // A known (number) rating always has a tier; only null gives undefined
 export function ratingTierColors(v: number, theme: Theme, scale?: RatingScale): Theme['tiers'][Tier]
-export function ratingTierColors(v: number | null, theme: Theme, scale?: RatingScale): Theme['tiers'][Tier] | undefined
-export function ratingTierColors(v: number | null, theme: Theme, scale: RatingScale = FIXED_RATING_SCALE): Theme['tiers'][Tier] | undefined {
+export function ratingTierColors(
+  v: number | null,
+  theme: Theme,
+  scale?: RatingScale
+): Theme['tiers'][Tier] | undefined
+export function ratingTierColors(
+  v: number | null,
+  theme: Theme,
+  scale: RatingScale = FIXED_RATING_SCALE
+): Theme['tiers'][Tier] | undefined {
   return v == null ? undefined : theme.tiers[tier(v, scale.high, scale.mid)]
 }
-export const ratingColor = (v: number | null, theme: Theme, scale: RatingScale = FIXED_RATING_SCALE): string | undefined =>
-  ratingTierColors(v, theme, scale)?.fill
-export const completionColor = (v: number, theme: Theme): string => theme.tiers[tier(v, 75, 40)].fill
+export const ratingColor = (
+  v: number | null,
+  theme: Theme,
+  scale: RatingScale = FIXED_RATING_SCALE
+): string | undefined => ratingTierColors(v, theme, scale)?.fill
+export const completionColor = (v: number, theme: Theme): string =>
+  theme.tiers[tier(v, 75, 40)].fill
 
 // Style for every KNOWN_STATUSES entry (types/series.ts) — a missing one fails to compile: hex (Progress strokeColor, Status donut/bars) +
 // antd Tag color. Each hex is its tag preset's -6 shade (Ended: neutral grey for 'default'),
@@ -73,15 +94,64 @@ export const completionColor = (v: number, theme: Theme): string => theme.tiers[
 // background is the fixed status hex.
 // Literal-key access only (`STATUSES['Returning Series'].hex`) — a typo fails to compile.
 // For a status read from the CSV, use statusHex / statusTagColor / statusLabel / statusShort (own-key lookup).
-type StatusStyle = { hex: string; tag: string; label: string; short: string; onHex: string; description: string }
+type StatusStyle = {
+  hex: string
+  tag: string
+  label: string
+  short: string
+  onHex: string
+  description: string
+}
 
 export const STATUSES = {
-  'Returning Series': { hex: '#52c41a', tag: 'green', label: 'Returning Series', short: 'Airing', onHex: '#141414', description: 'More seasons expected' },
-  'Ended': { hex: '#8c8c8c', tag: 'default', label: 'Ended', short: 'Ended', onHex: '#141414', description: 'Finished its run — no new episodes' },
-  'Canceled': { hex: '#f5222d', tag: 'red', label: 'Canceled', short: 'Canceled', onHex: '#000000', description: 'No further seasons planned' },
-  'In Production': { hex: '#1677ff', tag: 'blue', label: 'In Production', short: 'In production', onHex: '#000000', description: 'Being made — not aired yet' },
-  'Planned': { hex: '#722ed1', tag: 'purple', label: 'Planned', short: 'Planned', onHex: '#ffffff', description: 'Announced, not yet in production' },
-  'Pilot': { hex: '#fa8c16', tag: 'orange', label: 'Pilot', short: 'Pilot', onHex: '#141414', description: 'Only a pilot episode so far' },
+  'Returning Series': {
+    hex: '#52c41a',
+    tag: 'green',
+    label: 'Returning Series',
+    short: 'Airing',
+    onHex: '#141414',
+    description: 'More seasons expected',
+  },
+  Ended: {
+    hex: '#8c8c8c',
+    tag: 'default',
+    label: 'Ended',
+    short: 'Ended',
+    onHex: '#141414',
+    description: 'Finished its run — no new episodes',
+  },
+  Canceled: {
+    hex: '#f5222d',
+    tag: 'red',
+    label: 'Canceled',
+    short: 'Canceled',
+    onHex: '#000000',
+    description: 'No further seasons planned',
+  },
+  'In Production': {
+    hex: '#1677ff',
+    tag: 'blue',
+    label: 'In Production',
+    short: 'In production',
+    onHex: '#000000',
+    description: 'Being made — not aired yet',
+  },
+  Planned: {
+    hex: '#722ed1',
+    tag: 'purple',
+    label: 'Planned',
+    short: 'Planned',
+    onHex: '#ffffff',
+    description: 'Announced, not yet in production',
+  },
+  Pilot: {
+    hex: '#fa8c16',
+    tag: 'orange',
+    label: 'Pilot',
+    short: 'Pilot',
+    onHex: '#141414',
+    description: 'Only a pilot episode so far',
+  },
 } as const satisfies Record<KnownStatus, StatusStyle>
 
 // Unknown statuses get the caller's fallback (a theme chart color) — same rule on every page

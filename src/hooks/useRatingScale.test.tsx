@@ -11,7 +11,9 @@ beforeEach(() => localStorage.clear())
 afterEach(cleanup)
 
 // 20 rated shows, 0.1 … 2.0: relative cutoffs = p75 1.5 / p10 0.2
-const rows = Array.from({ length: 20 }, (_, i) => makeSeries({ tvId: i + 1, voteAverage: (i + 1) / 10 }))
+const rows = Array.from({ length: 20 }, (_, i) =>
+  makeSeries({ tvId: i + 1, voteAverage: (i + 1) / 10 })
+)
 const RELATIVE = { high: 1.5, mid: 0.2 }
 
 function renderScale(value = makeTvDataValue({ rows })) {
@@ -20,7 +22,11 @@ function renderScale(value = makeTvDataValue({ rows })) {
     seen.push(useRatingScale())
     return null
   }
-  render(<TvDataTestProvider value={value}><Probe /></TvDataTestProvider>)
+  render(
+    <TvDataTestProvider value={value}>
+      <Probe />
+    </TvDataTestProvider>
+  )
   return () => seen[seen.length - 1]
 }
 
@@ -29,7 +35,9 @@ function otherTabWrites(settings: Record<string, unknown> | null) {
   const newValue = settings && JSON.stringify(settings)
   if (newValue == null) localStorage.removeItem(SETTINGS_KEY)
   else localStorage.setItem(SETTINGS_KEY, newValue)
-  window.dispatchEvent(new StorageEvent('storage', { key: SETTINGS_KEY, newValue, storageArea: localStorage }))
+  window.dispatchEvent(
+    new StorageEvent('storage', { key: SETTINGS_KEY, newValue, storageArea: localStorage })
+  )
 }
 
 it('fixed by default', () => {
@@ -37,7 +45,7 @@ it('fixed by default', () => {
   expect(scale()).toBe(FIXED_RATING_SCALE)
 })
 
-it('relative: cutoffs from the library; this tab\'s change applies at once', () => {
+it("relative: cutoffs from the library; this tab's change applies at once", () => {
   const scale = renderScale()
   act(() => setRatingTiers('relative'))
   expect(scale()).toEqual(RELATIVE)

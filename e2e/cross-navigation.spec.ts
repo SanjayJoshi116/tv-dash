@@ -2,7 +2,13 @@ import { test, expect, content, showCardNames, showCards, type Page, stableList 
 
 // TEST_CSV: all 6 shows are Drama + Ended; Alpha is also "Sci-Fi & Fantasy" and has the keyword
 // `javascript:alert(1)`; every show has actors "A" / "B" and creator "Someone" on network "Net".
-const chips = (page: Page) => stableList(content(page).locator('.ant-card', { has: page.locator('#shows-search') }).locator('.ant-tag'), els => els.map(e => e.textContent?.trim()))
+const chips = (page: Page) =>
+  stableList(
+    content(page)
+      .locator('.ant-card', { has: page.locator('#shows-search') })
+      .locator('.ant-tag'),
+    (els) => els.map((e) => e.textContent?.trim())
+  )
 const link = (page: Page, name: string) => content(page).getByRole('link', { name, exact: true })
 
 async function openShow(page: Page, id: number, name: string) {
@@ -75,7 +81,9 @@ test('the Dashboard Drama bar count equals the listed count', async ({ page }) =
 })
 
 test('a hostile keyword is only search text: no script, href stays on /shows', async ({ page }) => {
-  page.on('dialog', d => { throw new Error(`unexpected dialog: ${d.message()}`) })
+  page.on('dialog', (d) => {
+    throw new Error(`unexpected dialog: ${d.message()}`)
+  })
   await openShow(page, 1, 'Alpha')
   const hostile = link(page, 'Shows matching javascript:alert(1)')
   expect(await hostile.getAttribute('href')).toBe('/shows?q=javascript%3Aalert%281%29')

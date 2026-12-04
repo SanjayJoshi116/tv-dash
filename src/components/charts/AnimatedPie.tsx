@@ -26,7 +26,18 @@ interface Props {
   // Optional decorative icon before a legend entry's name (status icons)
   legendIcon?: (name: string) => ReactNode
 }
-export function AnimatedPie({ data, colors, height, ariaLabel, innerRadius, outerRadius, label, tooltip, onSliceClick, legendIcon }: Props) {
+export function AnimatedPie({
+  data,
+  colors,
+  height,
+  ariaLabel,
+  innerRadius,
+  outerRadius,
+  label,
+  tooltip,
+  onSliceClick,
+  legendIcon,
+}: Props) {
   const reducedMotion = usePrefersReducedMotion()
   const [animDone, setAnimDone] = useState(false)
   // Latch: a legend shown under reduced motion stays shown if the preference is switched off
@@ -37,7 +48,12 @@ export function AnimatedPie({ data, colors, height, ariaLabel, innerRadius, oute
     if (reducedMotion) setAnimDone(true)
   }, [reducedMotion])
   return (
-    <ResponsiveContainer width="100%" height={height} debounce={TIMING.chartResizeDebounce} aria-label={ariaLabel}>
+    <ResponsiveContainer
+      width="100%"
+      height={height}
+      debounce={TIMING.chartResizeDebounce}
+      aria-label={ariaLabel}
+    >
       <PieChart>
         <Pie
           data={data}
@@ -58,10 +74,27 @@ export function AnimatedPie({ data, colors, height, ariaLabel, innerRadius, oute
             <Cell key={i} fill={colors[i]} />
           ))}
         </Pie>
-        <Tooltip {...tooltip} formatter={(v: number, name: string) => [`${countLabel(v, ['show', 'shows'])} · ${DRILL_HINT}`, name]} />
+        <Tooltip
+          {...tooltip}
+          formatter={(v: number, name: string) => [
+            `${countLabel(v, ['show', 'shows'])} · ${DRILL_HINT}`,
+            name,
+          ]}
+        />
         <Legend
-          {...(reducedMotion ? {} : { wrapperStyle: { opacity: animDone ? 1 : 0, transition: MOTION.pieLegendFade } })}
-          {...(legendIcon ? { formatter: (value: string) => <>{legendIcon(value)}{value}</> } : {})}
+          {...(reducedMotion
+            ? {}
+            : { wrapperStyle: { opacity: animDone ? 1 : 0, transition: MOTION.pieLegendFade } })}
+          {...(legendIcon
+            ? {
+                formatter: (value: string) => (
+                  <>
+                    {legendIcon(value)}
+                    {value}
+                  </>
+                ),
+              }
+            : {})}
         />
       </PieChart>
     </ResponsiveContainer>

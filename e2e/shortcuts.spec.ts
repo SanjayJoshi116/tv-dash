@@ -1,5 +1,19 @@
 import type { Page } from '@playwright/test'
-import { test, expect, CSV_GLOB, quickSwitcherInput, content, header, holdRoute, isMarkedNode, markNode, scrollContent, seedSettings, selectedTheme, sidebarItem } from './fixtures'
+import {
+  test,
+  expect,
+  CSV_GLOB,
+  quickSwitcherInput,
+  content,
+  header,
+  holdRoute,
+  isMarkedNode,
+  markNode,
+  scrollContent,
+  seedSettings,
+  selectedTheme,
+  sidebarItem,
+} from './fixtures'
 import { SHOWS_SEARCH_ID } from '../src/utils/searchFocus'
 
 // Global keyboard shortcuts (useHotkeys via GlobalShortcuts). Timing / modifier / IME rules are
@@ -32,7 +46,9 @@ test('g s / g t / g d navigate between pages', async ({ page }) => {
 })
 
 test('g t works from Show Detail', async ({ page }) => {
-  await open(page, '/shows/1', p => expect(p.locator('.ant-layout-content h3').first()).toHaveText('Alpha'))
+  await open(page, '/shows/1', (p) =>
+    expect(p.locator('.ant-layout-content h3').first()).toHaveText('Alpha')
+  )
   await page.keyboard.press('g')
   await page.keyboard.press('t')
   await expect(page).toHaveURL(/\/stats$/)
@@ -51,14 +67,14 @@ test('/ from Dashboard opens Shows with the search focused and no "/" typed', as
 })
 
 test('/ on Shows focuses the search field', async ({ page }) => {
-  await open(page, '/shows', p => expect(search(p)).toBeVisible())
+  await open(page, '/shows', (p) => expect(search(p)).toBeVisible())
   await page.keyboard.press('/')
   await expect(search(page)).toBeFocused()
   await expect(search(page)).toHaveValue('')
 })
 
 test('typing in the search field never triggers shortcuts', async ({ page }) => {
-  await open(page, '/shows', p => expect(search(p)).toBeVisible())
+  await open(page, '/shows', (p) => expect(search(p)).toBeVisible())
   const before = await selectedTheme(page).textContent()
   await search(page).click()
   await page.keyboard.type('gst?/')
@@ -81,7 +97,9 @@ test('t switches to the next theme option and the choice is saved', async ({ pag
   await expect(selectedTheme(page)).toHaveText('Default Light')
 })
 
-test('? opens the cheat sheet; Escape closes it and restores focus; shortcuts are off meanwhile', async ({ page }) => {
+test('? opens the cheat sheet; Escape closes it and restores focus; shortcuts are off meanwhile', async ({
+  page,
+}) => {
   await open(page, '/', dashboardReady)
   const collapse = page.getByRole('button', { name: 'Collapse sidebar' })
   await collapse.focus()
@@ -94,7 +112,7 @@ test('? opens the cheat sheet; Escape closes it and restores focus; shortcuts ar
   // The quick switcher chord, with this platform's modifier
   await expect(dialog).toContainText(/Ctrl K|⌘ K/)
   // antd moves focus into the dialog once its open animation ends; Escape is handled there
-  await expect.poll(() => dialog.evaluate(d => d.contains(document.activeElement))).toBe(true)
+  await expect.poll(() => dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true)
 
   await page.keyboard.press('g')
   await page.keyboard.press('s')
@@ -105,7 +123,9 @@ test('? opens the cheat sheet; Escape closes it and restores focus; shortcuts ar
   await expect(collapse).toBeFocused()
 })
 
-test('/ on Shows while its data is still loading focuses the search once it appears', async ({ page }) => {
+test('/ on Shows while its data is still loading focuses the search once it appears', async ({
+  page,
+}) => {
   const release = await holdRoute(page, CSV_GLOB)
   await page.goto('/shows')
   await expect(header(page, 'Shows')).toBeVisible()
@@ -116,7 +136,9 @@ test('/ on Shows while its data is still loading focuses the search once it appe
   await expect(search(page)).toHaveValue('')
 })
 
-test("a / request for a Shows visit that never happened doesn't focus a later one", async ({ page }) => {
+test("a / request for a Shows visit that never happened doesn't focus a later one", async ({
+  page,
+}) => {
   // Held from the first load: otherwise idle prefetch may already have Shows' code, `/` lands on
   // Shows at once and `g t` is typed into the focused search field
   const release = await holdRoute(page, '**/src/pages/ShowsPage.tsx*')
@@ -138,7 +160,9 @@ test.describe('[ / ] on Show Detail (watch order)', () => {
   const title = (page: Page) => page.locator('.ant-layout-content h3').first()
   const detailReady = (name: string) => (p: Page) => expect(title(p)).toHaveText(name)
 
-  test('] opens the next show: same page instance, scrolled to top; [ steps back', async ({ page }) => {
+  test('] opens the next show: same page instance, scrolled to top; [ steps back', async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 1280, height: 400 })
     await open(page, '/shows/1', detailReady('Alpha'))
     await markNode(title(page))
@@ -147,7 +171,7 @@ test.describe('[ / ] on Show Detail (watch order)', () => {
     await expect(title(page)).toHaveText('Unknowny')
     await expect(page).toHaveURL(/\/shows\/2$/)
     expect(await isMarkedNode(title(page))).toBe(true)
-    await expect.poll(() => content(page).evaluate(el => el.scrollTop)).toBe(0)
+    await expect.poll(() => content(page).evaluate((el) => el.scrollTop)).toBe(0)
     await page.keyboard.press('[')
     await expect(title(page)).toHaveText('Alpha')
   })
@@ -160,7 +184,7 @@ test.describe('[ / ] on Show Detail (watch order)', () => {
   })
 
   test('] on Shows does nothing', async ({ page }) => {
-    await open(page, '/shows', p => expect(search(p)).toBeVisible())
+    await open(page, '/shows', (p) => expect(search(p)).toBeVisible())
     await page.keyboard.press(']')
     await page.waitForTimeout(300)
     await expect(page).toHaveURL(/\/shows$/)
@@ -182,8 +206,10 @@ test.describe('[ / ] on Show Detail (watch order)', () => {
     const group = dialog.getByRole('region', { name: 'Show Detail page' })
     await expect(group).toContainText('Show watched before')
     await expect(group).toContainText('Show watched after')
-    await expect(dialog.getByRole('region', { name: 'Everywhere' })).not.toContainText('Show watched after')
-    await expect.poll(() => dialog.evaluate(d => d.contains(document.activeElement))).toBe(true)
+    await expect(dialog.getByRole('region', { name: 'Everywhere' })).not.toContainText(
+      'Show watched after'
+    )
+    await expect.poll(() => dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true)
     await page.keyboard.press(']')
     await page.waitForTimeout(300)
     await expect(page).toHaveURL(/\/shows\/1$/)
@@ -197,7 +223,9 @@ test.describe('[ / ] on Show Detail (watch order)', () => {
 test.describe('Ctrl/⌘ K quick switcher', () => {
   const switcher = quickSwitcherInput
 
-  test('opens from the Dashboard with focus in its field; g s is inert while open; Escape returns focus', async ({ page }) => {
+  test('opens from the Dashboard with focus in its field; g s is inert while open; Escape returns focus', async ({
+    page,
+  }) => {
     await open(page, '/', dashboardReady)
     const collapse = page.getByRole('button', { name: 'Collapse sidebar' })
     await collapse.focus()
@@ -220,7 +248,7 @@ test.describe('Ctrl/⌘ K quick switcher', () => {
   })
 
   test('works from inside the Shows search field', async ({ page }) => {
-    await open(page, '/shows', p => expect(search(p)).toBeVisible())
+    await open(page, '/shows', (p) => expect(search(p)).toBeVisible())
     await search(page).click()
     await page.keyboard.type('al')
     await page.keyboard.press('ControlOrMeta+k')

@@ -1,8 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createDebouncer } from './debounce'
 
-beforeEach(() => { vi.useFakeTimers() })
-afterEach(() => { vi.useRealTimers() })
+beforeEach(() => {
+  vi.useFakeTimers()
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 describe('createDebouncer', () => {
   it('runs a key once after the delay; a new schedule restarts the wait', () => {
@@ -57,7 +61,9 @@ describe('createDebouncer', () => {
   })
 
   it('a key is no longer pending while it runs', () => {
-    const d = createDebouncer<string>(key => { seen.push(d.isPending(key)) }, 100)
+    const d = createDebouncer<string>((key) => {
+      seen.push(d.isPending(key))
+    }, 100)
     const seen: boolean[] = []
     d.schedule('a')
     vi.advanceTimersByTime(100)

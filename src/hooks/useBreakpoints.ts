@@ -14,14 +14,17 @@ const serverSnapshot = () => NO_SCREENS
 export function useBreakpoints(): Screens {
   const { token } = theme.useToken()
   const { screenXSMax, screenSM, screenMD, screenLG, screenXL, screenXXL } = token
-  const queries = useMemo<BreakpointQueries>(() => ({
-    xs: `(max-width: ${screenXSMax}px)`,
-    sm: `(min-width: ${screenSM}px)`,
-    md: `(min-width: ${screenMD}px)`,
-    lg: `(min-width: ${screenLG}px)`,
-    xl: `(min-width: ${screenXL}px)`,
-    xxl: `(min-width: ${screenXXL}px)`,
-  }), [screenXSMax, screenSM, screenMD, screenLG, screenXL, screenXXL])
+  const queries = useMemo<BreakpointQueries>(
+    () => ({
+      xs: `(max-width: ${screenXSMax}px)`,
+      sm: `(min-width: ${screenSM}px)`,
+      md: `(min-width: ${screenMD}px)`,
+      lg: `(min-width: ${screenLG}px)`,
+      xl: `(min-width: ${screenXL}px)`,
+      xxl: `(min-width: ${screenXXL}px)`,
+    }),
+    [screenXSMax, screenSM, screenMD, screenLG, screenXL, screenXXL]
+  )
   const store = getBreakpointStore(queries)
   return useSyncExternalStore(store.subscribe, store.getSnapshot, serverSnapshot)
 }

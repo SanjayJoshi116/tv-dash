@@ -17,12 +17,19 @@ const workerOf = (w: ReturnType<typeof fake>) => () => new w.Worker() as unknown
 describe('parseCsvAsync', () => {
   it('small text parses on the main thread with the same result', async () => {
     const factory = vi.fn()
-    expect(await parseCsvAsync(VALID_CSV, { createWorker: factory })).toEqual(parseSeriesCsv(VALID_CSV))
+    expect(await parseCsvAsync(VALID_CSV, { createWorker: factory })).toEqual(
+      parseSeriesCsv(VALID_CSV)
+    )
     expect(factory).not.toHaveBeenCalled()
   })
 
   it('the worker path matches headers as loosely as the main thread', async () => {
-    const text = big().replace(/^[^\n]*/, head => head.split(',').map(h => ` ${h.toLowerCase()} `).join(','))
+    const text = big().replace(/^[^\n]*/, (head) =>
+      head
+        .split(',')
+        .map((h) => ` ${h.toLowerCase()} `)
+        .join(',')
+    )
     const result = await parseCsvAsync(text, { createWorker: workerOf(fakeParseWorker()) })
     expect(result.rows[0]!.tvId).toBe(1)
     expect(result.warnings).toEqual([])
@@ -35,14 +42,18 @@ describe('parseCsvAsync', () => {
   }
 
   it('the worker path: the standard header beats an alias before it', async () => {
-    const result = await parseCsvAsync(castFirst(big()), { createWorker: workerOf(fakeParseWorker()) })
+    const result = await parseCsvAsync(castFirst(big()), {
+      createWorker: workerOf(fakeParseWorker()),
+    })
     expect(result.rows[0]!.actors).toEqual(['Bryan Cranston'])
   })
 
   it('a Blob, small or big: the standard header beats an alias before it', async () => {
     const small = await parseCsvAsync(new Blob([castFirst(VALID_CSV)]), { createWorker: vi.fn() })
     expect(small.rows[0]!.actors).toEqual(['Bryan Cranston'])
-    const bigResult = await parseCsvAsync(new Blob([castFirst(big())]), { createWorker: workerOf(fakeParseWorker()) })
+    const bigResult = await parseCsvAsync(new Blob([castFirst(big())]), {
+      createWorker: workerOf(fakeParseWorker()),
+    })
     expect(bigResult.rows[0]!.actors).toEqual(['Bryan Cranston'])
   })
 
@@ -62,17 +73,24 @@ describe('parseCsvAsync', () => {
   it('a worker parse error rejects with its message', async () => {
     const w = fake()
     const text = 'ID,Title\n' + 'x,'.repeat(WORKER_MIN_CHARS)
-    await expect(parseCsvAsync(text, { createWorker: workerOf(w) })).rejects.toThrow('CSV missing required columns')
+    await expect(parseCsvAsync(text, { createWorker: workerOf(w) })).rejects.toThrow(
+      'CSV missing required columns'
+    )
   })
 
   it('falls back to the main thread when the worker cannot start or fails to load', async () => {
     const w = fake()
     const text = big()
-    const throwing = await parseCsvAsync(text, { createWorker: () => { throw new Error('no workers') } })
+    const throwing = await parseCsvAsync(text, {
+      createWorker: () => {
+        throw new Error('no workers')
+      },
+    })
     expect(throwing.rows.length).toBeGreaterThan(0)
 
     const broken = new w.Worker()
-    broken.postMessage = () => queueMicrotask(() => broken.onerror?.({ preventDefault() {} } as ErrorEvent))
+    broken.postMessage = () =>
+      queueMicrotask(() => broken.onerror?.({ preventDefault() {} } as ErrorEvent))
     const viaError = await parseCsvAsync(text, { createWorker: () => broken as unknown as Worker })
     expect(viaError.rows.length).toBe(throwing.rows.length)
   })
@@ -95,14 +113,19 @@ describe('parseCsvAsync', () => {
     expect(viaWorker).toHaveBeenCalledExactlyOnceWith(true)
 
     const fallback = vi.fn()
-    await parseCsvAsync(big(), { createWorker: () => { throw new Error('no workers') }, onStrategy: fallback })
+    await parseCsvAsync(big(), {
+      createWorker: () => {
+        throw new Error('no workers')
+      },
+      onStrategy: fallback,
+    })
     expect(fallback).toHaveBeenCalledExactlyOnceWith(false)
   })
 
   it("forwards the worker's progress; the main-thread path reports none", async () => {
     const w = fake()
     const seen: number[] = []
-    await parseCsvAsync(big(), { createWorker: workerOf(w), onProgress: p => seen.push(p) })
+    await parseCsvAsync(big(), { createWorker: workerOf(w), onProgress: (p) => seen.push(p) })
     expect(seen).toEqual([0, 40, 100])
     const none = vi.fn()
     await parseCsvAsync(VALID_CSV, { onProgress: none })
@@ -120,7 +143,9 @@ describe('parseCsvAsync', () => {
 
   it('a small Blob is read and parsed on the main thread', async () => {
     const factory = vi.fn()
-    expect(await parseCsvAsync(new Blob([VALID_CSV]), { createWorker: factory })).toEqual(parseSeriesCsv(VALID_CSV))
+    expect(await parseCsvAsync(new Blob([VALID_CSV]), { createWorker: factory })).toEqual(
+      parseSeriesCsv(VALID_CSV)
+    )
     expect(factory).not.toHaveBeenCalled()
   })
 
@@ -128,8 +153,11 @@ describe('parseCsvAsync', () => {
     const w = fake()
     const text = big()
     const broken = new w.Worker()
-    broken.postMessage = () => queueMicrotask(() => broken.onerror?.({ preventDefault() {} } as ErrorEvent))
-    const result = await parseCsvAsync(new Blob([text]), { createWorker: () => broken as unknown as Worker })
+    broken.postMessage = () =>
+      queueMicrotask(() => broken.onerror?.({ preventDefault() {} } as ErrorEvent))
+    const result = await parseCsvAsync(new Blob([text]), {
+      createWorker: () => broken as unknown as Worker,
+    })
     expect(result.rows.length).toBe(parseSeriesCsv(text).rows.length)
   })
 

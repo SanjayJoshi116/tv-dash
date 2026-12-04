@@ -1,6 +1,11 @@
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Input, Modal, Typography } from 'antd'
-import { QuestionCircleOutlined, SearchOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons'
+import {
+  QuestionCircleOutlined,
+  SearchOutlined,
+  TeamOutlined,
+  UserOutlined,
+} from '@ant-design/icons'
 import type { TvData, TvId } from '../types/series'
 import { useTheme } from '../ThemeContext'
 import { useSuspendShortcuts } from '../hooks/useShortcutsSuspended'
@@ -73,16 +78,56 @@ function SwitcherBody({ data, onClose }: { data: TvData; onClose: () => void }) 
     const q = query
     const list: Item[] = [
       ...r.shows.map((s): Item => ({
-        key: `show-${s.tvId}`, group: 'Shows', label: showName(s), to: showPath(s.tvId), tvId: s.tvId,
-        icon: <PosterThumb series={s} width={24} height={36} iconSize={12} bg={theme.posterFallbackBg} radius={3} />,
+        key: `show-${s.tvId}`,
+        group: 'Shows',
+        label: showName(s),
+        to: showPath(s.tvId),
+        tvId: s.tvId,
+        icon: (
+          <PosterThumb
+            series={s}
+            width={24}
+            height={36}
+            iconSize={12}
+            bg={theme.posterFallbackBg}
+            radius={3}
+          />
+        ),
       })),
-      ...r.actors.map((name): Item => ({ key: `actor-${name}`, group: 'Actors', label: name, to: showsLink({ q: name }), icon: <UserOutlined /> })),
-      ...r.creators.map((name): Item => ({ key: `creator-${name}`, group: 'Creators', label: name, to: showsLink({ q: name }), icon: <TeamOutlined /> })),
+      ...r.actors.map((name): Item => ({
+        key: `actor-${name}`,
+        group: 'Actors',
+        label: name,
+        to: showsLink({ q: name }),
+        icon: <UserOutlined />,
+      })),
+      ...r.creators.map((name): Item => ({
+        key: `creator-${name}`,
+        group: 'Creators',
+        label: name,
+        to: showsLink({ q: name }),
+        icon: <TeamOutlined />,
+      })),
     ]
-    if (q) list.push({ key: 'search-all', group: null, label: `Search all shows for '${q}'`, to: showsLink({ q }), icon: <SearchOutlined /> })
+    if (q)
+      list.push({
+        key: 'search-all',
+        group: null,
+        label: `Search all shows for '${q}'`,
+        to: showsLink({ q }),
+        icon: <SearchOutlined />,
+      })
     // A typo (no show name matched): the closest show, last (v0.4.129)
     const dym = r.didYouMean
-    if (dym) list.push({ key: `did-you-mean-${dym.tvId}`, group: null, label: `Did you mean ${showName(dym)}?`, to: showPath(dym.tvId), tvId: dym.tvId, icon: <QuestionCircleOutlined /> })
+    if (dym)
+      list.push({
+        key: `did-you-mean-${dym.tvId}`,
+        group: null,
+        label: `Did you mean ${showName(dym)}?`,
+        to: showPath(dym.tvId),
+        tvId: dym.tvId,
+        icon: <QuestionCircleOutlined />,
+      })
     return list
   }, [index, text, query, theme.posterFallbackBg])
 
@@ -100,10 +145,14 @@ function SwitcherBody({ data, onClose }: { data: TvData; onClose: () => void }) 
     if (e.nativeEvent.isComposing || e.keyCode === 229) return
     const last = items.length - 1
     const next =
-      e.key === 'ArrowDown' ? Math.min(last, current + 1)
-        : e.key === 'ArrowUp' ? Math.max(0, current - 1)
-          : e.key === 'Home' && e.ctrlKey ? 0
-            : e.key === 'End' && e.ctrlKey ? last
+      e.key === 'ArrowDown'
+        ? Math.min(last, current + 1)
+        : e.key === 'ArrowUp'
+          ? Math.max(0, current - 1)
+          : e.key === 'Home' && e.ctrlKey
+            ? 0
+            : e.key === 'End' && e.ctrlKey
+              ? last
               : null
     if (next != null) {
       e.preventDefault()
@@ -116,7 +165,15 @@ function SwitcherBody({ data, onClose }: { data: TvData; onClose: () => void }) 
   }
 
   const heading = (label: string) => (
-    <div role="presentation" style={{ padding: `${SPACING.sm}px ${SPACING.md}px ${SPACING.xs}px`, fontSize: FONT.small, opacity: 0.65, fontWeight: 600 }}>
+    <div
+      role="presentation"
+      style={{
+        padding: `${SPACING.sm}px ${SPACING.md}px ${SPACING.xs}px`,
+        fontSize: FONT.small,
+        opacity: 0.65,
+        fontWeight: 600,
+      }}
+    >
       {label}
     </div>
   )
@@ -131,7 +188,10 @@ function SwitcherBody({ data, onClose }: { data: TvData; onClose: () => void }) 
           prefix={<SearchOutlined />}
           placeholder="Jump to a show, actor or creator…"
           value={text}
-          onChange={e => { setText(e.target.value); setActive(0) }}
+          onChange={(e) => {
+            setText(e.target.value)
+            setActive(0)
+          }}
           onKeyDown={onKeyDown}
           role="combobox"
           aria-expanded={items.length > 0}
@@ -142,7 +202,12 @@ function SwitcherBody({ data, onClose }: { data: TvData; onClose: () => void }) 
           autoComplete="off"
         />
       </div>
-      <div id={LISTBOX_ID} role="listbox" aria-label="Results" style={{ maxHeight: 'min(60vh, 440px)', overflowY: 'auto', padding: `${SPACING.xs}px 0` }}>
+      <div
+        id={LISTBOX_ID}
+        role="listbox"
+        aria-label="Results"
+        style={{ maxHeight: 'min(60vh, 440px)', overflowY: 'auto', padding: `${SPACING.xs}px 0` }}
+      >
         {!query && items.length > 0 && heading('Recently watched')}
         {items.map((item, i) => (
           <div key={item.key}>
@@ -157,11 +222,24 @@ function SwitcherBody({ data, onClose }: { data: TvData; onClose: () => void }) 
               // The combobox input handles the keys (aria-activedescendant); a click is the only other way in
               onKeyDown={() => {}}
               style={{
-                display: 'flex', alignItems: 'center', gap: SPACING.md, padding: `6px ${SPACING.md}px`, cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: SPACING.md,
+                padding: `6px ${SPACING.md}px`,
+                cursor: 'pointer',
                 background: i === current ? theme.borderColor : undefined,
               }}
             >
-              <span style={{ width: 24, display: 'inline-flex', justifyContent: 'center', flexShrink: 0 }}>{item.icon}</span>
+              <span
+                style={{
+                  width: 24,
+                  display: 'inline-flex',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                {item.icon}
+              </span>
               {item.tvId != null ? (
                 // A real link (v0.4.132): the link itself navigates (stopPropagation: the row's click
                 // doesn't too); a plain click also closes the dialog, a modified one (new tab) leaves it
@@ -170,21 +248,30 @@ function SwitcherBody({ data, onClose }: { data: TvData; onClose: () => void }) 
                   tvId={item.tvId}
                   ariaLabel={item.label}
                   tabIndex={-1}
-                  onClick={e => {
+                  onClick={(e) => {
                     e.stopPropagation()
-                    if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) onClose()
+                    if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey)
+                      onClose()
                   }}
                   style={{ flex: 1, minWidth: 0 }}
                 >
-                  <Text ellipsis style={{ display: 'block' }}>{item.label}</Text>
+                  <Text ellipsis style={{ display: 'block' }}>
+                    {item.label}
+                  </Text>
                 </ShowLink>
               ) : (
-                <Text ellipsis style={{ flex: 1, minWidth: 0 }}>{item.label}</Text>
+                <Text ellipsis style={{ flex: 1, minWidth: 0 }}>
+                  {item.label}
+                </Text>
               )}
             </div>
           </div>
         ))}
-        {items.length === 0 && <Text type="secondary" style={{ display: 'block', padding: SPACING.md }}>No shows yet</Text>}
+        {items.length === 0 && (
+          <Text type="secondary" style={{ display: 'block', padding: SPACING.md }}>
+            No shows yet
+          </Text>
+        )}
       </div>
     </div>
   )

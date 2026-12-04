@@ -1,5 +1,5 @@
 TV Dashboard — Feature List
-Version 0.4.169
+Version 0.4.174
 
 ═══════════════════════════════════════
 DASHBOARD PAGE
@@ -520,10 +520,18 @@ TECHNICAL
   while the CSV loads and while a page's code loads on first visit.
   Announced as "Loading…" to screen readers; static under reduced motion
 - Tests: Vitest unit tests (npm test; the CSV parser also with generated
-  input, fast-check), Playwright browser e2e with a
+  input, fast-check; CI runs them with coverage and fails if src/utils or
+  src/hooks coverage drops below its floor), Playwright browser e2e with a
   synthetic CSV (npm run e2e, also in CI), Tk-driven check of
-  series-search.py with TMDB faked (npm run test:gen, local), parser /
+  series-search.py with TMDB faked (npm run test:gen, local), pytest for
+  the generator's pure functions plus ruff / mypy (CI), parser /
   derive benchmarks on 1k–50k-row libraries (npm run bench, local)
+- CI also checks formatting (Prettier) and each built chunk's gzip size
+  against a budget (npm run analyze draws the bundle treemap); Dependabot
+  opens grouped weekly dependency updates
+- The dev server listens on localhost only — your CSV isn't served to the
+  network; npm run dev:lan (and preview:lan for a production build) opt in
+  for testing on a phone
 - Static SPA — no backend, no build-time data
 - Supported browsers: Chrome / Edge 110+, Firefox 115+, Safari 16+ (ES2023
   array methods, no polyfills)

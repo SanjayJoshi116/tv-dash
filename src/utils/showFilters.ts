@@ -1,7 +1,14 @@
 import type { TvSeries, TvData, TvSeriesView } from '../types/series'
 import type { Filters, GenreMode, Progress, Range, SortDir, SortKey } from '../types/filters'
 import { PROGRESS_LABELS, SORT_OPTIONS } from '../constants/labels'
-import { compareAscNullsLast, compareDescNullsLast, recentFirst, showName, uniqueGenres, yearBounds } from './derive'
+import {
+  compareAscNullsLast,
+  compareDescNullsLast,
+  recentFirst,
+  showName,
+  uniqueGenres,
+  yearBounds,
+} from './derive'
 import { displayedRating } from './format'
 import { getTvIndex } from './tvIndex'
 import { progressShare } from './progress'
@@ -13,8 +20,18 @@ import type { PersonalData } from '../types/personal'
 // No React / storage imports — ShowsPage owns state, persistence and memo wiring.
 
 export const DEFAULT_FILTERS: Filters = {
-  search: '', genres: [], statuses: [], sortBy: 'recentFirst', sortDir: null, progress: 'all',
-  rating: null, years: null, languages: [], networks: [], genreMode: 'all', mine: null,
+  search: '',
+  genres: [],
+  statuses: [],
+  sortBy: 'recentFirst',
+  sortDir: null,
+  progress: 'all',
+  rating: null,
+  years: null,
+  languages: [],
+  networks: [],
+  genreMode: 'all',
+  mine: null,
 }
 
 export const RATING_SPAN: Range = [0, 10]
@@ -22,8 +39,14 @@ export const RATING_SPAN: Range = [0, 10]
 // Active filters of the "More filters" panel (its toggle badge). Genre mode counts only while it
 // has an effect (a genre is selected).
 export function extraFilterCount(f: Filters): number {
-  return (f.rating ? 1 : 0) + (f.years ? 1 : 0) + (f.languages.length ? 1 : 0) + (f.networks.length ? 1 : 0) + (f.mine ? 1 : 0)
-    + (f.genreMode !== DEFAULT_FILTERS.genreMode && f.genres.length ? 1 : 0)
+  return (
+    (f.rating ? 1 : 0) +
+    (f.years ? 1 : 0) +
+    (f.languages.length ? 1 : 0) +
+    (f.networks.length ? 1 : 0) +
+    (f.mine ? 1 : 0) +
+    (f.genreMode !== DEFAULT_FILTERS.genreMode && f.genres.length ? 1 : 0)
+  )
 }
 
 // Every active filter (the sort isn't one: Reset / Clear keep it) — the Statistics scope badge
@@ -32,8 +55,13 @@ export function extraFilterCount(f: Filters): number {
 export const searchActive = (f: Filters): boolean => normalizeText(f.search) !== ''
 
 export function activeFilterCount(f: Filters): number {
-  return (searchActive(f) ? 1 : 0) + (f.genres.length ? 1 : 0) + (f.statuses.length ? 1 : 0)
-    + (f.progress !== DEFAULT_FILTERS.progress ? 1 : 0) + extraFilterCount(f)
+  return (
+    (searchActive(f) ? 1 : 0) +
+    (f.genres.length ? 1 : 0) +
+    (f.statuses.length ? 1 : 0) +
+    (f.progress !== DEFAULT_FILTERS.progress ? 1 : 0) +
+    extraFilterCount(f)
+  )
 }
 
 export const hasActiveFilters = (f: Filters): boolean => activeFilterCount(f) > 0
@@ -47,31 +75,37 @@ export function clearFilters(sortBy: SortKey, sortDir: SortDir | null = null): F
 // Each value-sorted key's value (null = unknown, always listed last) — a new SortKey without an
 // accessor fails to compile
 // `personal` only matters to myRating (the user's own rating; none given → every value unknown)
-export const SORT_VALUE: Record<Exclude<SortKey, 'recentFirst' | 'name'>, (s: TvSeries, personal?: PersonalData) => number | null> = {
-  voteAverage: s => s.voteAverage,
-  popularity: s => s.popularity,
-  firstAirYear: s => s.firstAirYear,
-  totalRuntimeWatched: s => s.totalRuntimeWatched,
-  episodesWatched: s => s.episodesWatched,
+export const SORT_VALUE: Record<
+  Exclude<SortKey, 'recentFirst' | 'name'>,
+  (s: TvSeries, personal?: PersonalData) => number | null
+> = {
+  voteAverage: (s) => s.voteAverage,
+  popularity: (s) => s.popularity,
+  firstAirYear: (s) => s.firstAirYear,
+  totalRuntimeWatched: (s) => s.totalRuntimeWatched,
+  episodesWatched: (s) => s.episodesWatched,
   // Share watched (clamped to [0, 1]); an unknown total (0) has no share — the view's `progress`
   progress: progressShare,
-  myRating: (s, personal) => (personal ? personalEntry(personal, s.tvId)?.myRating ?? null : null),
+  myRating: (s, personal) =>
+    personal ? (personalEntry(personal, s.tvId)?.myRating ?? null) : null,
 }
 
 // Newest-watched first, highest value first, A–Z
 export const defaultSortDir = (key: SortKey): SortDir => (key === 'name' ? 'asc' : 'desc')
-export const effectiveSortDir = (key: SortKey, dir: SortDir | null): SortDir => dir ?? defaultSortDir(key)
+export const effectiveSortDir = (key: SortKey, dir: SortDir | null): SortDir =>
+  dir ?? defaultSortDir(key)
 // The stored form: the key's default direction is null (omitted from the URL / saves)
 export const normalizeSortDir = (key: SortKey, dir: SortDir | null): SortDir | null =>
   dir === defaultSortDir(key) ? null : dir
 
 const SORT_DIRS: readonly SortDir[] = ['asc', 'desc']
 
-const SORT_KEYS: readonly SortKey[] = SORT_OPTIONS.map(o => o.value)
+const SORT_KEYS: readonly SortKey[] = SORT_OPTIONS.map((o) => o.value)
 const PROGRESS_KEYS: readonly Progress[] = ['all', ...(Object.keys(PROGRESS_LABELS) as Progress[])]
 const GENRE_MODES: readonly GenreMode[] = ['all', 'any']
 
-const isStringArray = (v: unknown): v is string[] => Array.isArray(v) && v.every(x => typeof x === 'string')
+const isStringArray = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.every((x) => typeof x === 'string')
 const oneDecimal = (v: number) => Math.abs(v * 10 - Math.round(v * 10)) < 1e-9
 
 // A validated [min, max]: two finite numbers, min ≤ max; rating within RATING_SPAN with at most one
@@ -79,9 +113,17 @@ const oneDecimal = (v: number) => Math.abs(v * 10 - Math.round(v * 10)) < 1e-9
 function parseRange(raw: unknown, kind: 'rating' | 'years'): Range | null {
   if (!Array.isArray(raw) || raw.length !== 2) return null
   const [min, max] = raw as unknown[]
-  if (typeof min !== 'number' || typeof max !== 'number' || !Number.isFinite(min) || !Number.isFinite(max) || min > max) return null
+  if (
+    typeof min !== 'number' ||
+    typeof max !== 'number' ||
+    !Number.isFinite(min) ||
+    !Number.isFinite(max) ||
+    min > max
+  )
+    return null
   if (kind === 'years') return Number.isInteger(min) && Number.isInteger(max) ? [min, max] : null
-  if (min < RATING_SPAN[0] || max > RATING_SPAN[1] || !oneDecimal(min) || !oneDecimal(max)) return null
+  if (min < RATING_SPAN[0] || max > RATING_SPAN[1] || !oneDecimal(min) || !oneDecimal(max))
+    return null
   if (min === RATING_SPAN[0] && max === RATING_SPAN[1]) return null
   return [displayedRating(min), displayedRating(max)]
 }
@@ -92,20 +134,29 @@ function parseRange(raw: unknown, kind: 'rating' | 'years'): Range | null {
 export type ContinueOrder = 'mostWatched' | 'leastTime'
 export function continueWatching(data: TvData, order: ContinueOrder, n: number): TvData {
   // In progress ⇒ totalEpisodes > 0, so progress is never null here
-  const byWatched = (a: TvSeriesView, b: TvSeriesView) => compareDescNullsLast(a.progress, b.progress)
-  return getTvIndex(data).views
-    .filter(v => v.progressState === 'inProgress')
-    .sort(order === 'leastTime' ? (a, b) => compareAscNullsLast(a.remainingMinutes, b.remainingMinutes) || byWatched(a, b) : byWatched)
+  const byWatched = (a: TvSeriesView, b: TvSeriesView) =>
+    compareDescNullsLast(a.progress, b.progress)
+  return getTvIndex(data)
+    .views.filter((v) => v.progressState === 'inProgress')
+    .sort(
+      order === 'leastTime'
+        ? (a, b) => compareAscNullsLast(a.remainingMinutes, b.remainingMinutes) || byWatched(a, b)
+        : byWatched
+    )
     .slice(0, n)
-    .map(v => v.show)
+    .map((v) => v.show)
 }
 
 // Statuses: a string array, deduped, '' (no status) dropped. A stray legacy single `status` string
 // (filters written by a tab still on the pre-0.4.155 version after the settings migration) reads
 // as that one status
 function parseStatuses(f: Record<string, unknown>): readonly string[] {
-  const raw = isStringArray(f.statuses) ? f.statuses : typeof f.status === 'string' ? [f.status] : DEFAULT_FILTERS.statuses
-  return [...new Set(raw)].filter(s => s !== '')
+  const raw = isStringArray(f.statuses)
+    ? f.statuses
+    : typeof f.status === 'string'
+      ? [f.status]
+      : DEFAULT_FILTERS.statuses
+  return [...new Set(raw)].filter((s) => s !== '')
 }
 
 // Type-check each field of an untrusted value (saved settings, URL params) — a corrupt field
@@ -115,7 +166,9 @@ function parseStatuses(f: Record<string, unknown>): readonly string[] {
 export function parseFilters(raw: unknown): Filters {
   if (!raw || typeof raw !== 'object') return DEFAULT_FILTERS
   const f = raw as Record<string, unknown>
-  const sortBy = SORT_KEYS.includes(f.sortBy as SortKey) ? (f.sortBy as SortKey) : DEFAULT_FILTERS.sortBy
+  const sortBy = SORT_KEYS.includes(f.sortBy as SortKey)
+    ? (f.sortBy as SortKey)
+    : DEFAULT_FILTERS.sortBy
   return {
     search: typeof f.search === 'string' ? f.search : DEFAULT_FILTERS.search,
     // Deduped (first occurrence kept): ?genre=Drama&genre=Drama is one selection
@@ -123,15 +176,21 @@ export function parseFilters(raw: unknown): Filters {
     statuses: parseStatuses(f),
     sortBy,
     // Missing in filters saved before the direction toggle → the key's default
-    sortDir: SORT_DIRS.includes(f.sortDir as SortDir) ? normalizeSortDir(sortBy, f.sortDir as SortDir) : DEFAULT_FILTERS.sortDir,
+    sortDir: SORT_DIRS.includes(f.sortDir as SortDir)
+      ? normalizeSortDir(sortBy, f.sortDir as SortDir)
+      : DEFAULT_FILTERS.sortDir,
     // Missing in filters saved before v0.4.34 → all
-    progress: PROGRESS_KEYS.includes(f.progress as Progress) ? (f.progress as Progress) : DEFAULT_FILTERS.progress,
+    progress: PROGRESS_KEYS.includes(f.progress as Progress)
+      ? (f.progress as Progress)
+      : DEFAULT_FILTERS.progress,
     // Missing in filters saved before the "More filters" panel → inactive / default
     rating: parseRange(f.rating, 'rating'),
     years: parseRange(f.years, 'years'),
     languages: isStringArray(f.languages) ? [...new Set(f.languages)] : DEFAULT_FILTERS.languages,
     networks: isStringArray(f.networks) ? [...new Set(f.networks)] : DEFAULT_FILTERS.networks,
-    genreMode: GENRE_MODES.includes(f.genreMode as GenreMode) ? (f.genreMode as GenreMode) : DEFAULT_FILTERS.genreMode,
+    genreMode: GENRE_MODES.includes(f.genreMode as GenreMode)
+      ? (f.genreMode as GenreMode)
+      : DEFAULT_FILTERS.genreMode,
     // Missing in filters saved before personal data → inactive
     mine: isMineFilter(f.mine) ? f.mine : DEFAULT_FILTERS.mine,
   }
@@ -151,7 +210,20 @@ export const PAGE_SIZE_OPTIONS: readonly [number, ...number[]] = [12, 24, 48, 96
 export const PAGE_SIZE_ALL = 'all'
 export type PageSize = number | typeof PAGE_SIZE_ALL
 
-const FILTER_PARAMS = ['q', 'genre', 'status', 'progress', 'sort', 'dir', 'rating', 'years', 'lang', 'network', 'genreMode', 'mine'] as const
+const FILTER_PARAMS = [
+  'q',
+  'genre',
+  'status',
+  'progress',
+  'sort',
+  'dir',
+  'rating',
+  'years',
+  'lang',
+  'network',
+  'genreMode',
+  'mine',
+] as const
 const SHOW_PARAMS: readonly string[] = [...FILTER_PARAMS, 'page', 'size']
 
 // `8-10`, `7.5-9`, `1990-1999` → [min, max] for parseRange to validate; anything else (`5`, `a-b`,
@@ -165,7 +237,7 @@ function rangeParam(raw: string | null): [number, number] | null {
 // Filters from the URL, validated like saved filters (parseFilters); null when no filter param is
 // present — the caller then seeds from saved filters
 export function filtersFromParams(params: URLSearchParams): Filters | null {
-  if (!FILTER_PARAMS.some(k => params.has(k))) return null
+  if (!FILTER_PARAMS.some((k) => params.has(k))) return null
   return parseFilters({
     search: params.get('q') ?? DEFAULT_FILTERS.search,
     genres: params.getAll('genre'),
@@ -220,7 +292,9 @@ export function filtersToParams(filters: Filters, page: number, size: PageSize):
 // `current` with its Shows params replaced by `ours` — other params (e.g. ?theme=) are kept
 export function withShowParams(current: URLSearchParams, ours: URLSearchParams): URLSearchParams {
   const next = new URLSearchParams()
-  current.forEach((v, k) => { if (!SHOW_PARAMS.includes(k)) next.append(k, v) })
+  current.forEach((v, k) => {
+    if (!SHOW_PARAMS.includes(k)) next.append(k, v)
+  })
   ours.forEach((v, k) => next.append(k, v))
   return next
 }
@@ -236,8 +310,13 @@ export function parseShowsView(raw: unknown): ShowsView {
 // The subset of Filters Statistics can be scoped by — same params and meaning as on Shows, kept in
 // the /stats URL only (never saved). Other Shows params on /stats are ignored.
 export type Scope = Pick<Filters, 'genres' | 'genreMode' | 'statuses' | 'progress' | 'years'>
-export const pickScope = (f: Filters): Scope =>
-  ({ genres: f.genres, genreMode: f.genreMode, statuses: f.statuses, progress: f.progress, years: f.years })
+export const pickScope = (f: Filters): Scope => ({
+  genres: f.genres,
+  genreMode: f.genreMode,
+  statuses: f.statuses,
+  progress: f.progress,
+  years: f.years,
+})
 
 export const DEFAULT_SCOPE: Scope = pickScope(DEFAULT_FILTERS)
 
@@ -277,9 +356,9 @@ export interface FilterSets {
 export function buildFilterSets(data: TvData): FilterSets {
   return {
     genres: new Set(uniqueGenres(data)),
-    statuses: new Set(data.map(s => s.status)),
-    languages: new Set(data.flatMap(s => (s.language != null ? [s.language] : []))),
-    networks: new Set(data.flatMap(s => s.networks)),
+    statuses: new Set(data.map((s) => s.status)),
+    languages: new Set(data.flatMap((s) => (s.language != null ? [s.language] : []))),
+    networks: new Set(data.flatMap((s) => s.networks)),
     years: yearBounds(data),
   }
 }
@@ -301,14 +380,17 @@ function clampYears(years: Range | null, span: Range | null): Range | null {
 export function sanitizeFilters(filters: Filters, sets: FilterSets): Filters {
   // Every row has a status (possibly ''), so no statuses = no data
   if (!sets.statuses.size) return filters
-  const genres = filters.genres.filter(g => sets.genres.has(g))
-  const statuses = filters.statuses.filter(s => sets.statuses.has(s))
-  const languages = filters.languages.filter(l => sets.languages.has(l))
-  const networks = filters.networks.filter(n => sets.networks.has(n))
+  const genres = filters.genres.filter((g) => sets.genres.has(g))
+  const statuses = filters.statuses.filter((s) => sets.statuses.has(s))
+  const languages = filters.languages.filter((l) => sets.languages.has(l))
+  const networks = filters.networks.filter((n) => sets.networks.has(n))
   const years = clampYears(filters.years, sets.years)
-  const same = genres.length === filters.genres.length && statuses.length === filters.statuses.length
-    && languages.length === filters.languages.length && networks.length === filters.networks.length
-    && years === filters.years
+  const same =
+    genres.length === filters.genres.length &&
+    statuses.length === filters.statuses.length &&
+    languages.length === filters.languages.length &&
+    networks.length === filters.networks.length &&
+    years === filters.years
   return same ? filters : { ...filters, genres, statuses, languages, networks, years }
 }
 
@@ -317,7 +399,12 @@ export function sanitizeFilters(filters: Filters, sets: FilterSets): Filters {
 // order-sensitive helpers see a scoped subset in file order). An active range excludes unknown
 // values. Never mutates `data`. `index` is only needed for a search (built on the fly without it);
 // `personal` only for the Mine filter (none given → no show matches it).
-export function filterShows(data: TvData, filters: Filters, index?: ReadonlyMap<TvSeries, string>, personal?: PersonalData): TvData {
+export function filterShows(
+  data: TvData,
+  filters: Filters,
+  index?: ReadonlyMap<TvSeries, string>,
+  personal?: PersonalData
+): TvData {
   let result = data
 
   // Same normalizeText as the index (and the suggestions): "pokemon" finds Pokémon. A query that
@@ -325,27 +412,27 @@ export function filterShows(data: TvData, filters: Filters, index?: ReadonlyMap<
   const q = normalizeText(filters.search)
   if (q) {
     const idx = index ?? buildSearchIndex(data)
-    result = result.filter(s => idx.get(s)?.includes(q))
+    result = result.filter((s) => idx.get(s)?.includes(q))
   }
 
   if (filters.genres.length) {
     const match = filters.genreMode === 'any' ? 'some' : 'every'
-    result = result.filter(s => filters.genres[match](g => s.genres.includes(g)))
+    result = result.filter((s) => filters.genres[match]((g) => s.genres.includes(g)))
   }
 
   if (filters.statuses.length) {
     const statuses = new Set(filters.statuses)
-    result = result.filter(s => statuses.has(s.status))
+    result = result.filter((s) => statuses.has(s.status))
   }
 
   if (filters.progress !== 'all') {
     const { view } = getTvIndex(data)
-    result = result.filter(s => view(s).progressState === filters.progress)
+    result = result.filter((s) => view(s).progressState === filters.progress)
   }
 
   const { rating, years } = filters
   if (rating) {
-    result = result.filter(s => {
+    result = result.filter((s) => {
       if (s.voteAverage == null) return false
       const v = displayedRating(s.voteAverage)
       return v >= rating[0] && v <= rating[1]
@@ -353,22 +440,24 @@ export function filterShows(data: TvData, filters: Filters, index?: ReadonlyMap<
   }
 
   if (years) {
-    result = result.filter(s => s.firstAirYear != null && s.firstAirYear >= years[0] && s.firstAirYear <= years[1])
+    result = result.filter(
+      (s) => s.firstAirYear != null && s.firstAirYear >= years[0] && s.firstAirYear <= years[1]
+    )
   }
 
   if (filters.languages.length) {
     const langs = new Set(filters.languages)
-    result = result.filter(s => s.language != null && langs.has(s.language))
+    result = result.filter((s) => s.language != null && langs.has(s.language))
   }
 
   if (filters.networks.length) {
     const nets = new Set(filters.networks)
-    result = result.filter(s => s.networks.some(n => nets.has(n)))
+    result = result.filter((s) => s.networks.some((n) => nets.has(n)))
   }
 
   const { mine } = filters
   if (mine) {
-    result = personal ? result.filter(s => matchesMine(personal, s, mine)) : []
+    result = personal ? result.filter((s) => matchesMine(personal, s, mine)) : []
   }
 
   return result
@@ -400,7 +489,12 @@ export interface ShowsResult {
 // with every filter applied (v0.4.116), the other filters still apply and the search falls back to
 // close matches (closeMatchScore over each show's words): closest first, the chosen sort breaking
 // ties. Any exact match → exact matches only, as before. Never mutates `data`.
-export function filterAndSortShows(data: TvData, filters: Filters, index: ReadonlyMap<TvSeries, string>, personal?: PersonalData): ShowsResult {
+export function filterAndSortShows(
+  data: TvData,
+  filters: Filters,
+  index: ReadonlyMap<TvSeries, string>,
+  personal?: PersonalData
+): ShowsResult {
   const exact = filterShows(data, filters, index, personal)
   const q = normalizeText(filters.search)
   if (exact.length > 0 || !q) return { shows: sortShows(exact, filters, personal), fuzzy: false }
@@ -412,7 +506,11 @@ export function filterAndSortShows(data: TvData, filters: Filters, index: Readon
     if (score != null) scored.push({ s, score })
   }
   if (scored.length === 0) return { shows: [], fuzzy: false }
-  const scoreOf = new Map(scored.map(m => [m.s, m.score]))
-  const shows = sortShows(scored.map(m => m.s), filters, personal).sort((a, b) => (scoreOf.get(a) ?? 0) - (scoreOf.get(b) ?? 0)) // every listed show is scored
+  const scoreOf = new Map(scored.map((m) => [m.s, m.score]))
+  const shows = sortShows(
+    scored.map((m) => m.s),
+    filters,
+    personal
+  ).sort((a, b) => (scoreOf.get(a) ?? 0) - (scoreOf.get(b) ?? 0)) // every listed show is scored
   return { shows, fuzzy: true }
 }

@@ -29,6 +29,6 @@ describe('useOnlineStatus', () => {
   it('removes its listeners on unmount', () => {
     const remove = vi.spyOn(window, 'removeEventListener')
     renderHook(() => useOnlineStatus()).unmount()
-    expect(remove.mock.calls.map(c => c[0]).sort()).toEqual(['offline', 'online'])
+    expect(remove.mock.calls.map((c) => c[0]).sort()).toEqual(['offline', 'online'])
   })
 })

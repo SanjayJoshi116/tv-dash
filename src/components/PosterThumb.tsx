@@ -16,7 +16,16 @@ interface Props {
 }
 
 // Poster image with VideoCameraOutlined fallback for an unknown (null) OR broken/404 posterUrl
-export function PosterThumb({ series, width, height, iconSize, bg, radius = 4, style, sizes }: Props) {
+export function PosterThumb({
+  series,
+  width,
+  height,
+  iconSize,
+  bg,
+  radius = 4,
+  style,
+  sizes,
+}: Props) {
   const box: CSSProperties = { width, height, borderRadius: radius, flexShrink: 0, ...style }
   // Tracks which URL failed, so a different posterUrl gets a fresh attempt
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
@@ -27,14 +36,22 @@ export function PosterThumb({ series, width, height, iconSize, bg, radius = 4, s
       // src stays the original URL (no-srcset fallback); TMDB URLs also offer smaller renditions
       src={url}
       srcSet={srcSet}
-      sizes={srcSet ? sizes ?? (typeof width === 'number' ? `${width}px` : undefined) : undefined}
+      sizes={srcSet ? (sizes ?? (typeof width === 'number' ? `${width}px` : undefined)) : undefined}
       alt={series.name}
       loading="lazy"
       onError={() => setFailedUrl(url)}
       style={{ ...box, objectFit: 'cover' }}
     />
   ) : (
-    <div style={{ ...box, background: bg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+    <div
+      style={{
+        ...box,
+        background: bg,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
       <VideoCameraOutlined style={{ fontSize: iconSize, opacity: 0.4 }} />
     </div>
   )

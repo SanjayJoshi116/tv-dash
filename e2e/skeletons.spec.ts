@@ -1,14 +1,30 @@
-import { test, expect, content, header, holdRoute, row, showCards, CSV_GLOB, type Page, stableBox, recordOnMutation, recorded } from './fixtures'
+import {
+  test,
+  expect,
+  content,
+  header,
+  holdRoute,
+  row,
+  showCards,
+  CSV_GLOB,
+  type Page,
+  stableBox,
+  recordOnMutation,
+  recorded,
+} from './fixtures'
 import { csv } from '../src/utils/parseSeriesCsv.fixture'
 
 const skeleton = (page: Page) => content(page).locator('.page-skeleton')
 
 // Column count of the CSS grid an element sits in (or is)
 const gridColumns = (page: Page, selector: string) =>
-  page.locator(selector).first().evaluate(el => {
-    const grid = getComputedStyle(el).display === 'grid' ? el : el.parentElement
-    return grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : 0
-  })
+  page
+    .locator(selector)
+    .first()
+    .evaluate((el) => {
+      const grid = getComputedStyle(el).display === 'grid' ? el : el.parentElement
+      return grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : 0
+    })
 
 test.describe('while the CSV loads', () => {
   for (const [path, label, ready] of [
@@ -17,7 +33,9 @@ test.describe('while the CSV loads', () => {
     ['/shows/1', 'Loading show…', 'Show Details'],
     ['/stats', 'Loading statistics…', 'Top Genres'],
   ] as const) {
-    test(`${path} shows its skeleton — busy, labelled, shapes hidden — then the page`, async ({ page }) => {
+    test(`${path} shows its skeleton — busy, labelled, shapes hidden — then the page`, async ({
+      page,
+    }) => {
       const release = await holdRoute(page, CSV_GLOB)
       await page.goto(path)
       const status = content(page).getByRole('status')
@@ -36,7 +54,11 @@ test.describe('while the CSV loads', () => {
 
 test.describe('Shows placeholder grid', () => {
   // SHOW_GRID_COLUMNS at each width (xl / md / base)
-  for (const [width, columns] of [[1280, 6], [768, 4], [375, 2]] as const) {
+  for (const [width, columns] of [
+    [1280, 6],
+    [768, 4],
+    [375, 2],
+  ] as const) {
     test(`same column count as the loaded grid at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 })
       const release = await holdRoute(page, CSV_GLOB)
@@ -51,29 +73,40 @@ test.describe('Shows placeholder grid', () => {
       release()
       await expect(showCards(page).first()).toBeVisible()
       // ShowCard's wrapper is the grid cell; its parent is the grid
-      const loaded = await showCards(page).first().evaluate(el => {
-        let n: Element | null = el
-        while (n && getComputedStyle(n).display !== 'grid') n = n.parentElement
-        return n ? getComputedStyle(n).gridTemplateColumns.split(' ').length : 0
-      })
+      const loaded = await showCards(page)
+        .first()
+        .evaluate((el) => {
+          let n: Element | null = el
+          while (n && getComputedStyle(n).display !== 'grid') n = n.parentElement
+          return n ? getComputedStyle(n).gridTemplateColumns.split(' ').length : 0
+        })
       expect(placeholder).toBeGreaterThan(0)
       expect(placeholder).toBe(loaded)
     })
   }
 })
 
-test('the placeholder grid never shows a one-column frame (first render included)', async ({ page }) => {
+test('the placeholder grid never shows a one-column frame (first render included)', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   // Record the placeholder grid's column count on every DOM change, from the very first one — the
   // route's HydrateFallback skeleton is replaced by DataGate's once the page code loads (a remount)
-  await recordOnMutation(page, 'gridColumns', () => {
-    const grid = document.getElementById('shows-skeleton-grid')
-    return grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : null
-  }, { attributes: true })
+  await recordOnMutation(
+    page,
+    'gridColumns',
+    () => {
+      const grid = document.getElementById('shows-skeleton-grid')
+      return grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : null
+    },
+    { attributes: true }
+  )
   const release = await holdRoute(page, CSV_GLOB)
   await page.goto('/shows')
   await expect(page.locator('#shows-skeleton-grid')).toBeVisible()
-  await expect.poll(async () => (await recorded<number>(page, 'gridColumns')).length).toBeGreaterThan(0)
+  await expect
+    .poll(async () => (await recorded<number>(page, 'gridColumns')).length)
+    .toBeGreaterThan(0)
   release()
   await expect(showCards(page).first()).toBeVisible()
   const seen = await recorded<number>(page, 'gridColumns')
@@ -86,10 +119,14 @@ test.describe('little layout shift', () => {
   // which moves every page down (not the skeleton's job)
   test.use({
     viewport: { width: 1280, height: 900 },
-    csv: csv(...Array.from({ length: 8 }, (_, i) => row({ id: i + 1, name: `Show ${i + 1}`, poster: '' }))),
+    csv: csv(
+      ...Array.from({ length: 8 }, (_, i) => row({ id: i + 1, name: `Show ${i + 1}`, poster: '' }))
+    ),
   })
 
-  test('Dashboard: the first stat tile appears where its placeholder was (± 8px)', async ({ page }) => {
+  test('Dashboard: the first stat tile appears where its placeholder was (± 8px)', async ({
+    page,
+  }) => {
     const release = await holdRoute(page, CSV_GLOB)
     await page.goto('/')
     const placeholder = await stableBox(skeleton(page).locator('.ant-card').first())
@@ -101,7 +138,9 @@ test.describe('little layout shift', () => {
     expect(Math.abs(loaded.y - placeholder.y)).toBeLessThanOrEqual(8)
   })
 
-  test('Shows: the first poster cell appears where its placeholder was (± 8px horizontally)', async ({ page }) => {
+  test('Shows: the first poster cell appears where its placeholder was (± 8px horizontally)', async ({
+    page,
+  }) => {
     const release = await holdRoute(page, CSV_GLOB)
     await page.goto('/shows')
     // stableBox: the route's placeholder is replaced by DataGate's (a remount) and a card can
@@ -122,7 +161,9 @@ test.describe('reduced motion', () => {
     const release = await holdRoute(page, CSV_GLOB)
     await page.goto('/stats')
     await expect(skeleton(page)).toBeVisible()
-    expect(await skeleton(page).evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0)
+    expect(await skeleton(page).evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(
+      0
+    )
     release()
   })
 })
@@ -134,12 +175,16 @@ test.describe('without reduced motion', () => {
     const release = await holdRoute(page, CSV_GLOB)
     await page.goto('/stats')
     await expect(skeleton(page)).toBeVisible()
-    await expect.poll(() => skeleton(page).evaluate(el => el.getAnimations({ subtree: true }).length)).toBeGreaterThan(0)
+    await expect
+      .poll(() => skeleton(page).evaluate((el) => el.getAnimations({ subtree: true }).length))
+      .toBeGreaterThan(0)
     release()
   })
 })
 
-test('first load with the page code held back: the skeleton shows inside the layout', async ({ page }) => {
+test('first load with the page code held back: the skeleton shows inside the layout', async ({
+  page,
+}) => {
   const release = await holdRoute(page, '**/src/pages/StatisticsPage.tsx*')
   await page.goto('/stats')
   await expect(skeleton(page)).toBeVisible()
@@ -167,7 +212,11 @@ test.describe('Show Detail hero placeholder', () => {
     release()
     await expect(page.locator('#show-hero')).toBeVisible()
     await expect(placeholderPoster(page)).toHaveCount(0)
-    return { placeholder, loaded: await stableBox(heroPoster(page)), text: await stableBox(heroText(page)) }
+    return {
+      placeholder,
+      loaded: await stableBox(heroPoster(page)),
+      text: await stableBox(heroText(page)),
+    }
   }
 
   test('1280px: same width and left edge, beside the title', async ({ page }) => {

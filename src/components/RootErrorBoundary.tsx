@@ -47,16 +47,27 @@ export class RootErrorBoundary extends Component<Props, State> {
     const { hasError, error } = this.state
     if (!hasError) return this.props.children
     const button = {
-      font: 'inherit', padding: '8px 16px', borderRadius: 6, cursor: 'pointer',
-      background: 'ButtonFace', color: 'ButtonText', border: '1px solid ButtonBorder',
+      font: 'inherit',
+      padding: '8px 16px',
+      borderRadius: 6,
+      cursor: 'pointer',
+      background: 'ButtonFace',
+      color: 'ButtonText',
+      border: '1px solid ButtonBorder',
     } as const
     return (
       <main
         role="alert"
         style={{
-          colorScheme: 'light dark', background: 'Canvas', color: 'CanvasText',
-          height: '100%', boxSizing: 'border-box', padding: 24, overflow: 'auto',
-          fontFamily: 'system-ui, sans-serif', lineHeight: 1.5,
+          colorScheme: 'light dark',
+          background: 'Canvas',
+          color: 'CanvasText',
+          height: '100%',
+          boxSizing: 'border-box',
+          padding: 24,
+          overflow: 'auto',
+          fontFamily: 'system-ui, sans-serif',
+          lineHeight: 1.5,
         }}
       >
         <div style={{ maxWidth: 560, margin: '10vh auto 0' }}>
@@ -66,12 +77,26 @@ export class RootErrorBoundary extends Component<Props, State> {
             happening, resetting saved settings (theme, Shows filters, sidebar) may fix it.
           </p>
           {/* React text — escaped, never HTML */}
-          <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', margin: '0 0 16px', padding: 12, border: '1px solid GrayText', borderRadius: 6, fontSize: FONT.body }}>
+          <pre
+            style={{
+              whiteSpace: 'pre-wrap',
+              wordBreak: 'break-word',
+              margin: '0 0 16px',
+              padding: 12,
+              border: '1px solid GrayText',
+              borderRadius: 6,
+              fontSize: FONT.body,
+            }}
+          >
             {errorMessage(error)}
           </pre>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button type="button" style={button} onClick={this.reload}>Reload</button>
-            <button type="button" style={button} onClick={this.resetAndReload}>Reset saved settings</button>
+            <button type="button" style={button} onClick={this.reload}>
+              Reload
+            </button>
+            <button type="button" style={button} onClick={this.resetAndReload}>
+              Reset saved settings
+            </button>
           </div>
         </div>
       </main>

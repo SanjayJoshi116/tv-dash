@@ -9,11 +9,17 @@ export function stubMatchMedia(initial = false) {
   resetBreakpointStores()
   let matches = initial
   const listeners = new Set<() => void>()
-  const add = (_: string, cb: () => void) => { listeners.add(cb) }
-  const remove = (_: string, cb: () => void) => { listeners.delete(cb) }
+  const add = (_: string, cb: () => void) => {
+    listeners.add(cb)
+  }
+  const remove = (_: string, cb: () => void) => {
+    listeners.delete(cb)
+  }
   const matchMedia = vi.fn((query: string) => ({
     media: query,
-    get matches() { return matches },
+    get matches() {
+      return matches
+    },
     addEventListener: add,
     removeEventListener: remove,
     addListener: (cb: () => void) => add('change', cb),
@@ -25,7 +31,7 @@ export function stubMatchMedia(initial = false) {
     listeners,
     set(next: boolean) {
       matches = next
-      listeners.forEach(cb => cb())
+      listeners.forEach((cb) => cb())
     },
   }
 }

@@ -18,7 +18,13 @@ import { useTheme } from '../ThemeContext'
 import { useRatingScale } from '../hooks/useRatingScale'
 import { KEEP_SCROLL_STATE } from '../hooks/useScrollRestoration'
 import { SECTION_GAP } from '../constants/layout'
-import { DEFAULT_CHART_TAB, drillTo, isChartTab, type ChartTab, type DrillTarget } from '../utils/statsNav'
+import {
+  DEFAULT_CHART_TAB,
+  drillTo,
+  isChartTab,
+  type ChartTab,
+  type DrillTarget,
+} from '../utils/statsNav'
 import { countLabel, formatCount } from '../utils/format'
 import { useGo } from '../routes/useGo'
 import {
@@ -41,7 +47,11 @@ const TAB_PARAM = 'tab'
 
 export function StatisticsPage() {
   const tvData = useTvData()
-  return <DataGate state={tvData} fallback={<StatisticsSkeleton />}>{data => <StatisticsContent data={data} />}</DataGate>
+  return (
+    <DataGate state={tvData} fallback={<StatisticsSkeleton />}>
+      {(data) => <StatisticsContent data={data} />}
+    </DataGate>
+  )
 }
 
 // Inside the gate: the scope needs the loaded library (sanitizing, subset)
@@ -64,13 +74,19 @@ function StatisticsContent({ data }: { data: TvData }) {
   const sets = useMemo(() => buildFilterSets(data), [data])
   const scopeKey = scopeToParams(scopeFromParams(searchParams)).toString()
   const scope = useMemo(
-    () => pickScope(sanitizeFilters(scopeFilters(scopeFromParams(new URLSearchParams(scopeKey))), sets)),
+    () =>
+      pickScope(
+        sanitizeFilters(scopeFilters(scopeFromParams(new URLSearchParams(scopeKey))), sets)
+      ),
     [scopeKey, sets]
   )
   const active = isScopeActive(scope)
   // The scope links / drill-downs keep (none for the whole library)
   const linkScope = active ? scope : undefined
-  const subset = useMemo(() => (active ? filterShows(data, scopeFilters(scope)) : data), [active, data, scope])
+  const subset = useMemo(
+    () => (active ? filterShows(data, scopeFilters(scope)) : data),
+    [active, data, scope]
+  )
   // Insights follow the scope (and their links keep it, like drill-down)
   const insights = useMemo(() => buildInsights(subset), [subset])
 
@@ -82,23 +98,35 @@ function StatisticsContent({ data }: { data: TvData }) {
     return next.toString()
   }, [searchParams, scope, rawTab])
   useEffect(() => {
-    if (canonical !== searchParams.toString()) setSearchParams(new URLSearchParams(canonical), { replace: true })
+    if (canonical !== searchParams.toString())
+      setSearchParams(new URLSearchParams(canonical), { replace: true })
   }, [canonical, searchParams, setSearchParams])
 
   // Stable callbacks so ChartsSection's memo holds. Tab / scope changes push (Back undoes them)
   // without scrolling the page.
-  const onTabChange = useCallback((tab: ChartTab) => {
-    setSearchParams(prev => {
-      const next = new URLSearchParams(prev)
-      if (tab === DEFAULT_CHART_TAB) next.delete(TAB_PARAM)
-      else next.set(TAB_PARAM, tab)
-      return next
-    }, { state: KEEP_SCROLL_STATE })
-  }, [setSearchParams])
+  const onTabChange = useCallback(
+    (tab: ChartTab) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          if (tab === DEFAULT_CHART_TAB) next.delete(TAB_PARAM)
+          else next.set(TAB_PARAM, tab)
+          return next
+        },
+        { state: KEEP_SCROLL_STATE }
+      )
+    },
+    [setSearchParams]
+  )
 
-  const onScopeChange = useCallback((next: Scope) => {
-    setSearchParams(prev => withShowParams(prev, scopeToParams(next)), { state: KEEP_SCROLL_STATE })
-  }, [setSearchParams])
+  const onScopeChange = useCallback(
+    (next: Scope) => {
+      setSearchParams((prev) => withShowParams(prev, scopeToParams(next)), {
+        state: KEEP_SCROLL_STATE,
+      })
+    },
+    [setSearchParams]
+  )
   const clearScope = useCallback(() => onScopeChange(DEFAULT_SCOPE), [onScopeChange])
 
   // Export: summary + every chart's data for the shows in scope (scope null = whole library)
@@ -116,11 +144,29 @@ function StatisticsContent({ data }: { data: TvData }) {
   return (
     <>
       <StatsScopeBar data={data} scope={scope} onChange={onScopeChange} />
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: -12, marginBottom: SECTION_GAP }}>
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: 8,
+          marginTop: -12,
+          marginBottom: SECTION_GAP,
+        }}
+      >
         {active && (
           <>
-            <Text type="secondary" id="stats-scope-summary">Statistics for {formatCount(subset.length)} of {countLabel(data.length, ['show', 'shows'])}</Text>
-            <Button type="link" size="small" icon={<CloseCircleOutlined />} onClick={clearScope} style={{ padding: 0 }}>
+            <Text type="secondary" id="stats-scope-summary">
+              Statistics for {formatCount(subset.length)} of{' '}
+              {countLabel(data.length, ['show', 'shows'])}
+            </Text>
+            <Button
+              type="link"
+              size="small"
+              icon={<CloseCircleOutlined />}
+              onClick={clearScope}
+              style={{ padding: 0 }}
+            >
               Clear scope
             </Button>
           </>
@@ -130,7 +176,11 @@ function StatisticsContent({ data }: { data: TvData }) {
           size="small"
           icon={<DownloadOutlined />}
           onClick={handleExport}
-          aria-label={active ? `Export statistics for ${countLabel(subset.length, ['show', 'shows'])} as JSON` : 'Export statistics as JSON'}
+          aria-label={
+            active
+              ? `Export statistics for ${countLabel(subset.length, ['show', 'shows'])} as JSON`
+              : 'Export statistics as JSON'
+          }
           style={{ marginLeft: 'auto' }}
         >
           Export JSON
@@ -145,11 +195,20 @@ function StatisticsContent({ data }: { data: TvData }) {
               <InsightsCard insights={insights} theme={theme} scope={linkScope} />
             </div>
           )}
-          <ChartsSection data={subset} activeTab={activeTab} onTabChange={onTabChange} onDrill={onDrill} scope={linkScope} personal={personal} />
+          <ChartsSection
+            data={subset}
+            activeTab={activeTab}
+            onTabChange={onTabChange}
+            onDrill={onDrill}
+            scope={linkScope}
+            personal={personal}
+          />
         </>
       ) : (
         <Empty description="No shows in this scope">
-          <Button type="primary" onClick={clearScope}>Clear scope</Button>
+          <Button type="primary" onClick={clearScope}>
+            Clear scope
+          </Button>
         </Empty>
       )}
     </>

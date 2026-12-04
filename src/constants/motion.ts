@@ -40,4 +40,5 @@ export const TIMING = {
 } as const
 
 // A transition, or 'none' under reduced motion
-export const transition = (value: string, reducedMotion: boolean): string => (reducedMotion ? 'none' : value)
+export const transition = (value: string, reducedMotion: boolean): string =>
+  reducedMotion ? 'none' : value

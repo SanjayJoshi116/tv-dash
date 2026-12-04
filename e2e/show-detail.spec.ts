@@ -1,6 +1,22 @@
 import { csv } from '../src/utils/parseSeriesCsv.fixture'
 import { contrastRgb, type Rgb } from '../src/utils/color'
-import { test, expect, content, GOOD_POSTER, descriptionValue, fallbackIcon, isMarkedNode, markNode, row, scrollContent, solidPng, spaNavigate, statistic, type Page, stableList } from './fixtures'
+import {
+  test,
+  expect,
+  content,
+  GOOD_POSTER,
+  descriptionValue,
+  fallbackIcon,
+  isMarkedNode,
+  markNode,
+  row,
+  scrollContent,
+  solidPng,
+  spaNavigate,
+  statistic,
+  type Page,
+  stableList,
+} from './fixtures'
 
 // The hero poster only — "More like this" thumbnails have their own posters
 const heroImg = (page: Page) => content(page).locator('img:not(#more-like-this img)')
@@ -44,13 +60,18 @@ test('stat tiles never overflow or clip their value at in-between widths', async
     await expect(page.getByText('Newbie').first()).toBeVisible()
     // The four tiles first: an empty list would "settle" as no issues without measuring anything
     await expect(content(page).locator('.ant-statistic').nth(3)).toBeVisible()
-    const issues = await stableList(content(page).locator('.ant-statistic'), stats => stats.slice(0, 4).flatMap(s => {
-      const card = s.closest('.ant-card')!.getBoundingClientRect()
-      const value = s.querySelector('.ant-statistic-content') as HTMLElement
-      const over = value.getBoundingClientRect().right > card.right + 0.5
-      const clipped = value.scrollWidth > value.clientWidth + 1
-      return over || clipped ? [`${value.textContent} (over=${over} clipped=${clipped})`] : []
-    }), { allowEmpty: true })
+    const issues = await stableList(
+      content(page).locator('.ant-statistic'),
+      (stats) =>
+        stats.slice(0, 4).flatMap((s) => {
+          const card = s.closest('.ant-card')!.getBoundingClientRect()
+          const value = s.querySelector('.ant-statistic-content') as HTMLElement
+          const over = value.getBoundingClientRect().right > card.right + 0.5
+          const clipped = value.scrollWidth > value.clientWidth + 1
+          return over || clipped ? [`${value.textContent} (over=${over} clipped=${clipped})`] : []
+        }),
+      { allowEmpty: true }
+    )
     expect(issues, `width ${width}`).toEqual([])
   }
 })
@@ -74,10 +95,41 @@ test.describe('More like this', () => {
   // Own CSV: explicit creators / networks, so overlaps are exactly what each row says
   test.use({
     csv: csv(
-      row({ id: 1, name: 'Heist', genres: 'Drama,Crime', keywords: 'heist,family', creators: 'Ann', networks: 'HBO' }),
-      row({ id: 2, name: 'Twin', genres: 'Drama,Crime', keywords: 'heist', creators: 'Ann', networks: 'HBO', rating: '6.0' }),
-      row({ id: 3, name: 'Loose', genres: 'Drama,Comedy', keywords: 'other', creators: 'Bob', networks: 'Other', rating: '9.9', poster: '' }),
-      row({ id: 4, name: 'Lonely', genres: 'Animation', keywords: 'space', creators: 'Zed', networks: 'Solo' }),
+      row({
+        id: 1,
+        name: 'Heist',
+        genres: 'Drama,Crime',
+        keywords: 'heist,family',
+        creators: 'Ann',
+        networks: 'HBO',
+      }),
+      row({
+        id: 2,
+        name: 'Twin',
+        genres: 'Drama,Crime',
+        keywords: 'heist',
+        creators: 'Ann',
+        networks: 'HBO',
+        rating: '6.0',
+      }),
+      row({
+        id: 3,
+        name: 'Loose',
+        genres: 'Drama,Comedy',
+        keywords: 'other',
+        creators: 'Bob',
+        networks: 'Other',
+        rating: '9.9',
+        poster: '',
+      }),
+      row({
+        id: 4,
+        name: 'Lonely',
+        genres: 'Animation',
+        keywords: 'space',
+        creators: 'Zed',
+        networks: 'Solo',
+      })
     ),
   })
   const section = (page: Page) => page.locator('#more-like-this')
@@ -100,7 +152,9 @@ test.describe('More like this', () => {
     await expect(section(page)).toHaveCount(0)
   })
 
-  test('Enter on a suggestion: same page instance, scrolled to top, its own suggestions', async ({ page }) => {
+  test('Enter on a suggestion: same page instance, scrolled to top, its own suggestions', async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 1280, height: 400 })
     await page.goto('/shows/1')
     const title = page.locator('.ant-layout-content h3').first()
@@ -112,7 +166,7 @@ test.describe('More like this', () => {
     await expect(title).toHaveText('Twin')
     await expect(page).toHaveURL(/\/shows\/2$/)
     expect(await isMarkedNode(title)).toBe(true)
-    await expect.poll(() => content(page).evaluate(el => el.scrollTop)).toBe(0)
+    await expect.poll(() => content(page).evaluate((el) => el.scrollTop)).toBe(0)
     await expect(items(page).nth(0)).toHaveAccessibleName(/^Heist, /)
   })
 })
@@ -139,13 +193,17 @@ test.describe('Watch order', () => {
     await page.goto('/shows/5')
     await expect(title(page)).toHaveText('Newbie')
     await expect(page.locator('#watch-order-position')).toHaveText('#6 of 6 in watch order')
-    await expect(nav(page).locator('#watch-order-before')).toHaveAccessibleName('Watched before: Huge')
+    await expect(nav(page).locator('#watch-order-before')).toHaveAccessibleName(
+      'Watched before: Huge'
+    )
     await expect(page.locator('#watch-order-after')).toHaveCount(0)
   })
 })
 
 test.describe('Library context', () => {
-  test('ranks over known values (ties share a rank); raw popularity as hover text; TMDB link', async ({ page }) => {
+  test('ranks over known values (ties share a rank); raw popularity as hover text; TMDB link', async ({
+    page,
+  }) => {
     await page.goto('/shows/1') // Alpha: rating 8.5 (2nd of 5 known), 450 min (tied with 2 others, under 3000)
     await expect(page.locator('.ant-layout-content h3').first()).toHaveText('Alpha')
     await expect(descriptionValue(page, 'Rating rank')).toHaveText('#2 of 5')
@@ -163,12 +221,26 @@ test.describe('Library context', () => {
     await page.goto('/shows/2') // Unknowny: rating 0 → unknown
     await expect(page.locator('.ant-layout-content h3').first()).toHaveText('Unknowny')
     await expect(descriptionValue(page, 'Rating rank')).toHaveCount(0)
-    await expect(page.locator('#open-on-tmdb')).toHaveAttribute('href', 'https://www.themoviedb.org/tv/2')
+    await expect(page.locator('#open-on-tmdb')).toHaveAttribute(
+      'href',
+      'https://www.themoviedb.org/tv/2'
+    )
   })
 
   test.describe('top-10% highlight', () => {
     // 10 rated shows: #1 by rating is in the top 10%, #2 isn't (watch time rises with the id, so #2 isn't top-watched either)
-    test.use({ csv: csv(...Array.from({ length: 10 }, (_, i) => row({ id: i + 1, name: `Show ${i + 1}`, rating: String(9 - i * 0.5), runtimeWatched: String(100 + i) }))) })
+    test.use({
+      csv: csv(
+        ...Array.from({ length: 10 }, (_, i) =>
+          row({
+            id: i + 1,
+            name: `Show ${i + 1}`,
+            rating: String(9 - i * 0.5),
+            runtimeWatched: String(100 + i),
+          })
+        )
+      ),
+    })
 
     test('shown for the top-rated show only', async ({ page }) => {
       await page.goto('/shows/1')
@@ -190,7 +262,7 @@ const POSTERS: Record<string, { color: [number, number, number]; cors: boolean }
 }
 
 async function servePosters(page: Page) {
-  await page.route(`${TMDB}/**`, route => {
+  await page.route(`${TMDB}/**`, (route) => {
     const file = route.request().url().split('/').pop() ?? ''
     const p = Object.prototype.hasOwnProperty.call(POSTERS, file) ? POSTERS[file] : null
     if (!p) return route.fulfill({ status: 404, body: '' })
@@ -212,7 +284,11 @@ function parseCss(c: string, under?: Rgb): Rgb {
   // An unreadable value (transparent, a keyword) must fail, not read as black
   if (r == null || g == null || b == null) throw new Error(`parseCss: no rgb() channels in "${c}"`)
   if (!under || a >= 1) return [r, g, b]
-  return [under[0] + (r - under[0]) * a, under[1] + (g - under[1]) * a, under[2] + (b - under[2]) * a]
+  return [
+    under[0] + (r - under[0]) * a,
+    under[1] + (g - under[1]) * a,
+    under[2] + (b - under[2]) * a,
+  ]
 }
 
 test.describe('Poster tint', () => {
@@ -220,7 +296,7 @@ test.describe('Poster tint', () => {
     csv: csv(
       row({ id: 1, name: 'Blue', poster: `${TMDB}/w500/blue.png` }),
       row({ id: 2, name: 'Red', poster: `${TMDB}/w500/red.png` }),
-      row({ id: 3, name: 'NoCors', poster: `${TMDB}/w500/nocors.png` }),
+      row({ id: 3, name: 'NoCors', poster: `${TMDB}/w500/nocors.png` })
     ),
   })
 
@@ -228,17 +304,24 @@ test.describe('Poster tint', () => {
     await servePosters(page)
     await page.goto('/shows/1')
     await expect(hero(page)).toHaveAttribute('data-tinted', 'true')
-    const docBg = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)
+    const docBg = await page.evaluate(
+      () => getComputedStyle(document.documentElement).backgroundColor
+    )
     // The tint fades in (background-color transition): read it once it's opaque
-    await expect.poll(() => hero(page).evaluate(el => getComputedStyle(el).backgroundColor)).toMatch(/^rgb\(/)
-    const bg = await hero(page).evaluate(el => getComputedStyle(el).backgroundColor)
+    await expect
+      .poll(() => hero(page).evaluate((el) => getComputedStyle(el).backgroundColor))
+      .toMatch(/^rgb\(/)
+    const bg = await hero(page).evaluate((el) => getComputedStyle(el).backgroundColor)
     expect(bg).not.toBe(docBg)
     const bgRgb = parseCss(bg)
     expect(bgRgb[2]).toBeGreaterThan(bgRgb[0]) // blue-ish
     // Title and a secondary text against the tint
     for (const sel of ['h3', '.ant-typography-secondary']) {
       if (!(await hero(page).locator(sel).count())) continue
-      const color = await hero(page).locator(sel).first().evaluate(el => getComputedStyle(el).color)
+      const color = await hero(page)
+        .locator(sel)
+        .first()
+        .evaluate((el) => getComputedStyle(el).color)
       expect(contrastRgb(parseCss(color, bgRgb), bgRgb), sel).toBeGreaterThanOrEqual(4.5)
     }
     // The visible poster is the w500 one, without crossOrigin
@@ -248,10 +331,12 @@ test.describe('Poster tint', () => {
 
     await spaNavigate(page, '/shows/2')
     await expect(hero(page).locator('h3')).toHaveText('Red')
-    await expect.poll(async () => {
-      const c = parseCss(await hero(page).evaluate(el => getComputedStyle(el).backgroundColor))
-      return c[0] > c[2]
-    }).toBe(true)
+    await expect
+      .poll(async () => {
+        const c = parseCss(await hero(page).evaluate((el) => getComputedStyle(el).backgroundColor))
+        return c[0] > c[2]
+      })
+      .toBe(true)
   })
 
   test.describe('poster without CORS', () => {
@@ -261,15 +346,22 @@ test.describe('Poster tint', () => {
       await servePosters(page)
       // The tint request is blocked by CORS: it ends as a failed request, not a response
       const isTint = (r: { url(): string }) => r.url().endsWith('/w92/nocors.png')
-      const tintSettled = Promise.race([page.waitForResponse(isTint), page.waitForEvent('requestfailed', isTint)])
+      const tintSettled = Promise.race([
+        page.waitForResponse(isTint),
+        page.waitForEvent('requestfailed', isTint),
+      ])
       await page.goto('/shows/3')
       const img = hero(page).locator('img')
       await expect(img).toBeVisible()
-      await expect.poll(() => img.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+      await expect
+        .poll(() => img.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+        .toBeGreaterThan(0)
       // Give the tint request time to fail, then check nothing was applied
       await tintSettled
       await expect(hero(page)).not.toHaveAttribute('data-tinted', 'true')
-      expect(await hero(page).evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
+      expect(await hero(page).evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
+        'rgba(0, 0, 0, 0)'
+      )
     })
   })
 
@@ -279,7 +371,7 @@ test.describe('Poster tint', () => {
     test('never tinted', async ({ page }) => {
       await servePosters(page)
       await page.goto('/shows/1')
-      await page.waitForResponse(r => r.url().endsWith('/w92/blue.png'))
+      await page.waitForResponse((r) => r.url().endsWith('/w92/blue.png'))
       await expect(hero(page).locator('h3')).toHaveText('Blue')
       await expect(hero(page)).not.toHaveAttribute('data-tinted', 'true')
     })
@@ -292,7 +384,7 @@ test.describe('Poster tint', () => {
       await servePosters(page)
       await page.goto('/shows/1')
       await expect(hero(page)).toHaveAttribute('data-tinted', 'true')
-      expect(await hero(page).evaluate(el => getComputedStyle(el).transitionDuration)).toBe('0s')
+      expect(await hero(page).evaluate((el) => getComputedStyle(el).transitionDuration)).toBe('0s')
     })
   })
 })

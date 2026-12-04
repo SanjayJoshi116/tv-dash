@@ -36,11 +36,19 @@ export interface CsvConfirmation {
   lastModified: string | null
 }
 
-const DB: IdbSpec = { name: CSV_DB_NAME, version: DB_VERSION, stores: [CSV_STORE, SOURCE_STORE, META_STORE] }
+const DB: IdbSpec = {
+  name: CSV_DB_NAME,
+  version: DB_VERSION,
+  stores: [CSV_STORE, SOURCE_STORE, META_STORE],
+}
 
 // One request in its own transaction (utils/idb.ts); null when unavailable or nothing stored
-async function run<T>(storeName: string, mode: IDBTransactionMode, op: (store: IDBObjectStore) => IDBRequest<T>): Promise<T | null> {
-  return (await runTx(DB, storeName, mode, tx => op(tx.objectStore(storeName))))?.result ?? null
+async function run<T>(
+  storeName: string,
+  mode: IDBTransactionMode,
+  op: (store: IDBObjectStore) => IDBRequest<T>
+): Promise<T | null> {
+  return (await runTx(DB, storeName, mode, (tx) => op(tx.objectStore(storeName))))?.result ?? null
 }
 
 const optString = (x: unknown) => x === null || typeof x === 'string'
@@ -49,13 +57,23 @@ const finiteNumber = (x: unknown): x is number => typeof x === 'number' && Numbe
 function isCachedCsv(v: unknown): v is CachedCsv {
   if (!v || typeof v !== 'object') return false
   const e = v as Record<string, unknown>
-  return typeof e.text === 'string' && finiteNumber(e.savedAt) && optString(e.etag) && optString(e.lastModified)
+  return (
+    typeof e.text === 'string' &&
+    finiteNumber(e.savedAt) &&
+    optString(e.etag) &&
+    optString(e.lastModified)
+  )
 }
 
 function isConfirmation(v: unknown): v is CsvConfirmation {
   if (!v || typeof v !== 'object') return false
   const e = v as Record<string, unknown>
-  return finiteNumber(e.textSavedAt) && finiteNumber(e.savedAt) && optString(e.etag) && optString(e.lastModified)
+  return (
+    finiteNumber(e.textSavedAt) &&
+    finiteNumber(e.savedAt) &&
+    optString(e.etag) &&
+    optString(e.lastModified)
+  )
 }
 
 // The text entry with its confirmation applied — only a confirmation of this very text
@@ -63,7 +81,13 @@ function savedCopy(text: unknown, meta: unknown): SavedCsv | null {
   if (!isCachedCsv(text)) return null
   const { text: body, savedAt, etag, lastModified } = text
   if (isConfirmation(meta) && meta.textSavedAt === savedAt) {
-    return { text: body, savedAt: meta.savedAt, etag: meta.etag, lastModified: meta.lastModified, textSavedAt: savedAt }
+    return {
+      text: body,
+      savedAt: meta.savedAt,
+      etag: meta.etag,
+      lastModified: meta.lastModified,
+      textSavedAt: savedAt,
+    }
   }
   return { text: body, savedAt, etag, lastModified, textSavedAt: savedAt }
 }
@@ -79,27 +103,32 @@ function requestSaved(tx: IDBTransaction, key: string): () => SavedCsv | null {
 // null when there is none or it isn't a well-formed entry
 export async function readCachedCsv(key: string): Promise<SavedCsv | null> {
   let saved: (() => SavedCsv | null) | undefined
-  const res = await runTx(DB, [CSV_STORE, META_STORE], 'readonly', tx => { saved = requestSaved(tx, key) })
+  const res = await runTx(DB, [CSV_STORE, META_STORE], 'readonly', (tx) => {
+    saved = requestSaved(tx, key)
+  })
   return res && saved ? saved() : null
 }
 
 // A new text (and its confirmation) in one transaction; false when it couldn't be stored
 export async function writeCachedCsv(key: string, entry: CachedCsv): Promise<boolean> {
   const { text, savedAt, etag, lastModified } = entry
-  const res = await runTx(DB, [CSV_STORE, META_STORE], 'readwrite', tx => {
+  const res = await runTx(DB, [CSV_STORE, META_STORE], 'readwrite', (tx) => {
     tx.objectStore(CSV_STORE).put({ text, savedAt, etag, lastModified }, key)
-    tx.objectStore(META_STORE).put({ textSavedAt: savedAt, savedAt, etag, lastModified } satisfies CsvConfirmation, key)
+    tx.objectStore(META_STORE).put(
+      { textSavedAt: savedAt, savedAt, etag, lastModified } satisfies CsvConfirmation,
+      key
+    )
   })
   return res !== null
 }
 
 // The server confirmed the stored text again (a 304 / the same text): only the small record is written
 export async function confirmCachedCsv(key: string, confirmation: CsvConfirmation): Promise<void> {
-  await run(META_STORE, 'readwrite', store => store.put(confirmation, key))
+  await run(META_STORE, 'readwrite', (store) => store.put(confirmation, key))
 }
 
 export async function deleteCachedCsv(key: string): Promise<void> {
-  await runTx(DB, [CSV_STORE, META_STORE], 'readwrite', tx => {
+  await runTx(DB, [CSV_STORE, META_STORE], 'readwrite', (tx) => {
     tx.objectStore(CSV_STORE).delete(key)
     tx.objectStore(META_STORE).delete(key)
   })
@@ -117,20 +146,33 @@ interface LocalSourceBase {
   handle?: FileSystemFileHandle
   lastModified?: number
 }
-export type LocalSource = LocalSourceBase & ({ blob: Blob; text?: undefined } | { text: string; blob?: undefined })
+export type LocalSource = LocalSourceBase &
+  ({ blob: Blob; text?: undefined } | { text: string; blob?: undefined })
 
 const isBlobLike = (x: unknown): x is Blob =>
-  typeof x === 'object' && x !== null && typeof (x as Blob).text === 'function' && typeof (x as Blob).size === 'number'
+  typeof x === 'object' &&
+  x !== null &&
+  typeof (x as Blob).text === 'function' &&
+  typeof (x as Blob).size === 'number'
 
 function isLocalSource(v: unknown): v is LocalSource {
   if (!v || typeof v !== 'object') return false
   const e = v as Record<string, unknown>
   const hasText = typeof e.text === 'string'
   const hasBlob = isBlobLike(e.blob)
-  return typeof e.name === 'string' && typeof e.size === 'number' && typeof e.openedAt === 'number'
-    && hasText !== hasBlob && (hasText || e.text === undefined) && (hasBlob || e.blob === undefined)
-    && (e.lastModified === undefined || typeof e.lastModified === 'number')
-    && (e.handle === undefined || (typeof e.handle === 'object' && e.handle !== null && typeof (e.handle as { getFile?: unknown }).getFile === 'function'))
+  return (
+    typeof e.name === 'string' &&
+    typeof e.size === 'number' &&
+    typeof e.openedAt === 'number' &&
+    hasText !== hasBlob &&
+    (hasText || e.text === undefined) &&
+    (hasBlob || e.blob === undefined) &&
+    (e.lastModified === undefined || typeof e.lastModified === 'number') &&
+    (e.handle === undefined ||
+      (typeof e.handle === 'object' &&
+        e.handle !== null &&
+        typeof (e.handle as { getFile?: unknown }).getFile === 'function'))
+  )
 }
 
 // The remembered file as read: whichever content the record holds, as the parser's input — callers
@@ -143,21 +185,24 @@ function toRemembered(e: LocalSource): RememberedFile {
   const { name, size, openedAt, handle, lastModified } = e
   const content: CsvInput = e.blob !== undefined ? e.blob : e.text
   return {
-    name, size, openedAt, content,
+    name,
+    size,
+    openedAt,
+    content,
     ...(handle !== undefined && { handle }),
     ...(lastModified !== undefined && { lastModified }),
   }
 }
 
 export async function readLocalSource(): Promise<RememberedFile | null> {
-  const value = await run<unknown>(SOURCE_STORE, 'readonly', store => store.get(LOCAL_KEY))
+  const value = await run<unknown>(SOURCE_STORE, 'readonly', (store) => store.get(LOCAL_KEY))
   return isLocalSource(value) ? toRemembered(value) : null
 }
 
 // One write of the record; false when it couldn't be stored. Tests only (they seed exact records with
 // it; lint-fenced, see eslint.config.js) — the app remembers a file through rememberLocalFile.
 export async function writeLocalSource(entry: LocalSource): Promise<boolean> {
-  const key = await run(SOURCE_STORE, 'readwrite', store => store.put(entry, LOCAL_KEY))
+  const key = await run(SOURCE_STORE, 'readwrite', (store) => store.put(entry, LOCAL_KEY))
   return key !== null
 }
 
@@ -167,23 +212,30 @@ export async function writeLocalSource(entry: LocalSource): Promise<boolean> {
 // remembered (the file still works for this visit either way). Stops once `signal` aborts (another
 // source was chosen); a write already started still lands — IndexedDB can't cancel it.
 export async function rememberLocalFile(
-  file: File, meta: { openedAt: number }, opts: { handle?: FileSystemFileHandle; signal?: AbortSignal } = {},
+  file: File,
+  meta: { openedAt: number },
+  opts: { handle?: FileSystemFileHandle; signal?: AbortSignal } = {}
 ): Promise<boolean> {
   const { handle, signal } = opts
-  const base = { name: file.name, size: file.size, openedAt: meta.openedAt, lastModified: file.lastModified }
+  const base = {
+    name: file.name,
+    size: file.size,
+    openedAt: meta.openedAt,
+    lastModified: file.lastModified,
+  }
   const write = async (content: { blob: Blob } | { text: string }): Promise<boolean> => {
     if (signal?.aborted) return false
-    if (handle && await writeLocalSource({ ...base, ...content, handle })) return true
-    return !signal?.aborted && await writeLocalSource({ ...base, ...content })
+    if (handle && (await writeLocalSource({ ...base, ...content, handle }))) return true
+    return !signal?.aborted && (await writeLocalSource({ ...base, ...content }))
   }
   if (await write({ blob: file })) return true
   if (signal?.aborted) return false
   const text = await file.text().catch(() => null)
-  return text !== null && await write({ text })
+  return text !== null && (await write({ text }))
 }
 
 export async function deleteLocalSource(): Promise<void> {
-  await run(SOURCE_STORE, 'readwrite', store => store.delete(LOCAL_KEY))
+  await run(SOURCE_STORE, 'readwrite', (store) => store.delete(LOCAL_KEY))
 }
 
 export interface BootRead {
@@ -203,7 +255,7 @@ export async function readBoot(key: string): Promise<BootRead> {
   let sourceRead = false
   let local: LocalSource | null = null
   let saved: (() => SavedCsv | null) | undefined
-  const res = await runTx(DB, [SOURCE_STORE, CSV_STORE, META_STORE], 'readonly', tx => {
+  const res = await runTx(DB, [SOURCE_STORE, CSV_STORE, META_STORE], 'readonly', (tx) => {
     opened = true
     const req = tx.objectStore(SOURCE_STORE).get(LOCAL_KEY)
     req.onsuccess = () => {

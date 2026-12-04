@@ -89,12 +89,13 @@ Last CSV rows = most recently watched (no timestamp): "recent" = `recentFirst()`
 
 ## CSV generator (`series-search.py`)
 
-Writes `public/tv_series.csv`. TMDB calls run in workers only (`run_bg` / `post`), never touching Tk. Key from `TMDB_API_KEY` (never hardcoded). Writes go to a temp file + `os.replace`.
+Writes `public/tv_series.csv`. TMDB calls run in workers only (`run_bg` / `post`), never touching Tk. Key from `TMDB_API_KEY` (never hardcoded). Writes go to a temp file + `os.replace`. Deps: `requirements*.txt` (dev tools pinned exactly); config: `pyproject.toml`; `ruff check`, `ruff format --check`, `mypy`, `pytest` must pass (CI).
 
 ## Tests
 
 - Unit: Vitest. The default env is **node**; DOM tests need `// @vitest-environment jsdom`. There is no setup file. Shared fakes live in `src/**/*.fixture.ts(x)`. Never re-declare them in a test.
 - Type guarantees (must / must-not compile): `src/types/types.test.ts`.
+- Coverage floors (`vitest.config.ts` `coverage.thresholds`, `src/utils` / `src/hooks`) are a floor: never lower one to make CI pass.
 - Data-layer tests drive `createTvDataStore()` directly (`tvDataStore*.test.ts`). No React wrapper. Wait with `store.whenIdle()`, never a fixed sleep.
 - A hand-rolled `matchMedia` stub calls `resetBreakpointStores()` (`stubMatchMedia` does). Test-only helpers are lint-fenced from app code (`eslint.config.js`); `whenIdle` is only on `TestableTvDataStore`.
 - `App.test.tsx` is slow: run it around root refactors; add no more full-`<App />` renders.
@@ -114,7 +115,8 @@ Writes `public/tv_series.csv`. TMDB calls run in workers only (`run_bg` / `post`
 ## Commands
 
 ```bash
-npm run dev | build | test | lint | format
+npm run dev | dev:lan | preview:lan | build | test | test:coverage | lint | format | format:check
+npm run analyze       # → reports/ (never the repo root: /stats)
 npm run e2e | e2e:pwa | e2e:subpath
 npm run build:pages   # Pages, /tv-dash/
 npm run test:gen      # generator Tk check

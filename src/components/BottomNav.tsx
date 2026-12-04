@@ -44,22 +44,24 @@ export function BottomNav({ items, selectedKey, pathname, search, scrollRef, onN
   const plainQuery = rest.toString() === ''
 
   return (
-    <nav style={{
-      position: 'fixed',
-      insetBlockEnd: 0,
-      insetInlineStart: 0,
-      insetInlineEnd: 0,
-      height: BOTTOM_NAV_HEIGHT,
-      paddingBottom: 'env(safe-area-inset-bottom)',
-      display: 'flex',
-      background: theme.headerBg,
-      borderTop: `1px solid ${theme.borderColor}`,
-      zIndex: 1000,
-      transform: visible ? 'translateY(0)' : 'translateY(100%)',
-      // Reduced motion: still hides/shows, just without the slide
-      transition: transition(MOTION.bottomNav, reducedMotion),
-    }}>
-      {items.map(item => {
+    <nav
+      style={{
+        position: 'fixed',
+        insetBlockEnd: 0,
+        insetInlineStart: 0,
+        insetInlineEnd: 0,
+        height: BOTTOM_NAV_HEIGHT,
+        paddingBottom: 'env(safe-area-inset-bottom)',
+        display: 'flex',
+        background: theme.headerBg,
+        borderTop: `1px solid ${theme.borderColor}`,
+        zIndex: 1000,
+        transform: visible ? 'translateY(0)' : 'translateY(100%)',
+        // Reduced motion: still hides/shows, just without the slide
+        transition: transition(MOTION.bottomNav, reducedMotion),
+      }}
+    >
+      {items.map((item) => {
         const active = item.key === selectedKey
         // Exactly this page, unfiltered (not Show Detail under Shows, not /shows?genre=…): a tap scrolls
         // back to the top instead — no navigation, no history entry. With filters / a tab / a scope it

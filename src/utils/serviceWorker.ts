@@ -9,9 +9,16 @@ export async function activateWaitingServiceWorker(timeoutMs = 3000): Promise<vo
   try {
     const waiting = (await sw.getRegistration())?.waiting
     if (!waiting) return
-    await new Promise<void>(resolve => {
+    await new Promise<void>((resolve) => {
       const timer = setTimeout(resolve, timeoutMs)
-      sw.addEventListener('controllerchange', () => { clearTimeout(timer); resolve() }, { once: true })
+      sw.addEventListener(
+        'controllerchange',
+        () => {
+          clearTimeout(timer)
+          resolve()
+        },
+        { once: true }
+      )
       // Workbox's generated worker calls skipWaiting() on this message
       waiting.postMessage({ type: 'SKIP_WAITING' })
     })

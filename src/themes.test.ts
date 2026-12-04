@@ -1,5 +1,15 @@
 import { describe, it, expect } from 'vitest'
-import { SYSTEM_THEME, THEMES, THEME_OPTIONS, isThemeName, isThemePreference, parseCustomTheme, parseThemePreference, readThemeOverride, resolveThemeName } from './themes'
+import {
+  SYSTEM_THEME,
+  THEMES,
+  THEME_OPTIONS,
+  isThemeName,
+  isThemePreference,
+  parseCustomTheme,
+  parseThemePreference,
+  readThemeOverride,
+  resolveThemeName,
+} from './themes'
 import { CUSTOM_THEME, THEME_NAMES, type Theme } from './types/theme'
 import { buildCustomTheme } from './customTheme'
 import { antdThemeConfig } from './antdTheme'
@@ -39,7 +49,19 @@ describe('isThemeName', () => {
   })
 
   it('rejects unknown, System, inherited keys and non-strings', () => {
-    for (const raw of ['Solarized', '', 'System', 'default dark', 'constructor', 'toString', '__proto__', 'hasOwnProperty', 42, null, undefined]) {
+    for (const raw of [
+      'Solarized',
+      '',
+      'System',
+      'default dark',
+      'constructor',
+      'toString',
+      '__proto__',
+      'hasOwnProperty',
+      42,
+      null,
+      undefined,
+    ]) {
       expect(isThemeName(raw)).toBe(false)
     }
   })
@@ -47,8 +69,10 @@ describe('isThemeName', () => {
 
 describe('isThemePreference', () => {
   it('accepts System and every theme name, rejects anything else (incl. inherited keys)', () => {
-    for (const ok of [SYSTEM_THEME, CUSTOM_THEME, ...THEME_NAMES]) expect(isThemePreference(ok)).toBe(true)
-    for (const bad of ['Solarized', '', 'system', 'custom', 'constructor', undefined, null, 42]) expect(isThemePreference(bad)).toBe(false)
+    for (const ok of [SYSTEM_THEME, CUSTOM_THEME, ...THEME_NAMES])
+      expect(isThemePreference(ok)).toBe(true)
+    for (const bad of ['Solarized', '', 'system', 'custom', 'constructor', undefined, null, 42])
+      expect(isThemePreference(bad)).toBe(false)
   })
 })
 
@@ -78,25 +102,36 @@ it('THEME_OPTIONS lists System first, then every theme, then Custom', () => {
 
 describe('parseCustomTheme', () => {
   it('keeps a valid accent (lowercased) and base', () => {
-    expect(parseCustomTheme({ accent: '#E11D48', base: 'light' })).toEqual({ accent: '#e11d48', base: 'light' })
+    expect(parseCustomTheme({ accent: '#E11D48', base: 'light' })).toEqual({
+      accent: '#e11d48',
+      base: 'light',
+    })
   })
 
   it('invalid base → dark, accent kept', () => {
     for (const base of [undefined, 'Dark', 'constructor', 1, null]) {
-      expect(parseCustomTheme({ accent: '#e11d48', base })).toEqual({ accent: '#e11d48', base: 'dark' })
+      expect(parseCustomTheme({ accent: '#e11d48', base })).toEqual({
+        accent: '#e11d48',
+        base: 'dark',
+      })
     }
   })
 
   it('missing / invalid accent → the base theme primary', () => {
     for (const accent of [undefined, '', 'red', '#fff', '#e11d488', 'toString', 42, { r: 1 }]) {
-      expect(parseCustomTheme({ accent, base: 'light' }).accent).toBe(THEMES['Default Light'].token.colorPrimary)
+      expect(parseCustomTheme({ accent, base: 'light' }).accent).toBe(
+        THEMES['Default Light'].token.colorPrimary
+      )
       expect(parseCustomTheme({ accent }).accent).toBe(THEMES['Default Dark'].token.colorPrimary)
     }
   })
 
   it('non-object → defaults', () => {
     for (const raw of [undefined, null, 'x', 42, true, ['#e11d48', 'light']]) {
-      expect(parseCustomTheme(raw)).toEqual({ accent: THEMES['Default Dark'].token.colorPrimary, base: 'dark' })
+      expect(parseCustomTheme(raw)).toEqual({
+        accent: THEMES['Default Dark'].token.colorPrimary,
+        base: 'dark',
+      })
     }
   })
 })
@@ -104,14 +139,33 @@ describe('parseCustomTheme', () => {
 // ── Theme contract: every theme is complete and readable on its own contentBg ──
 
 const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
-const COLOR_FIELDS = ['headerBg', 'contentBg', 'borderColor', 'posterFallbackBg', 'chartGrid', 'chartText', 'star'] as const
+const COLOR_FIELDS = [
+  'headerBg',
+  'contentBg',
+  'borderColor',
+  'posterFallbackBg',
+  'chartGrid',
+  'chartText',
+  'star',
+] as const
 const TIERS = ['success', 'warning', 'danger'] as const
 
 // Built-ins + sample Custom themes (pale / grey / black / white / saturated, both bases)
-const CUSTOM_SAMPLES = [['#e11d48', 'dark'], ['#fef08a', 'light'], ['#808080', 'dark'], ['#000000', 'dark'], ['#ffffff', 'light'], ['#ffffff', 'dark'], ['#000000', 'light']] as const
+const CUSTOM_SAMPLES = [
+  ['#e11d48', 'dark'],
+  ['#fef08a', 'light'],
+  ['#808080', 'dark'],
+  ['#000000', 'dark'],
+  ['#ffffff', 'light'],
+  ['#ffffff', 'dark'],
+  ['#000000', 'light'],
+] as const
 const CONTRACT_CASES: [string, Theme][] = [
   ...THEME_NAMES.map((name): [string, Theme] => [name, THEMES[name]]),
-  ...CUSTOM_SAMPLES.map(([accent, base]): [string, Theme] => [`Custom ${accent} on ${base}`, buildCustomTheme(accent, base)]),
+  ...CUSTOM_SAMPLES.map(([accent, base]): [string, Theme] => [
+    `Custom ${accent} on ${base}`,
+    buildCustomTheme(accent, base),
+  ]),
 ]
 
 describe.each(CONTRACT_CASES)('theme contract: %s', (label, theme) => {
@@ -133,7 +187,9 @@ describe.each(CONTRACT_CASES)('theme contract: %s', (label, theme) => {
   // colorTextLightSolid — antdThemeConfig must keep it ≥ 4.5:1 on that rendered primary
   it('primary-button text ≥ 4.5:1 on the primary antd renders (AA text)', () => {
     const rendered = antTheme.getDesignToken(antdThemeConfig(theme, false))
-    expect(contrast(rendered.colorTextLightSolid, rendered.colorPrimary)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(rendered.colorTextLightSolid, rendered.colorPrimary)).toBeGreaterThanOrEqual(
+      4.5
+    )
   })
 
   // Links (show names in the table, Reset filters…) sit on the page and on cards / tables
@@ -146,7 +202,7 @@ describe.each(CONTRACT_CASES)('theme contract: %s', (label, theme) => {
   it('has exactly 10 distinct chart colors', () => {
     expect(theme.chartColors).toHaveLength(10)
     for (const c of theme.chartColors) expect(c).toMatch(HEX)
-    expect(new Set(theme.chartColors.map(c => c.toLowerCase())).size).toBe(10)
+    expect(new Set(theme.chartColors.map((c) => c.toLowerCase())).size).toBe(10)
   })
 
   it('chartText ≥ 4.5:1 vs contentBg (AA text)', () => {
@@ -157,11 +213,11 @@ describe.each(CONTRACT_CASES)('theme contract: %s', (label, theme) => {
     expect(contrast(theme.chartText, theme.headerBg)).toBeGreaterThanOrEqual(4.5)
   })
 
-  it.each(theme.chartColors)('chart color %s ≥ 3:1 vs contentBg (AA graphics)', color => {
+  it.each(theme.chartColors)('chart color %s ≥ 3:1 vs contentBg (AA graphics)', (color) => {
     expect(contrast(color, theme.contentBg)).toBeGreaterThanOrEqual(3)
   })
 
-  it.each(TIERS)('tier %s: fill ≥ 3:1 vs contentBg, onFill ≥ 4.5:1 vs fill', tier => {
+  it.each(TIERS)('tier %s: fill ≥ 3:1 vs contentBg, onFill ≥ 4.5:1 vs fill', (tier) => {
     const { fill, onFill } = theme.tiers[tier]
     expect(fill).toMatch(HEX)
     expect(onFill).toMatch(HEX)
@@ -175,7 +231,11 @@ describe.each(CONTRACT_CASES)('theme contract: %s', (label, theme) => {
   })
 
   // Colorblind / grayscale: tiers must differ in lightness, not only hue (green / amber / red)
-  it.each([['success', 'warning'], ['success', 'danger'], ['warning', 'danger']] as const)('tiers %s / %s ≥ 1.4:1 apart in luminance', (a, b) => {
+  it.each([
+    ['success', 'warning'],
+    ['success', 'danger'],
+    ['warning', 'danger'],
+  ] as const)('tiers %s / %s ≥ 1.4:1 apart in luminance', (a, b) => {
     expect(contrast(theme.tiers[a].fill, theme.tiers[b].fill)).toBeGreaterThanOrEqual(1.4)
   })
 
@@ -187,7 +247,15 @@ describe.each(CONTRACT_CASES)('theme contract: %s', (label, theme) => {
 // ── Theme-specific guarantees (keyed by name: renaming a theme fails to compile) ──
 
 it('named themes are offered in table order after System, Custom last', () => {
-  expect(THEME_NAMES).toEqual(['Default Dark', 'Default Light', 'Dracula', 'High Contrast', 'OLED Black', 'Nord', 'Solarized Light'])
+  expect(THEME_NAMES).toEqual([
+    'Default Dark',
+    'Default Light',
+    'Dracula',
+    'High Contrast',
+    'OLED Black',
+    'Nord',
+    'Solarized Light',
+  ])
 })
 
 describe('High Contrast (AAA text, ≥ 4.5:1 graphics)', () => {
@@ -196,7 +264,7 @@ describe('High Contrast (AAA text, ≥ 4.5:1 graphics)', () => {
     expect(contrast(hc.chartText, hc.contentBg)).toBeGreaterThanOrEqual(7)
     expect(contrast(hc.token.colorTextBase ?? '', hc.contentBg)).toBeGreaterThanOrEqual(7)
   })
-  it.each([...hc.chartColors, hc.borderColor])('%s ≥ 4.5:1 vs contentBg', color => {
+  it.each([...hc.chartColors, hc.borderColor])('%s ≥ 4.5:1 vs contentBg', (color) => {
     expect(contrast(color, hc.contentBg)).toBeGreaterThanOrEqual(4.5)
   })
 })
@@ -207,7 +275,10 @@ it('OLED Black uses pure black content + header', () => {
 })
 
 it('System never resolves to one of the added themes', () => {
-  expect([resolveThemeName(SYSTEM_THEME, true), resolveThemeName(SYSTEM_THEME, false)]).toEqual(['Default Dark', 'Default Light'])
+  expect([resolveThemeName(SYSTEM_THEME, true), resolveThemeName(SYSTEM_THEME, false)]).toEqual([
+    'Default Dark',
+    'Default Light',
+  ])
 })
 
 describe('readThemeOverride', () => {
@@ -226,9 +297,18 @@ describe('readThemeOverride', () => {
     expect(readThemeOverride(search)).toBe(expected)
   })
 
-  it.each(['', '?', '?theme', '?theme=', '?theme=%20', '?theme=Nope', '?theme=constructor', '?theme=toString', '?Theme=Dracula', '?themes=Dracula'])(
-    '%j → null', search => {
-      expect(readThemeOverride(search)).toBeNull()
-    },
-  )
+  it.each([
+    '',
+    '?',
+    '?theme',
+    '?theme=',
+    '?theme=%20',
+    '?theme=Nope',
+    '?theme=constructor',
+    '?theme=toString',
+    '?Theme=Dracula',
+    '?themes=Dracula',
+  ])('%j → null', (search) => {
+    expect(readThemeOverride(search)).toBeNull()
+  })
 })

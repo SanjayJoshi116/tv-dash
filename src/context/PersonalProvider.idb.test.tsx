@@ -19,11 +19,16 @@ const storedRaw = () => readPersonalRaw() as Record<string, Record<string, unkno
 class FakeChannel {
   static all = new Set<FakeChannel>()
   onmessage: ((e: MessageEvent) => void) | null = null
-  constructor(readonly name: string) { FakeChannel.all.add(this) }
-  postMessage(data: unknown) {
-    for (const c of FakeChannel.all) if (c !== this && c.name === this.name) c.onmessage?.({ data } as MessageEvent)
+  constructor(readonly name: string) {
+    FakeChannel.all.add(this)
   }
-  close() { FakeChannel.all.delete(this) }
+  postMessage(data: unknown) {
+    for (const c of FakeChannel.all)
+      if (c !== this && c.name === this.name) c.onmessage?.({ data } as MessageEvent)
+  }
+  close() {
+    FakeChannel.all.delete(this)
+  }
 }
 
 beforeEach(() => {
@@ -39,19 +44,29 @@ afterEach(() => {
 })
 
 const mount = async () => {
-  render(<PersonalProvider><Probe /></PersonalProvider>)
+  render(
+    <PersonalProvider>
+      <Probe />
+    </PersonalProvider>
+  )
   await waitFor(() => expect(api.notesLoaded).toBe(true))
 }
 
 it('migrates old-format notes to IndexedDB and strips them from localStorage', async () => {
-  localStorage.setItem(PERSONAL_KEY, JSON.stringify({
-    '1': { favorite: true, notes: 'one', updatedAt: 10 },
-    '2': { notes: 'two', updatedAt: 11 },
-  }))
+  localStorage.setItem(
+    PERSONAL_KEY,
+    JSON.stringify({
+      '1': { favorite: true, notes: 'one', updatedAt: 10 },
+      '2': { notes: 'two', updatedAt: 11 },
+    })
+  )
   await mount()
   expect(personalEntry(api.entries, tvId(1))).toMatchObject({ favorite: true, notes: 'one' })
   expect(personalEntry(api.entries, tvId(2))?.notes).toBe('two')
-  expect(await readAllNotes()).toEqual({ '1': { text: 'one', updatedAt: 10 }, '2': { text: 'two', updatedAt: 11 } })
+  expect(await readAllNotes()).toEqual({
+    '1': { text: 'one', updatedAt: 10 },
+    '2': { text: 'two', updatedAt: 11 },
+  })
   expect(storedRaw()).toEqual({ '1': { favorite: true, updatedAt: 10 } })
 })
 
@@ -78,7 +93,9 @@ it('an older IndexedDB note loses to a newer old-format one; a second run change
 it('notes save to IndexedDB after the delay; marks stay in localStorage without notes', async () => {
   await mount()
   act(() => api.update(tvId(3), { favorite: true, notes: 'hello' }))
-  await act(async () => { await new Promise(r => setTimeout(r, TIMING.notesSave + 50)) })
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, TIMING.notesSave + 50))
+  })
   await waitFor(async () => expect((await readAllNotes())?.['3']?.text).toBe('hello'))
   expect(storedRaw()['3']).toEqual({ favorite: true, updatedAt: expect.any(Number) })
 })
@@ -111,7 +128,9 @@ it('a note that cannot be saved is reported and kept on screen', async () => {
   // IndexedDB goes away after the load (e.g. storage evicted / blocked)
   vi.stubGlobal('indexedDB', undefined)
   act(() => api.update(tvId(9), { notes: 'lost?' }))
-  await act(async () => { await new Promise(r => setTimeout(r, TIMING.notesSave + 50)) })
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, TIMING.notesSave + 50))
+  })
   await waitFor(() => expect(document.body.textContent).toContain("Couldn't save your note"))
   expect(personalEntry(api.entries, tvId(9))?.notes).toBe('lost?')
 })
@@ -123,7 +142,9 @@ it('export-style import splits marks and notes; clearAll empties both stores', a
   })
   expect(storedRaw()['5']).toEqual({ favorite: true, updatedAt: 3 })
   expect((await readAllNotes())?.['5']?.text).toBe('imported')
-  await act(async () => { await api.clearAll() })
+  await act(async () => {
+    await api.clearAll()
+  })
   expect(Object.keys(api.entries)).toEqual([])
   expect(await readAllNotes()).toEqual({})
 })

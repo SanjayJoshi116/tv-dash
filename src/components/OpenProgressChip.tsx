@@ -35,8 +35,12 @@ export function OpenProgressChip({ aboveBottomNav }: Props) {
         pointerEvents: 'none',
       }}
     >
-      <span role="status" style={VISUALLY_HIDDEN}>Reading {progress.name}…</span>
-      <span id="file-open-progress-label" aria-hidden="true">Reading {progress.name}… {progress.percent}%</span>
+      <span role="status" style={VISUALLY_HIDDEN}>
+        Reading {progress.name}…
+      </span>
+      <span id="file-open-progress-label" aria-hidden="true">
+        Reading {progress.name}… {progress.percent}%
+      </span>
     </div>
   )
 }

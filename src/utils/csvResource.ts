@@ -58,17 +58,29 @@ class ParseStageError extends Error {}
 
 // Resolves true after `ms`, or false as soon as `signal` aborts (the wait is cancelled with it)
 function waitUnlessAborted(ms: number, signal: AbortSignal): Promise<boolean> {
-  return new Promise(resolve => {
+  return new Promise((resolve) => {
     if (signal.aborted) return resolve(false)
-    const onAbort = () => { clearTimeout(id); resolve(false) }
-    const id = setTimeout(() => { signal.removeEventListener('abort', onAbort); resolve(true) }, ms)
+    const onAbort = () => {
+      clearTimeout(id)
+      resolve(false)
+    }
+    const id = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort)
+      resolve(true)
+    }, ms)
     signal.addEventListener('abort', onAbort, { once: true })
   })
 }
 
 function classify(err: unknown, timedOut: boolean, timeoutMs: number): TvDataError {
   if (timedOut) return { kind: 'timeout', message: `No response within ${timeoutMs / 1000}s` }
-  if (err instanceof HttpError) return { kind: 'http', status: err.status, message: err.message, ...(err.webPage ? { webPage: true as const } : {}) }
+  if (err instanceof HttpError)
+    return {
+      kind: 'http',
+      status: err.status,
+      message: err.message,
+      ...(err.webPage ? { webPage: true as const } : {}),
+    }
   if (err instanceof ParseStageError) return { kind: 'parse', message: err.message }
   return { kind: 'network', message: errorMessage(err) }
 }
@@ -101,14 +113,22 @@ export function createCsvResource<T>(options: CsvResourceOptions<T>): CsvResourc
   // Parse (unless it's the current text) — a parse error throws before anything is recorded, so a
   // broken file is never remembered as current. Returns the payload, or null when stale by then.
   const parseNew = async (
-    via: CsvLoaded<T>['via'], text: string, v: Validators, fetch: FetchTiming, isStale: () => boolean,
+    via: CsvLoaded<T>['via'],
+    text: string,
+    v: Validators,
+    fetch: FetchTiming,
+    isStale: () => boolean
   ): Promise<CsvLoaded<T> | null> => {
     let parsed: T | null = null
     let parseMs: number | null = null
     let worker = false
     if (text !== lastText) {
       try {
-        ({ result: parsed, parseMs, worker } = await timedParse(onStrategy => options.parse(text, onStrategy)))
+        ;({
+          result: parsed,
+          parseMs,
+          worker,
+        } = await timedParse((onStrategy) => options.parse(text, onStrategy)))
       } catch (err) {
         throw new ParseStageError(errorMessage(err))
       }
@@ -131,7 +151,9 @@ export function createCsvResource<T>(options: CsvResourceOptions<T>): CsvResourc
     // respond"). Unconditional from our side: the full load must produce data (a 304 here would be a
     // broken server). `no-cache`: the browser revalidates any HTTP-cached copy with the server first,
     // so a heuristically cached stale file is never used unchecked (an unchanged one costs a 304)
-    const attempt = async (): Promise<{ ok: true } | { ok: false; err: unknown; timedOut: boolean }> => {
+    const attempt = async (): Promise<
+      { ok: true } | { ok: false; err: unknown; timedOut: boolean }
+    > => {
       const timeout = timeoutSignal(controller.signal, timeoutMs)
       const fetched = fetchTimer()
       try {
@@ -159,7 +181,7 @@ export function createCsvResource<T>(options: CsvResourceOptions<T>): CsvResourc
         const offline = typeof navigator !== 'undefined' && navigator.onLine === false
         if (delay !== undefined && !offline && isTransient(result.err, result.timedOut)) {
           // A newer load / cancel / dispose aborts the controller: the wait ends and nothing runs
-          if (!await waitUnlessAborted(delay, controller.signal) || isStale()) return
+          if (!(await waitUnlessAborted(delay, controller.signal)) || isStale()) return
           continue
         }
         forget()
@@ -181,22 +203,28 @@ export function createCsvResource<T>(options: CsvResourceOptions<T>): CsvResourc
     options.onRefreshingChange?.(true)
 
     const fetched = fetchTimer()
-    const promise = fetchText(options.url, timeout.signal, { cache: 'no-store', headers: conditionalHeaders(validators) })
-      .then(async res => {
+    const promise = fetchText(options.url, timeout.signal, {
+      cache: 'no-store',
+      headers: conditionalHeaders(validators),
+    })
+      .then(async (res) => {
         timeout.clear() // download done; the parse isn't timed
         const textTime = fetched()
         if (isStale()) return false
         // "Not modified" confirms the current text (only meaningful for data we hold): parseNew then
         // parses nothing and reports `parsed: null`
         if (res.kind === 'not-modified' && (lastText === null || !validators)) return false
-        const [text, v] = res.kind === 'not-modified' ? [lastText as string, validators as Validators] : [res.text, res.validators]
+        const [text, v] =
+          res.kind === 'not-modified'
+            ? [lastText as string, validators as Validators]
+            : [res.text, res.validators]
         const loaded = await parseNew('refresh', text, v, textTime, isStale)
         if (!loaded) return false
         options.onLoaded(loaded)
         return true
       })
       .catch(() => false)
-      .then(ok => {
+      .then((ok) => {
         if (!ok && !isStale()) options.onRefreshFailed?.()
         return ok
       })

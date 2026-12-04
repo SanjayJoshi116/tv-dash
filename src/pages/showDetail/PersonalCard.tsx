@@ -40,37 +40,51 @@ export function PersonalCard({ series, entry, onChange, theme, style, notesLoade
               id="personal-rating"
               allowHalf
               value={myRating != null ? myRating / 2 : 0}
-              onChange={stars => onChange({ myRating: stars > 0 ? Math.round(stars * 2) : null })}
+              onChange={(stars) => onChange({ myRating: stars > 0 ? Math.round(stars * 2) : null })}
               aria-label="Your rating"
             />
             {myRating != null && (
-              <Button type="link" size="small" style={{ padding: 0 }} onClick={() => onChange({ myRating: null })}>
+              <Button
+                type="link"
+                size="small"
+                style={{ padding: 0 }}
+                onClick={() => onChange({ myRating: null })}
+              >
                 Clear
               </Button>
             )}
           </Space>
           <Space size={8} align="center">
-            <Switch id="personal-dropped" checked={entry?.dropped === true} onChange={dropped => onChange({ dropped })} />
+            <Switch
+              id="personal-dropped"
+              checked={entry?.dropped === true}
+              onChange={(dropped) => onChange({ dropped })}
+            />
             <label htmlFor="personal-dropped">Dropped</label>
           </Space>
         </Space>
         {myRating != null && (
           <Text id="personal-rating-compare" type="secondary">
-            You {myRating}{series.voteAverage != null && ` · TMDB ${formatRating(series.voteAverage)}`}
+            You {myRating}
+            {series.voteAverage != null && ` · TMDB ${formatRating(series.voteAverage)}`}
           </Text>
         )}
         <div>
-          <label htmlFor="personal-notes" style={{ display: 'block', marginBottom: 4 }}>Notes</label>
+          <label htmlFor="personal-notes" style={{ display: 'block', marginBottom: 4 }}>
+            Notes
+          </label>
           <Input.TextArea
             id="personal-notes"
             name="personal-notes"
             value={entry?.notes ?? ''}
-            onChange={e => onChange({ notes: e.target.value })}
+            onChange={(e) => onChange({ notes: e.target.value })}
             maxLength={PERSONAL_NOTES_MAX}
             showCount
             autoSize={{ minRows: 2, maxRows: 8 }}
             disabled={!notesLoaded}
-            placeholder={notesLoaded ? 'Only you can see these — saved in this browser' : 'Loading notes…'}
+            placeholder={
+              notesLoaded ? 'Only you can see these — saved in this browser' : 'Loading notes…'
+            }
           />
         </div>
       </Space>

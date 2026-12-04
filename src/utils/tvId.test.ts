@@ -8,7 +8,21 @@ describe('parseTvId', () => {
   })
 
   it('rejects everything else', () => {
-    for (const p of [undefined, '', '0', '012', '-1', '1.0', '1e3', '0x1', ' 12', '12 ', '%31', 'abc', '99999999999999999999']) {
+    for (const p of [
+      undefined,
+      '',
+      '0',
+      '012',
+      '-1',
+      '1.0',
+      '1e3',
+      '0x1',
+      ' 12',
+      '12 ',
+      '%31',
+      'abc',
+      '99999999999999999999',
+    ]) {
       expect(parseTvId(p), String(p)).toBeNull()
     }
   })

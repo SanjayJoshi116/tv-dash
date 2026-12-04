@@ -24,11 +24,25 @@ export function CompactShowRow({ series, theme, ariaLabel, children, divided }: 
   return (
     <div>
       {divided && <Divider style={{ margin: '8px 0' }} />}
-      <ShowLink tvId={series.tvId} ariaLabel={ariaLabel} style={{ display: 'flex', alignItems: 'center', gap: SPACING.inner }}>
-        <PosterThumb series={series} width={36} height={54} iconSize={14} bg={theme.posterFallbackBg} />
+      <ShowLink
+        tvId={series.tvId}
+        ariaLabel={ariaLabel}
+        style={{ display: 'flex', alignItems: 'center', gap: SPACING.inner }}
+      >
+        <PosterThumb
+          series={series}
+          width={36}
+          height={54}
+          iconSize={14}
+          bg={theme.posterFallbackBg}
+        />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <Text strong ellipsis style={{ display: 'block', fontSize: FONT.body }}>{showName(series)}</Text>
-          <Text type="secondary" style={{ fontSize: FONT.caption }}>{children}</Text>
+          <Text strong ellipsis style={{ display: 'block', fontSize: FONT.body }}>
+            {showName(series)}
+          </Text>
+          <Text type="secondary" style={{ fontSize: FONT.caption }}>
+            {children}
+          </Text>
         </div>
       </ShowLink>
     </div>

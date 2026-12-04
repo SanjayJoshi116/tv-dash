@@ -58,7 +58,15 @@ export interface ParseCsvOptions {
 // stays responsive (the worker parses row by row with the same rules and reports progress). Small
 // files, no Worker support, or a worker that fails to start → main thread, no progress.
 // One short-lived worker per parse (a rare operation): terminated as soon as it answers.
-export function parseCsvAsync(input: CsvInput, { createWorker = defaultFactory, onStrategy, onProgress, threshold = workerThreshold(deviceEnv()) }: ParseCsvOptions = {}): Promise<ParseResult> {
+export function parseCsvAsync(
+  input: CsvInput,
+  {
+    createWorker = defaultFactory,
+    onStrategy,
+    onProgress,
+    threshold = workerThreshold(deviceEnv()),
+  }: ParseCsvOptions = {}
+): Promise<ParseResult> {
   const onMainThread = async () => {
     const text = await csvText(input)
     onStrategy?.(false)
@@ -88,7 +96,7 @@ export function parseCsvAsync(input: CsvInput, { createWorker = defaultFactory, 
     }
     // The worker script itself failed (load / syntax error) — parse here instead (a Blob is still
     // readable: it's posted by reference — no copy of its bytes here — not transferred)
-    worker.onerror = ev => {
+    worker.onerror = (ev) => {
       ev.preventDefault()
       worker.terminate()
       onMainThread().then(resolve, reject)

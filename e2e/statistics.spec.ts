@@ -1,4 +1,15 @@
-import { test, expect, content, exactText, pickOption, row, sidebarItem, type Page, stableBox, stableInnerTexts } from './fixtures'
+import {
+  test,
+  expect,
+  content,
+  exactText,
+  pickOption,
+  row,
+  sidebarItem,
+  type Page,
+  stableBox,
+  stableInnerTexts,
+} from './fixtures'
 import { csv } from '../src/utils/parseSeriesCsv.fixture'
 import { channels, contrast } from '../src/utils/contrast.fixture'
 
@@ -8,18 +19,68 @@ const LONG_NET = 'A Very Long Network Name Plus'
 test.use({
   reducedMotion: 'reduce', // no slice / bar animation to wait for before clicking
   csv: csv(
-    row({ id: 1, name: 'Alpha', genres: 'Drama', year: '1994', rating: '8.5', lang: 'ja', networks: LONG_NET, runtimeWatched: '600', poster: '' }),
-    row({ id: 2, name: 'Beta', genres: 'Drama,Crime', year: '1998', rating: '6.0', lang: 'ko', networks: LONG_NET, runtimeWatched: '300', poster: '' }),
-    row({ id: 3, name: 'Gamma', genres: 'Drama', year: '2005', rating: '8.96', networks: 'Net', runtimeWatched: '200', poster: '' }),
-    row({ id: 4, name: 'Delta', genres: 'Comedy', year: '2012', rating: '7.0', networks: 'Net', runtimeWatched: '100', poster: '' }),
-    row({ id: 5, name: 'Epsilon', genres: 'Crime', year: '2015', rating: '', networks: 'Net', runtimeWatched: '50', poster: '' }),
+    row({
+      id: 1,
+      name: 'Alpha',
+      genres: 'Drama',
+      year: '1994',
+      rating: '8.5',
+      lang: 'ja',
+      networks: LONG_NET,
+      runtimeWatched: '600',
+      poster: '',
+    }),
+    row({
+      id: 2,
+      name: 'Beta',
+      genres: 'Drama,Crime',
+      year: '1998',
+      rating: '6.0',
+      lang: 'ko',
+      networks: LONG_NET,
+      runtimeWatched: '300',
+      poster: '',
+    }),
+    row({
+      id: 3,
+      name: 'Gamma',
+      genres: 'Drama',
+      year: '2005',
+      rating: '8.96',
+      networks: 'Net',
+      runtimeWatched: '200',
+      poster: '',
+    }),
+    row({
+      id: 4,
+      name: 'Delta',
+      genres: 'Comedy',
+      year: '2012',
+      rating: '7.0',
+      networks: 'Net',
+      runtimeWatched: '100',
+      poster: '',
+    }),
+    row({
+      id: 5,
+      name: 'Epsilon',
+      genres: 'Crime',
+      year: '2015',
+      rating: '',
+      networks: 'Net',
+      runtimeWatched: '50',
+      poster: '',
+    })
   ),
 })
 
 const card = (page: Page, title: string) =>
-  content(page).locator('.ant-card', { has: page.locator('.ant-card-head-title', { hasText: exactText(title) }) })
+  content(page).locator('.ant-card', {
+    has: page.locator('.ant-card-head-title', { hasText: exactText(title) }),
+  })
 const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true })
-const expectTab = (page: Page, name: string) => expect(tab(page, name)).toHaveAttribute('aria-selected', 'true')
+const expectTab = (page: Page, name: string) =>
+  expect(tab(page, name)).toHaveAttribute('aria-selected', 'true')
 const count = (page: Page, n: number) => expect(content(page)).toContainText(`${n} of 5 shows`)
 
 test.describe('chart group in the URL', () => {
@@ -80,7 +141,9 @@ test.describe('drill-down', () => {
     await count(page, 2)
   })
 
-  test('Rating vs Popularity: a dot opens that show; Back lands on the same group', async ({ page }) => {
+  test('Rating vs Popularity: a dot opens that show; Back lands on the same group', async ({
+    page,
+  }) => {
     await page.goto('/stats')
     await tab(page, 'Ratings').click()
     await card(page, 'Rating vs Popularity').locator('.recharts-scatter-symbol').first().click()
@@ -107,7 +170,9 @@ test.describe('drill-down', () => {
 test.describe('scope', () => {
   const summary = (page: Page) => page.locator('#stats-scope-summary')
 
-  test('scoping to Crime narrows the page; Clear brings the whole library back', async ({ page }) => {
+  test('scoping to Crime narrows the page; Clear brings the whole library back', async ({
+    page,
+  }) => {
     await page.goto('/stats')
     await expect(summary(page)).toHaveCount(0)
     await pickOption(page, 'stats-scope-genre', 'Crime')
@@ -120,7 +185,9 @@ test.describe('scope', () => {
     await expect(card(page, 'Top Genres').locator('.recharts-pie-sector')).toHaveCount(3)
   })
 
-  test('the scope is not remembered: Statistics from the nav is the whole library', async ({ page }) => {
+  test('the scope is not remembered: Statistics from the nav is the whole library', async ({
+    page,
+  }) => {
     await page.goto('/stats?genre=Comedy')
     await expect(summary(page)).toHaveText('Statistics for 1 of 5 shows')
     await sidebarItem(page, 'Dashboard').click()
@@ -133,7 +200,9 @@ test.describe('scope', () => {
     await page.goto('/stats?tab=ratings&genre=Comedy')
     await expectTab(page, 'Ratings')
     await expect(summary(page)).toHaveText('Statistics for 1 of 5 shows')
-    await expect(card(page, 'Rating vs Popularity').locator('.recharts-scatter-symbol')).toHaveCount(1)
+    await expect(
+      card(page, 'Rating vs Popularity').locator('.recharts-scatter-symbol')
+    ).toHaveCount(1)
   })
 
   test('drill-down keeps the scope: Crime + the 1990s point', async ({ page }) => {
@@ -160,7 +229,13 @@ test.describe('scope', () => {
 
   test('scope fields have ids', async ({ page }) => {
     await page.goto('/stats')
-    for (const id of ['#stats-scope-genre', '#stats-scope-genre-mode', '#stats-scope-status', '#stats-scope-progress', '#stats-scope-years']) {
+    for (const id of [
+      '#stats-scope-genre',
+      '#stats-scope-genre-mode',
+      '#stats-scope-status',
+      '#stats-scope-progress',
+      '#stats-scope-years',
+    ]) {
       await expect(page.locator(id), id).toHaveCount(1)
     }
   })
@@ -179,7 +254,6 @@ test.describe('scope', () => {
   })
 })
 
-
 test.describe('chart cards', () => {
   test.describe('themed tooltip', () => {
     test.use({ theme: 'Default Dark' })
@@ -190,7 +264,7 @@ test.describe('chart cards', () => {
       await chart.locator('.recharts-bar-rectangle').first().hover()
       const box = chart.locator('.recharts-default-tooltip')
       await expect(box).toBeVisible()
-      const { bg, fg } = await box.evaluate(el => {
+      const { bg, fg } = await box.evaluate((el) => {
         const s = getComputedStyle(el)
         const item = el.querySelector('.recharts-tooltip-item') ?? el
         return { bg: s.backgroundColor, fg: getComputedStyle(item).color }
@@ -205,7 +279,7 @@ test.describe('chart cards', () => {
     test.use({
       csv: csv(
         row({ id: 1, name: 'Alpha', age: '', poster: '' }),
-        row({ id: 2, name: 'Beta', age: 'N/A', poster: '' }),
+        row({ id: 2, name: 'Beta', age: 'N/A', poster: '' })
       ),
     })
 
@@ -245,13 +319,16 @@ test.describe('table view and expanded chart', () => {
     await expect(genres.locator('.recharts-wrapper')).toBeVisible()
   })
 
-  test('keyboard: Tab to Drama in the table + Enter → Shows filtered, scope kept', async ({ page }) => {
+  test('keyboard: Tab to Drama in the table + Enter → Shows filtered, scope kept', async ({
+    page,
+  }) => {
     await page.goto('/stats?status=Ended')
     await page.locator('#chart-genres-table').click()
     const drama = card(page, 'Top Genres').getByRole('link', { name: /Drama/ })
     // Reach it with Tab from the toggle (no mouse on the link)
     await page.locator('#chart-genres-table').focus()
-    for (let i = 0; i < 10 && !(await drama.evaluate(el => el === document.activeElement)); i++) await page.keyboard.press('Tab')
+    for (let i = 0; i < 10 && !(await drama.evaluate((el) => el === document.activeElement)); i++)
+      await page.keyboard.press('Tab')
     await expect(drama).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/\/shows\?/)
@@ -277,16 +354,22 @@ test.describe('table view and expanded chart', () => {
     await expect(dialog).toBeVisible()
     const chart = dialog.locator('.recharts-wrapper')
     await expect(chart).toBeVisible()
-    await expect.poll(async () => (await chart.boundingBox())?.height ?? 0).toBeGreaterThan(cardHeight)
+    await expect
+      .poll(async () => (await chart.boundingBox())?.height ?? 0)
+      .toBeGreaterThan(cardHeight)
     const dot = dialog.locator('.recharts-scatter-symbol').first()
     await dot.hover()
-    await expect(dialog.locator('.recharts-tooltip-wrapper')).toContainText('Click to open the show')
+    await expect(dialog.locator('.recharts-tooltip-wrapper')).toContainText(
+      'Click to open the show'
+    )
     await dot.click()
     await expect(page).toHaveURL(/\/shows\/\d+$/)
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
 
-  test('Escape closes the dialog and focus returns to Expand; shortcuts off while open', async ({ page }) => {
+  test('Escape closes the dialog and focus returns to Expand; shortcuts off while open', async ({
+    page,
+  }) => {
     await page.goto('/stats?tab=ratings')
     const expand = page.locator('#chart-ratingPopularity-expand')
     await expand.click()
@@ -302,19 +385,28 @@ test.describe('table view and expanded chart', () => {
 })
 
 test.describe('stat tiles', () => {
-  const tileTitle = (page: Page, title: string) => content(page).locator('.ant-statistic-title', { hasText: exactText(title) })
+  const tileTitle = (page: Page, title: string) =>
+    content(page).locator('.ant-statistic-title', { hasText: exactText(title) })
   // `has` is relative to the card: a content-rooted locator would never match inside it
   const tile = (page: Page, title: string) =>
-    content(page).locator('.ant-card', { has: page.locator('.ant-statistic-title', { hasText: exactText(title) }) })
+    content(page).locator('.ant-card', {
+      has: page.locator('.ant-statistic-title', { hasText: exactText(title) }),
+    })
 
-  test('twelve tiles: one Hours tile with minutes / years on hover, no Minutes / Years tiles', async ({ page }) => {
+  test('twelve tiles: one Hours tile with minutes / years on hover, no Minutes / Years tiles', async ({
+    page,
+  }) => {
     await page.goto('/stats')
     await expect(tileTitle(page, 'Hours Watched')).toBeVisible()
     await expect(content(page).locator('.ant-statistic-title')).toHaveCount(12)
     await expect(tileTitle(page, 'Minutes Watched')).toHaveCount(0)
     await expect(tileTitle(page, 'Years Watched')).toHaveCount(0)
-    for (const t of ['Completed Shows', 'Not Started', 'Avg Episode Runtime', 'Most-Watched Show']) await expect(tileTitle(page, t)).toBeVisible()
-    await expect(tile(page, 'Hours Watched').locator('[title]').first()).toHaveAttribute('title', /h · .* min · .* years$/)
+    for (const t of ['Completed Shows', 'Not Started', 'Avg Episode Runtime', 'Most-Watched Show'])
+      await expect(tileTitle(page, t)).toBeVisible()
+    await expect(tile(page, 'Hours Watched').locator('[title]').first()).toHaveAttribute(
+      'title',
+      /h · .* min · .* years$/
+    )
   })
 
   test('Top Genre tile → Shows filtered to that genre', async ({ page }) => {
@@ -329,13 +421,37 @@ test.describe('stat tiles', () => {
     // Crime: one completed, one not started; Drama: one completed
     test.use({
       csv: csv(
-        row({ id: 1, name: 'Done Crime', genres: 'Crime', episodesWatched: '30', totalEpisodes: '30', poster: '' }),
-        row({ id: 2, name: 'New Crime', genres: 'Crime', episodesWatched: '0', runtimeWatched: '0', seasonsWatched: '', poster: '' }),
-        row({ id: 3, name: 'Done Drama', genres: 'Drama', episodesWatched: '30', totalEpisodes: '30', poster: '' }),
+        row({
+          id: 1,
+          name: 'Done Crime',
+          genres: 'Crime',
+          episodesWatched: '30',
+          totalEpisodes: '30',
+          poster: '',
+        }),
+        row({
+          id: 2,
+          name: 'New Crime',
+          genres: 'Crime',
+          episodesWatched: '0',
+          runtimeWatched: '0',
+          seasonsWatched: '',
+          poster: '',
+        }),
+        row({
+          id: 3,
+          name: 'Done Drama',
+          genres: 'Drama',
+          episodesWatched: '30',
+          totalEpisodes: '30',
+          poster: '',
+        })
       ),
     })
 
-    test('scoped to Crime: Completed Shows links to completed Crime shows, the same count', async ({ page }) => {
+    test('scoped to Crime: Completed Shows links to completed Crime shows, the same count', async ({
+      page,
+    }) => {
       await page.goto('/stats?genre=Crime')
       const link = content(page).getByRole('link', { name: /^Completed Shows: 1 — view shows$/ })
       const params = new URL((await link.getAttribute('href'))!, 'http://x').searchParams
@@ -350,7 +466,9 @@ test.describe('stat tiles', () => {
       await page.goto('/stats?progress=notStarted')
       await expect(tileTitle(page, 'Completed Shows')).toBeVisible()
       await expect(content(page).getByRole('link', { name: /^Completed Shows:/ })).toHaveCount(0)
-      await expect(content(page).getByRole('link', { name: /^Not Started: 1 — view shows$/ })).toBeVisible()
+      await expect(
+        content(page).getByRole('link', { name: /^Not Started: 1 — view shows$/ })
+      ).toBeVisible()
     })
   })
 
@@ -363,7 +481,9 @@ test.describe('stat tiles', () => {
   test('the info button explains Completion Rate on keyboard focus', async ({ page }) => {
     await page.goto('/stats')
     await content(page).getByRole('button', { name: 'About Completion Rate' }).focus()
-    await expect(page.getByRole('tooltip')).toContainText('Episodes watched divided by total episodes')
+    await expect(page.getByRole('tooltip')).toContainText(
+      'Episodes watched divided by total episodes'
+    )
   })
 
   test('reduced motion: final values at once', async ({ page }) => {
@@ -378,21 +498,32 @@ test.describe('stat tiles', () => {
 
     test('values count up to the exact final value', async ({ page }) => {
       await page.goto('/stats')
-      await expect(tile(page, 'Episodes Watched').locator('.ant-statistic-content-value')).toHaveText('50')
-      await expect(tile(page, 'Shows Watched').locator('.ant-statistic-content-value')).toHaveText('5')
+      await expect(
+        tile(page, 'Episodes Watched').locator('.ant-statistic-content-value')
+      ).toHaveText('50')
+      await expect(tile(page, 'Shows Watched').locator('.ant-statistic-content-value')).toHaveText(
+        '5'
+      )
     })
   })
 
   test.describe('no rated shows, Default Dark', () => {
-    test.use({ theme: 'Default Dark', csv: csv(row({ id: 1, name: 'Alpha', rating: '', poster: '' }), row({ id: 2, name: 'Beta', rating: '', poster: '' })) })
+    test.use({
+      theme: 'Default Dark',
+      csv: csv(
+        row({ id: 1, name: 'Alpha', rating: '', poster: '' }),
+        row({ id: 2, name: 'Beta', rating: '', poster: '' })
+      ),
+    })
 
     test('Avg Rating keeps a tinted border and badge', async ({ page }) => {
       await page.goto('/stats')
       const avg = tile(page, 'Avg Rating')
       await expect(avg).toContainText('–')
-      const { border, badge } = await avg.evaluate(el => ({
+      const { border, badge } = await avg.evaluate((el) => ({
         border: getComputedStyle(el).borderLeftColor,
-        badge: getComputedStyle(el.querySelector('.ant-card-body > [aria-hidden="true"]')!).backgroundColor,
+        badge: getComputedStyle(el.querySelector('.ant-card-body > [aria-hidden="true"]')!)
+          .backgroundColor,
       }))
       for (const c of [border, badge]) {
         expect(c).toMatch(/^rgba\(\d+, \d+, \d+, 0\.\d+\)$/)

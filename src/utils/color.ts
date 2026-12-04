@@ -8,7 +8,7 @@ export type Hsl = readonly [h: number, s: number, l: number] // h 0–360, s / l
 export function parseHex(hex: string): Rgb | null {
   const digits = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex)?.[1]
   if (digits === undefined) return null
-  const h = digits.length === 3 ? [...digits].map(c => c + c).join('') : digits
+  const h = digits.length === 3 ? [...digits].map((c) => c + c).join('') : digits
   const byte = (i: number) => parseInt(h.slice(i, i + 2), 16)
   return [byte(0), byte(2), byte(4)]
 }
@@ -27,7 +27,16 @@ export function withAlpha(color: string, alpha: number): string {
 }
 
 export function rgbToHex([r, g, b]: Rgb): string {
-  return '#' + [r, g, b].map(v => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('')
+  return (
+    '#' +
+    [r, g, b]
+      .map((v) =>
+        Math.round(Math.min(255, Math.max(0, v)))
+          .toString(16)
+          .padStart(2, '0')
+      )
+      .join('')
+  )
 }
 
 export function rgbToHsl([r, g, b]: Rgb): Hsl {
@@ -50,7 +59,17 @@ export function hslToRgb([h, s, l]: Hsl): Rgb {
   const hp = (((h % 360) + 360) % 360) / 60
   const x = c * (1 - Math.abs((hp % 2) - 1))
   const [r1, g1, b1] =
-    hp < 1 ? [c, x, 0] : hp < 2 ? [x, c, 0] : hp < 3 ? [0, c, x] : hp < 4 ? [0, x, c] : hp < 5 ? [x, 0, c] : [c, 0, x]
+    hp < 1
+      ? [c, x, 0]
+      : hp < 2
+        ? [x, c, 0]
+        : hp < 3
+          ? [0, c, x]
+          : hp < 4
+            ? [0, x, c]
+            : hp < 5
+              ? [x, 0, c]
+              : [c, 0, x]
   const m = l - c / 2
   return [(r1 + m) * 255, (g1 + m) * 255, (b1 + m) * 255]
 }
@@ -127,7 +146,7 @@ export function withContrast(color: string, backgrounds: readonly string[], min:
     const hex = light === l ? rgbToHex(rgb) : hslToHex([h, s, light])
     // rgbToHex always yields a parseable hex; a null here would only end the loop early
     const c = parseHex(hex)
-    if (!c || bgRgbs.every(b => contrastRgb(c, b) >= min) || light <= 0 || light >= 1) return hex
+    if (!c || bgRgbs.every((b) => contrastRgb(c, b) >= min) || light <= 0 || light >= 1) return hex
   }
 }
 

@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { makeSeries } from './series.fixture'
-import { bestShowMatches, closeMatchScore, closestPath, decodeSafe, editDistance, normalizeForMatch, normalizeText, similarity } from './fuzzy'
+import {
+  bestShowMatches,
+  closeMatchScore,
+  closestPath,
+  decodeSafe,
+  editDistance,
+  normalizeForMatch,
+  normalizeText,
+  similarity,
+} from './fuzzy'
 
 const library = [
   makeSeries({ tvId: 1, name: 'Breaking Bad' }),
@@ -9,7 +18,7 @@ const library = [
   makeSeries({ tvId: 4, name: 'The Office' }),
   makeSeries({ tvId: 5, name: 'Bad Sisters' }),
 ]
-const names = (text: string, data = library) => bestShowMatches(text, data).map(s => s.name)
+const names = (text: string, data = library) => bestShowMatches(text, data).map((s) => s.name)
 
 describe('normalizeForMatch', () => {
   it('decodes, lowercases, strips diacritics, collapses separators', () => {
@@ -35,14 +44,18 @@ describe('normalizeForMatch', () => {
   it('keepNewlines: "\\n" stays a separator, inner whitespace / punctuation collapses, empty lines are kept', () => {
     expect(normalizeText('a\nb', { keepNewlines: true })).toBe('a\nb')
     expect(normalizeText('a\nb')).toBe('a b')
-    expect(normalizeText('  Zoë  Doe-Smith \n\t Pokémon: The Série!  ', { keepNewlines: true })).toBe('zoe doe smith\npokemon the serie')
+    expect(
+      normalizeText('  Zoë  Doe-Smith \n\t Pokémon: The Série!  ', { keepNewlines: true })
+    ).toBe('zoe doe smith\npokemon the serie')
     expect(normalizeText('a\n!!\n\nb', { keepNewlines: true })).toBe('a\n\n\nb')
     expect(normalizeText('\n', { keepNewlines: true })).toBe('\n')
   })
 
   it('keepNewlines: each line equals normalizeText of that line', () => {
     const lines = ['  Breaking ', 'Bad!', '', '— ', 'ΟΔΟΣ', 'Σ', "it's", 'Ça\tva', 'x\r', '1,000']
-    expect(normalizeText(lines.join('\n'), { keepNewlines: true })).toBe(lines.map(l => normalizeText(l)).join('\n'))
+    expect(normalizeText(lines.join('\n'), { keepNewlines: true })).toBe(
+      lines.map((l) => normalizeText(l)).join('\n')
+    )
   })
 })
 
@@ -54,7 +67,9 @@ describe('similarity', () => {
   })
 
   it('closer strings score higher', () => {
-    expect(similarity('breakng bad', 'Breaking Bad')).toBeGreaterThan(similarity('breakng bad', 'Bad Sisters'))
+    expect(similarity('breakng bad', 'Breaking Bad')).toBeGreaterThan(
+      similarity('breakng bad', 'Bad Sisters')
+    )
   })
 })
 
@@ -85,7 +100,7 @@ describe('bestShowMatches', () => {
 
   it('ties → the more recently watched (later row) first', () => {
     const twins = [makeSeries({ tvId: 1, name: 'Dark' }), makeSeries({ tvId: 2, name: 'Dark' })]
-    expect(bestShowMatches('dark', twins).map(s => s.tvId)).toEqual([2, 1])
+    expect(bestShowMatches('dark', twins).map((s) => s.tvId)).toEqual([2, 1])
   })
 
   it('blank names are never suggested', () => {

@@ -4,6 +4,8 @@
 export type CsvInput = string | Blob
 
 // Characters of a string, bytes of a Blob (≈ the same for this data)
-export const csvSize = (input: CsvInput): number => (typeof input === 'string' ? input.length : input.size)
+export const csvSize = (input: CsvInput): number =>
+  typeof input === 'string' ? input.length : input.size
 
-export const csvText = async (input: CsvInput): Promise<string> => (typeof input === 'string' ? input : input.text())
+export const csvText = async (input: CsvInput): Promise<string> =>
+  typeof input === 'string' ? input : input.text()

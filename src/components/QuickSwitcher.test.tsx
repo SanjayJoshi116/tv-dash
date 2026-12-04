@@ -14,9 +14,10 @@ const data = [
   makeSeries({ tvId: 2, name: 'Pokémon', actors: [], creators: [] }),
 ]
 
-const renderSwitcher = (onClose = vi.fn()) => renderWithTvData(<QuickSwitcher open onClose={onClose} data={data} />, { rows: data })
+const renderSwitcher = (onClose = vi.fn()) =>
+  renderWithTvData(<QuickSwitcher open onClose={onClose} data={data} />, { rows: data })
 
-const options = () => screen.getAllByRole('option').map(o => o.textContent)
+const options = () => screen.getAllByRole('option').map((o) => o.textContent)
 
 // v0.4.129
 it('a typo ends the results with "Did you mean <name>?"; arrow down + Enter opens the show', async () => {

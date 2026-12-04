@@ -30,7 +30,9 @@ beforeEach(() => {
     getImageData: () => {
       if (canvasMode === 'tainted') throw new DOMException('tainted', 'SecurityError')
       const [r, g, b] = COLORS[canvasMode]
-      return { data: Uint8ClampedArray.from(Array.from({ length: 24 * 36 }, () => [r, g, b, 255]).flat()) }
+      return {
+        data: Uint8ClampedArray.from(Array.from({ length: 24 * 36 }, () => [r, g, b, 255]).flat()),
+      }
     },
   })) as unknown as HTMLCanvasElement['getContext'])
 })
@@ -74,7 +76,9 @@ describe('usePosterColor', () => {
   })
 
   it("a URL change ignores the previous poster's late result", () => {
-    const { result, rerender } = renderHook(({ url }) => usePosterColor(url), { initialProps: { url: POSTER } })
+    const { result, rerender } = renderHook(({ url }) => usePosterColor(url), {
+      initialProps: { url: POSTER },
+    })
     const first = FakeImage.instances[0]
     rerender({ url: OTHER })
     // The old image's handlers were detached on cleanup

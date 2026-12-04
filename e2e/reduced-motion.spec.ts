@@ -2,8 +2,9 @@ import type { Locator, Page } from '@playwright/test'
 import { test, expect, bottomNav, content, scrollContent } from './fixtures'
 
 const legends = (page: Page) => content(page).locator('.recharts-legend-wrapper')
-const opacityNow = (loc: Locator) => loc.evaluate(el => getComputedStyle(el).opacity)
-const navTransition = (page: Page) => bottomNav(page).evaluate(el => getComputedStyle(el).transitionDuration)
+const opacityNow = (loc: Locator) => loc.evaluate((el) => getComputedStyle(el).opacity)
+const navTransition = (page: Page) =>
+  bottomNav(page).evaluate((el) => getComputedStyle(el).transitionDuration)
 const MOBILE = { width: 390, height: 844 }
 
 // Samples every legend's opacity on every animation frame from page start and keeps the lowest
@@ -22,8 +23,12 @@ async function sampleLegendOpacity(page: Page) {
     requestAnimationFrame(tick)
   })
 }
-const legendMin = (page: Page) => page.evaluate(() => (window as unknown as { __legendMin: number }).__legendMin)
-const resetLegendMin = (page: Page) => page.evaluate(() => { (window as unknown as { __legendMin: number }).__legendMin = Infinity })
+const legendMin = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __legendMin: number }).__legendMin)
+const resetLegendMin = (page: Page) =>
+  page.evaluate(() => {
+    ;(window as unknown as { __legendMin: number }).__legendMin = Infinity
+  })
 
 async function openOverviewPies(page: Page) {
   await sampleLegendOpacity(page)
@@ -51,7 +56,9 @@ test.describe('reduced motion', () => {
   test.describe('mobile', () => {
     test.use({ viewport: MOBILE })
 
-    test('bottom nav has no slide transition but still hides / shows on scroll', async ({ page }) => {
+    test('bottom nav has no slide transition but still hides / shows on scroll', async ({
+      page,
+    }) => {
       await page.goto('/stats')
       await expect(page.locator('.ant-tabs').first()).toBeVisible()
       expect(await navTransition(page)).toBe('0s')

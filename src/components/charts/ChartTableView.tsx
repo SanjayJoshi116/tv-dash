@@ -23,9 +23,20 @@ function rowLabel(row: ChartTableRow, labelTitle: string, scope?: Scope) {
   const { target, label } = row
   if (!target) return label
   if (target.kind === 'show') {
-    return <ShowLink tvId={target.tvId} ariaLabel={`Open ${label}`} style={{ display: 'inline' }}>{label}</ShowLink>
+    return (
+      <ShowLink tvId={target.tvId} ariaLabel={`Open ${label}`} style={{ display: 'inline' }}>
+        {label}
+      </ShowLink>
+    )
   }
-  return <FilterLink to={drillTo(target, scope)} ariaLabel={`Shows for ${labelTitle.toLowerCase()} ${label}`}>{label}</FilterLink>
+  return (
+    <FilterLink
+      to={drillTo(target, scope)}
+      ariaLabel={`Shows for ${labelTitle.toLowerCase()} ${label}`}
+    >
+      {label}
+    </FilterLink>
+  )
 }
 
 export function ChartTableView({ data, ariaLabel, height, scope }: Props) {
@@ -35,7 +46,7 @@ export function ChartTableView({ data, ariaLabel, height, scope }: Props) {
       title: data.labelTitle,
       render: (_, row) => rowLabel(row, data.labelTitle, scope),
     },
-    ...data.columns.map(c => ({
+    ...data.columns.map((c) => ({
       key: c.key,
       title: c.title,
       align: 'right' as const,

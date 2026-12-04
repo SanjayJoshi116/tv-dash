@@ -10,7 +10,7 @@ export interface Timers {
 
 const DEFAULT_TIMERS: Timers = {
   set: (fn, ms) => setTimeout(fn, ms),
-  clear: id => clearTimeout(id),
+  clear: (id) => clearTimeout(id),
 }
 
 export interface Debouncer<K> {
@@ -27,7 +27,11 @@ export interface Debouncer<K> {
   pendingKeys: () => K[]
 }
 
-export function createDebouncer<K>(run: (key: K) => void, delay: number, timers: Timers = DEFAULT_TIMERS): Debouncer<K> {
+export function createDebouncer<K>(
+  run: (key: K) => void,
+  delay: number,
+  timers: Timers = DEFAULT_TIMERS
+): Debouncer<K> {
   const pending = new Map<K, ReturnType<typeof setTimeout>>()
   const cancel = (key: K) => {
     const id = pending.get(key)
@@ -41,18 +45,27 @@ export function createDebouncer<K>(run: (key: K) => void, delay: number, timers:
     run(key)
   }
   return {
-    schedule: key => {
+    schedule: (key) => {
       cancel(key)
-      pending.set(key, timers.set(() => {
-        pending.delete(key)
-        run(key)
-      }, delay))
+      pending.set(
+        key,
+        timers.set(() => {
+          pending.delete(key)
+          run(key)
+        }, delay)
+      )
     },
-    flush: key => { if (pending.has(key)) runNow(key) },
-    flushAll: () => { for (const key of [...pending.keys()]) runNow(key) },
+    flush: (key) => {
+      if (pending.has(key)) runNow(key)
+    },
+    flushAll: () => {
+      for (const key of [...pending.keys()]) runNow(key)
+    },
     cancel,
-    cancelAll: () => { for (const key of [...pending.keys()]) cancel(key) },
-    isPending: key => pending.has(key),
+    cancelAll: () => {
+      for (const key of [...pending.keys()]) cancel(key)
+    },
+    isPending: (key) => pending.has(key),
     pendingKeys: () => [...pending.keys()],
   }
 }

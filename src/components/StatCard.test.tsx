@@ -6,7 +6,9 @@ import { StatCard } from './StatCard'
 import { stubMatchMedia } from '../hooks/matchMedia.fixture'
 
 // Reduced motion on (every query matches): no count-up, final values at once
-beforeEach(() => { stubMatchMedia(true) })
+beforeEach(() => {
+  stubMatchMedia(true)
+})
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
@@ -15,7 +17,17 @@ afterEach(() => {
 const tile = (props: Partial<Parameters<typeof StatCard>[0]> = {}) =>
   render(
     <MemoryRouter>
-      <StatCard title="Years Watched" value={1.23456} precision={2} suffix="y" color="#ccc" prefix={<span>i</span>} shadow="none" compact {...props} />
+      <StatCard
+        title="Years Watched"
+        value={1.23456}
+        precision={2}
+        suffix="y"
+        color="#ccc"
+        prefix={<span>i</span>}
+        shadow="none"
+        compact
+        {...props}
+      />
     </MemoryRouter>
   )
 
@@ -34,15 +46,29 @@ it('info: a labelled button whose tooltip shows on focus', async () => {
   tile({ info: 'Episodes watched divided by total episodes.' })
   const button = screen.getByRole('button', { name: 'About Years Watched' })
   fireEvent.focus(button)
-  await waitFor(() => expect(screen.getByText('Episodes watched divided by total episodes.')).toBeTruthy())
+  await waitFor(() =>
+    expect(screen.getByText('Episodes watched divided by total episodes.')).toBeTruthy()
+  )
 })
 
 it('to: the tile is a labelled link; an unknown value is not', () => {
-  const { unmount } = tile({ title: 'Top Genre', value: 'Drama', precision: undefined, suffix: undefined, to: '/shows?genre=Drama' })
+  const { unmount } = tile({
+    title: 'Top Genre',
+    value: 'Drama',
+    precision: undefined,
+    suffix: undefined,
+    to: '/shows?genre=Drama',
+  })
   const link = screen.getByRole('link', { name: 'Top Genre: Drama — view shows' })
   expect(link.getAttribute('href')).toBe('/shows?genre=Drama')
   unmount()
-  tile({ title: 'Top Genre', value: '–', precision: undefined, suffix: undefined, to: '/shows?genre=x' })
+  tile({
+    title: 'Top Genre',
+    value: '–',
+    precision: undefined,
+    suffix: undefined,
+    to: '/shows?genre=x',
+  })
   expect(screen.queryByRole('link')).toBeNull()
 })
 

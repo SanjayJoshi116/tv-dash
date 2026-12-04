@@ -16,12 +16,24 @@ export function NotFoundPage() {
   // A page whose path is a typo away ("/stat" → Statistics). The link target comes from the page
   // table, never from the URL; the URL itself is not echoed.
   const suggestion = useMemo(() => {
-    const path = closestPath(pathname, NAV_PAGES.map(p => p.path))
-    return NAV_PAGES.find(p => p.path === path) ?? null
+    const path = closestPath(
+      pathname,
+      NAV_PAGES.map((p) => p.path)
+    )
+    return NAV_PAGES.find((p) => p.path === path) ?? null
   }, [pathname])
 
   return (
-    <div style={{ minHeight: '60vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: SPACING.lg }}>
+    <div
+      style={{
+        minHeight: '60vh',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: SPACING.lg,
+      }}
+    >
       <Empty
         style={{ margin: 0 }}
         description={

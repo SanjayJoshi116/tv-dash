@@ -25,12 +25,22 @@ const SECOND = withId('2', VALID_ROW.replace('Breaking Bad', 'Better Call Saul')
 const CSV = csv(VALID_ROW, SECOND)
 
 beforeEach(() => {
-  vi.stubGlobal('fetch', vi.fn(() =>
-    Promise.resolve({ ok: true, status: 200, statusText: 'OK', text: () => Promise.resolve(CSV) }),
-  ))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() =>
+      Promise.resolve({ ok: true, status: 200, statusText: 'OK', text: () => Promise.resolve(CSV) })
+    )
+  )
   // jsdom has neither matchMedia nor ResizeObserver (the fake covers antd's legacy addListener)
   stubMatchMedia(false)
-  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  )
   // jsdom has no Element#scrollTo (AppLayout resets Content's scroll on navigation)
   Element.prototype.scrollTo = () => {}
 })
@@ -59,7 +69,7 @@ describe('routes mount their page', () => {
     expect((await screen.findAllByText('Breaking Bad')).length).toBeGreaterThan(0)
   })
 
-  it.each(['/shows', '/shows/'])('%s → Shows with both cards', async path => {
+  it.each(['/shows', '/shows/'])('%s → Shows with both cards', async (path) => {
     renderAt(path)
     await header('Shows')
     // Show cards are links named "<name>, <year>, …" (0.4.58)
@@ -72,7 +82,9 @@ describe('routes mount their page', () => {
     await header('Shows')
     expect(await screen.findByRole('link', { name: /^Better Call Saul,/ })).toBeTruthy()
     await waitFor(() => expect(screen.queryByRole('link', { name: /^Breaking Bad,/ })).toBeNull())
-    expect((screen.getByRole('combobox', { name: 'Search shows' }) as HTMLInputElement).value).toBe('saul')
+    expect((screen.getByRole('combobox', { name: 'Search shows' }) as HTMLInputElement).value).toBe(
+      'saul'
+    )
   })
 
   it('/shows/2 → that show', async () => {
@@ -150,7 +162,10 @@ describe('saved theme at the root', () => {
     expect(document.documentElement.style.colorScheme).toBe('light')
 
     // antd opens the dropdown on mousedown of the selector box, not the inner input
-    const selector = document.querySelector('#theme-select')?.closest('.ant-select')?.querySelector('.ant-select-selector')
+    const selector = document
+      .querySelector('#theme-select')
+      ?.closest('.ant-select')
+      ?.querySelector('.ant-select-selector')
     if (!selector) throw new Error('#theme-select not rendered')
     fireEvent.mouseDown(selector)
     const option = await waitFor(() => {
@@ -161,7 +176,11 @@ describe('saved theme at the root', () => {
     fireEvent.click(option)
 
     // The still-open dropdown's option also has title="Dracula" — check the selection item
-    await waitFor(() => expect(document.querySelector('.ant-select-selection-item')?.getAttribute('title')).toBe('Dracula'))
+    await waitFor(() =>
+      expect(document.querySelector('.ant-select-selection-item')?.getAttribute('title')).toBe(
+        'Dracula'
+      )
+    )
     expect(document.documentElement.style.colorScheme).toBe('dark')
     expect(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}').themeName).toBe('Dracula')
   }, 15_000)

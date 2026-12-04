@@ -1,20 +1,32 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { activateWaitingServiceWorker, deleteLegacyDataCache, LEGACY_DATA_CACHE } from './serviceWorker'
+import {
+  activateWaitingServiceWorker,
+  deleteLegacyDataCache,
+  LEGACY_DATA_CACHE,
+} from './serviceWorker'
 
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.useRealTimers()
 })
 
-function stubServiceWorker(waiting: { postMessage: (m: unknown) => void } | null, opts: { fireControllerChange?: boolean } = {}) {
+function stubServiceWorker(
+  waiting: { postMessage: (m: unknown) => void } | null,
+  opts: { fireControllerChange?: boolean } = {}
+) {
   const listeners: (() => void)[] = []
   const sw = {
     getRegistration: vi.fn(async () => ({ waiting })),
-    addEventListener: vi.fn((_type: string, cb: () => void) => { listeners.push(cb) }),
+    addEventListener: vi.fn((_type: string, cb: () => void) => {
+      listeners.push(cb)
+    }),
   }
   if (waiting && opts.fireControllerChange) {
     const post = waiting.postMessage
-    waiting.postMessage = m => { post(m); listeners.forEach(cb => cb()) }
+    waiting.postMessage = (m) => {
+      post(m)
+      listeners.forEach((cb) => cb())
+    }
   }
   vi.stubGlobal('navigator', { serviceWorker: sw })
   return sw
@@ -52,7 +64,9 @@ describe('activateWaitingServiceWorker', () => {
   })
 
   it('never throws when the registration lookup fails', async () => {
-    vi.stubGlobal('navigator', { serviceWorker: { getRegistration: () => Promise.reject(new Error('denied')) } })
+    vi.stubGlobal('navigator', {
+      serviceWorker: { getRegistration: () => Promise.reject(new Error('denied')) },
+    })
     await expect(activateWaitingServiceWorker()).resolves.toBeUndefined()
   })
 })

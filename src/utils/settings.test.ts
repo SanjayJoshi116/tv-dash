@@ -1,6 +1,25 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { NOTES_PENDING_KEY, PERSONAL_KEY, SIDEBAR_KEY, readNotesPendingRaw, removeNotesPending, writeNotesPendingRaw, consumeResetParam, getSettings, migrateSettings, migrateStored, SETTINGS_VERSION, parseDismissedWarnings, readPersonalRaw, resetSettings, saveSetting, subscribePersonal, subscribeSettings, writePersonalRaw } from './settings'
+import {
+  NOTES_PENDING_KEY,
+  PERSONAL_KEY,
+  SIDEBAR_KEY,
+  readNotesPendingRaw,
+  removeNotesPending,
+  writeNotesPendingRaw,
+  consumeResetParam,
+  getSettings,
+  migrateSettings,
+  migrateStored,
+  SETTINGS_VERSION,
+  parseDismissedWarnings,
+  readPersonalRaw,
+  resetSettings,
+  saveSetting,
+  subscribePersonal,
+  subscribeSettings,
+  writePersonalRaw,
+} from './settings'
 
 beforeEach(() => localStorage.clear())
 afterEach(() => vi.restoreAllMocks())
@@ -61,7 +80,11 @@ describe('consumeResetParam', () => {
 
   it('other params stay byte-for-byte (bare flags, escapes, +)', () => {
     const { hist } = run('http://x.test/shows?reset&debug&q=a%20b&r=c+d')
-    expect(hist.replaceState).toHaveBeenCalledWith({ idx: 0 }, '', 'http://x.test/shows?debug&q=a%20b&r=c+d')
+    expect(hist.replaceState).toHaveBeenCalledWith(
+      { idx: 0 },
+      '',
+      'http://x.test/shows?debug&q=a%20b&r=c+d'
+    )
   })
 
   it('a param that only starts with reset is not reset', () => {
@@ -88,7 +111,6 @@ describe('consumeResetParam', () => {
 })
 
 describe('subscribeSettings', () => {
-
   it('passes the new settings on a tvdash-settings change', () => {
     const listener = vi.fn()
     const unsubscribe = subscribeSettings(listener)
@@ -110,7 +132,8 @@ describe('subscribeSettings', () => {
   it('a corrupt or non-object value is ignored (listener not called)', () => {
     const listener = vi.fn()
     const unsubscribe = subscribeSettings(listener)
-    for (const newValue of ['{not json', '42', '"Dracula"', '[1]', 'null']) fire({ key: 'tvdash-settings', newValue })
+    for (const newValue of ['{not json', '42', '"Dracula"', '[1]', 'null'])
+      fire({ key: 'tvdash-settings', newValue })
     expect(listener).not.toHaveBeenCalled()
     unsubscribe()
   })
@@ -145,7 +168,8 @@ describe('saveSetting', () => {
 describe('parseDismissedWarnings', () => {
   it('a non-empty string → itself; anything else → null', () => {
     expect(parseDismissedWarnings('a1b2c3d4')).toBe('a1b2c3d4')
-    for (const bad of [undefined, null, '', 42, {}, ['x'], true]) expect(parseDismissedWarnings(bad)).toBeNull()
+    for (const bad of [undefined, null, '', 42, {}, ['x'], true])
+      expect(parseDismissedWarnings(bad)).toBeNull()
   })
 })
 
@@ -167,7 +191,9 @@ describe('personal storage', () => {
     const listener = vi.fn()
     const off = subscribePersonal(listener)
     const fire = (newValue: string | null, key: string | null = PERSONAL_KEY) =>
-      window.dispatchEvent(new StorageEvent('storage', { key, newValue, storageArea: localStorage }))
+      window.dispatchEvent(
+        new StorageEvent('storage', { key, newValue, storageArea: localStorage })
+      )
     fire('{"2":{"dropped":true,"updatedAt":3}}')
     fire('{oops')
     fire(null)
@@ -190,7 +216,8 @@ describe('pending notes key', () => {
 })
 
 describe('versioned settings', () => {
-  const raw = () => JSON.parse(localStorage.getItem('tvdash-settings') ?? 'null') as Record<string, unknown>
+  const raw = () =>
+    JSON.parse(localStorage.getItem('tvdash-settings') ?? 'null') as Record<string, unknown>
 
   it('unversioned → read as version 1 with the same keys; `v` is never a setting', () => {
     localStorage.setItem('tvdash-settings', JSON.stringify({ themeName: 'Dracula' }))
@@ -214,34 +241,58 @@ describe('versioned settings', () => {
 
   it('a bad `v` counts as 0', () => {
     const steps = [(s: Record<string, unknown>) => ({ ...s, stamped: true })]
-    for (const v of [-1, '1', 1.5, null]) expect(migrateSettings({ v }, steps)).toEqual({ stamped: true })
+    for (const v of [-1, '1', 1.5, null])
+      expect(migrateSettings({ v }, steps)).toEqual({ stamped: true })
   })
 
   it('a newer version is read as stored and keeps its version and keys on save', () => {
-    localStorage.setItem('tvdash-settings', JSON.stringify({ futureKey: 1, themeName: 'Nord', v: SETTINGS_VERSION + 1 }))
+    localStorage.setItem(
+      'tvdash-settings',
+      JSON.stringify({ futureKey: 1, themeName: 'Nord', v: SETTINGS_VERSION + 1 })
+    )
     expect(getSettings()).toEqual({ futureKey: 1, themeName: 'Nord' })
     saveSetting('showsView', 'table')
-    expect(raw()).toEqual({ futureKey: 1, themeName: 'Nord', showsView: 'table', v: SETTINGS_VERSION + 1 })
+    expect(raw()).toEqual({
+      futureKey: 1,
+      themeName: 'Nord',
+      showsView: 'table',
+      v: SETTINGS_VERSION + 1,
+    })
   })
 
   it('the version: newest after a full run, stored when newer, stored when a step threw', () => {
-    const steps = [(x: Record<string, unknown>) => x, (x: Record<string, unknown>) => ({ ...x, renamed: true })]
+    const steps = [
+      (x: Record<string, unknown>) => x,
+      (x: Record<string, unknown>) => ({ ...x, renamed: true }),
+    ]
     expect(migrateStored({ v: 0 }, steps)).toEqual({ settings: { renamed: true }, version: 2 })
     expect(migrateStored({ v: 5, a: 1 }, steps)).toEqual({ settings: { a: 1 }, version: 5 })
-    const throwing = [(x: Record<string, unknown>) => x, () => { throw new Error('bad step') }]
+    const throwing = [
+      (x: Record<string, unknown>) => x,
+      () => {
+        throw new Error('bad step')
+      },
+    ]
     // Never labelled as migrated: the step runs again next time
     expect(migrateStored({ v: 1, a: 1 }, throwing)).toEqual({ settings: { a: 1 }, version: 1 })
   })
 
   it('a throwing step → the unmigrated object', () => {
-    const steps = [() => { throw new Error('bad step') }]
+    const steps = [
+      () => {
+        throw new Error('bad step')
+      },
+    ]
     expect(migrateSettings({ themeName: 'Nord' }, steps)).toEqual({ themeName: 'Nord' })
   })
 
   it('subscribers get migrated settings without `v`', () => {
     const listener = vi.fn()
     const off = subscribeSettings(listener)
-    fire({ key: 'tvdash-settings', newValue: JSON.stringify({ themeName: 'Nord', v: SETTINGS_VERSION }) })
+    fire({
+      key: 'tvdash-settings',
+      newValue: JSON.stringify({ themeName: 'Nord', v: SETTINGS_VERSION }),
+    })
     expect(listener).toHaveBeenCalledWith({ themeName: 'Nord' })
     off()
   })
@@ -249,8 +300,12 @@ describe('versioned settings', () => {
 
 describe('settings migration 1 → 2: single status → statuses', () => {
   it('saved filters: a status becomes a one-item list, an empty one no list entry', () => {
-    expect(migrateSettings({ filters: { genres: ['Drama'], status: 'Ended' }, v: 1 })).toEqual({ filters: { genres: ['Drama'], statuses: ['Ended'] } })
-    expect(migrateSettings({ filters: { status: '' }, v: 1 })).toEqual({ filters: { statuses: [] } })
+    expect(migrateSettings({ filters: { genres: ['Drama'], status: 'Ended' }, v: 1 })).toEqual({
+      filters: { genres: ['Drama'], statuses: ['Ended'] },
+    })
+    expect(migrateSettings({ filters: { status: '' }, v: 1 })).toEqual({
+      filters: { statuses: [] },
+    })
   })
 
   it('missing or odd shapes are left for the parsers', () => {
@@ -278,6 +333,8 @@ describe('settings migration 1 → 2: single status → statuses', () => {
   })
 
   it('unversioned settings run both steps', () => {
-    expect(migrateSettings({ filters: { status: 'Ended' } })).toEqual({ filters: { statuses: ['Ended'] } })
+    expect(migrateSettings({ filters: { status: 'Ended' } })).toEqual({
+      filters: { statuses: ['Ended'] },
+    })
   })
 })

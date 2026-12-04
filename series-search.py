@@ -10,16 +10,20 @@ Threading rule: every network call runs in a worker thread; workers never touch 
 back through `App._results` (a queue the Tk loop polls), so the window never freezes and all
 widgets/dialogs stay on the main thread.
 """
+
 import csv
 import os
 import queue
 import re
 import tempfile
 import threading
-import traceback
 import tkinter as tk
+import traceback
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from functools import partial
 from tkinter import messagebox, ttk
+from typing import Any, TextIO
 
 import requests
 from requests.adapters import HTTPAdapter
@@ -31,11 +35,31 @@ CSV_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "public", "t
 
 # CSV contract with the dashboard (src/utils/parseSeriesCsv.ts) — column order of new files
 FIELDNAMES = [
-    "TV ID", "Name", "Language", "Seasons", "Episode Runtime", "First Air Year",
-    "Genres", "Creators", "Networks", "Status", "Total Episodes", "Last Episode Air Date",
-    "Popularity", "Vote Count", "Vote Average", "Actors/Actresses", "Keywords/Tags",
-    "First Air Date", "Overview", "Tagline", "Poster URL", "Age Rating",
-    "Seasons Watched", "Episodes Watched", "Total Runtime Watched (min)",
+    "TV ID",
+    "Name",
+    "Language",
+    "Seasons",
+    "Episode Runtime",
+    "First Air Year",
+    "Genres",
+    "Creators",
+    "Networks",
+    "Status",
+    "Total Episodes",
+    "Last Episode Air Date",
+    "Popularity",
+    "Vote Count",
+    "Vote Average",
+    "Actors/Actresses",
+    "Keywords/Tags",
+    "First Air Date",
+    "Overview",
+    "Tagline",
+    "Poster URL",
+    "Age Rating",
+    "Seasons Watched",
+    "Episodes Watched",
+    "Total Runtime Watched (min)",
 ]
 TABLE_COLUMNS = FIELDNAMES[:6]  # shown in the search table (display only)
 PLACEHOLDER = "—"  # table cell still loading / unknown (display only, never written to the CSV)
@@ -49,11 +73,17 @@ FONT_BOLD = (FONT_FAMILY, 12, "bold")
 # TMDB
 # ---------------------------------------------------------------------------------------------
 
+
+# TMDB JSON object / one CSV row (DictReader gives str values; new rows mix str and numbers)
+Json = dict[str, Any]
+Row = dict[str, Any]
+
+
 class TmdbError(Exception):
     """A TMDB request failed. The message is safe to show: the API key is redacted."""
 
 
-def redact(text, secret):
+def redact(text: str, secret: str | None) -> str:
     """Strip the API key from error text — requests' messages include the full request URL."""
     text = re.sub(r"(api_key=)[^&\s'\"]+", r"\1***", text)
     return text.replace(secret, "***") if secret else text
@@ -62,7 +92,7 @@ def redact(text, secret):
 class TmdbClient:
     """HTTP layer. Called from worker threads only (it blocks)."""
 
-    def __init__(self, api_key, session=None):
+    def __init__(self, api_key: str, session: Any = None) -> None:
         """`session`: anything with requests.Session's get() — tests pass a fake."""
         self.api_key = api_key
         if session is None:
@@ -73,9 +103,9 @@ class TmdbClient:
         self.session = session
         # Successful detail responses by TV ID. One request carries credits, keywords and US rating
         # (append_to_response); the save path reuses what the search table already fetched.
-        self._details = {}
+        self._details: dict[str, Json] = {}
 
-    def get(self, path, **params):
+    def get(self, path: str, **params: Any) -> Json:
         """Every failure leaves as TmdbError with the key redacted — the one place that rule lives."""
         try:
             # requests URL-encodes params (e.g. a '&' in a search term)
@@ -86,17 +116,17 @@ class TmdbClient:
             # `from None`: the chained exception's traceback would print the URL (with the key)
             raise TmdbError(redact(str(e), self.api_key)) from None
 
-    def search(self, name, page):
+    def search(self, name: str, page: int) -> tuple[list[Json], int]:
         data = self.get("/search/tv", query=name, page=page)
         return data.get("results", []), data.get("total_pages", 1)
 
-    def details(self, tv_id):
+    def details(self, tv_id: int | str) -> Json:
         key = str(tv_id)
         if key not in self._details:
             self._details[key] = self.get(f"/tv/{tv_id}", append_to_response="credits,keywords,content_ratings")
         return self._details[key]
 
-    def season_episodes(self, tv_id, season_number):
+    def season_episodes(self, tv_id: int | str, season_number: int) -> list[Json]:
         return self.get(f"/tv/{tv_id}/season/{season_number}").get("episodes", [])
 
 
@@ -104,35 +134,36 @@ class TmdbClient:
 # CSV
 # ---------------------------------------------------------------------------------------------
 
-def names(items, limit=None):
+
+def names(items: list[Json], limit: int | None = None) -> str:
     return ", ".join(item["name"] for item in items[:limit])
 
 
-def us_certification(details):
+def us_certification(details: Json) -> str:
     for entry in details.get("content_ratings", {}).get("results", []):
         if entry.get("iso_3166_1") == "US":
             return entry.get("rating") or ""
     return ""
 
 
-def first_runtime(details):
+def first_runtime(details: Json) -> int | None:
     """First listed episode runtime (minutes), or None."""
     run_times = details.get("episode_run_time") or []
     return run_times[0] if run_times else None
 
 
-def air_year(item):
+def air_year(item: Json) -> str:
     """Year of first_air_date ('2010-01-01' -> '2010'), or '' — search results and details alike."""
     return (item.get("first_air_date") or "").split("-")[0]
 
 
 # Unknown values are written as '' (not 'N/A') — the dashboard reads blank as unknown
-def field(details, key):
+def field(details: Json, key: str) -> Any:
     value = details.get(key)
     return "" if value is None else value
 
 
-def new_row(tv_id, details):
+def new_row(tv_id: int | str, details: Json) -> Row:
     """CSV row for a show not yet in the file (watch-progress columns filled in by the caller)."""
     runtime = first_runtime(details)
     poster_path = details.get("poster_path")
@@ -168,7 +199,7 @@ def new_row(tv_id, details):
 REFRESHED_ON_UPDATE = ("Seasons", "Total Episodes", "Status", "Last Episode Air Date")
 
 
-def saved_seasons(row):
+def saved_seasons(row: Row | None) -> set[int]:
     """Season numbers already recorded in a CSV row (None → empty)."""
     raw = (row or {}).get("Seasons Watched", "")
     return {int(s) for s in raw.split(",") if s.strip().isdigit()}
@@ -177,40 +208,49 @@ def saved_seasons(row):
 class CsvStore:
     """The dashboard CSV. Main thread only (small file, fast I/O)."""
 
-    def __init__(self, path=CSV_PATH):
+    def __init__(self, path: str = CSV_PATH) -> None:
         self.path = path
 
-    def load(self):
+    def load(self) -> tuple[Sequence[str] | None, list[Row]]:
         """(fieldnames, rows) of the existing CSV, or (None, []) if there is none.
         utf-8-sig: a file re-saved by Excel ("CSV UTF-8") starts with a BOM, which would otherwise
         turn the first header into '\ufeffTV ID' — every lookup would miss and saves would duplicate rows."""
         try:
-            with open(self.path, mode="r", encoding="utf-8-sig") as file:
+            # newline="": the csv module handles line breaks itself, so ones inside quoted fields survive
+            with open(self.path, encoding="utf-8-sig", newline="") as file:
                 reader = csv.DictReader(file)
                 return reader.fieldnames, list(reader)
         except FileNotFoundError:
             return None, []
 
-    def get(self, tv_id):
+    def get(self, tv_id: int | str) -> Row | None:
         _, rows = self.load()
         return next((row for row in rows if row.get("TV ID") == str(tv_id)), None)
 
-    def update(self, tv_id, updated_row):
+    def update(self, tv_id: int | str, updated_row: Row) -> None:
         fieldnames, rows = self.load()
         if fieldnames is None:
             return
         rows = [updated_row if row.get("TV ID") == str(tv_id) else row for row in rows]
-        # Write a temp file in the same directory, then swap it in: a failure mid-write (disk, a bad
-        # row, the file locked by Excel) leaves the original CSV untouched instead of truncated.
         # extrasaction="ignore": a hand-edited row with too many fields comes back from DictReader with
         # a None key — dropped here (the dashboard skips that row anyway) rather than aborting the write.
+
+        def write(file: TextIO) -> None:
+            writer = csv.DictWriter(file, fieldnames=fieldnames, restval="", extrasaction="ignore")
+            writer.writeheader()
+            writer.writerows(rows)
+
+        self._write_atomically(write)
+
+    def _write_atomically(self, write: Callable[[TextIO], None]) -> None:
+        """Every write: a temp file in the same directory, then swap it in — a failure mid-write (disk,
+        a bad row, the file locked by Excel) leaves the original CSV untouched instead of truncated."""
         directory = os.path.dirname(self.path) or "."
+        os.makedirs(directory, exist_ok=True)
         fd, tmp_path = tempfile.mkstemp(dir=directory, prefix=".tv_series-", suffix=".csv.tmp")
         try:
             with os.fdopen(fd, mode="w", newline="", encoding="utf-8") as file:
-                writer = csv.DictWriter(file, fieldnames=fieldnames, restval="", extrasaction="ignore")
-                writer.writeheader()
-                writer.writerows(rows)
+                write(file)
             os.replace(tmp_path, self.path)
         except BaseException:
             try:
@@ -219,24 +259,34 @@ class CsvStore:
                 pass
             raise
 
-    def append(self, row):
+    def append(self, row: Row) -> list[str]:
         """Append a row; returns FIELDNAMES columns the existing file lacks (their values are dropped).
         Follows the existing file's header (an older or hand-edited file may differ from FIELDNAMES)
         so values land under the right columns; FIELDNAMES only for a new file."""
         header, _ = self.load()
-        if not header:
-            os.makedirs(os.path.dirname(self.path), exist_ok=True)
-        with open(self.path, mode="a", newline="", encoding="utf-8") as file:
+        # The existing text is copied as is (newline="" keeps its line endings), then the row is added —
+        # through the temp file, like update(), so a failed append can't leave a half-written row.
+        try:
+            with open(self.path, encoding="utf-8-sig", newline="") as file:
+                existing = file.read()
+        except FileNotFoundError:
+            existing = ""
+
+        def write(file: TextIO) -> None:
+            file.write(existing)
             writer = csv.DictWriter(file, fieldnames=header or FIELDNAMES, restval="", extrasaction="ignore")
             if not header:
                 writer.writeheader()
             writer.writerow(row)
+
+        self._write_atomically(write)
         return [c for c in FIELDNAMES if c not in header] if header else []
 
 
 # ---------------------------------------------------------------------------------------------
 # GUI
 # ---------------------------------------------------------------------------------------------
+
 
 class App:
     POLL_MS = 30
@@ -247,13 +297,13 @@ class App:
         self.client = client
         self.store = store
         self.dialogs = dialogs
-        self.query = ""         # last search that returned results — Next/Prev page through it
-        self.current_page = 1   # page shown in the table (changed only after a successful fetch)
+        self.query = ""  # last search that returned results — Next/Prev page through it
+        self.current_page = 1  # page shown in the table (changed only after a successful fetch)
         self.total_pages = 1
-        self.loading = False    # search + details load running — search/paging ignored until it ends
-        self.saving = 0         # background save steps in flight — Save disabled meanwhile
+        self.loading = False  # search + details load running — search/paging ignored until it ends
+        self.saving = 0  # background save steps in flight — Save disabled meanwhile
         self.tree = None
-        self._results = queue.Queue()
+        self._results: queue.Queue[tuple[Callable[[Any], None], Any]] = queue.Queue()
         self._pending = 0  # run_bg jobs whose on_done hasn't run yet (main thread only)
         self._polling = False
         self._build_ui()
@@ -262,6 +312,7 @@ class App:
 
     def run_bg(self, work, on_done):
         """Run work() in a worker thread; on_done(result or exception) later on the main thread."""
+
         def target():
             try:
                 result = work()
@@ -412,9 +463,9 @@ class App:
             widget.destroy()
         tree = ttk.Treeview(self.table_frame, columns=TABLE_COLUMNS, show="headings")
         self.tree = tree
-        sort_reverse = {}
+        sort_reverse: dict[str, bool] = {}
 
-        def sort_column(col):
+        def sort_column(col: str) -> None:
             rows = [(tree.set(iid, col), iid) for iid in tree.get_children("")]
             try:
                 rows.sort(key=lambda x: float(x[0].replace(PLACEHOLDER, "0")), reverse=sort_reverse.get(col, False))
@@ -425,7 +476,7 @@ class App:
             sort_reverse[col] = not sort_reverse.get(col, False)
 
         for col in TABLE_COLUMNS:
-            tree.heading(col, text=col, command=lambda c=col: sort_column(c))
+            tree.heading(col, text=col, command=partial(sort_column, col))
             tree.column(col, width=150, anchor="center")
 
         item_map = {}
@@ -434,10 +485,18 @@ class App:
             if tv_id is None:
                 continue
             year = air_year(tv) or PLACEHOLDER
-            item_map[str(tv_id)] = tree.insert("", "end", values=(
-                tv_id, tv.get("name") or PLACEHOLDER, tv.get("original_language") or PLACEHOLDER,
-                PLACEHOLDER, PLACEHOLDER, year,
-            ))
+            item_map[str(tv_id)] = tree.insert(
+                "",
+                "end",
+                values=(
+                    tv_id,
+                    tv.get("name") or PLACEHOLDER,
+                    tv.get("original_language") or PLACEHOLDER,
+                    PLACEHOLDER,
+                    PLACEHOLDER,
+                    year,
+                ),
+            )
         tree.pack(fill=tk.BOTH, expand=True)
 
         def fill_row(iid, details):
@@ -536,7 +595,9 @@ class App:
             already = saved_seasons(existing)
             fetched = sorted(sn for sn in episodes if sn not in already)
             if not fetched:
-                self.dialogs.showinfo("Already Saved", f"Season(s) {sorted(episodes)} are already in the CSV. Nothing changed.{fail_note}")
+                self.dialogs.showinfo(
+                    "Already Saved", f"Season(s) {sorted(episodes)} are already in the CSV. Nothing changed.{fail_note}"
+                )
                 return
             episodes_watched = sum(len(episodes[sn]) for sn in fetched)
             runtime_min = sum(ep.get("runtime") or 0 for sn in fetched for ep in episodes[sn])
@@ -554,15 +615,19 @@ class App:
                 self.dialogs.showinfo("Updated", f"Season(s) {fetched} added. CSV updated.{fail_note}")
                 return
             # From the full details, not the table cells (those may still show the placeholder)
-            missing = self.store.append({
-                **new_row(tv_id, details),
-                "Seasons Watched": seasons_watched,
-                "Episodes Watched": episodes_watched,
-                "Total Runtime Watched (min)": runtime_min,
-            })
+            missing = self.store.append(
+                {
+                    **new_row(tv_id, details),
+                    "Seasons Watched": seasons_watched,
+                    "Episodes Watched": episodes_watched,
+                    "Total Runtime Watched (min)": runtime_min,
+                }
+            )
             if missing:
-                self.dialogs.showwarning("CSV Columns", "tv_series.csv has no column for: " + ", ".join(missing)
-                                       + "\nThose values are not saved for this show.")
+                self.dialogs.showwarning(
+                    "CSV Columns",
+                    "tv_series.csv has no column for: " + ", ".join(missing) + "\nThose values are not saved for this show.",
+                )
             if failed:
                 self.dialogs.showwarning("Partly Saved", f"TV series saved to CSV file.{fail_note}")
             else:
@@ -584,16 +649,17 @@ class App:
         tk.Label(popup, text="Seasons Watched", font=FONT_BOLD).pack(pady=(10, 4))
         ttk.Separator(popup, orient="horizontal").pack(fill="x", padx=6, pady=(0, 6))
 
-        vars_ = {}       # new (selectable) seasons only: sn -> var
-        saved_vars = []  # disabled, pre-checked vars for saved seasons
+        vars_: dict[int, tk.BooleanVar] = {}  # new (selectable) seasons only: sn -> var
+        saved_vars: list[tk.BooleanVar] = []  # disabled, pre-checked vars for saved seasons
         select_all_var = tk.BooleanVar(master=popup)
 
         def toggle_select_all():
             for var in vars_.values():
                 var.set(select_all_var.get())
 
-        tk.Checkbutton(popup, text="Select All", variable=select_all_var, command=toggle_select_all,
-                       anchor="w", font=FONT_BOLD).pack(fill="x", padx=10, pady=(0, 4))
+        tk.Checkbutton(
+            popup, text="Select All", variable=select_all_var, command=toggle_select_all, anchor="w", font=FONT_BOLD
+        ).pack(fill="x", padx=10, pady=(0, 4))
         ttk.Separator(popup, orient="horizontal").pack(fill="x", padx=6, pady=(0, 4))
 
         for season in real_seasons:
@@ -601,19 +667,20 @@ class App:
             ep_count = season.get("episode_count", 0)
             saved = sn in already_saved
             var = tk.BooleanVar(master=popup, value=saved)
+            saved_look: dict[str, Any] = {"state": "disabled", "fg": "gray"} if saved else {}
             tk.Checkbutton(
                 popup,
                 text=f"Season {sn}  ({ep_count} eps)  [saved]" if saved else f"Season {sn}  ({ep_count} episodes)",
                 variable=var,
                 anchor="w",
                 font=FONT,
-                **({"state": "disabled", "fg": "gray"} if saved else {}),
+                **saved_look,
             ).pack(fill="x", padx=12)
             if saved:
                 saved_vars.append(var)
             else:
                 vars_[sn] = var
-        popup.saved_vars = saved_vars  # outlive this method — a freed BooleanVar unchecks its box
+        popup.saved_vars = saved_vars  # type: ignore[attr-defined]  # outlive this method — a freed BooleanVar unchecks its box
 
         def on_confirm_click():
             selected = [sn for sn, var in vars_.items() if var.get()]

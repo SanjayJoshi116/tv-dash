@@ -37,16 +37,35 @@ interface Props {
 function PreviewContent({ series }: { series: TvSeries }) {
   return (
     <div style={{ maxWidth: 300 }}>
-      {series.tagline != null && <Text italic style={{ display: 'block', marginBottom: 6 }}>{series.tagline}</Text>}
-      {series.overview != null
-        ? <Paragraph ellipsis={{ rows: 5 }} style={{ marginBottom: 8, fontSize: FONT.body }}>{series.overview}</Paragraph>
-        : <Text type="secondary" style={{ display: 'block', marginBottom: 8, fontSize: FONT.body }}>No overview</Text>}
+      {series.tagline != null && (
+        <Text italic style={{ display: 'block', marginBottom: 6 }}>
+          {series.tagline}
+        </Text>
+      )}
+      {series.overview != null ? (
+        <Paragraph ellipsis={{ rows: 5 }} style={{ marginBottom: 8, fontSize: FONT.body }}>
+          {series.overview}
+        </Paragraph>
+      ) : (
+        <Text type="secondary" style={{ display: 'block', marginBottom: 8, fontSize: FONT.body }}>
+          No overview
+        </Text>
+      )}
       {series.status && <StatusTag status={series.status} plain style={{ margin: 0 }} />}
     </div>
   )
 }
 
-export const ShowCard = memo(function ShowCard({ series, gridIndex, tabStop = true, onGridFocus, posterSizes, preview = false, mine, ratingScale }: Props) {
+export const ShowCard = memo(function ShowCard({
+  series,
+  gridIndex,
+  tabStop = true,
+  onGridFocus,
+  posterSizes,
+  preview = false,
+  mine,
+  ratingScale,
+}: Props) {
   const theme = useTheme()
   const share = progressShare(series)
   const pct = share != null ? share * 100 : null
@@ -66,10 +85,23 @@ export const ShowCard = memo(function ShowCard({ series, gridIndex, tabStop = tr
     >
       <Card
         hoverable
-        style={{ height: '100%', display: 'flex', flexDirection: 'column', borderRadius: 10, overflow: 'hidden' }}
+        style={{
+          height: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+          borderRadius: 10,
+          overflow: 'hidden',
+        }}
         styles={{ body: { padding: 12, display: 'flex', flexDirection: 'column', flex: 1 } }}
         cover={
-          <div style={{ position: 'relative', paddingTop: '150%', overflow: 'hidden', background: theme.posterFallbackBg }}>
+          <div
+            style={{
+              position: 'relative',
+              paddingTop: '150%',
+              overflow: 'hidden',
+              background: theme.posterFallbackBg,
+            }}
+          >
             <PosterThumb
               series={series}
               width="100%"
@@ -87,7 +119,18 @@ export const ShowCard = memo(function ShowCard({ series, gridIndex, tabStop = tr
               />
             )}
             {series.status === 'Returning Series' && (
-              <span style={{ position: 'absolute', top: 8, left: 8, background: STATUSES['Returning Series'].hex, color: STATUSES['Returning Series'].onHex, borderRadius: 4, padding: '2px 6px', fontSize: FONT.caption }}>
+              <span
+                style={{
+                  position: 'absolute',
+                  top: 8,
+                  left: 8,
+                  background: STATUSES['Returning Series'].hex,
+                  color: STATUSES['Returning Series'].onHex,
+                  borderRadius: 4,
+                  padding: '2px 6px',
+                  fontSize: FONT.caption,
+                }}
+              >
                 {STATUSES['Returning Series'].short}
               </span>
             )}
@@ -96,14 +139,31 @@ export const ShowCard = memo(function ShowCard({ series, gridIndex, tabStop = tr
               <HeartFilled
                 aria-hidden="true"
                 className="show-card-favorite"
-                style={{ position: 'absolute', bottom: 10, right: 8, fontSize: 18, color: theme.star, filter: 'drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5))' }}
+                style={{
+                  position: 'absolute',
+                  bottom: 10,
+                  right: 8,
+                  fontSize: 18,
+                  color: theme.star,
+                  filter: 'drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5))',
+                }}
               />
             )}
             {dropped && (
               <span
                 aria-hidden="true"
                 className="show-card-dropped"
-                style={{ position: 'absolute', bottom: 10, left: 8, background: theme.headerBg, color: theme.chartText, border: `1px solid ${theme.borderColor}`, borderRadius: 4, padding: '2px 6px', fontSize: FONT.caption }}
+                style={{
+                  position: 'absolute',
+                  bottom: 10,
+                  left: 8,
+                  background: theme.headerBg,
+                  color: theme.chartText,
+                  border: `1px solid ${theme.borderColor}`,
+                  borderRadius: 4,
+                  padding: '2px 6px',
+                  fontSize: FONT.caption,
+                }}
               >
                 Dropped
               </span>
@@ -113,16 +173,42 @@ export const ShowCard = memo(function ShowCard({ series, gridIndex, tabStop = tr
                 aria-hidden="true"
                 className="show-card-completed"
                 style={{
-                  position: 'absolute', bottom: 10, left: 8, display: 'inline-flex', alignItems: 'center', gap: 4,
-                  background: theme.tiers.success.fill, color: theme.tiers.success.onFill, borderRadius: 4, padding: '2px 6px', fontSize: FONT.caption,
+                  position: 'absolute',
+                  bottom: 10,
+                  left: 8,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  background: theme.tiers.success.fill,
+                  color: theme.tiers.success.onFill,
+                  borderRadius: 4,
+                  padding: '2px 6px',
+                  fontSize: FONT.caption,
                 }}
               >
                 <CheckCircleFilled /> Completed
               </span>
             )}
             {pct != null && (
-              <div aria-hidden="true" className="show-card-progress" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, background: theme.chartGrid }}>
-                <div style={{ width: `${pct}%`, height: '100%', background: completionColor(pct, theme) }} />
+              <div
+                aria-hidden="true"
+                className="show-card-progress"
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: 3,
+                  background: theme.chartGrid,
+                }}
+              >
+                <div
+                  style={{
+                    width: `${pct}%`,
+                    height: '100%',
+                    background: completionColor(pct, theme),
+                  }}
+                />
               </div>
             )}
           </div>
@@ -132,10 +218,13 @@ export const ShowCard = memo(function ShowCard({ series, gridIndex, tabStop = tr
           {showName(series)}
         </Title>
         <Text type="secondary" style={{ fontSize: FONT.small }} className="show-card-meta">
-          {series.firstAirYear ?? '–'} · {episodesLabel(series.episodesWatched, series.totalEpisodes)}
+          {series.firstAirYear ?? '–'} ·{' '}
+          {episodesLabel(series.episodesWatched, series.totalEpisodes)}
         </Text>
-        <div style={{ marginTop: 'auto', paddingTop: 8, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-          {series.genres.slice(0, 2).map(g => (
+        <div
+          style={{ marginTop: 'auto', paddingTop: 8, display: 'flex', flexWrap: 'wrap', gap: 4 }}
+        >
+          {series.genres.slice(0, 2).map((g) => (
             <GenreTag key={g} genre={g} />
           ))}
         </div>

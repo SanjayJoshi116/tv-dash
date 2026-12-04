@@ -13,7 +13,11 @@ export default defineConfig({
   projects: [
     {
       name: 'pwa',
-      use: { ...devices['Desktop Chrome'], viewport: { width: 1400, height: 900 }, serviceWorkers: 'allow' },
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1400, height: 900 },
+        serviceWorkers: 'allow',
+      },
     },
   ],
   webServer: {

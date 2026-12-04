@@ -47,7 +47,14 @@ const TAB_LABELS: Record<ChartTab, { full: string; short: string }> = {
 
 // Statistics charts: rows derived once per data set, rendered from the chart table (CHARTS) into
 // one ChartCard each, grouped into the four tabs
-export const ChartsSection = memo(function ChartsSection({ data, activeTab, onTabChange, onDrill, scope, personal = NO_PERSONAL }: Props) {
+export const ChartsSection = memo(function ChartsSection({
+  data,
+  activeTab,
+  onTabChange,
+  onDrill,
+  scope,
+  personal = NO_PERSONAL,
+}: Props) {
   const theme = useTheme()
   // Every Recharts series gets isAnimationActive={!reducedMotion} (the table's renders included)
   const reducedMotion = usePrefersReducedMotion()
@@ -57,56 +64,88 @@ export const ChartsSection = memo(function ChartsSection({ data, activeTab, onTa
 
   // Data is stable after CSV load, so the derives run once per data set
   const rows = useMemo(() => chartRows(data), [data])
-  const genreColors = useMemo(() => rows.genres.map((_, i) => paletteAt(chartColors, i)), [rows, chartColors])
+  const genreColors = useMemo(
+    () => rows.genres.map((_, i) => paletteAt(chartColors, i)),
+    [rows, chartColors]
+  )
   const statusColors = useMemo(
     () => rows.statuses.map((s, i) => statusHex(s.key, paletteAt(chartColors, i))),
     [rows, chartColors]
   )
   const tooltip = useMemo(() => tooltipProps(theme), [theme])
-  const scatterTooltip = useMemo(() => <ScatterTooltipContent style={tooltip.contentStyle} />, [tooltip])
-  const myRatingTooltip = useMemo(() => <MyRatingTooltipContent style={tooltip.contentStyle} />, [tooltip])
+  const scatterTooltip = useMemo(
+    () => <ScatterTooltipContent style={tooltip.contentStyle} />,
+    [tooltip]
+  )
+  const myRatingTooltip = useMemo(
+    () => <MyRatingTooltipContent style={tooltip.contentStyle} />,
+    [tooltip]
+  )
   const personalRows = useMemo(() => personalRatingRows(data, personal), [data, personal])
 
-  const ctx = useMemo<ChartContext>(() => ({
-    rows,
-    genreColors,
-    statusColors,
-    theme,
-    tooltip,
-    scatterTooltip,
-    personalRows,
-    myRatingTooltip,
-    reducedMotion,
-    md,
-    chartHeight: chartHeightFor(screens),
-    barHeight: md ? 260 : 200,
-    yAxisWidth: md ? 110 : 70,
-    onDrill,
-  }), [rows, genreColors, statusColors, theme, tooltip, scatterTooltip, personalRows, myRatingTooltip, reducedMotion, md, screens, onDrill])
+  const ctx = useMemo<ChartContext>(
+    () => ({
+      rows,
+      genreColors,
+      statusColors,
+      theme,
+      tooltip,
+      scatterTooltip,
+      personalRows,
+      myRatingTooltip,
+      reducedMotion,
+      md,
+      chartHeight: chartHeightFor(screens),
+      barHeight: md ? 260 : 200,
+      yAxisWidth: md ? 110 : 70,
+      onDrill,
+    }),
+    [
+      rows,
+      genreColors,
+      statusColors,
+      theme,
+      tooltip,
+      scatterTooltip,
+      personalRows,
+      myRatingTooltip,
+      reducedMotion,
+      md,
+      screens,
+      onDrill,
+    ]
+  )
 
   // Per card, per visit (not saved, not in the URL): which cards show their table, which is expanded
   const [tableIds, setTableIds] = useState<ReadonlySet<ChartId>>(() => new Set())
   const [expanded, setExpanded] = useState<ChartId | null>(null)
-  const toggleTable = useCallback((id: ChartId) => setTableIds(prev => {
-    const next = new Set(prev)
-    if (!next.delete(id)) next.add(id)
-    return next
-  }), [])
-  const expandedChart = expanded ? CHARTS.find(c => c.id === expanded) : undefined
+  const toggleTable = useCallback(
+    (id: ChartId) =>
+      setTableIds((prev) => {
+        const next = new Set(prev)
+        if (!next.delete(id)) next.add(id)
+        return next
+      }),
+    []
+  )
+  const expandedChart = expanded ? CHARTS.find((c) => c.id === expanded) : undefined
 
   // The active tab's charts and the open tables, built once per ctx / tab / open set — so toggling one
   // card's table or the Expand dialog keeps every other chart's element (React skips them) and
   // doesn't rebuild O(library) table rows
-  const tabCharts = useMemo(() => CHARTS.filter(c => c.tab === activeTab), [activeTab])
-  const rendered = useMemo(() => new Map(tabCharts.map(c => [c.id, c.render(ctx)])), [tabCharts, ctx])
+  const tabCharts = useMemo(() => CHARTS.filter((c) => c.tab === activeTab), [activeTab])
+  const rendered = useMemo(
+    () => new Map(tabCharts.map((c) => [c.id, c.render(ctx)])),
+    [tabCharts, ctx]
+  )
   const tables = useMemo(
-    () => new Map(tabCharts.filter(c => tableIds.has(c.id)).map(c => [c.id, c.table(ctx)])),
+    () => new Map(tabCharts.filter((c) => tableIds.has(c.id)).map((c) => [c.id, c.table(ctx)])),
     [tabCharts, tableIds, ctx]
   )
 
   const tabBody = () => (
     <Row gutter={GUTTER.outer}>
-      {tabCharts.map(c => {
+      {tabCharts.map((c) => {
         // Every tab chart was rendered above (same list)
         const chart = rendered.get(c.id)
         if (!chart) return null
@@ -125,10 +164,25 @@ export const ChartsSection = memo(function ChartsSection({ data, activeTab, onTa
         )
         return (
           <Col key={c.id} xs={c.span.xs} md={c.span.md}>
-            <ChartCard title={c.title} subtitle={c.subtitle} extra={actions} theme={theme} empty={empty} emptyText={emptyText} height={height}>
-              {table
-                ? <ChartTableView data={table} ariaLabel={`${c.title} table`} height={height} scope={scope} />
-                : node}
+            <ChartCard
+              title={c.title}
+              subtitle={c.subtitle}
+              extra={actions}
+              theme={theme}
+              empty={empty}
+              emptyText={emptyText}
+              height={height}
+            >
+              {table ? (
+                <ChartTableView
+                  data={table}
+                  ariaLabel={`${c.title} table`}
+                  height={height}
+                  scope={scope}
+                />
+              ) : (
+                node
+              )}
             </ChartCard>
           </Col>
         )
@@ -143,13 +197,17 @@ export const ChartsSection = memo(function ChartsSection({ data, activeTab, onTa
       <Tabs
         destroyOnHidden
         activeKey={activeTab}
-        onChange={key => { if (isChartTab(key)) onTabChange(key) }}
-        items={CHART_TABS.map(key => ({
-          key,
-          label: screens.sm ? TAB_LABELS[key].full : TAB_LABELS[key].short,
-          // Only the active pane is mounted (destroyOnHidden) — don't render the others' charts
-          children: key === activeTab ? tabBody() : null,
-        })) satisfies { key: ChartTab; label: string; children: ReactNode }[]}
+        onChange={(key) => {
+          if (isChartTab(key)) onTabChange(key)
+        }}
+        items={
+          CHART_TABS.map((key) => ({
+            key,
+            label: screens.sm ? TAB_LABELS[key].full : TAB_LABELS[key].short,
+            // Only the active pane is mounted (destroyOnHidden) — don't render the others' charts
+            children: key === activeTab ? tabBody() : null,
+          })) satisfies { key: ChartTab; label: string; children: ReactNode }[]
+        }
       />
       {expandedChart && (
         <ExpandedChart

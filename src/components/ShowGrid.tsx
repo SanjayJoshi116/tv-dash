@@ -1,4 +1,15 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
 import { Empty } from 'antd'
 import type { TvData } from '../types/series'
 import type { RatingScale } from '../constants/colors'
@@ -30,11 +41,17 @@ const HINT_ID = 'shows-grid-hint'
 
 // The list's identity for focus memory: a new page / filter / sort starts at the first card.
 // Every id in order (one page of cards), so a re-sort with the same ends still counts as new.
-const listKeyOf = (data: TvData) => data.map(s => s.tvId).join(',')
+const listKeyOf = (data: TvData) => data.map((s) => s.tvId).join(',')
 
 // The poster grid. One Tab stop (roving tabIndex): arrows / Home / End move between cards in the
 // grid's own onKeyDown — not useHotkeys, which is for app-wide keys.
-export const ShowGrid = memo(function ShowGrid({ data, emptyAction, windowed = false, personal, ratingScale }: Props) {
+export const ShowGrid = memo(function ShowGrid({
+  data,
+  emptyAction,
+  windowed = false,
+  personal,
+  ratingScale,
+}: Props) {
   const columnCount = useResponsiveColumns(SHOW_GRID_COLUMNS)
   const gridRef = useRef<HTMLDivElement>(null)
   // Poster srcset: one column of Content (capped at 1600px)
@@ -51,13 +68,16 @@ export const ShowGrid = memo(function ShowGrid({ data, emptyAction, windowed = f
   // → 1, filter A → B → A) starts at card 0 too. Render already shows card 0 for a new key, so
   // this only clears the memory. An effect, not a render-time adjustment (StrictMode, see CLAUDE.md).
   useEffect(() => {
-    setActive(prev => (prev.key === listKey ? prev : { key: listKey, index: 0 }))
+    setActive((prev) => (prev.key === listKey ? prev : { key: listKey, index: 0 }))
   }, [listKey])
 
   // Stable per list, so memo'd cards keep their props; only the old / new Tab stop re-render
   const onGridFocus = useCallback(
     // Same index (focus back on the Tab stop) → same state, no re-render
-    (index: number) => setActive(prev => (prev.key === listKey && prev.index === index ? prev : { key: listKey, index })),
+    (index: number) =>
+      setActive((prev) =>
+        prev.key === listKey && prev.index === index ? prev : { key: listKey, index }
+      ),
     [listKey]
   )
 
@@ -69,14 +89,16 @@ export const ShowGrid = memo(function ShowGrid({ data, emptyAction, windowed = f
   const firstIndex = win.firstRow * columnCount
   const endIndex = Math.min(data.length, (win.lastRow + 1) * columnCount)
   // One Tab stop always: the remembered card, or the first rendered one while it's off-screen
-  const tabStopIndex = activeIndex >= firstIndex && activeIndex < endIndex ? activeIndex : firstIndex
+  const tabStopIndex =
+    activeIndex >= firstIndex && activeIndex < endIndex ? activeIndex : firstIndex
 
   // Keyboard target outside the window: scroll it into range, focus once it's rendered. Keyed by the
   // list (like `active`) and dropped on a pointer press, so a target that never rendered can't steal
   // focus later
   const [pending, setPending] = useState<{ key: string; index: number } | null>(null)
   const pendingFocus = pending?.key === listKey ? pending.index : null
-  const setPendingFocus = (index: number | null) => setPending(index == null ? null : { key: listKey, index })
+  const setPendingFocus = (index: number | null) =>
+    setPending(index == null ? null : { key: listKey, index })
   const focusOffscreen = (index: number) => {
     setPendingFocus(index)
     win.scrollToIndex(index)
@@ -98,7 +120,10 @@ export const ShowGrid = memo(function ShowGrid({ data, emptyAction, windowed = f
     if (!useWindow || gridRef.current?.contains(e.relatedTarget as Node | null)) return
     const target = e.target as HTMLElement
     if (!target.matches(':focus-visible') || target.dataset.gridIndex == null) return
-    if (Number(target.dataset.gridIndex) !== activeIndex && (activeIndex < firstIndex || activeIndex >= endIndex)) {
+    if (
+      Number(target.dataset.gridIndex) !== activeIndex &&
+      (activeIndex < firstIndex || activeIndex >= endIndex)
+    ) {
       focusOffscreen(activeIndex)
     }
   }
@@ -108,7 +133,11 @@ export const ShowGrid = memo(function ShowGrid({ data, emptyAction, windowed = f
     const raw = (e.target as HTMLElement).dataset.gridIndex
     if (raw == null || e.altKey) return
     const from = Number(raw)
-    const to = nextIndex(from, e.key, { count: data.length, columns: columnCount, ctrl: e.ctrlKey || e.metaKey })
+    const to = nextIndex(from, e.key, {
+      count: data.length,
+      columns: columnCount,
+      ctrl: e.ctrlKey || e.metaKey,
+    })
     if (to == null) return
     // Handled (even at an edge): no Content scroll
     e.preventDefault()
@@ -149,22 +178,23 @@ export const ShowGrid = memo(function ShowGrid({ data, emptyAction, windowed = f
       }}
     >
       <span id={HINT_ID} style={VISUALLY_HIDDEN}>
-        Use the arrow keys to move between shows, Home and End for the row, Enter to open (each show is a link).
+        Use the arrow keys to move between shows, Home and End for the row, Enter to open (each show
+        is a link).
       </span>
       {data.slice(firstIndex, endIndex).map((series, j) => {
         const i = firstIndex + j
         return (
-        <ShowCard
-          key={series.tvId}
-          series={series}
-          gridIndex={i}
-          tabStop={i === tabStopIndex}
-          onGridFocus={onGridFocus}
-          posterSizes={posterSizes}
-          preview={preview}
-          mine={personal && personalEntry(personal, series.tvId)}
-          ratingScale={ratingScale}
-        />
+          <ShowCard
+            key={series.tvId}
+            series={series}
+            gridIndex={i}
+            tabStop={i === tabStopIndex}
+            onGridFocus={onGridFocus}
+            posterSizes={posterSizes}
+            preview={preview}
+            mine={personal && personalEntry(personal, series.tvId)}
+            ratingScale={ratingScale}
+          />
         )
       })}
     </div>

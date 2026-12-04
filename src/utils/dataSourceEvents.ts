@@ -9,16 +9,19 @@ type Listener = () => void
 const listeners = new Set<Listener>()
 
 export function requestOpenFile(): void {
-  listeners.forEach(l => l())
+  listeners.forEach((l) => l())
 }
 
 export function onOpenFileRequest(listener: Listener): () => void {
   listeners.add(listener)
-  return () => { listeners.delete(listener) }
+  return () => {
+    listeners.delete(listener)
+  }
 }
 
 // The File System Access picker (Chromium): a handle lets the dashboard follow the file on disk
-export const canFollowFiles = (): boolean => typeof window !== 'undefined' && typeof window.showOpenFilePicker === 'function'
+export const canFollowFiles = (): boolean =>
+  typeof window !== 'undefined' && typeof window.showOpenFilePicker === 'function'
 
 // Windows reports .csv as application/vnd.ms-excel; some systems give no type at all
 const CSV_TYPES = ['text/csv', 'application/vnd.ms-excel']

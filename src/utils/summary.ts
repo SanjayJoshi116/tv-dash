@@ -73,8 +73,14 @@ export function summarize(data: TvData): Summary {
     minutesWatched += s.totalRuntimeWatched
     episodesWatched += s.episodesWatched
     totalEpisodes += s.totalEpisodes
-    if (s.voteAverage != null) { ratingSum += s.voteAverage; ratingCount++ }
-    if (s.episodeRuntime != null) { runtimeSum += s.episodeRuntime; runtimeCount++ }
+    if (s.voteAverage != null) {
+      ratingSum += s.voteAverage
+      ratingCount++
+    }
+    if (s.episodeRuntime != null) {
+      runtimeSum += s.episodeRuntime
+      runtimeCount++
+    }
     bumpEach(genres, s.genres)
     if (s.status) bump(statuses, s.status)
     bumpEach(networks, s.networks)
@@ -85,8 +91,21 @@ export function summarize(data: TvData): Summary {
     if (s.totalRuntimeWatched > 0) addEach(genreMinutes, s.genres, s.totalRuntimeWatched)
   }
   const summary: Summary = {
-    minutesWatched, episodesWatched, totalEpisodes, ratingSum, ratingCount, runtimeSum, runtimeCount,
-    genres, statuses, networks, languages, ageRatings, actors, creators, genreMinutes,
+    minutesWatched,
+    episodesWatched,
+    totalEpisodes,
+    ratingSum,
+    ratingCount,
+    runtimeSum,
+    runtimeCount,
+    genres,
+    statuses,
+    networks,
+    languages,
+    ageRatings,
+    actors,
+    creators,
+    genreMinutes,
   }
   cache.set(data, summary)
   return summary

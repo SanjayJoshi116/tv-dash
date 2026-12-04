@@ -1,5 +1,12 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { MEASURE, markDataShown, markFirstChart, recordLoad, recordMeasure, resetMilestones } from './loadTiming'
+import {
+  MEASURE,
+  markDataShown,
+  markFirstChart,
+  recordLoad,
+  recordMeasure,
+  resetMilestones,
+} from './loadTiming'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -8,7 +15,8 @@ afterEach(() => {
   resetMilestones()
 })
 
-const measures = (name: string) => performance.getEntriesByName(name, 'measure') as PerformanceMeasure[]
+const measures = (name: string) =>
+  performance.getEntriesByName(name, 'measure') as PerformanceMeasure[]
 
 describe('recordMeasure', () => {
   it('records a measure with its detail, replacing the previous one of the same name', () => {
@@ -26,7 +34,9 @@ describe('recordMeasure', () => {
   })
 
   it('never throws when the browser rejects the options form', () => {
-    vi.spyOn(performance, 'measure').mockImplementation(() => { throw new TypeError('no options') })
+    vi.spyOn(performance, 'measure').mockImplementation(() => {
+      throw new TypeError('no options')
+    })
     expect(() => recordMeasure('tvdash:test', 0, 1)).not.toThrow()
   })
 })

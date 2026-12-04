@@ -5,10 +5,12 @@ type Listener = () => void
 const listeners = new Set<Listener>()
 
 export function requestQuickSwitcher(): void {
-  listeners.forEach(l => l())
+  listeners.forEach((l) => l())
 }
 
 export function onQuickSwitcherRequest(listener: Listener): () => void {
   listeners.add(listener)
-  return () => { listeners.delete(listener) }
+  return () => {
+    listeners.delete(listener)
+  }
 }

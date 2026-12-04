@@ -4,12 +4,15 @@
 // macOS / Linux usually only have `python3`. Python is run isolated (-I), as the scripts expect.
 import { spawnSync } from 'node:child_process'
 
-const candidates = process.platform === 'win32' ? ['python', 'py', 'python3'] : ['python3', 'python']
-const works = cmd => spawnSync(cmd, ['--version'], { stdio: 'ignore' }).status === 0
+const candidates =
+  process.platform === 'win32' ? ['python', 'py', 'python3'] : ['python3', 'python']
+const works = (cmd) => spawnSync(cmd, ['--version'], { stdio: 'ignore' }).status === 0
 const python = candidates.find(works)
 
 if (!python) {
-  console.error(`No Python interpreter found (tried: ${candidates.join(', ')}). Install Python 3 with Tk.`)
+  console.error(
+    `No Python interpreter found (tried: ${candidates.join(', ')}). Install Python 3 with Tk.`
+  )
   process.exit(1)
 }
 

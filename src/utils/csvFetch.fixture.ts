@@ -15,7 +15,11 @@ const DEFAULT_STATUS_TEXT: Record<number, string> = { 200: 'OK', 304: 'Not Modif
 
 export function fakeResponse(
   body = '',
-  { status = 200, statusText, headers = {} }: { status?: number; statusText?: string; headers?: Record<string, string> } = {},
+  {
+    status = 200,
+    statusText,
+    headers = {},
+  }: { status?: number; statusText?: string; headers?: Record<string, string> } = {}
 ): FakeResponse {
   return {
     ok: status >= 200 && status < 300,
@@ -32,7 +36,10 @@ export const notModified = () => fakeResponse('', { status: 304 })
 export function deferred<T>() {
   let resolve!: (value: T) => void
   let reject!: (reason?: unknown) => void
-  const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej })
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
   return { promise, resolve, reject }
 }
 
@@ -40,18 +47,23 @@ export function deferred<T>() {
 // the vi.fn records every request (url + RequestInit). Undo with vi.unstubAllGlobals().
 export function stubFetch(...responses: (FakeResponse | Promise<FakeResponse>)[]) {
   const fn = vi.fn()
-  responses.forEach(r => fn.mockReturnValueOnce(Promise.resolve(r)))
+  responses.forEach((r) => fn.mockReturnValueOnce(Promise.resolve(r)))
   vi.stubGlobal('fetch', fn)
   return fn
 }
 
 // The RequestInit of the `i`-th recorded request
-export const requestInit = (fn: ReturnType<typeof vi.fn>, i: number) => fn.mock.calls[i]![1] as RequestInit
+export const requestInit = (fn: ReturnType<typeof vi.fn>, i: number) =>
+  fn.mock.calls[i]![1] as RequestInit
 
 // A fetch that never answers on its own — it rejects when its signal aborts (timeouts)
 export function stubHangingFetch() {
-  const fn = vi.fn((_url: string, { signal }: { signal: AbortSignal }) =>
-    new Promise((_, reject) => signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))))
+  const fn = vi.fn(
+    (_url: string, { signal }: { signal: AbortSignal }) =>
+      new Promise((_, reject) =>
+        signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+      )
+  )
   vi.stubGlobal('fetch', fn)
   return fn
 }

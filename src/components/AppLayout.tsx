@@ -45,7 +45,20 @@ export function AppLayout() {
   // Shell-level, like the theme: skipped-row warnings apply to every page; data / loading
   // only feed the page title (show name on Show Detail)
   const tvData = useTvData()
-  const { warnings, refresh, refreshing, loadedAt, loadTiming, revalidateFailed, source, opening, openFile, switchToSiteData, refreshLocal, reconnect } = useTvMeta()
+  const {
+    warnings,
+    refresh,
+    refreshing,
+    loadedAt,
+    loadTiming,
+    revalidateFailed,
+    source,
+    opening,
+    openFile,
+    switchToSiteData,
+    refreshLocal,
+    reconnect,
+  } = useTvMeta()
   const data = readyData(tvData)
   const loading = tvData.status === 'loading'
   const location = useLocation()
@@ -70,7 +83,7 @@ export function AppLayout() {
   // One title for header + tab, so they can't disagree
   const pageTitle = useMemo(
     () => pageTitleFor({ path: normalizedPath, showId, data, loading, navItems: NAV_ITEMS }),
-    [normalizedPath, showId, data, loading],
+    [normalizedPath, showId, data, loading]
   )
   useDocumentTitle(`${pageTitle} · ${APP_NAME}`)
 
@@ -95,26 +108,43 @@ export function AppLayout() {
           height: '100vh',
         }}
       >
-        <div style={{
-          height: 64,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          borderBottom: `1px solid ${theme.borderColor}`,
-          overflow: 'hidden',
-        }}>
-          <div role="img" aria-label="TV Dashboard" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div
+          style={{
+            height: 64,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderBottom: `1px solid ${theme.borderColor}`,
+            overflow: 'hidden',
+          }}
+        >
+          <div
+            role="img"
+            aria-label="TV Dashboard"
+            style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+          >
             <AppLogo />
-            {!collapsed && <Title level={4} aria-hidden="true" style={{ margin: 0, whiteSpace: 'nowrap' }}>TV</Title>}
+            {!collapsed && (
+              <Title level={4} aria-hidden="true" style={{ margin: 0, whiteSpace: 'nowrap' }}>
+                TV
+              </Title>
+            )}
           </div>
         </div>
-        <SidebarMenu collapsed={broken || collapsed} selectedKey={selectedKey} isDark={theme.isDark} onNavigate={go} />
-        <div style={{
-          display: 'flex',
-          justifyContent: 'center',
-          padding: '12px 0',
-          borderTop: `1px solid ${theme.borderColor}`,
-        }}>
+        <SidebarMenu
+          collapsed={broken || collapsed}
+          selectedKey={selectedKey}
+          isDark={theme.isDark}
+          onNavigate={go}
+        />
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'center',
+            padding: '12px 0',
+            borderTop: `1px solid ${theme.borderColor}`,
+          }}
+        >
           <Button
             type="text"
             icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
@@ -125,20 +155,29 @@ export function AppLayout() {
       </Sider>
 
       <Layout style={{ overflow: 'hidden' }}>
-        <Header style={{
-          background: theme.headerBg,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '0 16px',
-          borderBottom: `1px solid ${theme.borderColor}`,
-          flexShrink: 0,
-        }}>
+        <Header
+          style={{
+            background: theme.headerBg,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '0 16px',
+            borderBottom: `1px solid ${theme.borderColor}`,
+            flexShrink: 0,
+          }}
+        >
           <Title level={4} ellipsis style={{ margin: 0, minWidth: 0, flex: 1 }}>
             {pageTitle}
           </Title>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: 8 }}>
-            <DataSourceButton source={source} opening={opening} openFile={openFile} switchToSiteData={switchToSiteData} refreshLocal={refreshLocal} reconnect={reconnect} />
+            <DataSourceButton
+              source={source}
+              opening={opening}
+              openFile={openFile}
+              switchToSiteData={switchToSiteData}
+              refreshLocal={refreshLocal}
+              reconnect={reconnect}
+            />
             <RefreshDataButton
               refresh={refresh}
               refreshing={refreshing}
@@ -176,7 +215,13 @@ export function AppLayout() {
             <OpenProgressChip aboveBottomNav={broken} />
             <OfflineNotice hasData={data.length > 0} />
             {/* Keyed by the saved time, so its "saved … ago" is computed fresh for each copy */}
-            <StaleDataNotice key={loadedAt ?? 0} revalidateFailed={revalidateFailed} savedAt={loadedAt} refreshing={refreshing} refresh={refresh} />
+            <StaleDataNotice
+              key={loadedAt ?? 0}
+              revalidateFailed={revalidateFailed}
+              savedAt={loadedAt}
+              refreshing={refreshing}
+              refresh={refresh}
+            />
             <CsvWarningBanner warnings={warnings} />
             {/* Page loading / errors are the router's: HydrateFallback (first load) and each
                 route's errorElement (App.tsx); later navigations keep this page + NavProgress */}

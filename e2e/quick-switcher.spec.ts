@@ -7,7 +7,7 @@ test.use({
     row({ id: 1, name: 'Breaking Bad', creators: 'Vince Gilligan', poster: '' }),
     row({ id: 2, name: 'Pokémon', creators: 'Satoshi Tajiri', poster: '' }),
     row({ id: 3, name: '<b>Bold</b>', creators: 'Someone', poster: '' }),
-    row({ id: 4, name: 'Better Call Saul', creators: 'Vince Gilligan,Peter Gould', poster: '' }),
+    row({ id: 4, name: 'Better Call Saul', creators: 'Vince Gilligan,Peter Gould', poster: '' })
   ),
 })
 
@@ -21,10 +21,17 @@ test('empty field lists the most recently watched shows', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByText('Highlights')).toBeVisible()
   await open(page)
-  await expect(options(page)).toHaveText(['Better Call Saul', '<b>Bold</b>', 'Pokémon', 'Breaking Bad'])
+  await expect(options(page)).toHaveText([
+    'Better Call Saul',
+    '<b>Bold</b>',
+    'Pokémon',
+    'Breaking Bad',
+  ])
 })
 
-test('accent-insensitive show match → Enter opens the show and closes the switcher', async ({ page }) => {
+test('accent-insensitive show match → Enter opens the show and closes the switcher', async ({
+  page,
+}) => {
   await page.goto('/')
   await open(page)
   await input(page).fill('pokemon')
@@ -63,7 +70,10 @@ test('a typo → "Did you mean …?" last; choosing it opens the show', async ({
   await open(page)
   await input(page).fill('brekaing bad')
   // "Search all shows for '…'", then the close match
-  await expect(options(page)).toHaveText(["Search all shows for 'brekaing bad'", 'Did you mean Breaking Bad?'])
+  await expect(options(page)).toHaveText([
+    "Search all shows for 'brekaing bad'",
+    'Did you mean Breaking Bad?',
+  ])
   await page.keyboard.press('ArrowDown')
   await expect(options(page).last()).toHaveAttribute('aria-selected', 'true')
   await page.keyboard.press('Enter')

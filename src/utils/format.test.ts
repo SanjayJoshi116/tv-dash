@@ -1,5 +1,20 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { countLabel, formatAxisValue, formatBytes, formatCompact, formatCount, formatDate, formatDuration, formatDurationAxis, formatLoadTiming, formatRating, formatRuntime, isIsoDate, relativeTime, truncate } from './format'
+import {
+  countLabel,
+  formatAxisValue,
+  formatBytes,
+  formatCompact,
+  formatCount,
+  formatDate,
+  formatDuration,
+  formatDurationAxis,
+  formatLoadTiming,
+  formatRating,
+  formatRuntime,
+  isIsoDate,
+  relativeTime,
+  truncate,
+} from './format'
 import { isoDate } from './series.fixture'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -80,7 +95,16 @@ describe('numbers', () => {
 
   it('isIsoDate accepts only real YYYY-MM-DD dates (the parser turns anything else into null)', () => {
     expect(isIsoDate('2021-05-03')).toBe(true)
-    for (const s of ['', 'N/A', ' 2021-05-03 ', '2021-5-3', '20/01/2008', '2021-02-30', 'March 5, 2020']) expect(isIsoDate(s), s).toBe(false)
+    for (const s of [
+      '',
+      'N/A',
+      ' 2021-05-03 ',
+      '2021-5-3',
+      '20/01/2008',
+      '2021-02-30',
+      'March 5, 2020',
+    ])
+      expect(isIsoDate(s), s).toBe(false)
   })
 
   it('formatCompact and the axis rule (compact from 10,000)', () => {
@@ -154,9 +178,15 @@ describe('formatBytes', () => {
 
 describe('formatLoadTiming', () => {
   it('rounds to whole milliseconds and names the worker', () => {
-    expect(formatLoadTiming({ origin: 'network', fetchMs: 84.4, parseMs: 30.6, worker: false })).toBe('fetch 84 ms · parse 31 ms')
-    expect(formatLoadTiming({ origin: 'local', fetchMs: 3, parseMs: 420, worker: true })).toBe('fetch 3 ms · parse 420 ms (worker)')
-    expect(formatLoadTiming({ origin: 'network', fetchMs: 12, parseMs: null, worker: false })).toBe('fetch 12 ms')
+    expect(
+      formatLoadTiming({ origin: 'network', fetchMs: 84.4, parseMs: 30.6, worker: false })
+    ).toBe('fetch 84 ms · parse 31 ms')
+    expect(formatLoadTiming({ origin: 'local', fetchMs: 3, parseMs: 420, worker: true })).toBe(
+      'fetch 3 ms · parse 420 ms (worker)'
+    )
+    expect(formatLoadTiming({ origin: 'network', fetchMs: 12, parseMs: null, worker: false })).toBe(
+      'fetch 12 ms'
+    )
   })
 })
 
@@ -165,12 +195,20 @@ describe('lazy Intl formatters', () => {
   it('importing the module constructs no formatter; each is constructed once, on first use', async () => {
     const made: string[] = []
     const counted = <T extends object>(name: string, ctor: T): T =>
-      new Proxy(ctor, { construct: (target, args) => { made.push(name); return Reflect.construct(target as never, args) } })
-    vi.stubGlobal('Intl', Object.create(Intl, {
-      NumberFormat: { value: counted('NumberFormat', Intl.NumberFormat) },
-      RelativeTimeFormat: { value: counted('RelativeTimeFormat', Intl.RelativeTimeFormat) },
-      DateTimeFormat: { value: counted('DateTimeFormat', Intl.DateTimeFormat) },
-    }))
+      new Proxy(ctor, {
+        construct: (target, args) => {
+          made.push(name)
+          return Reflect.construct(target as never, args)
+        },
+      })
+    vi.stubGlobal(
+      'Intl',
+      Object.create(Intl, {
+        NumberFormat: { value: counted('NumberFormat', Intl.NumberFormat) },
+        RelativeTimeFormat: { value: counted('RelativeTimeFormat', Intl.RelativeTimeFormat) },
+        DateTimeFormat: { value: counted('DateTimeFormat', Intl.DateTimeFormat) },
+      })
+    )
     vi.resetModules()
     const fresh = await import('./format')
     expect(made).toEqual([])

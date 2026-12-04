@@ -16,7 +16,7 @@ const TMDB_POSTERS = 'https://image.tmdb.org/t/p'
 export const GOOD_POSTER = `${TMDB_POSTERS}/w500/e2e-good-poster.png`
 const GOOD_POSTER_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-  'base64',
+  'base64'
 )
 // Served as a non-image body → the <img> fails to decode → onError
 export const BROKEN_POSTER = `${TMDB_POSTERS}/w500/e2e-broken.jpg`
@@ -47,15 +47,51 @@ export interface Row {
 // One CSV data row (TEST_CSV, or a spec's own `csv` option) — only the fields a test is about
 export function row(r: Row): string {
   const d = {
-    lang: 'en', seasons: '3', runtime: '45', year: '2015', rating: '7.5', poster: GOOD_POSTER, age: 'TV-14',
-    seasonsWatched: '1', episodesWatched: '10', totalEpisodes: '30', runtimeWatched: '450', firstAirDate: '2015-03-01',
-    genres: 'Drama', keywords: 'kw', status: 'Ended', creators: 'Someone', networks: 'Net',
+    lang: 'en',
+    seasons: '3',
+    runtime: '45',
+    year: '2015',
+    rating: '7.5',
+    poster: GOOD_POSTER,
+    age: 'TV-14',
+    seasonsWatched: '1',
+    episodesWatched: '10',
+    totalEpisodes: '30',
+    runtimeWatched: '450',
+    firstAirDate: '2015-03-01',
+    genres: 'Drama',
+    keywords: 'kw',
+    status: 'Ended',
+    creators: 'Someone',
+    networks: 'Net',
     ...r,
   }
   return [
-    d.id, d.name, d.lang, d.seasons, d.runtime, d.year, `"${d.genres}"`, `"${d.creators}"`, `"${d.networks}"`, d.status, d.totalEpisodes,
-    '2016-01-01', '12.5', '100', d.rating, '"A, B"', `"${d.keywords}"`, d.firstAirDate, 'An overview', '', `"${d.poster}"`, d.age,
-    `"${d.seasonsWatched}"`, d.episodesWatched, d.runtimeWatched,
+    d.id,
+    d.name,
+    d.lang,
+    d.seasons,
+    d.runtime,
+    d.year,
+    `"${d.genres}"`,
+    `"${d.creators}"`,
+    `"${d.networks}"`,
+    d.status,
+    d.totalEpisodes,
+    '2016-01-01',
+    '12.5',
+    '100',
+    d.rating,
+    '"A, B"',
+    `"${d.keywords}"`,
+    d.firstAirDate,
+    'An overview',
+    '',
+    `"${d.poster}"`,
+    d.age,
+    `"${d.seasonsWatched}"`,
+    d.episodesWatched,
+    d.runtimeWatched,
   ].join(',')
 }
 
@@ -63,20 +99,73 @@ export function row(r: Row): string {
 // Unknowny, Huge; in progress: Alpha, Fraction, Newbie; completed: Finished), plus 3 rows the parser must skip
 export const TEST_CSV = csv(
   // Alpha: an '&' genre and a hostile keyword for the cross-navigation link tests
-  row({ id: 1, name: 'Alpha', rating: '8.5', poster: BROKEN_POSTER, genres: 'Drama,Sci-Fi & Fantasy', keywords: 'kw,javascript:alert(1)' }),
   row({
-    id: 2, name: 'Unknowny', lang: 'N/A', seasons: '', runtime: '-5', year: '', rating: '0', poster: '', age: 'N/A',
-    seasonsWatched: '', episodesWatched: '0', runtimeWatched: '0', firstAirDate: '',
+    id: 1,
+    name: 'Alpha',
+    rating: '8.5',
+    poster: BROKEN_POSTER,
+    genres: 'Drama,Sci-Fi & Fantasy',
+    keywords: 'kw,javascript:alert(1)',
+  }),
+  row({
+    id: 2,
+    name: 'Unknowny',
+    lang: 'N/A',
+    seasons: '',
+    runtime: '-5',
+    year: '',
+    rating: '0',
+    poster: '',
+    age: 'N/A',
+    seasonsWatched: '',
+    episodesWatched: '0',
+    runtimeWatched: '0',
+    firstAirDate: '',
   }),
   // Completed (watched = total): one show per progress state. Kept before the last 3 rows, so
   // Recently Watched (the last 3) and every Highlight stay the same
-  row({ id: 6, name: 'Finished', year: '2010', rating: '7.2', episodesWatched: '30', totalEpisodes: '30' }),
-  row({ id: 3, name: 'Fraction', seasons: '2.5', runtime: '0', year: '2020', rating: '7.0', episodesWatched: '5', totalEpisodes: '10' }),
-  row({ id: 4, name: 'Huge', seasons: '1e7', year: '2022', rating: '9.1', poster: BROKEN_POSTER, seasonsWatched: '', episodesWatched: '0', runtimeWatched: '0' }),
-  row({ id: 5, name: 'Newbie', year: '2024', rating: '6.0', runtime: '30', runtimeWatched: '3000', episodesWatched: '20', totalEpisodes: '40' }),
+  row({
+    id: 6,
+    name: 'Finished',
+    year: '2010',
+    rating: '7.2',
+    episodesWatched: '30',
+    totalEpisodes: '30',
+  }),
+  row({
+    id: 3,
+    name: 'Fraction',
+    seasons: '2.5',
+    runtime: '0',
+    year: '2020',
+    rating: '7.0',
+    episodesWatched: '5',
+    totalEpisodes: '10',
+  }),
+  row({
+    id: 4,
+    name: 'Huge',
+    seasons: '1e7',
+    year: '2022',
+    rating: '9.1',
+    poster: BROKEN_POSTER,
+    seasonsWatched: '',
+    episodesWatched: '0',
+    runtimeWatched: '0',
+  }),
+  row({
+    id: 5,
+    name: 'Newbie',
+    year: '2024',
+    rating: '6.0',
+    runtime: '30',
+    runtimeWatched: '3000',
+    episodesWatched: '20',
+    totalEpisodes: '40',
+  }),
   '6,Too,Few,Fields', // wrong field count
   row({ id: 1, name: 'Alpha Duplicate' }), // duplicate TV ID
-  row({ id: 'abc', name: 'Bad Id' }), // invalid TV ID
+  row({ id: 'abc', name: 'Bad Id' }) // invalid TV ID
 )
 
 // Every test fails on a console error / uncaught exception. `csv` is the CSV served for
@@ -90,10 +179,15 @@ export const CSV_GLOB = `**/${CSV_FILE}`
 // Fixture routes: `body` for tv_series.csv (null = real file) + the good and broken posters (any
 // rendition). A spec's own later route on the TMDB host takes precedence (Playwright: newest first)
 async function serveFixtures(page: Page, body: string | null) {
-  if (body != null) await page.route(CSV_GLOB, r => r.fulfill({ status: 200, contentType: 'text/csv', body }))
+  if (body != null)
+    await page.route(CSV_GLOB, (r) => r.fulfill({ status: 200, contentType: 'text/csv', body }))
   const cors = { 'Access-Control-Allow-Origin': '*' }
-  await page.route(`${TMDB_POSTERS}/*/e2e-good-poster.png`, r => r.fulfill({ status: 200, contentType: 'image/png', headers: cors, body: GOOD_POSTER_PNG }))
-  await page.route(`${TMDB_POSTERS}/*/e2e-broken.jpg`, r => r.fulfill({ status: 200, contentType: 'image/png', headers: cors, body: 'not a png' }))
+  await page.route(`${TMDB_POSTERS}/*/e2e-good-poster.png`, (r) =>
+    r.fulfill({ status: 200, contentType: 'image/png', headers: cors, body: GOOD_POSTER_PNG })
+  )
+  await page.route(`${TMDB_POSTERS}/*/e2e-broken.jpg`, (r) =>
+    r.fulfill({ status: 200, contentType: 'image/png', headers: cors, body: 'not a png' })
+  )
 }
 
 // `theme` option: every page.goto gets `?theme=<name>` (the URL override — applied for that load,
@@ -124,10 +218,14 @@ export const test = base.extend<{
   watchConsole: [
     async ({ allowConsoleErrors }, use) => {
       const errors: string[] = []
-      const record = (text: string) => { if (!allowConsoleErrors?.test(text)) errors.push(text) }
-      await use(page => {
-        page.on('console', m => { if (m.type() === 'error') record(m.text()) })
-        page.on('pageerror', e => record(String(e)))
+      const record = (text: string) => {
+        if (!allowConsoleErrors?.test(text)) errors.push(text)
+      }
+      await use((page) => {
+        page.on('console', (m) => {
+          if (m.type() === 'error') record(m.text())
+        })
+        page.on('pageerror', (e) => record(String(e)))
       })
       expect(errors, 'console errors').toEqual([])
     },
@@ -154,11 +252,15 @@ export type { Page }
 
 export const content = (page: Page): Locator => page.locator('.ant-layout-content')
 // Header title (AppLayout's level-4 Title) and a desktop sidebar nav item
-export const header = (page: Page, name: string): Locator => page.locator('.ant-layout-header').getByRole('heading', { name })
-export const sidebarItem = (page: Page, name: string): Locator => page.locator('.ant-layout-sider').getByRole('menuitem', { name })
-export const scrollContent = (page: Page, y: number) => content(page).evaluate((el, top) => el.scrollTo(0, top), y)
+export const header = (page: Page, name: string): Locator =>
+  page.locator('.ant-layout-header').getByRole('heading', { name })
+export const sidebarItem = (page: Page, name: string): Locator =>
+  page.locator('.ant-layout-sider').getByRole('menuitem', { name })
+export const scrollContent = (page: Page, y: number) =>
+  content(page).evaluate((el, top) => el.scrollTo(0, top), y)
 // Mobile BottomNav (below lg)
-export const bottomNav = (page: Page): Locator => page.locator('nav').filter({ has: page.getByRole('button', { name: 'Dashboard' }) })
+export const bottomNav = (page: Page): Locator =>
+  page.locator('nav').filter({ has: page.getByRole('button', { name: 'Dashboard' }) })
 // Whole-text match for `hasText` — the text is escaped, so labels with ( ) + ? . match literally
 // A label as a literal RegExp fragment — never interpolate a label into a RegExp raw
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -175,7 +277,8 @@ export const showLinkNamed = (scope: Page | Locator, name: string): Locator =>
 // The quick switcher's search field (Ctrl/⌘ K dialog)
 export const quickSwitcherInput = (page: Page): Locator => page.locator('#quick-switcher-input')
 // The show name part of a card's accessible name
-export const cardName = (label: string | null): string | null => (label == null ? null : (label.split(', ')[0] ?? null))
+export const cardName = (label: string | null): string | null =>
+  label == null ? null : (label.split(', ')[0] ?? null)
 // ── Reads that wait (v0.4.167) ───────────────────────────────────────────────────────────────
 // Raw DOM reads (evaluateAll, allTextContents, boundingBox) run once, so right after a goto or a
 // remount they can see [] / null. These retry (expect.poll) until the value is non-empty (unless
@@ -183,7 +286,10 @@ export const cardName = (label: string | null): string | null => (label == null 
 // `once`: a single read, for a call already inside an expect.poll (which retries it anyway) — lint
 // flags `{ once: true }` anywhere else. A read that never settles fails with the last value read.
 export type StableOptions = { allowEmpty?: boolean; once?: boolean }
-async function stableRead<T>(read: () => Promise<T>, { allowEmpty = false, once = false }: StableOptions = {}): Promise<T> {
+async function stableRead<T>(
+  read: () => Promise<T>,
+  { allowEmpty = false, once = false }: StableOptions = {}
+): Promise<T> {
   if (once) return read()
   let previous: string | undefined
   let value: T | undefined
@@ -200,13 +306,18 @@ async function stableRead<T>(read: () => Promise<T>, { allowEmpty = false, once 
       .toBe(true)
   } catch (err) {
     const why = allowEmpty ? 'kept changing' : 'stayed empty or kept changing'
-    throw new Error(`stable read never settled (${why}) — last value: ${previous ?? 'none'}`, { cause: err })
+    throw new Error(`stable read never settled (${why}) — last value: ${previous ?? 'none'}`, {
+      cause: err,
+    })
   }
   return value as T
 }
 // A list read off every matching element (evaluateAll), once it has settled
-export const stableList = <T>(locator: Locator, read: (els: (SVGElement | HTMLElement)[]) => T[], options?: StableOptions): Promise<T[]> =>
-  stableRead(() => locator.evaluateAll(read), options)
+export const stableList = <T>(
+  locator: Locator,
+  read: (els: (SVGElement | HTMLElement)[]) => T[],
+  options?: StableOptions
+): Promise<T[]> => stableRead(() => locator.evaluateAll(read), options)
 // The elements' text contents / rendered texts (innerText), once settled
 export const stableTexts = (locator: Locator, options?: StableOptions): Promise<string[]> =>
   stableRead(() => locator.allTextContents(), options)
@@ -214,39 +325,54 @@ export const stableInnerTexts = (locator: Locator, options?: StableOptions): Pro
   stableRead(() => locator.allInnerTexts(), options)
 // A bounding box that exists and has stopped moving (null — detached / remounting — never counts)
 type Box = { x: number; y: number; width: number; height: number }
-export const stableBox = (locator: Locator): Promise<Box> => stableRead(() => locator.boundingBox()) as Promise<Box>
+export const stableBox = (locator: Locator): Promise<Box> =>
+  stableRead(() => locator.boundingBox()) as Promise<Box>
 
 // Show names in display order from links' accessible names (cards, Continue Watching rows);
 // showCardOrder / showCardNames (sorted) for the Shows grid
 export const cardOrder = (links: Locator, options?: StableOptions): Promise<(string | null)[]> =>
-  stableList(links, els => els.map(e => e.getAttribute('aria-label')), options).then(ls => ls.map(cardName))
-export const showCardOrder = (page: Page, options?: StableOptions): Promise<(string | null)[]> => cardOrder(showCards(page), options)
-export const showCardNames = async (page: Page): Promise<(string | null)[]> => (await showCardOrder(page)).sort()
+  stableList(links, (els) => els.map((e) => e.getAttribute('aria-label')), options).then((ls) =>
+    ls.map(cardName)
+  )
+export const showCardOrder = (page: Page, options?: StableOptions): Promise<(string | null)[]> =>
+  cardOrder(showCards(page), options)
+export const showCardNames = async (page: Page): Promise<(string | null)[]> =>
+  (await showCardOrder(page)).sort()
 // Dashboard's Continue Watching section (heading + order toggle + rows)
 export const continueSection = (page: Page): Locator =>
   page.getByRole('heading', { name: 'Continue Watching', level: 5 }).locator('xpath=../..')
 
 // antd Select by its input id; pickOption opens it, clicks the exact option and closes the dropdown
-export const selectById = (page: Page, id: string): Locator => page.locator('.ant-select', { has: page.locator(`#${id}`) })
+export const selectById = (page: Page, id: string): Locator =>
+  page.locator('.ant-select', { has: page.locator(`#${id}`) })
 export async function pickOption(page: Page, id: string, option: string): Promise<void> {
   await selectById(page, id).locator('.ant-select-selector').click()
-  await page.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: exactText(option) }).click()
+  await page
+    .locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: exactText(option) })
+    .click()
   await page.keyboard.press('Escape')
 }
 
 export const themeSelect = (page: Page): Locator => selectById(page, 'theme-select')
-export const selectedTheme = (page: Page): Locator => themeSelect(page).locator('.ant-select-selection-item')
+export const selectedTheme = (page: Page): Locator =>
+  themeSelect(page).locator('.ant-select-selection-item')
 
 // Picks a theme in the header selector (exact option text) and waits until it's selected
 export async function pickTheme(page: Page, name: string): Promise<void> {
   await themeSelect(page).click()
-  await page.locator('.ant-select-item-option').filter({ hasText: exactText(name) }).click()
+  await page
+    .locator('.ant-select-item-option')
+    .filter({ hasText: exactText(name) })
+    .click()
   await expect(selectedTheme(page)).toHaveText(name)
 }
 
 // Saved theme before every page load (incl. reloads) — use only where it must stay fixed
 export async function saveTheme(page: Page, themeName: string): Promise<void> {
-  await page.addInitScript(([key, name]) => localStorage.setItem(key, JSON.stringify({ themeName: name })), [SETTINGS_KEY, themeName] as const)
+  await page.addInitScript(
+    ([key, name]) => localStorage.setItem(key, JSON.stringify({ themeName: name })),
+    [SETTINGS_KEY, themeName] as const
+  )
 }
 
 // <html> painted in a theme (color scheme + contentBg), by name
@@ -258,11 +384,17 @@ export async function expectThemePainted(page: Page, name: ThemeName): Promise<v
 // reloads / navigates. For a value that must survive every reload use saveTheme.
 export async function seedSettings(page: Page, settings: Record<string, unknown>): Promise<void> {
   await page.goto('/')
-  await page.evaluate(([key, value]) => localStorage.setItem(key, value), [SETTINGS_KEY, JSON.stringify(settings)] as const)
+  await page.evaluate(([key, value]) => localStorage.setItem(key, value), [
+    SETTINGS_KEY,
+    JSON.stringify(settings),
+  ] as const)
 }
 // Parsed tvdash-settings, or null when nothing is saved
 export const storedSettings = (page: Page): Promise<Record<string, unknown> | null> =>
-  page.evaluate(key => { const raw = localStorage.getItem(key); return raw === null ? null : JSON.parse(raw) }, SETTINGS_KEY)
+  page.evaluate((key) => {
+    const raw = localStorage.getItem(key)
+    return raw === null ? null : JSON.parse(raw)
+  }, SETTINGS_KEY)
 
 // Counts `storage` events the page receives from now on — wait on storageEvents() so an assertion
 // about another tab's write can't pass before the event has arrived
@@ -271,7 +403,9 @@ export async function countStorageEvents(page: Page): Promise<void> {
   await page.evaluate(() => {
     const w = window as unknown as StorageCountWindow
     w.__storageEvents = 0
-    addEventListener('storage', () => { w.__storageEvents++ })
+    addEventListener('storage', () => {
+      w.__storageEvents++
+    })
   })
 }
 export const storageEvents = (page: Page): Promise<number> =>
@@ -280,9 +414,18 @@ export const storageEvents = (page: Page): Promise<number> =>
 // Serves `export function <exportName>() { <body> }` in place of a source module (Vite dev serves
 // /src/... as ES modules) — forces a crash with no test hooks in app code. The trailing * covers
 // ?t= / ?v= queries.
-export async function crashModule(page: Page, file: string, exportName: string, body: string): Promise<void> {
-  await page.route(`**/src/${file}*`, r =>
-    r.fulfill({ status: 200, contentType: 'application/javascript', body: `export function ${exportName}() { ${body} }` }),
+export async function crashModule(
+  page: Page,
+  file: string,
+  exportName: string,
+  body: string
+): Promise<void> {
+  await page.route(`**/src/${file}*`, (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: 'application/javascript',
+      body: `export function ${exportName}() { ${body} }`,
+    })
   )
 }
 
@@ -299,7 +442,11 @@ export function rgb(hex: string): string {
 }
 
 // <html> color-scheme + background as AppThemeProvider / the boot script set them (`bg` = rgb())
-export async function expectDocTheme(page: Page, scheme: 'dark' | 'light', bg: string): Promise<void> {
+export async function expectDocTheme(
+  page: Page,
+  scheme: 'dark' | 'light',
+  bg: string
+): Promise<void> {
   const html = page.locator('html')
   await expect(html).toHaveCSS('color-scheme', scheme)
   await expect(html).toHaveCSS('background-color', bg)
@@ -308,7 +455,9 @@ export async function expectDocTheme(page: Page, scheme: 'dark' | 'light', bg: s
 // Window flag that a reload would clear — proves a change was applied live
 type NoReloadWindow = { __noReload?: boolean }
 export async function markNoReload(page: Page): Promise<void> {
-  await page.evaluate(() => { (window as NoReloadWindow).__noReload = true })
+  await page.evaluate(() => {
+    ;(window as NoReloadWindow).__noReload = true
+  })
 }
 export const stillNoReload = (page: Page): Promise<boolean | undefined> =>
   page.evaluate(() => (window as NoReloadWindow).__noReload)
@@ -316,17 +465,21 @@ export const stillNoReload = (page: Page): Promise<boolean | undefined> =>
 // Same DOM node across a navigation (same page instance, no remount): mark it, navigate, check
 type MarkedNode = HTMLElement & { __mark?: boolean }
 export async function markNode(locator: Locator): Promise<void> {
-  await locator.evaluate(el => { (el as MarkedNode).__mark = true })
+  await locator.evaluate((el) => {
+    ;(el as MarkedNode).__mark = true
+  })
 }
 export const isMarkedNode = (locator: Locator): Promise<boolean | undefined> =>
-  locator.evaluate(el => (el as MarkedNode).__mark)
+  locator.evaluate((el) => (el as MarkedNode).__mark)
 
 // Holds matching requests until the returned `release()` is called. Register it after the
 // fixture's routes: it runs first, then `fallback()` hands the request on (fixture or network).
 export async function holdRoute(page: Page, url: string): Promise<() => void> {
   let release!: () => void
-  const gate = new Promise<void>(r => { release = r })
-  await page.route(url, async route => {
+  const gate = new Promise<void>((r) => {
+    release = r
+  })
+  await page.route(url, async (route) => {
     await gate
     await route.fallback()
   })
@@ -345,25 +498,34 @@ type RecorderWindow = Window & { __tvdashRecord?: Record<string, Recorded[]> }
 // `attributes`: also on attribute changes (a style / class flip) — off by default, since antd's
 // motion classes change constantly.
 export async function recordOnMutation<T extends Recorded>(
-  page: Page, name: string, read: () => T | null | undefined, { initial, attributes = false }: { initial?: T; attributes?: boolean } = {},
+  page: Page,
+  name: string,
+  read: () => T | null | undefined,
+  { initial, attributes = false }: { initial?: T; attributes?: boolean } = {}
 ): Promise<void> {
-  await page.addInitScript(({ name, src, initial, attributes }) => {
-    const store = ((window as RecorderWindow).__tvdashRecord ??= {})
-    const seen: Recorded[] = (store[name] = [])
-    // The spec's read function, rebuilt in the page (no CSP here blocks it)
-    const readFn = new Function(`return (${src})`)() as () => Recorded | null | undefined
-    let last: Recorded | null = initial
-    new MutationObserver(() => {
-      const value = readFn()
-      if (value == null || value === '' || value === last) return
-      last = value
-      seen.push(value)
-    }).observe(document, { childList: true, subtree: true, attributes, characterData: true })
-  }, { name, src: read.toString(), initial: initial ?? null, attributes })
+  await page.addInitScript(
+    ({ name, src, initial, attributes }) => {
+      const store = ((window as RecorderWindow).__tvdashRecord ??= {})
+      const seen: Recorded[] = (store[name] = [])
+      // The spec's read function, rebuilt in the page (no CSP here blocks it)
+      const readFn = new Function(`return (${src})`)() as () => Recorded | null | undefined
+      let last: Recorded | null = initial
+      new MutationObserver(() => {
+        const value = readFn()
+        if (value == null || value === '' || value === last) return
+        last = value
+        seen.push(value)
+      }).observe(document, { childList: true, subtree: true, attributes, characterData: true })
+    },
+    { name, src: read.toString(), initial: initial ?? null, attributes }
+  )
 }
 // Everything recorded under `name` so far
 export const recorded = <T extends Recorded>(page: Page, name: string): Promise<T[]> =>
-  page.evaluate(name => ((window as RecorderWindow).__tvdashRecord?.[name] ?? []) as Recorded[], name) as Promise<T[]>
+  page.evaluate(
+    (name) => ((window as RecorderWindow).__tvdashRecord?.[name] ?? []) as Recorded[],
+    name
+  ) as Promise<T[]>
 
 // A solid-color PNG (w × h) — real image bytes for route-served posters (e.g. the poster tint)
 export function solidPng(r: number, g: number, b: number, w = 24, h = 36): Buffer {
@@ -390,7 +552,10 @@ export function solidPng(r: number, g: number, b: number, w = 24, h = 36): Buffe
   ihdr.writeUInt32BE(h, 4)
   ihdr[8] = 8 // bit depth
   ihdr[9] = 2 // RGB
-  const rowBytes = Buffer.concat([Buffer.from([0]), Buffer.from(Array.from({ length: w }, () => [r, g, b]).flat())])
+  const rowBytes = Buffer.concat([
+    Buffer.from([0]),
+    Buffer.from(Array.from({ length: w }, () => [r, g, b]).flat()),
+  ])
   const raw = Buffer.concat(Array.from({ length: h }, () => rowBytes))
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
@@ -402,7 +567,7 @@ export function solidPng(r: number, g: number, b: number, w = 24, h = 36): Buffe
 
 // Client-side navigation (react-router listens to popstate) — the page component is NOT remounted
 export async function spaNavigate(page: Page, to: string): Promise<void> {
-  await page.evaluate(p => {
+  await page.evaluate((p) => {
     // A new history entry the way React Router pushes one: its own `key` (scroll positions are
     // stored per key — `{}` would reuse the initial entry's 'default' key) and the next `idx`
     const idx = ((history.state as { idx?: number } | null)?.idx ?? 0) + 1
@@ -413,12 +578,16 @@ export async function spaNavigate(page: Page, to: string): Promise<void> {
 
 export function descriptionValue(page: Page, label: string): Locator {
   return page
-    .locator('.ant-descriptions-item', { has: page.locator('.ant-descriptions-item-label', { hasText: exactText(label) }) })
+    .locator('.ant-descriptions-item', {
+      has: page.locator('.ant-descriptions-item-label', { hasText: exactText(label) }),
+    })
     .locator('.ant-descriptions-item-content')
 }
 
 export function statistic(page: Page, title: string): Locator {
-  return page.locator('.ant-statistic', { has: page.locator('.ant-statistic-title', { hasText: title }) })
+  return page.locator('.ant-statistic', {
+    has: page.locator('.ant-statistic-title', { hasText: title }),
+  })
 }
 
 // Page visibility under test control: after controlVisibility (an init script — call before
@@ -428,19 +597,26 @@ export async function controlVisibility(page: Page) {
   await page.addInitScript(() => {
     let state: DocumentVisibilityState = 'visible'
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
-    ;(window as unknown as { __setVisibility: (s: DocumentVisibilityState) => void }).__setVisibility = s => {
+    ;(
+      window as unknown as { __setVisibility: (s: DocumentVisibilityState) => void }
+    ).__setVisibility = (s) => {
       state = s
       document.dispatchEvent(new Event('visibilitychange'))
     }
   })
 }
 export const setVisibility = (page: Page, s: 'hidden' | 'visible') =>
-  page.evaluate(v => (window as unknown as { __setVisibility: (s: string) => void }).__setVisibility(v), s)
+  page.evaluate(
+    (v) => (window as unknown as { __setVisibility: (s: string) => void }).__setVisibility(v),
+    s
+  )
 
 // Playwright can't drive Chromium's File System Access picker, which the app prefers: remove it
 // (this document and every later one) so "Open CSV file…" uses the hidden <input type=file>
 export async function disableFilePicker(page: Page) {
-  const remove = () => { delete (window as { showOpenFilePicker?: unknown }).showOpenFilePicker }
+  const remove = () => {
+    delete (window as { showOpenFilePicker?: unknown }).showOpenFilePicker
+  }
   await page.addInitScript(remove)
   await page.evaluate(remove)
 }

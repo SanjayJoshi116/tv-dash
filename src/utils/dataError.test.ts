@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { describeDataError, errorCause, httpStatusLine, HttpError, looksLikeHtml, webPageError } from './dataError'
+import {
+  describeDataError,
+  errorCause,
+  httpStatusLine,
+  HttpError,
+  looksLikeHtml,
+  webPageError,
+} from './dataError'
 
 describe('httpStatusLine', () => {
   it('uses the server status text when there is one', () => {
@@ -32,7 +39,11 @@ describe('describeDataError', () => {
   })
 
   it('other http → server error with the status line', () => {
-    const d = describeDataError({ kind: 'http', status: 500, message: 'HTTP 500 Internal Server Error' })
+    const d = describeDataError({
+      kind: 'http',
+      status: 500,
+      message: 'HTTP 500 Internal Server Error',
+    })
     expect(d.title).toBe('Server error')
     expect(d.action).toBeUndefined()
     expect(d.description).toContain('HTTP 500 Internal Server Error')
@@ -46,10 +57,13 @@ describe('describeDataError', () => {
 
   it('network and parse keep the underlying message', () => {
     expect(describeDataError({ kind: 'network', message: 'Failed to fetch' })).toEqual({
-      title: "Couldn't reach the server", description: 'Failed to fetch',
+      title: "Couldn't reach the server",
+      description: 'Failed to fetch',
     })
-    expect(describeDataError({ kind: 'parse', message: 'CSV missing required columns: TV ID' }).description)
-      .toBe('CSV missing required columns: TV ID')
+    expect(
+      describeDataError({ kind: 'parse', message: 'CSV missing required columns: TV ID' })
+        .description
+    ).toBe('CSV missing required columns: TV ID')
   })
 })
 
@@ -88,6 +102,8 @@ describe('web page instead of the CSV', () => {
   })
 
   it('a plain 404 does not mention a web page', () => {
-    expect(describeDataError({ kind: 'http', status: 404, message: 'HTTP 404 Not Found' }).description).not.toContain('web page')
+    expect(
+      describeDataError({ kind: 'http', status: 404, message: 'HTTP 404 Not Found' }).description
+    ).not.toContain('web page')
   })
 })

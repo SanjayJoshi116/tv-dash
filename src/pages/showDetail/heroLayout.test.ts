@@ -10,11 +10,20 @@ describe('heroLayout', () => {
 
   it('md / lg: poster beside the text, 200px', () => {
     expect(heroLayout({ sm: true, md: true })).toEqual({ direction: 'row', posterWidth: 200 })
-    expect(heroLayout({ sm: true, md: true, lg: true })).toEqual({ direction: 'row', posterWidth: 200 })
+    expect(heroLayout({ sm: true, md: true, lg: true })).toEqual({
+      direction: 'row',
+      posterWidth: 200,
+    })
   })
 
   it('xl and up: 260px', () => {
-    expect(heroLayout({ sm: true, md: true, lg: true, xl: true })).toEqual({ direction: 'row', posterWidth: 260 })
-    expect(heroLayout({ sm: true, md: true, lg: true, xl: true, xxl: true })).toEqual({ direction: 'row', posterWidth: 260 })
+    expect(heroLayout({ sm: true, md: true, lg: true, xl: true })).toEqual({
+      direction: 'row',
+      posterWidth: 260,
+    })
+    expect(heroLayout({ sm: true, md: true, lg: true, xl: true, xxl: true })).toEqual({
+      direction: 'row',
+      posterWidth: 260,
+    })
   })
 })

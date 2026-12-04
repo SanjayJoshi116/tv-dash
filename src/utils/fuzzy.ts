@@ -20,8 +20,14 @@ export const normalizeForMatch = (s: string): string => normalizeText(decodeSafe
 // `keepNewlines` (v0.4.128, the search index): '\n' is a hard field separator — each line comes out
 // exactly as normalizeText(line) would (empty lines kept), so one call over fields joined with '\n'
 // equals normalizing each field and joining. A normalized query never contains '\n'.
-export function normalizeText(s: string, { keepNewlines = false }: { keepNewlines?: boolean } = {}): string {
-  const folded = s.toLowerCase().normalize('NFKD').replace(/\p{M}+/gu, '')
+export function normalizeText(
+  s: string,
+  { keepNewlines = false }: { keepNewlines?: boolean } = {}
+): string {
+  const folded = s
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/\p{M}+/gu, '')
   if (!keepNewlines) return folded.replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
   return folded
     .replace(/[^\p{L}\p{N}\n]+/gu, ' ')
@@ -39,7 +45,8 @@ function bigrams(s: string): Map<string, number> {
 }
 
 // Sørensen–Dice over character bigrams of the normalized strings: 0 … 1 (1 = equal)
-export const similarity = (a: string, b: string): number => dice(normalizeForMatch(a), normalizeForMatch(b))
+export const similarity = (a: string, b: string): number =>
+  dice(normalizeForMatch(a), normalizeForMatch(b))
 
 // Dice on already-normalized strings
 function dice(x: string, y: string): number {
@@ -49,7 +56,9 @@ function dice(x: string, y: string): number {
   const bx = bigrams(x)
   const by = bigrams(y)
   let shared = 0
-  bx.forEach((n, g) => { shared += Math.min(n, by.get(g) ?? 0) })
+  bx.forEach((n, g) => {
+    shared += Math.min(n, by.get(g) ?? 0)
+  })
   return (2 * shared) / (x.length - 1 + (y.length - 1))
 }
 
@@ -70,10 +79,10 @@ export function bestShowMatches(text: string, data: TvData, n = 3): TvData {
       const score = Math.max(dice(q, name), name.startsWith(q) ? 0.9 : 0)
       return { s, i, score }
     })
-    .filter(m => m.score >= SHOW_MATCH_THRESHOLD)
+    .filter((m) => m.score >= SHOW_MATCH_THRESHOLD)
     .sort((a, b) => b.score - a.score || b.i - a.i)
     .slice(0, n)
-    .map(m => m.s)
+    .map((m) => m.s)
 }
 
 // Optimal string alignment distance (Damerau–Levenshtein with adjacent transpositions)
@@ -85,11 +94,14 @@ export function editDistance(a: string, b: string): number {
   for (let j = 0; j < w; j++) d[j] = j
   for (let i = 1; i <= a.length; i++) {
     d[i * w] = i
-    const row = i * w, up = row - w, up2 = up - w
+    const row = i * w,
+      up = row - w,
+      up2 = up - w
     for (let j = 1; j <= b.length; j++) {
       const cost = a[i - 1] === b[j - 1] ? 0 : 1
       let v = Math.min((d[up + j] ?? 0) + 1, (d[row + j - 1] ?? 0) + 1, (d[up + j - 1] ?? 0) + cost)
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, (d[up2 + j - 2] ?? 0) + 1)
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1])
+        v = Math.min(v, (d[up2 + j - 2] ?? 0) + 1)
       d[row + j] = v
     }
   }
@@ -99,7 +111,8 @@ export function editDistance(a: string, b: string): number {
 // Largest edit distance still suggested
 const PATH_MAX_DISTANCE = 2
 
-const firstSegment = (path: string) => decodeSafe(path).toLowerCase().split('/').filter(Boolean)[0] ?? ''
+const firstSegment = (path: string) =>
+  decodeSafe(path).toLowerCase().split('/').filter(Boolean)[0] ?? ''
 
 // The page path whose first segment is closest to the requested path's (≤ PATH_MAX_DISTANCE;
 // ties → the earlier path), or null. `/` is never a target — every short path is "close" to it.
@@ -130,7 +143,9 @@ function wordScore(q: string, w: string): number | null {
 }
 
 // The distinct words of a normalized text (first-seen order) — what closeMatchScore matches against
-export const distinctWords = (norm: string): string[] => [...new Set(norm.split(/\s+/).filter(Boolean))]
+export const distinctWords = (norm: string): string[] => [
+  ...new Set(norm.split(/\s+/).filter(Boolean)),
+]
 
 /**
  * How closely a show's words match a search, for the Shows fallback when nothing matches exactly:
@@ -138,7 +153,10 @@ export const distinctWords = (norm: string): string[] => [...new Set(norm.split(
  * `maxWordEdits`); the score is the sum (lower = closer). null when any query word has no match, or
  * there are no query words. Both sides already normalized (normalizeText) and split into words.
  */
-export function closeMatchScore(queryWords: readonly string[], showWords: readonly string[]): number | null {
+export function closeMatchScore(
+  queryWords: readonly string[],
+  showWords: readonly string[]
+): number | null {
   if (queryWords.length === 0) return null
   let total = 0
   for (const q of queryWords) {

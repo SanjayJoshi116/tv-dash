@@ -13,7 +13,11 @@ const PORT = 5199
 // under one html folder — the html reporter empties its folder. Locally: list only.
 export const suiteReporter = (suite: string): ReporterDescription[] | 'list' =>
   process.env.CI
-    ? [['list'], ['html', { open: 'never', outputFolder: `playwright-report/${suite}` }], ['json', { outputFile: `reports/${suite}.json` }]]
+    ? [
+        ['list'],
+        ['html', { open: 'never', outputFolder: `playwright-report/${suite}` }],
+        ['json', { outputFile: `reports/${suite}.json` }],
+      ]
     : 'list'
 
 export default defineConfig({

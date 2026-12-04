@@ -21,5 +21,5 @@ ReactDOM.createRoot(rootEl).render(
     <RootErrorBoundary>
       <App />
     </RootErrorBoundary>
-  </React.StrictMode>,
+  </React.StrictMode>
 )

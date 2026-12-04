@@ -15,7 +15,8 @@ const rows = [
   makeSeries({ tvId: 2, name: 'Beta', genres: ['Drama'], voteAverage: 6 }),
   makeSeries({ tvId: 3, name: 'Gamma', genres: ['Drama'], voteAverage: 7 }),
 ]
-const at = (route: string, options = {}) => renderWithTvData(<StatisticsPage />, { rows }, { path: '/stats', route, ...options })
+const at = (route: string, options = {}) =>
+  renderWithTvData(<StatisticsPage />, { rows }, { path: '/stats', route, ...options })
 
 it('?tab=ratings is kept; an unknown tab is corrected away with replace', async () => {
   const kept = at('/stats?tab=ratings')
@@ -30,7 +31,9 @@ it('?tab=ratings is kept; an unknown tab is corrected away with replace', async 
 
 it('a genre scope narrows the statistics', async () => {
   at('/stats?genre=Drama')
-  expect((await screen.findByText(/Statistics for/)).textContent).toBe('Statistics for 2 of 3 shows')
+  expect((await screen.findByText(/Statistics for/)).textContent).toBe(
+    'Statistics for 2 of 3 shows'
+  )
 })
 
 it('a scope with no shows offers Clear scope', async () => {
@@ -44,7 +47,9 @@ it('personal rating charts: empty without ratings, listed with them', async () =
   expect(await screen.findAllByText(/No shows rated by you yet/)).toHaveLength(2)
   none.unmount()
 
-  at('/stats?tab=ratings', { personal: { '1': { myRating: 3, updatedAt: 1 }, '2': { myRating: 7, updatedAt: 1 } } })
+  at('/stats?tab=ratings', {
+    personal: { '1': { myRating: 3, updatedAt: 1 }, '2': { myRating: 7, updatedAt: 1 } },
+  })
   await waitFor(() => expect(document.querySelectorAll('#disagreement-list li')).toHaveLength(2))
   expect(document.querySelector('#disagreement-list li')?.textContent).toContain('Alpha')
 })

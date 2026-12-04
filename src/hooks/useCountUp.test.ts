@@ -7,18 +7,25 @@ import { COUNT_UP_MS, useCountUp } from './useCountUp'
 let now = 0
 let queue = new Map<number, FrameRequestCallback>()
 let nextId = 1
-const frame = (ms: number) => act(() => {
-  now += ms
-  const cbs = [...queue.values()]
-  queue = new Map()
-  cbs.forEach(cb => cb(now))
-})
+const frame = (ms: number) =>
+  act(() => {
+    now += ms
+    const cbs = [...queue.values()]
+    queue = new Map()
+    cbs.forEach((cb) => cb(now))
+  })
 
 beforeEach(() => {
   now = 0
   queue = new Map()
-  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { const id = nextId++; queue.set(id, cb); return id })
-  vi.stubGlobal('cancelAnimationFrame', (id: number) => { queue.delete(id) })
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+    const id = nextId++
+    queue.set(id, cb)
+    return id
+  })
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => {
+    queue.delete(id)
+  })
 })
 afterEach(() => vi.unstubAllGlobals())
 
@@ -41,7 +48,9 @@ it('disabled → the target at once, no frames', () => {
 })
 
 it('no replay after it finished: a new target jumps there', () => {
-  const { result, rerender } = renderHook(({ v }) => useCountUp(v, true), { initialProps: { v: 10 } })
+  const { result, rerender } = renderHook(({ v }) => useCountUp(v, true), {
+    initialProps: { v: 10 },
+  })
   frame(0)
   frame(COUNT_UP_MS)
   expect(result.current).toBe(10)

@@ -15,7 +15,14 @@ interface Props {
 }
 
 // The shared error message: Retry, optional extra actions, optional Copy details
-export function ErrorState({ message, description, onRetry, actions, copyable = false, copyText }: Props) {
+export function ErrorState({
+  message,
+  description,
+  onRetry,
+  actions,
+  copyable = false,
+  copyText,
+}: Props) {
   const { copy, holder } = useCopyToClipboard()
   return (
     <>
@@ -27,10 +34,18 @@ export function ErrorState({ message, description, onRetry, actions, copyable = 
         showIcon
         action={
           <Space direction="vertical" size={4} align="end">
-            <Button size="small" onClick={onRetry}>Retry</Button>
+            <Button size="small" onClick={onRetry}>
+              Retry
+            </Button>
             {actions}
             {copyable && (
-              <Button size="small" type="text" onClick={() => copy(copyText ?? (description ? `${message}\n${description}` : message))}>
+              <Button
+                size="small"
+                type="text"
+                onClick={() =>
+                  copy(copyText ?? (description ? `${message}\n${description}` : message))
+                }
+              >
                 Copy details
               </Button>
             )}

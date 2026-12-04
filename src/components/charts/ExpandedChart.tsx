@@ -29,12 +29,18 @@ export function ExpandedChart({ chart, ctx, initialTableMode, scope, onClose }: 
   useSuspendShortcuts(open)
 
   // A drill-down closes the dialog, then navigates
-  const bigCtx = useMemo<ChartContext>(() => ({
-    ...ctx,
-    chartHeight: height,
-    barHeight: height,
-    onDrill: (target: DrillTarget) => { setOpen(false); ctx.onDrill(target) },
-  }), [ctx, height])
+  const bigCtx = useMemo<ChartContext>(
+    () => ({
+      ...ctx,
+      chartHeight: height,
+      barHeight: height,
+      onDrill: (target: DrillTarget) => {
+        setOpen(false)
+        ctx.onDrill(target)
+      },
+    }),
+    [ctx, height]
+  )
   const { node } = chart.render(bigCtx)
 
   return (
@@ -43,20 +49,35 @@ export function ExpandedChart({ chart, ctx, initialTableMode, scope, onClose }: 
       title={
         <span style={{ display: 'flex', alignItems: 'center', gap: 8, paddingRight: 32 }}>
           <span>{chart.title}</span>
-          <ChartActions id={chart.id} title={chart.title} tableMode={tableMode} onToggleTable={() => setTableMode(m => !m)} idSuffix="-dialog" />
+          <ChartActions
+            id={chart.id}
+            title={chart.title}
+            tableMode={tableMode}
+            onToggleTable={() => setTableMode((m) => !m)}
+            idSuffix="-dialog"
+          />
         </span>
       }
       onCancel={() => setOpen(false)}
-      afterOpenChange={visible => { if (!visible) onClose() }}
+      afterOpenChange={(visible) => {
+        if (!visible) onClose()
+      }}
       footer={null}
       centered
       destroyOnHidden
       width="min(1100px, 95vw)"
     >
       <div id={`chart-${chart.id}-dialog`}>
-        {tableMode
-          ? <ChartTableView data={chart.table(bigCtx)} ariaLabel={`${chart.title} table`} height={height} scope={scope} />
-          : node}
+        {tableMode ? (
+          <ChartTableView
+            data={chart.table(bigCtx)}
+            ariaLabel={`${chart.title} table`}
+            height={height}
+            scope={scope}
+          />
+        ) : (
+          node
+        )}
       </div>
     </Modal>
   )

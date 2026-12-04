@@ -7,5 +7,5 @@ export function shallowEqual<T>(a: T, b: T): boolean {
   if (keysA.length !== keysB.length) return false
   const ra = a as Record<string, unknown>
   const rb = b as Record<string, unknown>
-  return keysA.every(k => Object.prototype.hasOwnProperty.call(rb, k) && Object.is(ra[k], rb[k]))
+  return keysA.every((k) => Object.prototype.hasOwnProperty.call(rb, k) && Object.is(ra[k], rb[k]))
 }

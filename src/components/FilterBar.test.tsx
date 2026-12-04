@@ -21,13 +21,21 @@ const data = [
 const filters: Filters = { ...DEFAULT_FILTERS, genres: ['Drama', 'Crime'], statuses: ['Ended'] }
 
 const bar = (onChange = vi.fn()) =>
-  render(<FilterBar data={data} filters={filters} onChange={onChange} resultCount={0} onExport={() => {}} />)
+  render(
+    <FilterBar
+      data={data}
+      filters={filters}
+      onChange={onChange}
+      resultCount={0}
+      onExport={() => {}}
+    />
+  )
 
 it('closing a chip removes only that filter', () => {
   stubMatchMedia(true) // every breakpoint matches → desktop layout
   const onChange = vi.fn()
   const { container } = bar(onChange)
-  const drama = [...container.querySelectorAll('.ant-tag')].find(t => t.textContent === 'Drama')!
+  const drama = [...container.querySelectorAll('.ant-tag')].find((t) => t.textContent === 'Drama')!
   fireEvent.click(drama.querySelector('.ant-tag-close-icon')!)
   expect(onChange).toHaveBeenCalledWith({ ...filters, genres: ['Crime'] })
 })
@@ -51,15 +59,19 @@ it('phones: search + "Filters (n)" button (search not counted), controls in a dr
 
 // v0.4.129: "Did you mean <name>?" in the search suggestions
 describe('search: did you mean', () => {
-  const shows = [
-    makeSeries({ tvId: 3, name: 'Fraction' }),
-    makeSeries({ tvId: 4, name: 'Huge' }),
-  ]
+  const shows = [makeSeries({ tvId: 3, name: 'Fraction' }), makeSeries({ tvId: 4, name: 'Huge' })]
   function Harness({ onOpenShow }: { onOpenShow?: (tvId: number) => void }) {
     const [f, setF] = useState<Filters>(DEFAULT_FILTERS)
     return (
       <MemoryRouter>
-        <FilterBar data={shows} filters={f} onChange={setF} resultCount={0} onExport={() => {}} onOpenShow={onOpenShow} />
+        <FilterBar
+          data={shows}
+          filters={f}
+          onChange={setF}
+          resultCount={0}
+          onExport={() => {}}
+          onOpenShow={onOpenShow}
+        />
       </MemoryRouter>
     )
   }
@@ -68,11 +80,16 @@ describe('search: did you mean', () => {
     fireEvent.change(input, { target: { value: text } })
     return input
   }
-  const dymOption = () => [...document.querySelectorAll('.ant-select-item-option')].find(o => o.textContent?.startsWith('Did you mean'))
+  const dymOption = () =>
+    [...document.querySelectorAll('.ant-select-item-option')].find((o) =>
+      o.textContent?.startsWith('Did you mean')
+    )
 
-  const arrowDown = (input: HTMLInputElement) => fireEvent.keyDown(input, { key: 'ArrowDown', keyCode: 40 })
+  const arrowDown = (input: HTMLInputElement) =>
+    fireEvent.keyDown(input, { key: 'ArrowDown', keyCode: 40 })
   const enter = (input: HTMLInputElement) => fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 })
-  const isActive = (el: Element | undefined) => !!el?.classList.contains('ant-select-item-option-active')
+  const isActive = (el: Element | undefined) =>
+    !!el?.classList.contains('ant-select-item-option-active')
 
   it('a typo → a link to the show, after the other suggestions; arrow + Enter opens it, the search text stays', async () => {
     stubMatchMedia(true)

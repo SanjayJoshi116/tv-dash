@@ -12,7 +12,7 @@ export interface ExternalStore<S> {
 export function useStoreSelector<S, R>(
   store: ExternalStore<S>,
   select: (snapshot: S) => R,
-  isEqual: (a: R, b: R) => boolean = Object.is,
+  isEqual: (a: R, b: R) => boolean = Object.is
 ): R {
   // The last (snapshot, selector) → selection, so getSnapshot returns the same value while nothing
   // relevant changed (useSyncExternalStore requires a stable result)

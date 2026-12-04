@@ -1,19 +1,51 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
 
 import { Button, Col, Empty, Row, Typography } from 'antd'
-import { CheckCircleOutlined, ClockCircleOutlined, PlayCircleOutlined, SettingOutlined, StarOutlined, VideoCameraOutlined } from '@ant-design/icons'
+import {
+  CheckCircleOutlined,
+  ClockCircleOutlined,
+  PlayCircleOutlined,
+  SettingOutlined,
+  StarOutlined,
+  VideoCameraOutlined,
+} from '@ant-design/icons'
 import type { TvSeries, TvData } from '../types/series'
 import { useTvData } from '../context/useTvDataContext'
 import { useTheme } from '../ThemeContext'
 import { useRatingScale } from '../hooks/useRatingScale'
-import { compareDescNullsLast, avgRating, maxBy, completionRate, genreDistribution, ratingBuckets, recentFirst, statusDistribution, topByWatchTime, totalEpisodesWatched, totalHoursWatched } from '../utils/derive'
+import {
+  compareDescNullsLast,
+  avgRating,
+  maxBy,
+  completionRate,
+  genreDistribution,
+  ratingBuckets,
+  recentFirst,
+  statusDistribution,
+  topByWatchTime,
+  totalEpisodesWatched,
+  totalHoursWatched,
+} from '../utils/derive'
 import { formatRating } from '../utils/format'
-import { SECTION_GAP, SECTION_STACK as STACK, SPACING, cardShadow, GUTTER } from '../constants/layout'
+import {
+  SECTION_GAP,
+  SECTION_STACK as STACK,
+  SPACING,
+  cardShadow,
+  GUTTER,
+} from '../constants/layout'
 import { STATS_TILE_INFO } from '../constants/labels'
 import { completionColor, ratingColor } from '../constants/colors'
 import { readSetting, writeSetting } from '../utils/settingsSchema'
 import { columnEntries, moveSection, setVisible } from '../utils/dashboardLayout'
-import { DEFAULT_LAYOUT, type DashboardColumn, type DashboardLayout, type LayoutEntry, type SectionId, sectionLimit } from './dashboard/sections'
+import {
+  DEFAULT_LAYOUT,
+  type DashboardColumn,
+  type DashboardLayout,
+  type LayoutEntry,
+  type SectionId,
+  sectionLimit,
+} from './dashboard/sections'
 import { CustomizeDrawer } from './dashboard/CustomizeDrawer'
 import { continueWatching, type ContinueOrder } from '../utils/showFilters'
 import { getTvIndex } from '../utils/tvIndex'
@@ -42,7 +74,7 @@ export function DashboardPage() {
   const tvData = useTvData()
   return (
     <DataGate state={tvData} fallback={<DashboardSkeleton />}>
-      {data => <DashboardContent data={data} refetch={tvData.refetch} />}
+      {(data) => <DashboardContent data={data} refetch={tvData.refetch} />}
     </DataGate>
   )
 }
@@ -55,51 +87,64 @@ function DashboardContent({ data, refetch }: { data: TvData; refetch: () => void
   const ratingScale = useRatingScale()
 
   const topShow = useMemo(() => topByWatchTime(data, 1)[0], [data])
-  const stats = useMemo(() => ({
-    totalEpisodes: totalEpisodesWatched(data),
-    completion: completionRate(data),
-    avg: avgRating(data),
-    hours: totalHoursWatched(data),
-  }), [data])
-
-  const topRated = useMemo(() => maxBy(data, s => s.voteAverage), [data])
-  const newestShow = useMemo(() => maxBy(data, s => s.firstAirYear), [data])
-  const ratingDist = useMemo(() => ratingBuckets(data), [data])
-
-  const recentlyWatched = useMemo(
-    () => recentFirst(data).slice(0, sectionLimit('recent')),
+  const stats = useMemo(
+    () => ({
+      totalEpisodes: totalEpisodesWatched(data),
+      completion: completionRate(data),
+      avg: avgRating(data),
+      hours: totalHoursWatched(data),
+    }),
     [data]
   )
+
+  const topRated = useMemo(() => maxBy(data, (s) => s.voteAverage), [data])
+  const newestShow = useMemo(() => maxBy(data, (s) => s.firstAirYear), [data])
+  const ratingDist = useMemo(() => ratingBuckets(data), [data])
+
+  const recentlyWatched = useMemo(() => recentFirst(data).slice(0, sectionLimit('recent')), [data])
 
   // Marks only (favorite / rating / dropped) — the same object while notes change, so a note typed
   // elsewhere recomputes nothing here
   const { marks: personal } = usePersonal()
   // Shows the user dropped leave the to-watch lists and the picker
   const toWatch = useMemo(() => {
-    const kept = data.filter(s => !isDropped(personal, s))
+    const kept = data.filter((s) => !isDropped(personal, s))
     return kept.length === data.length ? data : kept
   }, [data, personal])
 
   // Some unfinished show is dropped (the picker's "nothing left" message says so instead of "all finished")
   const hasDroppedUnfinished = useMemo(
-    () => toWatch !== data && data.some(s => getTvIndex(data).view(s).progressState !== 'completed' && isDropped(personal, s)),
+    () =>
+      toWatch !== data &&
+      data.some(
+        (s) => getTvIndex(data).view(s).progressState !== 'completed' && isDropped(personal, s)
+      ),
     [toWatch, data, personal]
   )
 
   // Favorites, most recently watched first
-  const favorites = useMemo(() => recentFirst(data).filter(s => isFavorite(personal, s)).slice(0, sectionLimit('favorites')), [data, personal])
+  const favorites = useMemo(
+    () =>
+      recentFirst(data)
+        .filter((s) => isFavorite(personal, s))
+        .slice(0, sectionLimit('favorites')),
+    [data, personal]
+  )
 
   // Stable while the marks don't change (the picker's memos depend on it)
   const isFavoriteShow = useCallback((s: TvSeries) => isFavorite(personal, s), [personal])
 
   // Per visit, not saved. Sorted before slicing so "least time left" picks the right ones.
   const [continueOrder, setContinueOrder] = useState<ContinueOrder>('mostWatched')
-  const inProgress = useMemo(() => continueWatching(toWatch, continueOrder, sectionLimit('continue')), [toWatch, continueOrder])
+  const inProgress = useMemo(
+    () => continueWatching(toWatch, continueOrder, sectionLimit('continue')),
+    [toWatch, continueOrder]
+  )
 
   const notStarted = useMemo(
     () =>
       toWatch
-        .filter(s => getTvIndex(data).view(s).progressState === 'notStarted')
+        .filter((s) => getTvIndex(data).view(s).progressState === 'notStarted')
         .sort((a, b) => compareDescNullsLast(a.voteAverage, b.voteAverage))
         .slice(0, sectionLimit('notStarted')),
     [data, toWatch]
@@ -121,17 +166,29 @@ function DashboardContent({ data, refetch }: { data: TvData; refetch: () => void
 
   if (data.length === 0) {
     return (
-      <div style={{ minHeight: '60vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+      <div
+        style={{
+          minHeight: '60vh',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
         <Empty
           description={
             <>
               <Text strong>No shows yet</Text>
               <br />
-              <Text type="secondary">Add rows to <code>public/tv_series.csv</code> to get started</Text>
+              <Text type="secondary">
+                Add rows to <code>public/tv_series.csv</code> to get started
+              </Text>
             </>
           }
         />
-        <Button style={{ marginTop: 16 }} onClick={refetch}>Refresh</Button>
+        <Button style={{ marginTop: 16 }} onClick={refetch}>
+          Refresh
+        </Button>
       </div>
     )
   }
@@ -139,11 +196,43 @@ function DashboardContent({ data, refetch }: { data: TvData; refetch: () => void
   const { totalEpisodes, completion, avg, hours } = stats
   const shadow = cardShadow(theme)
   const statCards = [
-    { title: 'Shows Watched', value: data.length, prefix: <VideoCameraOutlined />, color: theme.chartColors[0], to: '/shows' },
-    { title: 'Hours Watched', value: hours, suffix: 'h', prefix: <ClockCircleOutlined />, color: theme.chartColors[3], info: STATS_TILE_INFO.hours },
-    { title: 'Avg Rating', value: formatRating(avg), suffix: '/ 10', prefix: <StarOutlined />, color: ratingColor(avg, theme, ratingScale) ?? theme.chartText, info: STATS_TILE_INFO.avgRating },
-    { title: 'Episodes Watched', value: totalEpisodes, prefix: <PlayCircleOutlined />, color: theme.chartColors[5] },
-    { title: 'Completion Rate', value: completion, suffix: '%', prefix: <CheckCircleOutlined />, color: completionColor(completion, theme), info: STATS_TILE_INFO.completion },
+    {
+      title: 'Shows Watched',
+      value: data.length,
+      prefix: <VideoCameraOutlined />,
+      color: theme.chartColors[0],
+      to: '/shows',
+    },
+    {
+      title: 'Hours Watched',
+      value: hours,
+      suffix: 'h',
+      prefix: <ClockCircleOutlined />,
+      color: theme.chartColors[3],
+      info: STATS_TILE_INFO.hours,
+    },
+    {
+      title: 'Avg Rating',
+      value: formatRating(avg),
+      suffix: '/ 10',
+      prefix: <StarOutlined />,
+      color: ratingColor(avg, theme, ratingScale) ?? theme.chartText,
+      info: STATS_TILE_INFO.avgRating,
+    },
+    {
+      title: 'Episodes Watched',
+      value: totalEpisodes,
+      prefix: <PlayCircleOutlined />,
+      color: theme.chartColors[5],
+    },
+    {
+      title: 'Completion Rate',
+      value: completion,
+      suffix: '%',
+      prefix: <CheckCircleOutlined />,
+      color: completionColor(completion, theme),
+      info: STATS_TILE_INFO.completion,
+    },
   ]
 
   // Every section's element; null = nothing to show right now (skipped, so it leaves no gap).
@@ -160,23 +249,56 @@ function DashboardContent({ data, refetch }: { data: TvData; refetch: () => void
     ),
     picker: (
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <WatchPickerLauncher data={toWatch} theme={theme} ratingScale={ratingScale} go={go} isFavorite={isFavoriteShow} hasDropped={hasDroppedUnfinished} />
+        <WatchPickerLauncher
+          data={toWatch}
+          theme={theme}
+          ratingScale={ratingScale}
+          go={go}
+          isFavorite={isFavoriteShow}
+          hasDropped={hasDroppedUnfinished}
+        />
       </div>
     ),
     milestones: <Milestones milestones={milestones} theme={theme} />,
-    highlights: <Highlights topShow={topShow} topRated={topRated} newestShow={newestShow} theme={theme} ratingScale={ratingScale} />,
-    continue: inProgress.length > 0
-      ? <ContinueWatching shows={inProgress} order={continueOrder} onOrderChange={setContinueOrder} theme={theme} go={go} />
-      : null,
+    highlights: (
+      <Highlights
+        topShow={topShow}
+        topRated={topRated}
+        newestShow={newestShow}
+        theme={theme}
+        ratingScale={ratingScale}
+      />
+    ),
+    continue:
+      inProgress.length > 0 ? (
+        <ContinueWatching
+          shows={inProgress}
+          order={continueOrder}
+          onOrderChange={setContinueOrder}
+          theme={theme}
+          go={go}
+        />
+      ) : null,
     recent: <RecentlyWatched shows={recentlyWatched} theme={theme} />,
-    favorites: favorites.length > 0 ? <FavoritesSection shows={favorites} personal={personal} theme={theme} go={go} /> : null,
+    favorites:
+      favorites.length > 0 ? (
+        <FavoritesSection shows={favorites} personal={personal} theme={theme} go={go} />
+      ) : null,
     insights: insights.length > 0 ? <InsightsCard insights={insights} theme={theme} /> : null,
-    tabs: <SidebarTabs topGenres={topGenres} statuses={statuses} ratingDist={ratingDist} theme={theme} />,
+    tabs: (
+      <SidebarTabs
+        topGenres={topGenres}
+        statuses={statuses}
+        ratingDist={ratingDist}
+        theme={theme}
+      />
+    ),
     notStarted: <NotStartedList shows={notStarted} theme={theme} go={go} />,
     explore: <ExploreCards theme={theme} go={go} />,
   }
 
-  const shown = (column: DashboardColumn) => columnEntries(layout, column).filter(e => e.visible && sections[e.id] != null)
+  const shown = (column: DashboardColumn) =>
+    columnEntries(layout, column).filter((e) => e.visible && sections[e.id] != null)
   const render = (entries: LayoutEntry[]) =>
     entries.map((e, i) => (
       // The picker button sits tucked under the stat row, as before the layout was customizable
@@ -194,30 +316,45 @@ function DashboardContent({ data, refetch }: { data: TvData; refetch: () => void
   const bottom = shown('bottom')
   // Empty state whenever nothing renders — every section hidden, or the visible ones all have
   // nothing to show (e.g. only Continue Watching + Insights left, with neither applicable)
-  const allHidden = layout.every(e => !e.visible)
+  const allHidden = layout.every((e) => !e.visible)
   const nothingShown = top.length + main.length + side.length + bottom.length === 0
 
   return (
     <>
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: SPACING.md }}>
-        <Button id="customize-dashboard" size="small" icon={<SettingOutlined />} onClick={() => setCustomizeOpen(true)}>
+        <Button
+          id="customize-dashboard"
+          size="small"
+          icon={<SettingOutlined />}
+          onClick={() => setCustomizeOpen(true)}
+        >
           Customize
         </Button>
       </div>
 
       {nothingShown ? (
         <div id="dashboard-all-hidden" style={{ marginTop: SECTION_GAP }}>
-        <Empty
-          description={
-            <>
-              <Text strong>{allHidden ? 'Every Dashboard section is hidden' : 'Nothing to show in the visible sections'}</Text>
-              <br />
-              <Text type="secondary">Choose what to show in Customize</Text>
-            </>
-          }
-        >
-          <Button type="primary" icon={<SettingOutlined />} onClick={() => setCustomizeOpen(true)}>Customize</Button>
-        </Empty>
+          <Empty
+            description={
+              <>
+                <Text strong>
+                  {allHidden
+                    ? 'Every Dashboard section is hidden'
+                    : 'Nothing to show in the visible sections'}
+                </Text>
+                <br />
+                <Text type="secondary">Choose what to show in Customize</Text>
+              </>
+            }
+          >
+            <Button
+              type="primary"
+              icon={<SettingOutlined />}
+              onClick={() => setCustomizeOpen(true)}
+            >
+              Customize
+            </Button>
+          </Empty>
         </div>
       ) : (
         <div style={STACK}>
@@ -226,10 +363,14 @@ function DashboardContent({ data, refetch }: { data: TvData; refetch: () => void
             // Two columns from lg; one alone takes the full width
             <Row gutter={GUTTER.outer}>
               {main.length > 0 && (
-                <Col xs={24} lg={side.length ? 16 : 24}><div style={STACK}>{render(main)}</div></Col>
+                <Col xs={24} lg={side.length ? 16 : 24}>
+                  <div style={STACK}>{render(main)}</div>
+                </Col>
               )}
               {side.length > 0 && (
-                <Col xs={24} lg={main.length ? 8 : 24}><div style={STACK}>{render(side)}</div></Col>
+                <Col xs={24} lg={main.length ? 8 : 24}>
+                  <div style={STACK}>{render(side)}</div>
+                </Col>
               )}
             </Row>
           )}

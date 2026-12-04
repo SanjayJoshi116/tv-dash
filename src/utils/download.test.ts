@@ -25,7 +25,9 @@ afterEach(() => {
 describe('downloadBlob', () => {
   it('clicks a temporary <a download> on our Blob URL, then removes it and revokes the URL', () => {
     let inDomAtClick = false
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement
+    ) {
       inDomAtClick = document.body.contains(this)
     })
 

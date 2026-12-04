@@ -1,16 +1,25 @@
 import { describe, expect, it } from 'vitest'
 import { makeSeries } from './series.fixture'
 import { parseSeriesCsv } from './parseSeriesCsv'
-import { PERSONAL_EXPORT_COLUMNS, exportFileName, safeCell, statsExport, toSeriesCsv } from './exportData'
+import {
+  PERSONAL_EXPORT_COLUMNS,
+  exportFileName,
+  safeCell,
+  statsExport,
+  toSeriesCsv,
+} from './exportData'
 import { parsePersonal } from './personal'
 import { DEFAULT_FILTERS } from './showFilters'
 
 describe('safeCell', () => {
-  it.each(['=1+1', '+1', '-1', '@SUM(A1)', '\tx', '\rx', '=HYPERLINK("http://x")'])('%j gets an apostrophe', s => {
-    expect(safeCell(s)).toBe(`'${s}`)
-  })
+  it.each(['=1+1', '+1', '-1', '@SUM(A1)', '\tx', '\rx', '=HYPERLINK("http://x")'])(
+    '%j gets an apostrophe',
+    (s) => {
+      expect(safeCell(s)).toBe(`'${s}`)
+    }
+  )
 
-  it.each(['Breaking Bad', "'quoted", '', ' =x', '1-2'])('%j unchanged', s => {
+  it.each(['Breaking Bad', "'quoted", '', ' =x', '1-2'])('%j unchanged', (s) => {
     expect(safeCell(s)).toBe(s)
   })
 })
@@ -23,10 +32,17 @@ describe('toSeriesCsv', () => {
   })
 
   it('unknowns are empty cells, lists joined ", ", numbers plain', () => {
-    const out = toSeriesCsv([makeSeries({
-      language: null, seasons: null, voteAverage: null, ageRating: null,
-      genres: ['Drama', 'Crime'], seasonsWatched: [1, 3], popularity: 1234.5,
-    })])
+    const out = toSeriesCsv([
+      makeSeries({
+        language: null,
+        seasons: null,
+        voteAverage: null,
+        ageRating: null,
+        genres: ['Drama', 'Crime'],
+        seasonsWatched: [1, 3],
+        popularity: 1234.5,
+      }),
+    ])
     const [, line] = out.split('\r\n')
     expect(line).toContain('"Drama, Crime"')
     expect(line).toContain('"1, 3"')
@@ -61,24 +77,58 @@ describe('statsExport', () => {
   ]
 
   it('date, scope, summary and every chart', () => {
-    const scope = { genres: ['Crime'], genreMode: DEFAULT_FILTERS.genreMode, statuses: DEFAULT_FILTERS.statuses, progress: DEFAULT_FILTERS.progress, years: null }
+    const scope = {
+      genres: ['Crime'],
+      genreMode: DEFAULT_FILTERS.genreMode,
+      statuses: DEFAULT_FILTERS.statuses,
+      progress: DEFAULT_FILTERS.progress,
+      years: null,
+    }
     const out = statsExport(data, scope, new Date('2026-11-25T10:00:00Z'))
     expect(out.exportedAt).toBe('2026-11-25T10:00:00.000Z')
     expect(out.scope).toEqual(scope)
     expect(out.summary).toEqual({ shows: 2, hours: 3, episodes: 20, avgRating: 7, completion: 100 })
     expect(Object.keys(out.charts)).toEqual([
-      'genres', 'statuses', 'languages', 'ageRatings', 'showsByFirstAirYear', 'topByWatchTime', 'seasonsWatchedDepth',
-      'watchTimeByDecade', 'watchTimeByYear', 'ratingBuckets', 'ratingVsPopularity', 'completionByGenre', 'networks',
-      'actors', 'creators',
+      'genres',
+      'statuses',
+      'languages',
+      'ageRatings',
+      'showsByFirstAirYear',
+      'topByWatchTime',
+      'seasonsWatchedDepth',
+      'watchTimeByDecade',
+      'watchTimeByYear',
+      'ratingBuckets',
+      'ratingVsPopularity',
+      'completionByGenre',
+      'networks',
+      'actors',
+      'creators',
     ])
-    expect(out.charts.topByWatchTime).toEqual([{ tvId: 1, name: 'Test Show', minutes: 120 }, { tvId: 2, name: 'Test Show', minutes: 60 }])
+    expect(out.charts.topByWatchTime).toEqual([
+      { tvId: 1, name: 'Test Show', minutes: 120 },
+      { tvId: 2, name: 'Test Show', minutes: 60 },
+    ])
     // Serializable as is
     expect(JSON.parse(JSON.stringify(out))).toEqual(out)
   })
 
   it('chart rows keep their field names (Bucket key / value mapped back)', () => {
     const rich = [
-      makeSeries({ tvId: 1, genres: ['Crime'], status: 'Ended', language: 'en', ageRating: 'TV-MA', networks: ['HBO'], actors: ['Ann'], creators: ['Bo'], firstAirYear: 1999, voteAverage: 8, totalRuntimeWatched: 120, seasonsWatched: [1] }),
+      makeSeries({
+        tvId: 1,
+        genres: ['Crime'],
+        status: 'Ended',
+        language: 'en',
+        ageRating: 'TV-MA',
+        networks: ['HBO'],
+        actors: ['Ann'],
+        creators: ['Bo'],
+        firstAirYear: 1999,
+        voteAverage: 8,
+        totalRuntimeWatched: 120,
+        seasonsWatched: [1],
+      }),
     ]
     const keysOf = (rows: unknown) => Object.keys((rows as Record<string, unknown>[])[0] ?? {})
     const { charts } = statsExport(rich, null)
@@ -113,7 +163,9 @@ describe('exportFileName', () => {
 
 describe('toSeriesCsv with personal columns', () => {
   const rows = [makeSeries({ tvId: 1, name: 'A' }), makeSeries({ tvId: 2, name: 'B' })]
-  const personal = parsePersonal({ '1': { favorite: true, myRating: 8, notes: '=SUM(A1)', updatedAt: 1 } })
+  const personal = parsePersonal({
+    '1': { favorite: true, myRating: 8, notes: '=SUM(A1)', updatedAt: 1 },
+  })
 
   it('adds Favorite / My Rating / Dropped / Notes after the standard columns; notes guarded', () => {
     const text = toSeriesCsv(rows, personal)
@@ -129,6 +181,8 @@ describe('toSeriesCsv with personal columns', () => {
   })
 
   it('file name for the notes export', () => {
-    expect(exportFileName('shows-notes', new Date(2026, 11, 1))).toBe('tv-shows-notes-2026-12-01.csv')
+    expect(exportFileName('shows-notes', new Date(2026, 11, 1))).toBe(
+      'tv-shows-notes-2026-12-01.csv'
+    )
   })
 })

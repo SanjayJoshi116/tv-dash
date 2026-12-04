@@ -6,7 +6,12 @@ import { hashWarnings } from '../utils/hash'
 import { countLabel, formatCount } from '../utils/format'
 import { capNotices } from '../utils/warningList'
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard'
-import { summarizeWarnings, warningLevel, type CsvWarning, type WarningReason } from '../utils/parseSeriesCsv'
+import {
+  summarizeWarnings,
+  warningLevel,
+  type CsvWarning,
+  type WarningReason,
+} from '../utils/parseSeriesCsv'
 
 const MAX_LISTED = 3
 
@@ -15,7 +20,10 @@ const REASON_LABELS: Record<WarningReason, [one: string, many: string]> = {
   'invalid-id': ['invalid TV ID', 'invalid TV IDs'],
   'duplicate-id': ['duplicate TV ID', 'duplicate TV IDs'],
   'episodes-over-total': ['episodes watched over total', 'episodes watched over total'],
-  'season-over-count': ['watched season beyond the season count', 'watched seasons beyond the season count'],
+  'season-over-count': [
+    'watched season beyond the season count',
+    'watched seasons beyond the season count',
+  ],
   'negative-value': ['negative value', 'negative values'],
   'bad-date': ['unreadable first air date', 'unreadable first air dates'],
   'unsafe-poster': ['poster URL not allowed', 'poster URLs not allowed'],
@@ -28,7 +36,10 @@ const rows = (n: number) => countLabel(n, ['row', 'rows'])
 function bannerTitle(skipped: number, notices: number): string {
   const parts: string[] = []
   if (skipped > 0) parts.push(`${rows(skipped)} in tv_series.csv skipped`)
-  if (notices > 0) parts.push(`${rows(notices)}${skipped > 0 ? '' : ' in tv_series.csv'} ${notices === 1 ? 'looks' : 'look'} inconsistent`)
+  if (notices > 0)
+    parts.push(
+      `${rows(notices)}${skipped > 0 ? '' : ' in tv_series.csv'} ${notices === 1 ? 'looks' : 'look'} inconsistent`
+    )
   return parts.join(' · ')
 }
 
@@ -60,7 +71,7 @@ interface Props {
 export function CsvWarningBanner({ warnings }: Props) {
   // The message text is what's listed, copied and hashed — unchanged since warnings were structured,
   // so a set dismissed before still matches
-  const messages = useMemo(() => warnings.map(w => w.message), [warnings])
+  const messages = useMemo(() => warnings.map((w) => w.message), [warnings])
   const hash = useMemo(() => hashWarnings(messages), [messages])
   // Rows, not warnings: one kept row can carry several notices
   const [skipped, notices] = useMemo(() => {
@@ -72,7 +83,7 @@ export function CsvWarningBanner({ warnings }: Props) {
   const lines = useMemo(() => {
     const { shown, more } = capNotices(warnings)
     return [
-      ...shown.map(w => (w.detail ? `${w.message} (${w.detail})` : w.message)),
+      ...shown.map((w) => (w.detail ? `${w.message} (${w.detail})` : w.message)),
       ...more.map(({ reason, count }) => moreLine(reason, count)),
     ]
   }, [warnings])
@@ -103,15 +114,30 @@ export function CsvWarningBanner({ warnings }: Props) {
         onClose={dismiss}
         style={{ marginBottom: SECTION_GAP }}
         message={title}
-        action={<Button size="small" onClick={() => copy(lines.join('\n'))}>Copy</Button>}
+        action={
+          <Button size="small" onClick={() => copy(lines.join('\n'))}>
+            Copy
+          </Button>
+        }
         description={
           <>
-            <div id="csv-warnings-summary" style={{ marginBottom: 4 }}>{summary}</div>
+            <div id="csv-warnings-summary" style={{ marginBottom: 4 }}>
+              {summary}
+            </div>
             <div role="list" style={expanded ? { maxHeight: 200, overflowY: 'auto' } : undefined}>
-              {listed.map((w, i) => <div role="listitem" key={i}>{w}</div>)}
+              {listed.map((w, i) => (
+                <div role="listitem" key={i}>
+                  {w}
+                </div>
+              ))}
             </div>
             {hidden > 0 && (
-              <Button type="link" size="small" style={{ padding: 0 }} onClick={() => setExpanded(true)}>
+              <Button
+                type="link"
+                size="small"
+                style={{ padding: 0 }}
+                onClick={() => setExpanded(true)}
+              >
                 Show all {formatCount(warnings.length)}
               </Button>
             )}

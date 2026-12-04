@@ -5,10 +5,16 @@ import { theme } from 'antd'
 import { useBreakpoints, useResponsiveColumns } from './useBreakpoints'
 import { stubMatchMedia } from './matchMedia.fixture'
 import { responsiveColumns } from '../utils/responsiveColumns'
-import { getBreakpointStore, resetBreakpointStores, type BreakpointQueries } from '../utils/breakpointStore'
+import {
+  getBreakpointStore,
+  resetBreakpointStores,
+  type BreakpointQueries,
+} from '../utils/breakpointStore'
 import { SHOW_GRID_COLUMNS, STATS_BAR_COLUMNS } from '../constants/layout'
 
-afterEach(() => { vi.unstubAllGlobals() })
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 // A fake viewport: each min-width / max-width query is answered for `width`
 function stubWidth(initial: number) {
@@ -20,29 +26,58 @@ function stubWidth(initial: number) {
     const max = /max-width:\s*(\d+)px/.exec(query)
     return (!min || width >= Number(min[1])) && (!max || width <= Number(max[1]))
   }
-  vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
-    media: query,
-    get matches() { return answer(query) },
-    addEventListener: (_: string, cb: () => void) => { listeners.add(cb) },
-    removeEventListener: (_: string, cb: () => void) => { listeners.delete(cb) },
-    addListener: (cb: () => void) => { listeners.add(cb) },
-    removeListener: (cb: () => void) => { listeners.delete(cb) },
-  })))
-  return { resize(next: number) { width = next; listeners.forEach(cb => cb()) } }
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({
+      media: query,
+      get matches() {
+        return answer(query)
+      },
+      addEventListener: (_: string, cb: () => void) => {
+        listeners.add(cb)
+      },
+      removeEventListener: (_: string, cb: () => void) => {
+        listeners.delete(cb)
+      },
+      addListener: (cb: () => void) => {
+        listeners.add(cb)
+      },
+      removeListener: (cb: () => void) => {
+        listeners.delete(cb)
+      },
+    }))
+  )
+  return {
+    resize(next: number) {
+      width = next
+      listeners.forEach((cb) => cb())
+    },
+  }
 }
 
 describe('useBreakpoints', () => {
   it('is right on the first render (antd Grid.useBreakpoint starts empty)', () => {
     stubWidth(1280)
     const renders: unknown[] = []
-    renderHook(() => { const s = useBreakpoints(); renders.push(s); return s })
+    renderHook(() => {
+      const s = useBreakpoints()
+      renders.push(s)
+      return s
+    })
     expect(renders[0]).toEqual({ xs: false, sm: true, md: true, lg: true, xl: true, xxl: false })
   })
 
   it('follows the width live', () => {
     const vp = stubWidth(375)
     const { result } = renderHook(() => useBreakpoints())
-    expect(result.current).toEqual({ xs: true, sm: false, md: false, lg: false, xl: false, xxl: false })
+    expect(result.current).toEqual({
+      xs: true,
+      sm: false,
+      md: false,
+      lg: false,
+      xl: false,
+      xxl: false,
+    })
     act(() => vp.resize(1700))
     expect(result.current).toMatchObject({ sm: true, xxl: true, xs: false })
   })
@@ -52,14 +87,16 @@ describe('useBreakpoints', () => {
     renderHook(() => useBreakpoints())
     const t = theme.getDesignToken() as unknown as Record<string, number>
     const queries = matchMedia.mock.calls.map(([q]) => q)
-    expect(queries).toEqual(expect.arrayContaining([
-      `(max-width: ${t.screenXSMax}px)`,
-      `(min-width: ${t.screenSM}px)`,
-      `(min-width: ${t.screenMD}px)`,
-      `(min-width: ${t.screenLG}px)`,
-      `(min-width: ${t.screenXL}px)`,
-      `(min-width: ${t.screenXXL}px)`,
-    ]))
+    expect(queries).toEqual(
+      expect.arrayContaining([
+        `(max-width: ${t.screenXSMax}px)`,
+        `(min-width: ${t.screenSM}px)`,
+        `(min-width: ${t.screenMD}px)`,
+        `(min-width: ${t.screenLG}px)`,
+        `(min-width: ${t.screenXL}px)`,
+        `(min-width: ${t.screenXXL}px)`,
+      ])
+    )
   })
 
   it('shares one object across renders and consumers', () => {
@@ -76,14 +113,17 @@ describe('useBreakpoints', () => {
   it('creates one MediaQueryList per query, however many consumers', () => {
     const { matchMedia } = stubMatchMedia(false)
     const hooks = Array.from({ length: 5 }, () => renderHook(() => useBreakpoints()))
-    hooks.forEach(h => h.rerender())
+    hooks.forEach((h) => h.rerender())
     expect(matchMedia).toHaveBeenCalledTimes(6)
   })
 
   it('a flip re-renders with a new object; no flip, no re-render', () => {
     const vp = stubWidth(1280)
     let renders = 0
-    const { result } = renderHook(() => { renders++; return useBreakpoints() })
+    const { result } = renderHook(() => {
+      renders++
+      return useBreakpoints()
+    })
     const before = result.current
     const rendersBefore = renders
     act(() => vp.resize(1290)) // still the same breakpoints
@@ -109,7 +149,11 @@ describe('useBreakpoints', () => {
     renderHook(() => useBreakpoints()).unmount()
     vp.resize(375)
     const renders: unknown[] = []
-    renderHook(() => { const s = useBreakpoints(); renders.push(s); return s })
+    renderHook(() => {
+      const s = useBreakpoints()
+      renders.push(s)
+      return s
+    })
     expect(renders[0]).toMatchObject({ xs: true, md: false })
   })
 
@@ -125,24 +169,35 @@ describe('useBreakpoints', () => {
   it('without matchMedia nothing matches', () => {
     vi.stubGlobal('matchMedia', undefined)
     const { result } = renderHook(() => useBreakpoints())
-    expect(Object.values(result.current).every(v => v === false)).toBe(true)
+    expect(Object.values(result.current).every((v) => v === false)).toBe(true)
   })
 })
 
 describe('useResponsiveColumns', () => {
   it.each([
-    [375, 2], [600, 3], [800, 4], [1000, 6], [1280, 6], [1700, 8],
+    [375, 2],
+    [600, 3],
+    [800, 4],
+    [1000, 6],
+    [1280, 6],
+    [1700, 8],
   ])('Shows grid at %ipx → %i columns, from the first render', (width, columns) => {
     stubWidth(width)
     const renders: number[] = []
-    renderHook(() => { const c = useResponsiveColumns(SHOW_GRID_COLUMNS); renders.push(c); return c })
+    renderHook(() => {
+      const c = useResponsiveColumns(SHOW_GRID_COLUMNS)
+      renders.push(c)
+      return c
+    })
     expect(renders[0]).toBe(columns)
   })
 })
 
 describe('responsiveColumns', () => {
   it('takes the widest matching breakpoint that has a tier, else base', () => {
-    expect(responsiveColumns({ xxl: true, xl: true, lg: true, md: true, sm: true }, STATS_BAR_COLUMNS)).toBe(6)
+    expect(
+      responsiveColumns({ xxl: true, xl: true, lg: true, md: true, sm: true }, STATS_BAR_COLUMNS)
+    ).toBe(6)
     // lg has no Statistics tier → falls through to md
     expect(responsiveColumns({ lg: true, md: true, sm: true }, STATS_BAR_COLUMNS)).toBe(4)
     expect(responsiveColumns({ sm: true }, STATS_BAR_COLUMNS)).toBe(2)

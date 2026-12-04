@@ -27,8 +27,19 @@ interface Props {
 export function ContinueWatching({ shows, order, onOrderChange, theme, go }: Props) {
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: SPACING.inner }}>
-        <Title level={5} style={{ margin: 0, marginRight: 'auto' }}><PlayCircleOutlined style={{ marginRight: 6 }} />Continue Watching</Title>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 8,
+          marginBottom: SPACING.inner,
+        }}
+      >
+        <Title level={5} style={{ margin: 0, marginRight: 'auto' }}>
+          <PlayCircleOutlined style={{ marginRight: 6 }} />
+          Continue Watching
+        </Title>
         <Segmented<ContinueOrder>
           size="small"
           aria-label="Continue Watching order"
@@ -36,10 +47,17 @@ export function ContinueWatching({ shows, order, onOrderChange, theme, go }: Pro
           value={order}
           onChange={onOrderChange}
         />
-        <Button type="link" size="small" style={{ padding: 0 }} onClick={() => go(showsLink({ progress: 'inProgress' }))}>View all</Button>
+        <Button
+          type="link"
+          size="small"
+          style={{ padding: 0 }}
+          onClick={() => go(showsLink({ progress: 'inProgress' }))}
+        >
+          View all
+        </Button>
       </div>
       <Row gutter={GUTTER.inner}>
-        {shows.map(series => {
+        {shows.map((series) => {
           // In progress ⇒ the share is known
           const pct = progressPercent(progressShare(series))
           const left = minutesLeft(series)
@@ -47,13 +65,42 @@ export function ContinueWatching({ shows, order, onOrderChange, theme, go }: Pro
             <Col key={series.tvId} xs={24} sm={12} xl={8}>
               <ShowRowCard series={series} bg={theme.posterFallbackBg}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                  <Text strong ellipsis style={{ display: 'block', fontSize: FONT.body, flex: 1, minWidth: 0 }}>{showName(series)}</Text>
+                  <Text
+                    strong
+                    ellipsis
+                    style={{ display: 'block', fontSize: FONT.body, flex: 1, minWidth: 0 }}
+                  >
+                    {showName(series)}
+                  </Text>
                   {series.status === 'Returning Series' && (
-                    <Tag color={STATUSES['Returning Series'].tag} style={{ fontSize: FONT.micro, margin: 0, lineHeight: '16px', padding: '0 4px' }}>{STATUSES['Returning Series'].short}</Tag>
+                    <Tag
+                      color={STATUSES['Returning Series'].tag}
+                      style={{
+                        fontSize: FONT.micro,
+                        margin: 0,
+                        lineHeight: '16px',
+                        padding: '0 4px',
+                      }}
+                    >
+                      {STATUSES['Returning Series'].short}
+                    </Tag>
                   )}
                 </div>
-                <Progress percent={pct} size="small" strokeColor={theme.token.colorPrimary} showInfo={false} style={{ marginBottom: 3 }} />
-                <Text type="secondary" ellipsis style={{ display: 'block', fontSize: FONT.caption }}>{series.episodesWatched}/{series.totalEpisodes} eps · {pct}%{left != null && ` · ${formatDuration(left)} left`}</Text>
+                <Progress
+                  percent={pct}
+                  size="small"
+                  strokeColor={theme.token.colorPrimary}
+                  showInfo={false}
+                  style={{ marginBottom: 3 }}
+                />
+                <Text
+                  type="secondary"
+                  ellipsis
+                  style={{ display: 'block', fontSize: FONT.caption }}
+                >
+                  {series.episodesWatched}/{series.totalEpisodes} eps · {pct}%
+                  {left != null && ` · ${formatDuration(left)} left`}
+                </Text>
               </ShowRowCard>
             </Col>
           )

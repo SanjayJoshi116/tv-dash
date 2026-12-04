@@ -15,7 +15,14 @@ export default defineConfig({
   projects: [
     // Service workers blocked: a controlling SW fetches the CSV itself, past page.route (one test
     // opts back in to check the registration scope)
-    { name: 'subpath', use: { ...devices['Desktop Chrome'], viewport: { width: 1400, height: 900 }, serviceWorkers: 'block' } },
+    {
+      name: 'subpath',
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1400, height: 900 },
+        serviceWorkers: 'block',
+      },
+    },
   ],
   webServer: {
     // Never reused: a stale preview would test an old build

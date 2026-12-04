@@ -12,7 +12,7 @@ export interface IdbSpec {
 }
 
 function openIdb({ name, version, stores }: IdbSpec): Promise<IDBDatabase | null> {
-  return new Promise(resolve => {
+  return new Promise((resolve) => {
     let settled = false
     const done = (db: IDBDatabase | null) => {
       if (settled) {
@@ -52,12 +52,12 @@ export async function runTx<T>(
   spec: IdbSpec,
   stores: string | readonly string[],
   mode: IDBTransactionMode,
-  op: (tx: IDBTransaction) => IDBRequest<T> | void,
+  op: (tx: IDBTransaction) => IDBRequest<T> | void
 ): Promise<TxResult<T>> {
   const db = await openIdb(spec)
   if (!db) return null
   try {
-    return await new Promise(resolve => {
+    return await new Promise((resolve) => {
       try {
         const tx = db.transaction(typeof stores === 'string' ? stores : [...stores], mode)
         const req = op(tx)

@@ -13,7 +13,10 @@ import { BASE_PATH } from './constants/paths'
 // HydrateFallback = first load only (the matched page's code isn't there yet); later
 // navigations keep the current page on screen while the next one loads (NavProgress)
 // HydrateFallback is the page's skeleton (shaped like it), not a spinner
-const page = (p: (typeof PAGES)[number]) => ({ lazy: lazyPage(p.page), HydrateFallback: p.skeleton })
+const page = (p: (typeof PAGES)[number]) => ({
+  lazy: lazyPage(p.page),
+  HydrateFallback: p.skeleton,
+})
 
 const ROUTES: RouteObject[] = [
   {
@@ -26,7 +29,7 @@ const ROUTES: RouteObject[] = [
         element: <PagesOutlet />,
         errorElement: <PageError />,
         children: [
-          ...PAGES.map(p => ({ path: p.path, ...page(p) })),
+          ...PAGES.map((p) => ({ path: p.path, ...page(p) })),
           { path: '*', Component: NotFoundPage },
         ],
       },
@@ -56,9 +59,7 @@ export default function App() {
       <TvDataProvider>
         {/* One commit without the shell before the router exists; the boot script has already
             painted the theme background */}
-        <PersonalProvider>
-          {router && <RouterProvider router={router} />}
-        </PersonalProvider>
+        <PersonalProvider>{router && <RouterProvider router={router} />}</PersonalProvider>
       </TvDataProvider>
     </AppThemeProvider>
   )

@@ -33,9 +33,28 @@ function NeighborLink({ show, dir }: { show: TvSeries; dir: 'before' | 'after' }
       }}
     >
       {dir === 'before' ? <LeftOutlined /> : <RightOutlined />}
-      <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0, textAlign: dir === 'before' ? 'left' : 'right' }}>
-        <Text type="secondary" style={{ fontSize: FONT.caption, lineHeight: 1.3 }}>{label}</Text>
-        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '28ch', fontSize: FONT.body }}>{name}</span>
+      <span
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          minWidth: 0,
+          textAlign: dir === 'before' ? 'left' : 'right',
+        }}
+      >
+        <Text type="secondary" style={{ fontSize: FONT.caption, lineHeight: 1.3 }}>
+          {label}
+        </Text>
+        <span
+          style={{
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+            maxWidth: '28ch',
+            fontSize: FONT.body,
+          }}
+        >
+          {name}
+        </span>
       </span>
     </Link>
   )
@@ -50,8 +69,12 @@ export function WatchOrderNav({ neighbors }: { neighbors: WatchOrderNeighbors })
 
   // Record<ShowDetailShortcutKey, …>: an entry in PAGE_SHORTCUTS.showDetail without a handler fails to compile
   const handlers: Record<ShowDetailShortcutKey, () => void> = {
-    '[': () => { if (before) go(showPath(before.tvId)) },
-    ']': () => { if (after) go(showPath(after.tvId)) },
+    '[': () => {
+      if (before) go(showPath(before.tvId))
+    },
+    ']': () => {
+      if (after) go(showPath(after.tvId))
+    },
   }
   useHotkeys(handlers as HotkeyMap)
 
@@ -62,11 +85,15 @@ export function WatchOrderNav({ neighbors }: { neighbors: WatchOrderNeighbors })
       id="watch-order"
       style={{ display: 'flex', alignItems: 'center', gap: SPACING.md, marginBottom: SPACING.lg }}
     >
-      <div style={{ ...side, justifyContent: 'flex-start' }}>{before && <NeighborLink show={before} dir="before" />}</div>
+      <div style={{ ...side, justifyContent: 'flex-start' }}>
+        {before && <NeighborLink show={before} dir="before" />}
+      </div>
       <Tag id="watch-order-position" style={{ margin: 0, flexShrink: 0 }}>
         #{position} of {total} in watch order
       </Tag>
-      <div style={{ ...side, justifyContent: 'flex-end' }}>{after && <NeighborLink show={after} dir="after" />}</div>
+      <div style={{ ...side, justifyContent: 'flex-end' }}>
+        {after && <NeighborLink show={after} dir="after" />}
+      </div>
     </nav>
   )
 }

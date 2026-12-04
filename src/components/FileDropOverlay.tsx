@@ -42,7 +42,7 @@ export function FileDropOverlay({ openFile }: Props) {
       setActive(false)
       const files = Array.from(e.dataTransfer?.files ?? [])
       const file = files.find(isCsvFile) ?? files[0]
-      if (file) void openFile(file).then(res => announceOpen(messageApi, res))
+      if (file) void openFile(file).then((res) => announceOpen(messageApi, res))
     }
     window.addEventListener('dragenter', enter)
     window.addEventListener('dragover', over)

@@ -31,7 +31,10 @@ export function FilterLink({ to, ariaLabel, children, block = false }: Props) {
       to={to}
       aria-label={ariaLabel}
       style={style}
-      onMouseEnter={() => { setHover(true); prefetchShows() }}
+      onMouseEnter={() => {
+        setHover(true)
+        prefetchShows()
+      }}
       onMouseLeave={() => setHover(false)}
       onFocus={prefetchShows}
     >

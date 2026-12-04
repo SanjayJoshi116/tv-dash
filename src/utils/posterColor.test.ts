@@ -15,23 +15,38 @@ import {
 } from './posterColor'
 
 // RGBA bytes: `n` pixels of one color
-const pixels = (n: number, [r, g, b]: Rgb, a = 255) => Array.from({ length: n }, () => [r, g, b, a]).flat()
+const pixels = (n: number, [r, g, b]: Rgb, a = 255) =>
+  Array.from({ length: n }, () => [r, g, b, a]).flat()
 
 // Contrast of text (base at alpha) composited over bg — what the hero renders
 const textContrast = (bgHex: string, textHex: string, alpha: number) => {
   const bg = parseHex(bgHex) as Rgb
   const t = parseHex(textHex) as Rgb
-  const over: Rgb = [bg[0] + (t[0] - bg[0]) * alpha, bg[1] + (t[1] - bg[1]) * alpha, bg[2] + (t[2] - bg[2]) * alpha]
+  const over: Rgb = [
+    bg[0] + (t[0] - bg[0]) * alpha,
+    bg[1] + (t[1] - bg[1]) * alpha,
+    bg[2] + (t[2] - bg[2]) * alpha,
+  ]
   return contrastRgb(over, bg)
 }
 
 describe('smallPosterUrl', () => {
   it('rewrites only TMDB sized URLs to w92', () => {
-    expect(smallPosterUrl('https://image.tmdb.org/t/p/w500/abc.jpg')).toBe('https://image.tmdb.org/t/p/w92/abc.jpg')
-    expect(smallPosterUrl('https://image.tmdb.org/t/p/w1280/x.png')).toBe('https://image.tmdb.org/t/p/w92/x.png')
-    expect(smallPosterUrl('https://image.tmdb.org/t/p/original/abc.jpg')).toBe('https://image.tmdb.org/t/p/original/abc.jpg')
-    expect(smallPosterUrl('https://example.com/t/p/w500/abc.jpg')).toBe('https://example.com/t/p/w500/abc.jpg')
-    expect(smallPosterUrl('http://image.tmdb.org/t/p/w500/abc.jpg')).toBe('http://image.tmdb.org/t/p/w500/abc.jpg')
+    expect(smallPosterUrl('https://image.tmdb.org/t/p/w500/abc.jpg')).toBe(
+      'https://image.tmdb.org/t/p/w92/abc.jpg'
+    )
+    expect(smallPosterUrl('https://image.tmdb.org/t/p/w1280/x.png')).toBe(
+      'https://image.tmdb.org/t/p/w92/x.png'
+    )
+    expect(smallPosterUrl('https://image.tmdb.org/t/p/original/abc.jpg')).toBe(
+      'https://image.tmdb.org/t/p/original/abc.jpg'
+    )
+    expect(smallPosterUrl('https://example.com/t/p/w500/abc.jpg')).toBe(
+      'https://example.com/t/p/w500/abc.jpg'
+    )
+    expect(smallPosterUrl('http://image.tmdb.org/t/p/w500/abc.jpg')).toBe(
+      'http://image.tmdb.org/t/p/w500/abc.jpg'
+    )
   })
 })
 
@@ -78,7 +93,7 @@ describe('tintBackground', () => {
   })
 
   // Every built-in theme × 36 hues × 3 lightness levels (near-black, mid, near-white)
-  it.each(THEME_NAMES)('%s: every tint keeps hero text ≥ 4.5:1', name => {
+  it.each(THEME_NAMES)('%s: every tint keeps hero text ≥ 4.5:1', (name) => {
     const theme = THEMES[name]
     const text = heroTextBase(theme)
     for (let hue = 0; hue < 360; hue += 10) {
@@ -87,7 +102,10 @@ describe('tintBackground', () => {
         const tint = tintBackground(theme.contentBg, color, text)
         if (!tint) continue
         for (const alpha of HERO_TEXT_ALPHAS) {
-          expect(textContrast(tint.background, text, alpha), `${name} ${color} α${alpha}`).toBeGreaterThanOrEqual(4.5)
+          expect(
+            textContrast(tint.background, text, alpha),
+            `${name} ${color} α${alpha}`
+          ).toBeGreaterThanOrEqual(4.5)
         }
       }
     }
@@ -99,7 +117,11 @@ describe('tintBackground', () => {
     for (let hue = 200; hue < 280; hue += 5) {
       const color = hslToHex([hue, 0.8, 0.55])
       const tint = tintBackground('#141414', color, '#ffffff', [link])
-      if (tint) expect(contrastRgb(parseHex(link) as Rgb, parseHex(tint.background) as Rgb), color).toBeGreaterThanOrEqual(4.5)
+      if (tint)
+        expect(
+          contrastRgb(parseHex(link) as Rgb, parseHex(tint.background) as Rgb),
+          color
+        ).toBeGreaterThanOrEqual(4.5)
     }
     // A link that's unreadable even on the plain background → never a tint
     expect(tintBackground('#141414', '#1e3cc8', '#ffffff', ['#202020'])).toBeNull()
@@ -107,15 +129,19 @@ describe('tintBackground', () => {
   })
 
   // The real case: each theme's rendered colorLink (what "Show more" uses)
-  it.each(THEME_NAMES)('%s: every tint keeps the rendered colorLink ≥ 4.5:1', name => {
+  it.each(THEME_NAMES)('%s: every tint keeps the rendered colorLink ≥ 4.5:1', (name) => {
     const theme = THEMES[name]
     const { colorLink } = antTheme.getDesignToken(antdThemeConfig(theme, false))
     expect(parseHex(colorLink), `${name} colorLink ${colorLink} is hex`).not.toBeNull()
     for (let hue = 0; hue < 360; hue += 10) {
       for (const l of [0.05, 0.5, 0.95]) {
-        const tint = tintBackground(theme.contentBg, hslToHex([hue, 0.8, l]), heroTextBase(theme), [colorLink])
+        const tint = tintBackground(theme.contentBg, hslToHex([hue, 0.8, l]), heroTextBase(theme), [
+          colorLink,
+        ])
         if (!tint) continue
-        expect(contrastRgb(parseHex(colorLink) as Rgb, parseHex(tint.background) as Rgb)).toBeGreaterThanOrEqual(4.5)
+        expect(
+          contrastRgb(parseHex(colorLink) as Rgb, parseHex(tint.background) as Rgb)
+        ).toBeGreaterThanOrEqual(4.5)
       }
     }
   })
@@ -123,6 +149,7 @@ describe('tintBackground', () => {
   it('Default Light with a nearly black poster stays readable', () => {
     const theme = THEMES['Default Light']
     const tint = tintBackground(theme.contentBg, '#0a0a12', heroTextBase(theme))
-    if (tint) expect(textContrast(tint.background, heroTextBase(theme), 0.65)).toBeGreaterThanOrEqual(4.5)
+    if (tint)
+      expect(textContrast(tint.background, heroTextBase(theme), 0.65)).toBeGreaterThanOrEqual(4.5)
   })
 })

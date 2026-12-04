@@ -33,7 +33,9 @@ test('title follows SPA navigation between pages', async ({ page }) => {
   await expectTitle(page, 'Statistics')
 })
 
-test('Show Detail uses the show name and updates on SPA navigation to another show', async ({ page }) => {
+test('Show Detail uses the show name and updates on SPA navigation to another show', async ({
+  page,
+}) => {
   await page.goto('/shows/1')
   await expectTitle(page, 'Alpha')
   await spaNavigate(page, '/shows/3')

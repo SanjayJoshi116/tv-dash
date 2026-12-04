@@ -46,7 +46,7 @@ import { showPath } from '../routes/paths'
 
 // Page sizes in the size select: the fixed sizes, then All (size=all — every match, windowed grid)
 const SIZE_OPTIONS: { label: string; value: PageSize }[] = [
-  ...PAGE_SIZE_OPTIONS.map(n => ({ label: `${n} / page`, value: n })),
+  ...PAGE_SIZE_OPTIONS.map((n) => ({ label: `${n} / page`, value: n })),
   { label: 'All', value: PAGE_SIZE_ALL },
 ]
 
@@ -64,7 +64,11 @@ const loadFilters = (): Filters => readSetting('filters')
 
 function readUrl(paramString: string) {
   const p = new URLSearchParams(paramString)
-  return { filters: filtersFromParams(p), page: parsePage(p.get('page')), size: parsePageSize(p.get('size')) }
+  return {
+    filters: filtersFromParams(p),
+    page: parsePage(p.get('page')),
+    size: parsePageSize(p.get('size')),
+  }
 }
 
 export function ShowsPage() {
@@ -113,21 +117,35 @@ export function ShowsPage() {
   }
 
   // Filters are saved 300ms after the last change; a pending save is flushed on unmount and pagehide
-  const filtersSave = useDebouncedSave<Filters>(f => writeSetting('filters', f), TIMING.filtersSave)
+  const filtersSave = useDebouncedSave<Filters>(
+    (f) => writeSetting('filters', f),
+    TIMING.filtersSave
+  )
 
   // Search typing replaces the history entry (FilterBar passes replace); every other change pushes,
   // so Back undoes it. Any filter change goes back to page 1; page / size are never saved.
   // Typing is flushSync: React Router navigates in a transition by default, and the controlled
   // search input would snap back to the URL's previous value between keystrokes (losing letters).
-  const handleFiltersChange = useCallback((f: Filters, { replace = false }: FilterChangeOptions = {}) => {
-    setSeed(null)
-    setSearchParams(prev => withShowParams(prev, filtersToParams(f, 1, pageSize)), { replace, flushSync: replace })
-    filtersSave.schedule(f)
-  }, [setSearchParams, pageSize, filtersSave])
+  const handleFiltersChange = useCallback(
+    (f: Filters, { replace = false }: FilterChangeOptions = {}) => {
+      setSeed(null)
+      setSearchParams((prev) => withShowParams(prev, filtersToParams(f, 1, pageSize)), {
+        replace,
+        flushSync: replace,
+      })
+      filtersSave.schedule(f)
+    },
+    [setSearchParams, pageSize, filtersSave]
+  )
 
   // The search's "Did you mean <name>?" suggestion, chosen with the keyboard (v0.4.129)
   const go = useGo()
-  const openShow = useCallback((tvId: TvId) => { go(showPath(tvId)) }, [go])
+  const openShow = useCallback(
+    (tvId: TvId) => {
+      go(showPath(tvId))
+    },
+    [go]
+  )
 
   // Per-data sets / search index, so a keystroke doesn't rescan or re-lowercase every row
   const filterSets = useMemo(() => buildFilterSets(data), [data])
@@ -185,10 +203,16 @@ export function ShowsPage() {
   // Reads the latest filters from a ref: a stable identity keeps ShowTable's memo through search
   // typing (validFilters changes per keystroke, the deferred table rows don't yet).
   const latestFiltersRef = useRef(validFilters)
-  useEffect(() => { latestFiltersRef.current = validFilters })
+  useEffect(() => {
+    latestFiltersRef.current = validFilters
+  })
   const handleSortChange = useCallback(
     (key: SortKey, dir: SortDir) =>
-      handleFiltersChange({ ...latestFiltersRef.current, sortBy: key, sortDir: normalizeSortDir(key, dir) }),
+      handleFiltersChange({
+        ...latestFiltersRef.current,
+        sortBy: key,
+        sortDir: normalizeSortDir(key, dir),
+      }),
     [handleFiltersChange]
   )
 
@@ -198,22 +222,27 @@ export function ShowsPage() {
     downloadBlob(
       exportFileName(withNotes ? 'shows-notes' : 'shows', new Date()),
       'text/csv;charset=utf-8',
-      toSeriesCsv(filterAndSortShows(data, validFilters, searchIndex, marks).shows, withNotes ? entries : undefined)
+      toSeriesCsv(
+        filterAndSortShows(data, validFilters, searchIndex, marks).shows,
+        withNotes ? entries : undefined
+      )
     )
 
   // Page / page size changes push, so Back returns to the previous page; a new size starts at page 1
   const handlePageChange = (p: number) =>
-    setSearchParams(prev => withShowParams(prev, filtersToParams(validFilters, p, pageSize)))
+    setSearchParams((prev) => withShowParams(prev, filtersToParams(validFilters, p, pageSize)))
   const handleSizeChange = (size: PageSize) =>
-    setSearchParams(prev => withShowParams(prev, filtersToParams(validFilters, 1, size)))
+    setSearchParams((prev) => withShowParams(prev, filtersToParams(validFilters, 1, size)))
 
   const paged = useMemo(
-    () => (showAll ? filtered : filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize)),
+    () =>
+      showAll ? filtered : filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize),
     [filtered, currentPage, pageSize, showAll]
   )
 
   // Saved views. Applying one is like following a link: sanitized against the data, pushed, page 1
-  const applyPreset = (preset: FilterPreset) => handleFiltersChange(sanitizeFilters(preset.filters, filterSets))
+  const applyPreset = (preset: FilterPreset) =>
+    handleFiltersChange(sanitizeFilters(preset.filters, filterSets))
   const savePreset = (name: string) => {
     const next = addPreset(presets, { name, filters: validFilters })
     if (!next) return false
@@ -221,41 +250,99 @@ export function ShowsPage() {
     return true
   }
   // Something to save: a filter, or a sort other than the default
-  const viewIsCustom = filtersActive || validFilters.sortBy !== DEFAULT_FILTERS.sortBy || validFilters.sortDir != null
-  const saveViewAction = viewIsCustom
-    ? <SaveViewButton filters={validFilters} onSave={savePreset} count={presets.length} />
-    : null
+  const viewIsCustom =
+    filtersActive || validFilters.sortBy !== DEFAULT_FILTERS.sortBy || validFilters.sortDir != null
+  const saveViewAction = viewIsCustom ? (
+    <SaveViewButton filters={validFilters} onSave={savePreset} count={presets.length} />
+  ) : null
 
   // The URL hooks above stay outside the gate on purpose: they seed / canonicalize the URL while
   // the CSV is still loading, exactly as before DataGate (an inner component would wait for data)
   return (
     <DataGate state={tvData} fallback={<ShowsSkeleton />}>
-      {loaded => (
+      {(loaded) => (
         <>
-          <FilterBar data={loaded} filters={validFilters} onChange={handleFiltersChange} resultCount={filtered.length} closeMatches={fuzzy} onExport={handleExport} hasPersonal={Object.keys(entries).length > 0} notesLoaded={notesLoaded} actions={saveViewAction} onOpenShow={openShow} />
-          <FilterPresets presets={presets} onApply={applyPreset} onDelete={name => updatePresets(removePreset(presets, name))} />
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -12, marginBottom: 12 }}>
-            <Segmented id="shows-view" aria-label="View" value={view} onChange={changeView} options={VIEW_OPTIONS} />
+          <FilterBar
+            data={loaded}
+            filters={validFilters}
+            onChange={handleFiltersChange}
+            resultCount={filtered.length}
+            closeMatches={fuzzy}
+            onExport={handleExport}
+            hasPersonal={Object.keys(entries).length > 0}
+            notesLoaded={notesLoaded}
+            actions={saveViewAction}
+            onOpenShow={openShow}
+          />
+          <FilterPresets
+            presets={presets}
+            onApply={applyPreset}
+            onDelete={(name) => updatePresets(removePreset(presets, name))}
+          />
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'flex-end',
+              marginTop: -12,
+              marginBottom: 12,
+            }}
+          >
+            <Segmented
+              id="shows-view"
+              aria-label="View"
+              value={view}
+              onChange={changeView}
+              options={VIEW_OPTIONS}
+            />
           </div>
           {fuzzy && (
-            <Typography.Text id="shows-close-matches" type="secondary" style={{ display: 'block', marginBottom: 12 }}>
+            <Typography.Text
+              id="shows-close-matches"
+              type="secondary"
+              style={{ display: 'block', marginBottom: 12 }}
+            >
               No exact matches for “{deferredFilters.search.trim()}” — showing close matches
             </Typography.Text>
           )}
           {view === 'table' ? (
-            <ShowTable data={paged} personal={marks} sortBy={sortBy} sortDir={sortDir} onSortChange={handleSortChange} emptyAction={clearFiltersAction} ratingScale={ratingScale} />
+            <ShowTable
+              data={paged}
+              personal={marks}
+              sortBy={sortBy}
+              sortDir={sortDir}
+              onSortChange={handleSortChange}
+              emptyAction={clearFiltersAction}
+              ratingScale={ratingScale}
+            />
           ) : (
-            <ShowGrid data={paged} personal={marks} emptyAction={clearFiltersAction} windowed={showAll} ratingScale={ratingScale} />
+            <ShowGrid
+              data={paged}
+              personal={marks}
+              emptyAction={clearFiltersAction}
+              windowed={showAll}
+              ratingScale={ratingScale}
+            />
           )}
           {(filtered.length > PAGE_SIZE_OPTIONS[0] || showAll) && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 12, marginTop: SECTION_GAP }}>
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                justifyContent: 'center',
+                alignItems: 'center',
+                gap: 12,
+                marginTop: SECTION_GAP,
+              }}
+            >
               {!showAll && (
                 <Pagination
                   current={currentPage}
                   pageSize={pageSize}
                   total={filtered.length}
                   showSizeChanger={false}
-                  showTotal={(total, range) => `${formatCount(range[0])}–${formatCount(range[1])} of ${countLabel(total, ['show', 'shows'])}`}
+                  showTotal={(total, range) =>
+                    `${formatCount(range[0])}–${formatCount(range[1])} of ${countLabel(total, ['show', 'shows'])}`
+                  }
                   onChange={handlePageChange}
                 />
               )}

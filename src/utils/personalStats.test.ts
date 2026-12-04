@@ -28,7 +28,11 @@ describe('personalRatingRows', () => {
   })
 
   it('disagreements: biggest gap first, ties → later row', () => {
-    expect(personalRatingRows(data, personal).disagreements.map(d => [d.name, d.gap])).toEqual([['A', 5.4], ['D', 1], ['B', 1]])
+    expect(personalRatingRows(data, personal).disagreements.map((d) => [d.name, d.gap])).toEqual([
+      ['A', 5.4],
+      ['D', 1],
+      ['B', 1],
+    ])
   })
 
   it('equal ratings are a point but not a disagreement', () => {
@@ -44,7 +48,9 @@ describe('personalRatingRows', () => {
 
   it('at most five disagreements', () => {
     const many = Array.from({ length: 8 }, (_, i) => makeSeries({ tvId: i + 1, voteAverage: 5 }))
-    const p = parsePersonal(Object.fromEntries(many.map(s => [String(s.tvId), { myRating: 10, updatedAt: 1 }])))
+    const p = parsePersonal(
+      Object.fromEntries(many.map((s) => [String(s.tvId), { myRating: 10, updatedAt: 1 }]))
+    )
     expect(personalRatingRows(many, p).disagreements).toHaveLength(5)
   })
 })

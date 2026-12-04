@@ -1,7 +1,13 @@
 import { useDeferredValue, useMemo } from 'react'
 import { Button, ColorPicker, Popover, Segmented, Select, Typography } from 'antd'
 import { BgColorsOutlined } from '@ant-design/icons'
-import { THEMES, THEME_OPTIONS, isCustomBase, type CustomThemeSettings, type ThemePreference } from '../themes'
+import {
+  THEMES,
+  THEME_OPTIONS,
+  isCustomBase,
+  type CustomThemeSettings,
+  type ThemePreference,
+} from '../themes'
 import { CUSTOM_THEME, type Theme } from '../types/theme'
 import { themeForPreference } from '../customTheme'
 import { useMediaQuery } from '../hooks/useMediaQuery'
@@ -14,14 +20,27 @@ import { RELATIVE_SCALE_MIN_RATED } from '../utils/derive'
 import { formatRating } from '../utils/format'
 
 // The built-in primaries as one-click presets (deduped: OLED Black shares Default Dark's)
-const PRESETS = [{ label: 'Theme colors', colors: [...new Set(Object.values(THEMES).map(t => t.token.colorPrimary))] }]
+const PRESETS = [
+  {
+    label: 'Theme colors',
+    colors: [...new Set(Object.values(THEMES).map((t) => t.token.colorPrimary))],
+  },
+]
 // Decorative preview in a selector option: the theme's page background with four chart colors
 function ThemeSwatch({ theme }: { theme: Theme }) {
   return (
     <span
       aria-hidden="true"
       className="theme-swatch"
-      style={{ display: 'inline-flex', gap: 3, padding: '3px 5px', borderRadius: 4, background: theme.contentBg, border: `1px solid ${theme.borderColor}`, flexShrink: 0 }}
+      style={{
+        display: 'inline-flex',
+        gap: 3,
+        padding: '3px 5px',
+        borderRadius: 4,
+        background: theme.contentBg,
+        border: `1px solid ${theme.borderColor}`,
+        flexShrink: 0,
+      }}
     >
       {theme.chartColors.slice(0, 4).map((c, i) => (
         <span key={i} style={{ width: 8, height: 8, borderRadius: '50%', background: c }} />
@@ -30,7 +49,10 @@ function ThemeSwatch({ theme }: { theme: Theme }) {
   )
 }
 
-const BASE_OPTIONS = [{ label: 'Dark', value: 'dark' }, { label: 'Light', value: 'light' }]
+const BASE_OPTIONS = [
+  { label: 'Dark', value: 'dark' },
+  { label: 'Light', value: 'light' },
+]
 const RATING_TIER_OPTIONS: { label: string; value: RatingTiers }[] = [
   { label: 'Fixed', value: 'fixed' },
   { label: 'Relative to my library', value: 'relative' },
@@ -43,12 +65,15 @@ const RATING_TIERS_HELP_ID = 'rating-tiers-help'
 function RatingTiersControl() {
   const mode = useRatingTiers()
   const scale = useRatingScale()
-  const help = mode === 'relative' && scale === FIXED_RATING_SCALE
-    ? `Using fixed cutoffs (fewer than ${RELATIVE_SCALE_MIN_RATED} rated shows)`
-    : `Good ≥ ${formatRating(scale.high)} · poor < ${formatRating(scale.mid)}`
+  const help =
+    mode === 'relative' && scale === FIXED_RATING_SCALE
+      ? `Using fixed cutoffs (fewer than ${RELATIVE_SCALE_MIN_RATED} rated shows)`
+      : `Good ≥ ${formatRating(scale.high)} · poor < ${formatRating(scale.mid)}`
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: SPACING.xs }}>
-      <Typography.Text aria-hidden="true" style={{ fontSize: FONT.small }}>Rating colors</Typography.Text>
+      <Typography.Text aria-hidden="true" style={{ fontSize: FONT.small }}>
+        Rating colors
+      </Typography.Text>
       <Segmented
         id="rating-tiers"
         name="rating-tiers"
@@ -57,9 +82,15 @@ function RatingTiersControl() {
         size="small"
         options={RATING_TIER_OPTIONS}
         value={mode}
-        onChange={v => setRatingTiers(v)}
+        onChange={(v) => setRatingTiers(v)}
       />
-      <Typography.Text id={RATING_TIERS_HELP_ID} type="secondary" style={{ fontSize: FONT.caption }}>{help}</Typography.Text>
+      <Typography.Text
+        id={RATING_TIERS_HELP_ID}
+        type="secondary"
+        style={{ fontSize: FONT.caption }}
+      >
+        {help}
+      </Typography.Text>
     </div>
   )
 }
@@ -72,14 +103,18 @@ export function ThemeToggle() {
   // Below md the header has no room for picker + switch + select inline (~300px at 320px wide):
   // the Custom controls move into a "Customize" popover
   const compact = !useBreakpoints().md
-  const withAccent = (hex: string): CustomThemeSettings => ({ ...custom, accent: hex.toLowerCase() })
+  const withAccent = (hex: string): CustomThemeSettings => ({
+    ...custom,
+    accent: hex.toLowerCase(),
+  })
   // Option previews: System → what it resolves to now, Custom → the current custom theme
   const prefersDark = useMediaQuery('(prefers-color-scheme: dark)')
   // Deferred like AppThemeProvider's: a picker drag (a value per pointer move) doesn't rebuild the
   // Custom preview every frame
   const deferredCustom = useDeferredValue(custom)
   const previews = useMemo(
-    () => new Map(THEME_OPTIONS.map(o => [o, themeForPreference(o, prefersDark, deferredCustom)])),
+    () =>
+      new Map(THEME_OPTIONS.map((o) => [o, themeForPreference(o, prefersDark, deferredCustom)])),
     [prefersDark, deferredCustom]
   )
 
@@ -93,13 +128,23 @@ export function ThemeToggle() {
         disabledFormat
         presets={PRESETS}
         value={custom.accent}
-        onChange={c => setCustom(withAccent(c.toHexString()))}
+        onChange={(c) => setCustom(withAccent(c.toHexString()))}
       >
         <Button
           id="theme-accent"
           size="small"
           aria-label={`Accent color ${custom.accent}`}
-          icon={<span style={{ display: 'block', width: 14, height: 14, borderRadius: 3, background: custom.accent }} />}
+          icon={
+            <span
+              style={{
+                display: 'block',
+                width: 14,
+                height: 14,
+                borderRadius: 3,
+                background: custom.accent,
+              }}
+            />
+          }
         />
       </ColorPicker>
       <Segmented
@@ -109,7 +154,9 @@ export function ThemeToggle() {
         size="small"
         options={BASE_OPTIONS}
         value={custom.base}
-        onChange={v => { if (isCustomBase(v)) setCustom({ ...custom, base: v }) }}
+        onChange={(v) => {
+          if (isCustomBase(v)) setCustom({ ...custom, base: v })
+        }}
       />
     </>
   )
@@ -126,25 +173,39 @@ export function ThemeToggle() {
         content={
           <div style={{ display: 'flex', flexDirection: 'column', gap: SPACING.md }}>
             {preference === CUSTOM_THEME && compact && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: SPACING.sm }}>{customControls}</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: SPACING.sm }}>
+                {customControls}
+              </div>
             )}
             <RatingTiersControl />
           </div>
         }
       >
-        <Button id="theme-customize" size="small" aria-label="Customize theme" icon={<BgColorsOutlined />} />
+        <Button
+          id="theme-customize"
+          size="small"
+          aria-label="Customize theme"
+          icon={<BgColorsOutlined />}
+        />
       </Popover>
       <Select
         id="theme-select"
         aria-label="Theme"
         value={preference}
         onChange={setPreference}
-        options={THEME_OPTIONS.map(n => ({ label: n, value: n }))}
+        options={THEME_OPTIONS.map((n) => ({ label: n, value: n }))}
         // The selected value shows the plain name; the dropdown adds each theme's swatch
-        optionRender={option => {
+        optionRender={(option) => {
           const preview = previews.get(option.value as ThemePreference)
           return (
-            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm }}>
+            <span
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: SPACING.sm,
+              }}
+            >
               <span>{option.label}</span>
               {preview && <ThemeSwatch theme={preview} />}
             </span>

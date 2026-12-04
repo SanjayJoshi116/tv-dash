@@ -1,6 +1,19 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
-import { Button, Card, Col, ConfigProvider, Descriptions, Empty, Progress, Row, Space, Tag, Typography, theme as antTheme } from 'antd'
+import {
+  Button,
+  Card,
+  Col,
+  ConfigProvider,
+  Descriptions,
+  Empty,
+  Progress,
+  Row,
+  Space,
+  Tag,
+  Typography,
+  theme as antTheme,
+} from 'antd'
 import {
   ArrowLeftOutlined,
   CalendarOutlined,
@@ -14,11 +27,28 @@ import {
 } from '@ant-design/icons'
 import { readyData, useShow, useTvData } from '../context/useTvDataContext'
 import { getTvIndex } from '../utils/tvIndex'
-import { isTopTenth, languageName, libraryRank, nextSeason, showAccessibleName, showName, similarShows, watchOrderNeighbors, type LibraryRank } from '../utils/derive'
+import {
+  isTopTenth,
+  languageName,
+  libraryRank,
+  nextSeason,
+  showAccessibleName,
+  showName,
+  similarShows,
+  watchOrderNeighbors,
+  type LibraryRank,
+} from '../utils/derive'
 import { episodesLeft, progressPercent } from '../utils/progress'
 import { countLabel, formatCount, formatDate, formatDuration, formatRating } from '../utils/format'
 import { useTheme } from '../ThemeContext'
-import { FONT, SECTION_GAP, SHOW_DETAIL_LIMITS, SPACING, cardStyle as baseCardStyle, GUTTER } from '../constants/layout'
+import {
+  FONT,
+  SECTION_GAP,
+  SHOW_DETAIL_LIMITS,
+  SPACING,
+  cardStyle as baseCardStyle,
+  GUTTER,
+} from '../constants/layout'
 import { completionColor, ratingTierColors } from '../constants/colors'
 import { StatusTag } from '../components/StatusTag'
 import { GenreTag } from '../components/GenreTag'
@@ -84,7 +114,8 @@ export function ShowDetailPage() {
   // are the point of the theme); weakened / dropped by tintBackground to keep text ≥ 4.5:1
   const reducedMotion = usePrefersReducedMotion()
   // The poster that hasn't failed: the hero <img> and the tint both use it
-  const livePosterUrl = series?.posterUrl != null && failedPosterUrl !== series.posterUrl ? series.posterUrl : null
+  const livePosterUrl =
+    series?.posterUrl != null && failedPosterUrl !== series.posterUrl ? series.posterUrl : null
   const posterColor = usePosterColor(livePosterUrl)
   // The rendered antd tokens (colorLink: the hero's "Show more" link, kept readable on the tint)
   const { token } = antTheme.useToken()
@@ -98,7 +129,10 @@ export function ShowDetailPage() {
   // Hero secondary text (Text type="secondary" — antd's colorTextDescription, 0.45 alpha) at
   // colorTextSecondary (0.65) instead: 0.45 is below 4.5:1 even untinted on light themes, and 0.65
   // is what tintBackground keeps readable (HERO_TEXT_ALPHAS)
-  const heroTextTheme = useMemo(() => ({ token: { colorTextDescription: token.colorTextSecondary } }), [token.colorTextSecondary])
+  const heroTextTheme = useMemo(
+    () => ({ token: { colorTextDescription: token.colorTextSecondary } }),
+    [token.colorTextSecondary]
+  )
   // Show not found with a readable id (/shows/breaking-bad): name suggestions. A number no show
   // has gets none (a link to Shows instead). Any digit run counts here (`007`, `0`), unlike
   // findShow's canonical-id rule: those still read as "No show has ID …", not as a name.
@@ -108,13 +142,20 @@ export function ShowDetailPage() {
     [series, id, numericId, data]
   )
   const tvId = series?.tvId
-  const neighbors = useMemo(() => (tvId != null ? watchOrderNeighbors(data, tvId) : null), [data, tvId])
+  const neighbors = useMemo(
+    () => (tvId != null ? watchOrderNeighbors(data, tvId) : null),
+    [data, tvId]
+  )
   // Whole-library ranks (never a filtered subset) — unknown own value → null → row hidden
-  const ranks = useMemo(() => series && {
-    rating: libraryRank(data, series, s => s.voteAverage),
-    watchTime: libraryRank(data, series, s => s.totalRuntimeWatched),
-    popularity: libraryRank(data, series, s => s.popularity),
-  }, [data, series])
+  const ranks = useMemo(
+    () =>
+      series && {
+        rating: libraryRank(data, series, (s) => s.voteAverage),
+        watchTime: libraryRank(data, series, (s) => s.totalRuntimeWatched),
+        popularity: libraryRank(data, series, (s) => s.popularity),
+      },
+    [data, series]
+  )
 
   // Reset per-show UI state when navigating to a different show (the page
   // isn't remounted on /shows/1 → /shows/2). See AppLayout.tsx's identical
@@ -128,14 +169,26 @@ export function ShowDetailPage() {
 
   // Show "Show more" only when the 4-line clamp actually truncates (measured at the current width;
   // not re-measured while expanded — the clamp is off then)
-  const overviewOverflows = useClampOverflow(overviewRef, { enabled: !overviewExpanded, contentKey: series?.overview })
+  const overviewOverflows = useClampOverflow(overviewRef, {
+    enabled: !overviewExpanded,
+    contentKey: series?.overview,
+  })
 
   // Hooks stay above the gate (they run while loading too); DataGate calls this only with loaded
   // data, so the not-found Empty never flashes during loading.
   const renderShow = () => {
     if (!series) {
       return (
-        <div style={{ minHeight: '60vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: SPACING.lg }}>
+        <div
+          style={{
+            minHeight: '60vh',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: SPACING.lg,
+          }}
+        >
           <Empty
             style={{ margin: 0 }}
             description={
@@ -155,9 +208,13 @@ export function ShowDetailPage() {
             <nav id="notfound-suggestions" aria-label="Did you mean">
               <Text type="secondary">Did you mean:</Text>
               <ul style={{ margin: `${SPACING.xs}px 0 0`, paddingInlineStart: 18 }}>
-                {nameMatches.map(s => (
+                {nameMatches.map((s) => (
                   <li key={s.tvId}>
-                    <Link to={showPath(s.tvId)} onMouseEnter={prefetchShowDetail} onFocus={prefetchShowDetail}>
+                    <Link
+                      to={showPath(s.tvId)}
+                      onMouseEnter={prefetchShowDetail}
+                      onFocus={prefetchShowDetail}
+                    >
                       {showName(s)}
                     </Link>
                   </li>
@@ -165,8 +222,15 @@ export function ShowDetailPage() {
               </ul>
             </nav>
           )}
-          <SearchShowsForm key={id} defaultValue={numericId ? undefined : normalizeText(id ?? '')} />
-          <Button id="notfound-shows-link" icon={<ArrowLeftOutlined />} onClick={() => go('/shows')}>
+          <SearchShowsForm
+            key={id}
+            defaultValue={numericId ? undefined : normalizeText(id ?? '')}
+          />
+          <Button
+            id="notfound-shows-link"
+            icon={<ArrowLeftOutlined />}
+            onClick={() => go('/shows')}
+          >
             {numericId ? 'Browse all shows' : 'Back to Shows'}
           </Button>
         </div>
@@ -183,14 +247,24 @@ export function ShowDetailPage() {
     const cardStyle = baseCardStyle(theme)
     const highlight = isTopTenth(ranks?.rating ?? null)
       ? 'Top 10% rated in your library'
-      : isTopTenth(ranks?.watchTime ?? null) ? 'Top 10% most watched in your library' : null
+      : isTopTenth(ranks?.watchTime ?? null)
+        ? 'Top 10% most watched in your library'
+        : null
 
     return (
       <div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: SPACING.sm, flexWrap: 'wrap', marginBottom: SECTION_GAP / 2 }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            gap: SPACING.sm,
+            flexWrap: 'wrap',
+            marginBottom: SECTION_GAP / 2,
+          }}
+        >
           <Button
             icon={<ArrowLeftOutlined />}
-            onClick={() => location.key === 'default' ? go('/shows') : go(-1)}
+            onClick={() => (location.key === 'default' ? go('/shows') : go(-1))}
           >
             Back
           </Button>
@@ -212,18 +286,22 @@ export function ShowDetailPage() {
         {/* Hero: poster left, all info + stat cards right. Tinted by the poster's color when it
             can be read (padding / radius / border always, so nothing moves when the tint lands) */}
         <ConfigProvider theme={heroTextTheme}>
-          <div id="show-hero" data-tinted={tint ? 'true' : undefined} style={{
-            display: 'flex',
-            gap: SPACING.xl,
-            marginBottom: SECTION_GAP,
-            flexDirection: hero.direction,
-            alignItems: 'flex-start',
-            padding: SPACING.md,
-            borderRadius: 12,
-            border: `1px solid ${tint ? tint.border : 'transparent'}`,
-            backgroundColor: tint ? tint.background : 'transparent',
-            transition: transition(MOTION.detailTint, reducedMotion),
-          }}>
+          <div
+            id="show-hero"
+            data-tinted={tint ? 'true' : undefined}
+            style={{
+              display: 'flex',
+              gap: SPACING.xl,
+              marginBottom: SECTION_GAP,
+              flexDirection: hero.direction,
+              alignItems: 'flex-start',
+              padding: SPACING.md,
+              borderRadius: 12,
+              border: `1px solid ${tint ? tint.border : 'transparent'}`,
+              backgroundColor: tint ? tint.background : 'transparent',
+              transition: transition(MOTION.detailTint, reducedMotion),
+            }}
+          >
             {livePosterUrl != null ? (
               <img
                 src={livePosterUrl}
@@ -239,22 +317,27 @@ export function ShowDetailPage() {
                 }}
               />
             ) : (
-              <div style={{
-                width: hero.posterWidth,
-                maxWidth: 280,
-                aspectRatio: '2/3',
-                borderRadius: 12,
-                background: theme.posterFallbackBg,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 12,
-                flexShrink: 0,
-                border: `1px solid ${theme.borderColor}`,
-              }}>
+              <div
+                style={{
+                  width: hero.posterWidth,
+                  maxWidth: 280,
+                  aspectRatio: '2/3',
+                  borderRadius: 12,
+                  background: theme.posterFallbackBg,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 12,
+                  flexShrink: 0,
+                  border: `1px solid ${theme.borderColor}`,
+                }}
+              >
                 <VideoCameraOutlined style={{ fontSize: 48, opacity: 0.4 }} />
-                <Text type="secondary" style={{ fontSize: FONT.small, textAlign: 'center', padding: '0 12px' }}>
+                <Text
+                  type="secondary"
+                  style={{ fontSize: FONT.small, textAlign: 'center', padding: '0 12px' }}
+                >
                   No Poster
                 </Text>
               </div>
@@ -262,10 +345,23 @@ export function ShowDetailPage() {
 
             <div style={{ flex: 1, minWidth: 0 }}>
               {/* Title + Status */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
-                <Title level={3} style={{ margin: 0, lineHeight: 1.2 }}>{showName(series)}</Title>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  flexWrap: 'wrap',
+                  marginBottom: 8,
+                }}
+              >
+                <Title level={3} style={{ margin: 0, lineHeight: 1.2 }}>
+                  {showName(series)}
+                </Title>
                 {series.status && (
-                  <FilterLink to={showsLink({ status: series.status })} ariaLabel={`Shows with status ${series.status}`}>
+                  <FilterLink
+                    to={showsLink({ status: series.status })}
+                    ariaLabel={`Shows with status ${series.status}`}
+                  >
                     <StatusTag status={series.status} plain style={{ fontSize: FONT.small }} />
                   </FilterLink>
                 )}
@@ -273,26 +369,47 @@ export function ShowDetailPage() {
 
               {/* Top-10% highlight — one line, rating preferred over watch time */}
               {highlight && (
-                <Text id="library-highlight" style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8, fontSize: FONT.body }}>
-                  <TrophyOutlined style={{ color: theme.star }} />{highlight}
+                <Text
+                  id="library-highlight"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    marginBottom: 8,
+                    fontSize: FONT.body,
+                  }}
+                >
+                  <TrophyOutlined style={{ color: theme.star }} />
+                  {highlight}
                 </Text>
               )}
 
               {/* Meta row */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  marginBottom: 10,
+                  flexWrap: 'wrap',
+                }}
+              >
                 {series.voteAverage != null && (
-                  <span style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 5,
-                    background: badge?.fill,
-                    color: badge?.onFill,
-                    padding: '3px 9px',
-                    borderRadius: 6,
-                    fontWeight: 700,
-                    fontSize: FONT.emphasis,
-                  }}>
-                    <StarFilled />{formatRating(series.voteAverage)}
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      background: badge?.fill,
+                      color: badge?.onFill,
+                      padding: '3px 9px',
+                      borderRadius: 6,
+                      fontWeight: 700,
+                      fontSize: FONT.emphasis,
+                    }}
+                  >
+                    <StarFilled />
+                    {formatRating(series.voteAverage)}
                   </span>
                 )}
                 {series.firstAirYear != null && <Text type="secondary">{series.firstAirYear}</Text>}
@@ -306,30 +423,39 @@ export function ShowDetailPage() {
 
               {/* Tagline */}
               {series.tagline != null && (
-                <Text italic type="secondary" style={{ display: 'block', marginBottom: 8, fontSize: FONT.body }}>
+                <Text
+                  italic
+                  type="secondary"
+                  style={{ display: 'block', marginBottom: 8, fontSize: FONT.body }}
+                >
                   &ldquo;{series.tagline}&rdquo;
                 </Text>
               )}
 
               {/* Overview with expand/collapse */}
-              <p ref={overviewRef} style={{
-                margin: '0 0 4px',
-                lineHeight: 1.65,
-                fontSize: FONT.emphasis,
-                ...(overviewExpanded ? {} : {
-                  overflow: 'hidden',
-                  display: '-webkit-box',
-                  WebkitLineClamp: 4,
-                  WebkitBoxOrient: 'vertical',
-                }),
-              }}>
+              <p
+                ref={overviewRef}
+                style={{
+                  margin: '0 0 4px',
+                  lineHeight: 1.65,
+                  fontSize: FONT.emphasis,
+                  ...(overviewExpanded
+                    ? {}
+                    : {
+                        overflow: 'hidden',
+                        display: '-webkit-box',
+                        WebkitLineClamp: 4,
+                        WebkitBoxOrient: 'vertical',
+                      }),
+                }}
+              >
                 {series.overview}
               </p>
               {overviewOverflows || overviewExpanded ? (
                 <Button
                   type="link"
                   size="small"
-                  onClick={() => setOverviewExpanded(e => !e)}
+                  onClick={() => setOverviewExpanded((e) => !e)}
                   style={{ padding: '0 0 10px', height: 'auto' }}
                 >
                   {overviewExpanded ? 'Show less' : 'Show more'}
@@ -340,8 +466,12 @@ export function ShowDetailPage() {
 
               {/* Genres */}
               <Space wrap size={6} style={{ marginBottom: 14 }}>
-                {series.genres.map(g => (
-                  <FilterLink key={g} to={showsLink({ genre: g })} ariaLabel={`Shows in genre ${g}`}>
+                {series.genres.map((g) => (
+                  <FilterLink
+                    key={g}
+                    to={showsLink({ genre: g })}
+                    ariaLabel={`Shows in genre ${g}`}
+                  >
                     <GenreTag genre={g} />
                   </FilterLink>
                 ))}
@@ -350,11 +480,34 @@ export function ShowDetailPage() {
               {/* Stat cards inline */}
               <Row gutter={GUTTER.outer}>
                 {[
-                  { title: 'Episodes Watched', value: series.episodesWatched, suffix: `/ ${series.totalEpisodes}`, prefix: <PlayCircleOutlined />, color: theme.chartColors[0] },
-                  { title: 'Watch Time', value: formatDuration(series.totalRuntimeWatched), prefix: <ClockCircleOutlined />, color: theme.chartColors[3] },
-                  { title: 'Seasons Watched', value: series.seasonsWatched.length, suffix: `/ ${series.seasons ?? '–'}`, prefix: <TrophyOutlined />, color: theme.chartColors[5] },
+                  {
+                    title: 'Episodes Watched',
+                    value: series.episodesWatched,
+                    suffix: `/ ${series.totalEpisodes}`,
+                    prefix: <PlayCircleOutlined />,
+                    color: theme.chartColors[0],
+                  },
+                  {
+                    title: 'Watch Time',
+                    value: formatDuration(series.totalRuntimeWatched),
+                    prefix: <ClockCircleOutlined />,
+                    color: theme.chartColors[3],
+                  },
+                  {
+                    title: 'Seasons Watched',
+                    value: series.seasonsWatched.length,
+                    suffix: `/ ${series.seasons ?? '–'}`,
+                    prefix: <TrophyOutlined />,
+                    color: theme.chartColors[5],
+                  },
                   // formatter: no thousands separator, and no count-up for a year
-                  { title: 'First Aired', value: series.firstAirYear ?? '–', prefix: <CalendarOutlined />, color: theme.chartColors[2], formatter: String },
+                  {
+                    title: 'First Aired',
+                    value: series.firstAirYear ?? '–',
+                    prefix: <CalendarOutlined />,
+                    color: theme.chartColors[2],
+                    formatter: String,
+                  },
                 ].map(({ title, ...stat }) => (
                   // 4 across only from xl — below that the hero's text column (beside the poster) is too narrow
                   <Col key={title} xs={12} xl={6}>
@@ -376,25 +529,43 @@ export function ShowDetailPage() {
                 <Descriptions.Item label="Ep. Runtime">
                   {series.episodeRuntime != null ? `${series.episodeRuntime} min` : '–'}
                 </Descriptions.Item>
-                {ranks?.rating && <Descriptions.Item label="Rating rank">{formatRank(ranks.rating)}</Descriptions.Item>}
-                {ranks?.watchTime && <Descriptions.Item label="Watch-time rank">{formatRank(ranks.watchTime)}</Descriptions.Item>}
+                {ranks?.rating && (
+                  <Descriptions.Item label="Rating rank">
+                    {formatRank(ranks.rating)}
+                  </Descriptions.Item>
+                )}
+                {ranks?.watchTime && (
+                  <Descriptions.Item label="Watch-time rank">
+                    {formatRank(ranks.watchTime)}
+                  </Descriptions.Item>
+                )}
                 <Descriptions.Item label="Popularity">
-                  {ranks?.popularity
-                    ? <span title={series.popularity.toFixed(1)}>{formatRank(ranks.popularity)}</span>
-                    : series.popularity.toFixed(1)}
+                  {ranks?.popularity ? (
+                    <span title={series.popularity.toFixed(1)}>{formatRank(ranks.popularity)}</span>
+                  ) : (
+                    series.popularity.toFixed(1)
+                  )}
                 </Descriptions.Item>
                 {series.voteCount > 0 && (
                   <Descriptions.Item label="Vote Count">
                     {formatCount(series.voteCount)}
                   </Descriptions.Item>
                 )}
-                <Descriptions.Item label="First Air Date">{formatDate(series.firstAirDate)}</Descriptions.Item>
-                <Descriptions.Item label="Last Air Date">{formatDate(series.lastEpisodeAirDate)}</Descriptions.Item>
+                <Descriptions.Item label="First Air Date">
+                  {formatDate(series.firstAirDate)}
+                </Descriptions.Item>
+                <Descriptions.Item label="Last Air Date">
+                  {formatDate(series.lastEpisodeAirDate)}
+                </Descriptions.Item>
                 {series.networks.length > 0 && (
                   <Descriptions.Item label="Networks">
                     <Space wrap size={4}>
-                      {series.networks.map(n => (
-                        <FilterLink key={n} to={showsLink({ network: n })} ariaLabel={`Shows on network ${n}`}>
+                      {series.networks.map((n) => (
+                        <FilterLink
+                          key={n}
+                          to={showsLink({ network: n })}
+                          ariaLabel={`Shows on network ${n}`}
+                        >
                           <Tag>{n}</Tag>
                         </FilterLink>
                       ))}
@@ -407,7 +578,9 @@ export function ShowDetailPage() {
                     {series.creators.map((c, i) => (
                       <Fragment key={c}>
                         {i > 0 && ', '}
-                        <FilterLink to={showsLink({ q: c })} ariaLabel={`Shows matching ${c}`}>{c}</FilterLink>
+                        <FilterLink to={showsLink({ q: c })} ariaLabel={`Shows matching ${c}`}>
+                          {c}
+                        </FilterLink>
                       </Fragment>
                     ))}
                   </Descriptions.Item>
@@ -420,16 +593,27 @@ export function ShowDetailPage() {
             <Card title="Watch History" size="small" style={{ ...cardStyle, height: '100%' }}>
               <div style={{ marginBottom: 12 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                  <Text type="secondary" style={{ fontSize: FONT.emphasis }}>Episode Completion</Text>
-                  <Text strong style={{ fontSize: FONT.emphasis }}>{completion}%</Text>
+                  <Text type="secondary" style={{ fontSize: FONT.emphasis }}>
+                    Episode Completion
+                  </Text>
+                  <Text strong style={{ fontSize: FONT.emphasis }}>
+                    {completion}%
+                  </Text>
                 </div>
-                <Progress percent={completion} strokeColor={completionColor(completion, theme)} showInfo={false} size="small" />
+                <Progress
+                  percent={completion}
+                  strokeColor={completionColor(completion, theme)}
+                  showInfo={false}
+                  size="small"
+                />
                 <Text type="secondary" style={{ fontSize: FONT.body }}>
-                  {formatCount(series.episodesWatched)} of {countLabel(series.totalEpisodes, ['episode', 'episodes'])}
+                  {formatCount(series.episodesWatched)} of{' '}
+                  {countLabel(series.totalEpisodes, ['episode', 'episodes'])}
                 </Text>
                 {leftMins != null && leftEps > 0 && (
                   <Text type="secondary" style={{ display: 'block', fontSize: FONT.body }}>
-                    Time left · <Text strong>{formatDuration(leftMins)}</Text> · {countLabel(leftEps, ['episode', 'episodes'])}
+                    Time left · <Text strong>{formatDuration(leftMins)}</Text> ·{' '}
+                    {countLabel(leftEps, ['episode', 'episodes'])}
                   </Text>
                 )}
                 {next != null && (
@@ -441,9 +625,11 @@ export function ShowDetailPage() {
 
               {allSeasons.length > 0 && (
                 <div>
-                  <Text type="secondary" style={{ fontSize: FONT.body }}>Seasons</Text>
+                  <Text type="secondary" style={{ fontSize: FONT.body }}>
+                    Seasons
+                  </Text>
                   <div style={{ marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                    {allSeasons.map(s => {
+                    {allSeasons.map((s) => {
                       const watched = series.seasonsWatched.includes(s)
                       return (
                         <Tag
@@ -466,7 +652,7 @@ export function ShowDetailPage() {
         <PersonalCard
           series={series}
           entry={personalEntry(personal.entries, series.tvId)}
-          onChange={patch => personal.update(series.tvId, patch)}
+          onChange={(patch) => personal.update(series.tvId, patch)}
           notesLoaded={personal.notesLoaded}
           theme={theme}
           style={{ ...cardStyle, marginBottom: SECTION_GAP }}
@@ -478,9 +664,13 @@ export function ShowDetailPage() {
             <Col xs={24} md={12}>
               <Card title="Cast" size="small" style={cardStyle}>
                 <Space wrap size={4}>
-                  {series.actors.slice(0, SHOW_DETAIL_LIMITS.actors).map(a => <SearchTagLink key={a} value={a} />)}
+                  {series.actors.slice(0, SHOW_DETAIL_LIMITS.actors).map((a) => (
+                    <SearchTagLink key={a} value={a} />
+                  ))}
                   {series.actors.length > SHOW_DETAIL_LIMITS.actors && (
-                    <Text type="secondary">+{series.actors.length - SHOW_DETAIL_LIMITS.actors} more</Text>
+                    <Text type="secondary">
+                      +{series.actors.length - SHOW_DETAIL_LIMITS.actors} more
+                    </Text>
                   )}
                 </Space>
               </Card>
@@ -490,7 +680,7 @@ export function ShowDetailPage() {
             <Col xs={24} md={series.actors.length > 0 ? 12 : 24}>
               <Card title="Keywords" size="small" style={cardStyle}>
                 <Space wrap size={4}>
-                  {series.keywords.slice(0, SHOW_DETAIL_LIMITS.keywords).map(k => (
+                  {series.keywords.slice(0, SHOW_DETAIL_LIMITS.keywords).map((k) => (
                     <SearchTagLink key={k} value={k} fontSize={FONT.body} />
                   ))}
                 </Space>
@@ -501,20 +691,43 @@ export function ShowDetailPage() {
 
         {/* More like this — hidden when no other show overlaps */}
         {similar.length > 0 && (
-          <Card title="More like this" size="small" style={{ ...cardStyle, marginTop: SECTION_GAP }} id="more-like-this">
+          <Card
+            title="More like this"
+            size="small"
+            style={{ ...cardStyle, marginTop: SECTION_GAP }}
+            id="more-like-this"
+          >
             <Row gutter={GUTTER.inner}>
-              {similar.map(s => (
+              {similar.map((s) => (
                 <Col key={s.tvId} xs={12} md={8} xl={4}>
                   <ShowLink
                     tvId={s.tvId}
                     ariaLabel={showAccessibleName(s)}
-                    style={{ display: 'flex', alignItems: 'center', gap: SPACING.inner, minWidth: 0 }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: SPACING.inner,
+                      minWidth: 0,
+                    }}
                   >
-                    <PosterThumb series={s} width={48} height={72} iconSize={16} bg={theme.posterFallbackBg} />
+                    <PosterThumb
+                      series={s}
+                      width={48}
+                      height={72}
+                      iconSize={16}
+                      bg={theme.posterFallbackBg}
+                    />
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <Text strong ellipsis={{ tooltip: showName(s) }} style={{ display: 'block', fontSize: FONT.body }}>{showName(s)}</Text>
+                      <Text
+                        strong
+                        ellipsis={{ tooltip: showName(s) }}
+                        style={{ display: 'block', fontSize: FONT.body }}
+                      >
+                        {showName(s)}
+                      </Text>
                       <Text type="secondary" style={{ fontSize: FONT.small }}>
-                        <StarFilled style={{ color: theme.star, fontSize: FONT.caption }} /> {formatRating(s.voteAverage)}
+                        <StarFilled style={{ color: theme.star, fontSize: FONT.caption }} />{' '}
+                        {formatRating(s.voteAverage)}
                       </Text>
                     </div>
                   </ShowLink>
@@ -527,5 +740,9 @@ export function ShowDetailPage() {
     )
   }
 
-  return <DataGate state={tvData} fallback={<ShowDetailSkeleton />}>{renderShow}</DataGate>
+  return (
+    <DataGate state={tvData} fallback={<ShowDetailSkeleton />}>
+      {renderShow}
+    </DataGate>
+  )
 }

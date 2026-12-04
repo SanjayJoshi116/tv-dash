@@ -41,16 +41,20 @@ export function parsePresets(raw: unknown): FilterPreset[] {
 
 // Adds a preset, replacing one with the same name in place; null when the name is invalid or the
 // list is full (and the name is new)
-export function addPreset(list: readonly FilterPreset[], preset: FilterPreset): FilterPreset[] | null {
+export function addPreset(
+  list: readonly FilterPreset[],
+  preset: FilterPreset
+): FilterPreset[] | null {
   const name = cleanName(preset.name)
   if (!name) return null
-  const i = list.findIndex(p => p.name === name)
+  const i = list.findIndex((p) => p.name === name)
   if (i >= 0) return list.map((p, j) => (j === i ? { name, filters: preset.filters } : p))
   if (list.length >= PRESET_LIMIT) return null
   return [...list, { name, filters: preset.filters }]
 }
 
-export const removePreset = (list: readonly FilterPreset[], name: string): FilterPreset[] => list.filter(p => p.name !== name)
+export const removePreset = (list: readonly FilterPreset[], name: string): FilterPreset[] =>
+  list.filter((p) => p.name !== name)
 
 // Default name for "Save view": the active filters in words, cut to PRESET_NAME_MAX
 export function presetSummary(f: Filters): string {

@@ -12,7 +12,9 @@ describe('shallowEqual', () => {
   it('a different value, an extra or a missing key → not equal', () => {
     expect(shallowEqual({ a: 1 }, { a: 2 })).toBe(false)
     expect(shallowEqual({ a: 1 }, { a: 1, b: undefined })).toBe(false)
-    expect(shallowEqual<Record<string, unknown>>({ a: 1, b: undefined }, { a: 1, c: undefined })).toBe(false)
+    expect(
+      shallowEqual<Record<string, unknown>>({ a: 1, b: undefined }, { a: 1, c: undefined })
+    ).toBe(false)
     // One level only: equal-looking nested objects are different values
     expect(shallowEqual({ a: [1] }, { a: [1] })).toBe(false)
   })

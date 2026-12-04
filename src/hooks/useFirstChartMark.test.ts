@@ -24,7 +24,9 @@ describe('useFirstChartMark', () => {
   })
 
   it('marks once when it turns enabled', () => {
-    const { rerender } = renderHook(({ on }) => useFirstChartMark(on), { initialProps: { on: false } })
+    const { rerender } = renderHook(({ on }) => useFirstChartMark(on), {
+      initialProps: { on: false },
+    })
     expect(markFirstChart).not.toHaveBeenCalled()
     rerender({ on: true })
     rerender({ on: true })

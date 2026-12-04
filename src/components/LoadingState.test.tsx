@@ -12,8 +12,12 @@ afterEach(() => {
 it('nothing visible before 200ms, the spinner after', () => {
   vi.useFakeTimers()
   render(<LoadingState tip="Loading shows" />)
-  act(() => { vi.advanceTimersByTime(TIMING.loadingDelay - 50) })
+  act(() => {
+    vi.advanceTimersByTime(TIMING.loadingDelay - 50)
+  })
   expect(screen.queryByText('Loading shows')).toBeNull()
-  act(() => { vi.advanceTimersByTime(100) })
+  act(() => {
+    vi.advanceTimersByTime(100)
+  })
   expect(screen.getByText('Loading shows')).toBeTruthy()
 })

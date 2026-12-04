@@ -1,0 +1,14 @@
+{
+  "$comment": "Gzip bytes per built JS chunk (name without hash) = measured size + 10 %. `default` covers every other chunk. Checked by scripts/bundle-budget.mjs in CI; raise a budget only for a deliberate addition.",
+  "default": 12288,
+  "chunks": {
+    "index": 388964,
+    "insights": 109519,
+    "RangeFilter": 67077,
+    "StatisticsPage": 24597,
+    "ShowDetailPage": 12382,
+    "ShowsPage": 11489,
+    "DashboardPage": 11290,
+    "parseCsv.worker": 10701
+  }
+}

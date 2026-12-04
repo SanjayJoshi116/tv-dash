@@ -10,12 +10,26 @@ export const SEQUENCE_TIMEOUT_MS = 1000
 
 // Text entry / pickers keep every key: input (not checkbox / radio / button-like), textarea,
 // select, contenteditable, ARIA combobox / textbox (antd Select's search input)
-const NON_TEXT_INPUTS = new Set(['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color', 'file', 'image'])
+const NON_TEXT_INPUTS = new Set([
+  'checkbox',
+  'radio',
+  'button',
+  'submit',
+  'reset',
+  'range',
+  'color',
+  'file',
+  'image',
+])
 export function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false
   if (target instanceof HTMLInputElement) return !NON_TEXT_INPUTS.has(target.type)
   if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return true
-  return target.closest('[contenteditable]:not([contenteditable="false"]), [role="combobox"], [role="textbox"]') != null
+  return (
+    target.closest(
+      '[contenteditable]:not([contenteditable="false"]), [role="combobox"], [role="textbox"]'
+    ) != null
+  )
 }
 
 // Global keyboard shortcuts — the one keydown listener for app-wide keys. Keys are `e.key`
@@ -76,7 +90,7 @@ export function useHotkeys(map: HotkeyMap, { enabled = true }: { enabled?: boole
       if (handler) {
         e.preventDefault()
         handler(e)
-      } else if (Object.keys(bindings).some(k => k.startsWith(`${e.key} `))) {
+      } else if (Object.keys(bindings).some((k) => k.startsWith(`${e.key} `))) {
         prefix = { key: e.key, at: Date.now() }
       }
     }

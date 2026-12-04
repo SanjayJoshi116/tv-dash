@@ -15,12 +15,16 @@ const DB: IdbSpec = { name: NOTES_DB_NAME, version: 1, stores: [STORE] }
 export async function readAllNotes(): Promise<NotesById | null> {
   let keys: IDBValidKey[] = []
   let values: unknown[] = []
-  const res = await runTx(DB, STORE, 'readonly', tx => {
+  const res = await runTx(DB, STORE, 'readonly', (tx) => {
     const store = tx.objectStore(STORE)
     const k = store.getAllKeys()
     const v = store.getAll()
-    k.onsuccess = () => { keys = k.result }
-    v.onsuccess = () => { values = v.result }
+    k.onsuccess = () => {
+      keys = k.result
+    }
+    v.onsuccess = () => {
+      values = v.result
+    }
   })
   if (!res) return null
   const raw: Record<string, unknown> = {}
@@ -31,9 +35,11 @@ export async function readAllNotes(): Promise<NotesById | null> {
 }
 
 // Store (or delete, with null) several shows' notes in one transaction; false when it couldn't be written
-export async function writeNotes(notes: readonly (readonly [tvId: number, note: StoredNote | null])[]): Promise<boolean> {
+export async function writeNotes(
+  notes: readonly (readonly [tvId: number, note: StoredNote | null])[]
+): Promise<boolean> {
   if (!notes.length) return true
-  const res = await runTx(DB, STORE, 'readwrite', tx => {
+  const res = await runTx(DB, STORE, 'readwrite', (tx) => {
     const store = tx.objectStore(STORE)
     for (const [tvId, note] of notes) {
       if (note) store.put(note, String(tvId))
@@ -44,8 +50,9 @@ export async function writeNotes(notes: readonly (readonly [tvId: number, note: 
 }
 
 // One show's note (null = delete it)
-export const writeNote = (tvId: number, note: StoredNote | null): Promise<boolean> => writeNotes([[tvId, note]])
+export const writeNote = (tvId: number, note: StoredNote | null): Promise<boolean> =>
+  writeNotes([[tvId, note]])
 
 export async function clearNotes(): Promise<boolean> {
-  return (await runTx(DB, STORE, 'readwrite', tx => tx.objectStore(STORE).clear())) !== null
+  return (await runTx(DB, STORE, 'readwrite', (tx) => tx.objectStore(STORE).clear())) !== null
 }

@@ -2,14 +2,25 @@
 // provider. Imported by tests only.
 import { useMemo, type ReactElement, type ReactNode } from 'react'
 import { render } from '@testing-library/react'
-import { createMemoryRouter, RouterProvider, type Location, type NavigationType, type RouteObject } from 'react-router-dom'
+import {
+  createMemoryRouter,
+  RouterProvider,
+  type Location,
+  type NavigationType,
+  type RouteObject,
+} from 'react-router-dom'
 import { AppThemeProvider } from '../ThemeContext'
 import { PersonalProvider } from './PersonalProvider'
 import type { TvData } from '../types/series'
 import type { TvDataError } from '../utils/dataError'
 import { parseSeriesCsv } from '../utils/parseSeriesCsv'
 import { VALID_CSV } from '../utils/parseSeriesCsv.fixture'
-import { TvDataStoreContext, type TvDataState, type TvDataValue, type TvMetaValue } from './useTvDataContext'
+import {
+  TvDataStoreContext,
+  type TvDataState,
+  type TvDataValue,
+  type TvMetaValue,
+} from './useTvDataContext'
 import type { ExternalStore } from '../hooks/useStoreSelector'
 import { PERSONAL_KEY, SETTINGS_KEY } from '../utils/settings'
 
@@ -29,20 +40,42 @@ export function makeTvDataValue(spec: TvDataSpec = {}, refetch: () => void = noo
 }
 
 export function makeTvMeta(partial: Partial<TvMetaValue> = {}): TvMetaValue {
-  return { warnings: [], loadedAt: null, refreshing: false, refresh: () => Promise.resolve(true), revalidateFailed: false, loadTiming: null,
-    source: { kind: 'site' }, opening: false, openFile: () => Promise.resolve({ status: 'failed', name: '', reason: 'test' }), switchToSiteData: noop,
-    refreshLocal: () => Promise.resolve({ kind: 'skipped' }), reconnect: () => Promise.resolve({ kind: 'skipped' }),
-    ...partial }
+  return {
+    warnings: [],
+    loadedAt: null,
+    refreshing: false,
+    refresh: () => Promise.resolve(true),
+    revalidateFailed: false,
+    loadTiming: null,
+    source: { kind: 'site' },
+    opening: false,
+    openFile: () => Promise.resolve({ status: 'failed', name: '', reason: 'test' }),
+    switchToSiteData: noop,
+    refreshLocal: () => Promise.resolve({ kind: 'skipped' }),
+    reconnect: () => Promise.resolve({ kind: 'skipped' }),
+    ...partial,
+  }
 }
 
 // A store whose snapshot never changes: the given data + meta values combined (useTvData / useTvMeta
 // / useShow select from it)
-export function createFixedStore(value: TvDataValue, meta: TvMetaValue): ExternalStore<TvDataState> {
+export function createFixedStore(
+  value: TvDataValue,
+  meta: TvMetaValue
+): ExternalStore<TvDataState> {
   const snapshot = { ...meta, ...value, meta } as TvDataState
   return { subscribe: () => noop, getSnapshot: () => snapshot }
 }
 
-export function TvDataTestProvider({ value, meta = makeTvMeta(), children }: { value: TvDataValue; meta?: TvMetaValue; children: ReactNode }) {
+export function TvDataTestProvider({
+  value,
+  meta = makeTvMeta(),
+  children,
+}: {
+  value: TvDataValue
+  meta?: TvMetaValue
+  children: ReactNode
+}) {
   // One store per value pair, so a re-render with the same values keeps the same store
   const store = useMemo(() => createFixedStore(value, meta), [value, meta])
   return <TvDataStoreContext.Provider value={store}>{children}</TvDataStoreContext.Provider>
@@ -74,17 +107,18 @@ export interface NavRecord {
 export function renderWithTvData(
   ui: ReactElement,
   spec: TvDataSpec = {},
-  { path = '/', route = path, meta, refetch, personal, settings, routes = [] }: RenderOptions = {},
+  { path = '/', route = path, meta, refetch, personal, settings, routes = [] }: RenderOptions = {}
 ) {
   if (personal) localStorage.setItem(PERSONAL_KEY, JSON.stringify(personal))
   if (settings) localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
   const router = createMemoryRouter(
     [{ path, element: ui }, ...routes, { path: '*', element: <p>other route</p> }],
-    { initialEntries: [route] },
+    { initialEntries: [route] }
   )
   const navigations: NavRecord[] = []
-  router.subscribe(state => {
-    if (state.navigation.state === 'idle') navigations.push({ action: state.historyAction, location: state.location })
+  router.subscribe((state) => {
+    if (state.navigation.state === 'idle')
+      navigations.push({ action: state.historyAction, location: state.location })
   })
   const result = render(
     <AppThemeProvider>
@@ -93,14 +127,14 @@ export function renderWithTvData(
           <RouterProvider router={router} />
         </PersonalProvider>
       </TvDataTestProvider>
-    </AppThemeProvider>,
+    </AppThemeProvider>
   )
   return {
     ...result,
     router,
     // The current location, and how many history entries were pushed since the render
     location: () => router.state.location,
-    pushes: () => navigations.filter(n => n.action === 'PUSH').length,
+    pushes: () => navigations.filter((n) => n.action === 'PUSH').length,
     navigations,
   }
 }

@@ -9,13 +9,14 @@ export type TmdbPosterSize = (typeof TMDB_POSTER_SIZES)[number]
 export const isTmdbSized = (url: string): boolean => TMDB_SIZED.test(url)
 
 // The same poster in another TMDB rendition; any other URL unchanged
-export const tmdbSized = (url: string, size: TmdbPosterSize): string => url.replace(TMDB_SIZED, `$1${size}/`)
+export const tmdbSized = (url: string, size: TmdbPosterSize): string =>
+  url.replace(TMDB_SIZED, `$1${size}/`)
 
 // `srcset` offering every rendition (the browser picks one for the drawn size + DPR);
 // undefined for a URL that isn't a TMDB sized URL
 export function tmdbSrcSet(url: string): string | undefined {
   if (!isTmdbSized(url)) return undefined
-  return TMDB_POSTER_SIZES.map(size => `${tmdbSized(url, size)} ${size.slice(1)}w`).join(', ')
+  return TMDB_POSTER_SIZES.map((size) => `${tmdbSized(url, size)} ${size.slice(1)}w`).join(', ')
 }
 
 // The one poster host the app loads from (what series-search.py writes). The CSV is untrusted: any

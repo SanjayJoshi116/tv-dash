@@ -7,14 +7,26 @@ import { THEMES } from '../src/themes'
 // library's own cutoffs. 20 rated shows (the minimum), 7.0 … 8.9: p75 = 8.4, p10 = 7.1 — so
 // "Show 13" (8.2) is good with the fixed 8 / 6 cutoffs and medium relative to the library.
 // System theme + dark scheme = Default Dark (saveTheme would overwrite the saved ratingTiers on reload)
-test.use({ colorScheme: 'dark', csv: csv(...Array.from({ length: 20 }, (_, i) => row({ id: i + 1, name: `Show ${i + 1}`, rating: String((70 + i) / 10) }))) })
+test.use({
+  colorScheme: 'dark',
+  csv: csv(
+    ...Array.from({ length: 20 }, (_, i) =>
+      row({ id: i + 1, name: `Show ${i + 1}`, rating: String((70 + i) / 10) })
+    )
+  ),
+})
 
 const tiers = THEMES['Default Dark'].tiers
 const badgeBg = (page: Page, name: string, rating: string) =>
-  showLinkNamed(page, name).locator('.ant-badge').getByText(rating).evaluate(el => getComputedStyle(el).backgroundColor)
+  showLinkNamed(page, name)
+    .locator('.ant-badge')
+    .getByText(rating)
+    .evaluate((el) => getComputedStyle(el).backgroundColor)
 const ratingTiers = (page: Page) => page.locator('#rating-tiers')
 
-test('switching to relative recolors a badge by the library cutoffs, and is remembered', async ({ page }) => {
+test('switching to relative recolors a badge by the library cutoffs, and is remembered', async ({
+  page,
+}) => {
   await page.goto('/shows')
   await expect.poll(() => badgeBg(page, 'Show 13', '8.2')).toBe(rgb(tiers.success.fill))
 

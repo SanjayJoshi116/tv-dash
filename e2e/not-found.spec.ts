@@ -3,7 +3,7 @@ import { test, expect, header } from './fixtures'
 // TEST_CSV shows: Alpha (1), Unknowny (2), Finished (6), Fraction (3), Huge (4), Newbie (5)
 
 test.describe('404 page', () => {
-  test('a typo\'d page path suggests that page', async ({ page }) => {
+  test("a typo'd page path suggests that page", async ({ page }) => {
     await page.goto('/stat')
     await expect(page).toHaveTitle(/^Page not found · /)
     const suggestion = page.locator('#notfound-suggestion')
@@ -25,7 +25,9 @@ test.describe('404 page', () => {
     await expect(page.locator('#notfound-suggestion')).toHaveCount(0)
   })
 
-  test('search opens Shows searched for the text; a blank search does nothing', async ({ page }) => {
+  test('search opens Shows searched for the text; a blank search does nothing', async ({
+    page,
+  }) => {
     await page.goto('/nope')
     const search = page.locator('#notfound-search')
     await expect(search).toHaveAttribute('name', 'q')
@@ -52,9 +54,13 @@ test.describe('Show not found', () => {
     await expect(header(page, 'Finished')).toBeVisible()
   })
 
-  test('dashes and case are insignificant; the search is pre-filled with the words', async ({ page }) => {
+  test('dashes and case are insignificant; the search is pre-filled with the words', async ({
+    page,
+  }) => {
     await page.goto('/shows/NEW-bie')
-    await expect(page.locator('#notfound-suggestions').getByRole('link').first()).toHaveText('Newbie')
+    await expect(page.locator('#notfound-suggestions').getByRole('link').first()).toHaveText(
+      'Newbie'
+    )
     await expect(page.locator('#notfound-search')).toHaveValue('new bie')
   })
 

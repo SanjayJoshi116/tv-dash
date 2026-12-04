@@ -23,7 +23,9 @@ export function UpdatePrompt() {
   } = useRegisterSW({
     onRegisteredSW(_url, registration) {
       if (!registration) return
-      const check = () => { registration.update().catch(() => {}) }
+      const check = () => {
+        registration.update().catch(() => {})
+      }
       setInterval(check, UPDATE_CHECK_MS)
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') check()
@@ -39,7 +41,11 @@ export function UpdatePrompt() {
         message: 'TV Dashboard was updated',
         description: 'It was updated in another tab. Reload this one to finish.',
         duration: 0,
-        actions: <Button type="primary" size="small" onClick={() => window.location.reload()}>Reload</Button>,
+        actions: (
+          <Button type="primary" size="small" onClick={() => window.location.reload()}>
+            Reload
+          </Button>
+        ),
       })
     },
   })
@@ -53,7 +59,9 @@ export function UpdatePrompt() {
         message: 'New version available',
         description: 'Reload to use the latest version of TV Dashboard.',
         duration: 0,
-        onClose: () => { dismissed.current = true },
+        onClose: () => {
+          dismissed.current = true
+        },
         actions: (
           <Button
             type="primary"

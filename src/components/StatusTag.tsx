@@ -1,6 +1,13 @@
 import type { CSSProperties } from 'react'
 import { Tag, Tooltip } from 'antd'
-import { CheckOutlined, ClockCircleOutlined, ExperimentOutlined, StopOutlined, SyncOutlined, ToolOutlined } from '@ant-design/icons'
+import {
+  CheckOutlined,
+  ClockCircleOutlined,
+  ExperimentOutlined,
+  StopOutlined,
+  SyncOutlined,
+  ToolOutlined,
+} from '@ant-design/icons'
 import { statusDescription, statusLabel, statusTagColor } from '../constants/colors'
 import type { KnownStatus } from '../types/series'
 import { lookup } from '../utils/lookup'
@@ -11,11 +18,11 @@ import { lookup } from '../utils/lookup'
 type IconComponent = typeof SyncOutlined
 const STATUS_ICONS = {
   'Returning Series': SyncOutlined,
-  'Ended': CheckOutlined,
-  'Canceled': StopOutlined,
+  Ended: CheckOutlined,
+  Canceled: StopOutlined,
   'In Production': ToolOutlined,
-  'Planned': ClockCircleOutlined,
-  'Pilot': ExperimentOutlined,
+  Planned: ClockCircleOutlined,
+  Pilot: ExperimentOutlined,
 } as const satisfies Record<KnownStatus, IconComponent>
 
 // The icon for a status read from the CSV (decorative: the name carries the meaning), or null if unknown
@@ -48,5 +55,11 @@ export function StatusTag({ status, plain = false, style }: Props) {
       {statusLabel(status)}
     </Tag>
   )
-  return tooltip ? <Tooltip title={description} trigger={['hover', 'focus']}>{tag}</Tooltip> : tag
+  return tooltip ? (
+    <Tooltip title={description} trigger={['hover', 'focus']}>
+      {tag}
+    </Tooltip>
+  ) : (
+    tag
+  )
 }

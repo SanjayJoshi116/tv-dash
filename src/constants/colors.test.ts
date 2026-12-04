@@ -1,5 +1,20 @@
 import { describe, it, expect } from 'vitest'
-import { COMMON_GENRES, FIXED_RATING_SCALE, STATUSES, completionColor, genreTagColor, ratingColor, ratingTierColors, sortStatuses, statusDescription, statusHex, statusLabel, statusShort, statusTagColor, tier } from './colors'
+import {
+  COMMON_GENRES,
+  FIXED_RATING_SCALE,
+  STATUSES,
+  completionColor,
+  genreTagColor,
+  ratingColor,
+  ratingTierColors,
+  sortStatuses,
+  statusDescription,
+  statusHex,
+  statusLabel,
+  statusShort,
+  statusTagColor,
+  tier,
+} from './colors'
 import { contrastRatio, deltaE } from '../utils/color'
 import { presetPrimaryColors } from '@ant-design/colors'
 import { THEMES } from '../themes'
@@ -8,16 +23,38 @@ import { KNOWN_GENRES } from '../types/series'
 
 describe('tier / ratingTierColors / ratingColor / completionColor', () => {
   it('tier maps thresholds to success / warning / danger', () => {
-    expect([tier(8, 8, 6), tier(7.99, 8, 6), tier(6, 8, 6), tier(5.9, 8, 6)]).toEqual(['success', 'warning', 'warning', 'danger'])
-    expect([tier(75, 75, 40), tier(74, 75, 40), tier(40, 75, 40), tier(39, 75, 40)]).toEqual(['success', 'warning', 'warning', 'danger'])
+    expect([tier(8, 8, 6), tier(7.99, 8, 6), tier(6, 8, 6), tier(5.9, 8, 6)]).toEqual([
+      'success',
+      'warning',
+      'warning',
+      'danger',
+    ])
+    expect([tier(75, 75, 40), tier(74, 75, 40), tier(40, 75, 40), tier(39, 75, 40)]).toEqual([
+      'success',
+      'warning',
+      'warning',
+      'danger',
+    ])
   })
 
-  it.each(THEME_NAMES)('reads colors from the given theme (%s)', name => {
+  it.each(THEME_NAMES)('reads colors from the given theme (%s)', (name) => {
     const t = THEMES[name].tiers
     const theme = THEMES[name]
-    expect([ratingColor(8, theme), ratingColor(6, theme), ratingColor(5.9, theme)]).toEqual([t.success.fill, t.warning.fill, t.danger.fill])
-    expect([ratingTierColors(8, theme), ratingTierColors(6, theme), ratingTierColors(5.9, theme)]).toEqual([t.success, t.warning, t.danger])
-    expect([completionColor(75, theme), completionColor(40, theme), completionColor(39, theme)]).toEqual([t.success.fill, t.warning.fill, t.danger.fill])
+    expect([ratingColor(8, theme), ratingColor(6, theme), ratingColor(5.9, theme)]).toEqual([
+      t.success.fill,
+      t.warning.fill,
+      t.danger.fill,
+    ])
+    expect([
+      ratingTierColors(8, theme),
+      ratingTierColors(6, theme),
+      ratingTierColors(5.9, theme),
+    ]).toEqual([t.success, t.warning, t.danger])
+    expect([
+      completionColor(75, theme),
+      completionColor(40, theme),
+      completionColor(39, theme),
+    ]).toEqual([t.success.fill, t.warning.fill, t.danger.fill])
   })
 
   it('same tier, different theme → different color', () => {
@@ -33,8 +70,12 @@ describe('tier / ratingTierColors / ratingColor / completionColor', () => {
     const theme = THEMES['Default Dark']
     const t = theme.tiers
     const scale = { high: 8.3, mid: 6.9 }
-    expect([ratingColor(8.4, theme, scale), ratingColor(8.1, theme, scale), ratingColor(6.9, theme, scale), ratingColor(6.8, theme, scale)])
-      .toEqual([t.success.fill, t.warning.fill, t.warning.fill, t.danger.fill])
+    expect([
+      ratingColor(8.4, theme, scale),
+      ratingColor(8.1, theme, scale),
+      ratingColor(6.9, theme, scale),
+      ratingColor(6.8, theme, scale),
+    ]).toEqual([t.success.fill, t.warning.fill, t.warning.fill, t.danger.fill])
     expect(ratingTierColors(8.1, theme, scale)).toEqual(t.warning)
     expect(ratingTierColors(8.1, theme)).toEqual(ratingTierColors(8.1, theme, FIXED_RATING_SCALE))
     expect(FIXED_RATING_SCALE).toEqual({ high: 8, mid: 6 })
@@ -85,12 +126,17 @@ describe('status colors', () => {
 
 describe('sortStatuses', () => {
   it('orders known statuses first, unknown ones alphabetically, deduped', () => {
-    expect(sortStatuses(['Zeta', 'Ended', 'Hiatus', 'Returning Series', 'Ended'])).toEqual(['Returning Series', 'Ended', 'Hiatus', 'Zeta'])
+    expect(sortStatuses(['Zeta', 'Ended', 'Hiatus', 'Returning Series', 'Ended'])).toEqual([
+      'Returning Series',
+      'Ended',
+      'Hiatus',
+      'Zeta',
+    ])
   })
 })
 
 describe('genre colors', () => {
-  it.each(KNOWN_GENRES)('colors the TV genre %s', genre => {
+  it.each(KNOWN_GENRES)('colors the TV genre %s', (genre) => {
     expect(genreTagColor(genre)).not.toBe('default')
   })
 
@@ -98,7 +144,6 @@ describe('genre colors', () => {
     const colors = COMMON_GENRES.map(genreTagColor)
     expect(new Set(colors).size).toBe(COMMON_GENRES.length)
   })
-
 
   it('keeps Action & Adventure off the reddish presets (it often sits next to a Canceled tag)', () => {
     expect(['red', 'volcano', 'magenta']).not.toContain(genreTagColor('Action & Adventure'))
@@ -127,25 +172,34 @@ describe('palette collisions', () => {
   }
 
   it('no common genre uses a frequent status tag preset', () => {
-    const statusTags: string[] = FREQUENT_STATUSES.map(s => STATUSES[s].tag)
-    const clashes = COMMON_GENRES.filter(g => statusTags.includes(genreTagColor(g)))
+    const statusTags: string[] = FREQUENT_STATUSES.map((s) => STATUSES[s].tag)
+    const clashes = COMMON_GENRES.filter((g) => statusTags.includes(genreTagColor(g)))
     expect(clashes, `common genres on a status preset: ${clashes.join(', ')}`).toEqual([])
   })
 
-  it.each(THEME_NAMES)('%s: status and common-genre colors differ from tier fills and star (ΔE ≥ 15)', name => {
-    const theme = THEMES[name]
-    const targets = { ...Object.fromEntries(Object.entries(theme.tiers).map(([tier, c]) => [`${tier} tier`, c.fill])), star: theme.star }
-    const sources = [
-      ...Object.entries(STATUSES).map(([status, s]) => [`status ${status}`, s.hex] as const),
-      ...COMMON_GENRES.map(g => [`genre ${g}`, genreHex(g)] as const),
-    ]
-    const close: string[] = []
-    for (const [label, hex] of sources) {
-      for (const [target, fill] of Object.entries(targets)) {
-        const d = deltaE(hex, fill)
-        if (d < MIN_DELTA_E) close.push(`${label} ${hex} vs ${target} ${fill} (ΔE ${d.toFixed(1)})`)
+  it.each(THEME_NAMES)(
+    '%s: status and common-genre colors differ from tier fills and star (ΔE ≥ 15)',
+    (name) => {
+      const theme = THEMES[name]
+      const targets = {
+        ...Object.fromEntries(
+          Object.entries(theme.tiers).map(([tier, c]) => [`${tier} tier`, c.fill])
+        ),
+        star: theme.star,
       }
+      const sources = [
+        ...Object.entries(STATUSES).map(([status, s]) => [`status ${status}`, s.hex] as const),
+        ...COMMON_GENRES.map((g) => [`genre ${g}`, genreHex(g)] as const),
+      ]
+      const close: string[] = []
+      for (const [label, hex] of sources) {
+        for (const [target, fill] of Object.entries(targets)) {
+          const d = deltaE(hex, fill)
+          if (d < MIN_DELTA_E)
+            close.push(`${label} ${hex} vs ${target} ${fill} (ΔE ${d.toFixed(1)})`)
+        }
+      }
+      expect(close, close.join('; ')).toEqual([])
     }
-    expect(close, close.join('; ')).toEqual([])
-  })
+  )
 })

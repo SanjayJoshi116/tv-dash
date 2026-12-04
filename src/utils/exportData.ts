@@ -58,14 +58,19 @@ export const PERSONAL_EXPORT_COLUMNS = ['Favorite', 'My Rating', 'Dropped', 'Not
 
 function personalCells(personal: PersonalData, s: TvSeries): string[] {
   const e = personalEntry(personal, s.tvId)
-  return [e?.favorite ? 'yes' : '', e?.myRating != null ? String(e.myRating) : '', e?.dropped ? 'yes' : '', safeCell(e?.notes ?? '')]
+  return [
+    e?.favorite ? 'yes' : '',
+    e?.myRating != null ? String(e.myRating) : '',
+    e?.dropped ? 'yes' : '',
+    safeCell(e?.notes ?? ''),
+  ]
 }
 
 export function toSeriesCsv(rows: TvData, personal?: PersonalData): string {
-  const fields: string[] = CSV_COLUMNS.map(c => c.header)
+  const fields: string[] = CSV_COLUMNS.map((c) => c.header)
   if (personal) fields.push(...PERSONAL_EXPORT_COLUMNS)
-  const data = rows.map(s => {
-    const cells = CSV_COLUMNS.map(c => cell(c.kind, s[c.field]))
+  const data = rows.map((s) => {
+    const cells = CSV_COLUMNS.map((c) => cell(c.kind, s[c.field]))
     return personal ? [...cells, ...personalCells(personal, s)] : cells
   })
   // Array-of-rows form: with no data rows it's just the header line (the { fields, data } form
@@ -77,7 +82,13 @@ export interface StatsExport {
   exportedAt: string
   // null = the whole library
   scope: Scope | null
-  summary: { shows: number; hours: number; episodes: number; avgRating: number | null; completion: number }
+  summary: {
+    shows: number
+    hours: number
+    episodes: number
+    avgRating: number | null
+    completion: number
+  }
   charts: Record<string, unknown>
 }
 
@@ -87,7 +98,11 @@ const named = <K, X>(rows: readonly Bucket<K, X>[], keyName: string, valueName: 
   rows.map(({ key, value, ...extra }) => ({ [keyName]: key, [valueName]: value, ...extra }))
 
 // Statistics for `data` (already the scoped subset) — the same derive helpers the charts use
-export function statsExport(data: TvData, scope: Scope | null, now: Date = new Date()): StatsExport {
+export function statsExport(
+  data: TvData,
+  scope: Scope | null,
+  now: Date = new Date()
+): StatsExport {
   return {
     exportedAt: now.toISOString(),
     scope,
@@ -104,14 +119,23 @@ export function statsExport(data: TvData, scope: Scope | null, now: Date = new D
       languages: named(languageDistribution(data), 'name', 'value'),
       ageRatings: named(ageRatingDistribution(data), 'name', 'value'),
       showsByFirstAirYear: named(showsByYear(data), 'year', 'count'),
-      topByWatchTime: topByWatchTime(data).map(s => ({ tvId: s.tvId, name: s.name, minutes: s.totalRuntimeWatched })),
+      topByWatchTime: topByWatchTime(data).map((s) => ({
+        tvId: s.tvId,
+        name: s.name,
+        minutes: s.totalRuntimeWatched,
+      })),
       seasonsWatchedDepth: named(seasonsWatchedDepth(data), 'depth', 'count'),
       watchTimeByDecade: named(watchTimeByDecade(data), 'decade', 'hours'),
       watchTimeByYear: named(watchTimeByYear(data), 'year', 'hours'),
       ratingBuckets: named(ratingBuckets(data), 'range', 'count'),
       ratingVsPopularity: data
-        .filter(s => s.voteAverage != null)
-        .map(s => ({ tvId: s.tvId, name: s.name, rating: s.voteAverage, popularity: s.popularity })),
+        .filter((s) => s.voteAverage != null)
+        .map((s) => ({
+          tvId: s.tvId,
+          name: s.name,
+          rating: s.voteAverage,
+          popularity: s.popularity,
+        })),
       completionByGenre: named(completionByGenre(data), 'genre', 'pct'),
       networks: named(networkDistribution(data), 'name', 'value'),
       actors: named(topActors(data), 'name', 'count'),
@@ -124,7 +148,10 @@ const pad = (n: number) => String(n).padStart(2, '0')
 
 // tv-shows-YYYY-MM-DD.csv / tv-stats-YYYY-MM-DD.json — the user's local date (unlike CSV dates,
 // which are UTC)
-export function exportFileName(kind: 'shows' | 'shows-notes' | 'stats' | 'personal', date: Date): string {
+export function exportFileName(
+  kind: 'shows' | 'shows-notes' | 'stats' | 'personal',
+  date: Date
+): string {
   const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
   if (kind === 'personal') return `tv-notes-${day}.json`
   if (kind === 'shows-notes') return `tv-shows-notes-${day}.csv`

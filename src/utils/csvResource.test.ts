@@ -1,7 +1,13 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { createCsvResource, type CsvLoaded, type CsvResourceOptions } from './csvResource'
 import type { TvDataError } from './dataError'
-import { deferred, fakeResponse, stubFetch, stubHangingFetch, type FakeResponse } from './csvFetch.fixture'
+import {
+  deferred,
+  fakeResponse,
+  stubFetch,
+  stubHangingFetch,
+  type FakeResponse,
+} from './csvFetch.fixture'
 
 // The fetch lifecycle on its own, with a trivial parser (lines → array). data/tvDataStore.test.ts is
 // the regression net for the TV data built on it.
@@ -13,7 +19,7 @@ afterEach(() => {
 
 const ok = (body: string, headers: Record<string, string> = {}) => fakeResponse(body, { headers })
 const status = (code: number) => fakeResponse('', { status: code })
-const flush = () => new Promise(r => setTimeout(r, 0))
+const flush = () => new Promise((r) => setTimeout(r, 0))
 
 function setup(overrides: Partial<CsvResourceOptions<string[]>> = {}) {
   const loaded: CsvLoaded<string[]>[] = []
@@ -28,10 +34,16 @@ function setup(overrides: Partial<CsvResourceOptions<string[]>> = {}) {
     url: '/data.csv',
     parse,
     retryDelays: [10, 30],
-    onLoaded: l => { loaded.push(l) },
-    onFailed: e => { failed.push(e) },
+    onLoaded: (l) => {
+      loaded.push(l)
+    },
+    onFailed: (e) => {
+      failed.push(e)
+    },
     onRefreshFailed: refreshFailed,
-    onRefreshingChange: r => { refreshing.push(r) },
+    onRefreshingChange: (r) => {
+      refreshing.push(r)
+    },
     ...overrides,
   })
   return { resource, loaded, failed, refreshFailed, refreshing, parse }
@@ -43,7 +55,12 @@ describe('createCsvResource', () => {
     const t = setup()
     t.resource.load()
     await vi.waitFor(() => expect(t.loaded).toHaveLength(1))
-    expect(t.loaded[0]).toMatchObject({ via: 'load', text: 'a\nb', parsed: ['a', 'b'], validators: { etag: '"v1"', lastModified: null } })
+    expect(t.loaded[0]).toMatchObject({
+      via: 'load',
+      text: 'a\nb',
+      parsed: ['a', 'b'],
+      validators: { etag: '"v1"', lastModified: null },
+    })
     expect(t.loaded[0]!.parseMs).not.toBeNull()
   })
 
@@ -56,7 +73,7 @@ describe('createCsvResource', () => {
     await vi.waitFor(() => expect(t.loaded).toHaveLength(1))
     slow.resolve(ok('old'))
     await flush()
-    expect(t.loaded.map(l => l.text)).toEqual(['new'])
+    expect(t.loaded.map((l) => l.text)).toEqual(['new'])
   })
 
   it('a load supersedes a running refresh', async () => {
@@ -123,7 +140,10 @@ describe('createCsvResource', () => {
     await vi.waitFor(() => expect(t.loaded).toHaveLength(1))
     t.resource.load()
     await vi.waitFor(() => expect(t.failed).toHaveLength(1))
-    expect(t.failed[0]).toMatchObject({ kind: 'parse', message: 'CSV missing required columns: TV ID' })
+    expect(t.failed[0]).toMatchObject({
+      kind: 'parse',
+      message: 'CSV missing required columns: TV ID',
+    })
     // Nothing current any more: a 304 can't confirm anything
     expect(await t.resource.refresh()).toBe(false)
   })
@@ -142,7 +162,10 @@ describe('createCsvResource', () => {
 
   it('a network error then a success loads without a failure', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce(ok('a')))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce(ok('a'))
+    )
     const t = setup()
     t.resource.load()
     await vi.advanceTimersByTimeAsync(20)
@@ -159,7 +182,6 @@ describe('createCsvResource', () => {
     await vi.waitFor(() => expect(t.failed).toHaveLength(1))
     expect(t.failed[0]).toEqual({ kind: 'timeout', message: 'No response within 1s' })
   })
-
 
   it('seed: a saved text becomes current, so a refresh revalidates it', async () => {
     const fn = vi.fn().mockResolvedValue(status(304))

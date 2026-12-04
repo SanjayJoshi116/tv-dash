@@ -14,9 +14,20 @@ let compactFormat: Intl.NumberFormat | undefined
 let relativeFormat: Intl.RelativeTimeFormat | undefined
 let dateFormat: Intl.DateTimeFormat | undefined
 const getCountFormat = () => (countFormat ??= new Intl.NumberFormat(LOCALE))
-const getCompactFormat = () => (compactFormat ??= new Intl.NumberFormat(LOCALE, { notation: 'compact', maximumFractionDigits: 1 }))
-const getRelativeFormat = () => (relativeFormat ??= new Intl.RelativeTimeFormat(LOCALE, { numeric: 'always' }))
-const getDateFormat = () => (dateFormat ??= new Intl.DateTimeFormat(LOCALE, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }))
+const getCompactFormat = () =>
+  (compactFormat ??= new Intl.NumberFormat(LOCALE, {
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  }))
+const getRelativeFormat = () =>
+  (relativeFormat ??= new Intl.RelativeTimeFormat(LOCALE, { numeric: 'always' }))
+const getDateFormat = () =>
+  (dateFormat ??= new Intl.DateTimeFormat(LOCALE, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }))
 
 // The rating as displayed (one decimal, half up). The one rounding rule: formatRating, the rating
 // chart's bands and the Shows rating filter all use it, so a band's count equals its drill-down
@@ -41,7 +52,8 @@ export const formatCompact = (n: number): string => getCompactFormat().format(n)
 
 // Chart axis tick: compact from 10,000 up, grouped below
 const COMPACT_FROM = 10_000
-export const formatAxisValue = (n: number): string => (Math.abs(n) >= COMPACT_FROM ? formatCompact(n) : formatCount(n))
+export const formatAxisValue = (n: number): string =>
+  Math.abs(n) >= COMPACT_FROM ? formatCompact(n) : formatCount(n)
 
 // Episode-length style: "45m", "2h", "4h 10m"
 export function formatRuntime(mins: number): string {
@@ -65,7 +77,9 @@ export function formatDuration(mins: number): string {
 // A watch-time axis tick in formatDuration's units, whole: "13d" from 24 h, else "5h" — so the axis
 // reads like its tooltip / table ("13d 0h"), never "312h" beside it
 export function formatDurationAxis(mins: number): string {
-  return mins >= 24 * 60 ? `${formatCount(Math.round(mins / (24 * 60)))}d` : `${formatCount(Math.round(mins / 60))}h`
+  return mins >= 24 * 60
+    ? `${formatCount(Math.round(mins / (24 * 60)))}d`
+    : `${formatCount(Math.round(mins / 60))}h`
 }
 
 // "2.3 MB" / "840 KB" — the Data panel's file size

@@ -44,8 +44,12 @@ export function PageError({ reload = defaultReload }: PageErrorProps) {
   useEffect(() => {
     if (!autoReload) return
     let cancelled = false
-    void activateWaitingServiceWorker().then(() => { if (!cancelled) reload() })
-    return () => { cancelled = true }
+    void activateWaitingServiceWorker().then(() => {
+      if (!cancelled) reload()
+    })
+    return () => {
+      cancelled = true
+    }
   }, [autoReload, reload])
 
   if (autoReload) return <LoadingState tip="Updating…" />
@@ -55,7 +59,11 @@ export function PageError({ reload = defaultReload }: PageErrorProps) {
       description={errorMessage(error)}
       onRetry={reload}
       copyable
-      actions={<Button size="small" icon={<HomeOutlined />} onClick={() => go('/')}>Go to Dashboard</Button>}
+      actions={
+        <Button size="small" icon={<HomeOutlined />} onClick={() => go('/')}>
+          Go to Dashboard
+        </Button>
+      }
     />
   )
 }
@@ -64,7 +72,10 @@ export function PageError({ reload = defaultReload }: PageErrorProps) {
 // `throw undefined` would loop past it up to the recovery screen. This guard rethrows it as an
 // Error so the route boundary above catches it. No reset logic: while the errorElement shows, the
 // guard is unmounted, and the next navigation mounts a fresh one.
-class UndefinedThrowGuard extends Component<{ children: ReactNode }, { caught: boolean; error: unknown }> {
+class UndefinedThrowGuard extends Component<
+  { children: ReactNode },
+  { caught: boolean; error: unknown }
+> {
   state = { caught: false, error: undefined as unknown }
 
   static getDerivedStateFromError(error: unknown) {
@@ -72,7 +83,8 @@ class UndefinedThrowGuard extends Component<{ children: ReactNode }, { caught: b
   }
 
   render() {
-    if (this.state.caught) throw this.state.error === undefined ? new Error(errorMessage(undefined)) : this.state.error
+    if (this.state.caught)
+      throw this.state.error === undefined ? new Error(errorMessage(undefined)) : this.state.error
     return this.props.children
   }
 }

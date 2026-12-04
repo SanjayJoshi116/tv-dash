@@ -15,7 +15,11 @@ export interface PickerOptions {
   favoritesOnly: boolean
 }
 
-export const DEFAULT_PICKER_OPTIONS: PickerOptions = { mode: 'either', genres: [], favoritesOnly: false }
+export const DEFAULT_PICKER_OPTIONS: PickerOptions = {
+  mode: 'either',
+  genres: [],
+  favoritesOnly: false,
+}
 
 // Whether a show is one of the user's favorites — injected (like the RNG), so this module stays
 // free of personal-data imports; none → no favorites
@@ -32,44 +36,64 @@ export const pickerMean = (data: TvData): number => avgRating(data) ?? FALLBACK_
 // Not started / in progress shows for the mode, before genre narrowing (the chips' source)
 export function pickerPool(data: TvData, mode: PickerMode): TvData {
   const index = getTvIndex(data)
-  return data.filter(s => {
+  return data.filter((s) => {
     const p = index.view(s).progressState
     if (p === 'completed') return false
     return mode === 'either' || (mode === 'continue' ? p === 'inProgress' : p === 'notStarted')
   })
 }
 
-export function pickerCandidates(data: TvData, { mode, genres, favoritesOnly }: PickerOptions, isFavorite: IsFavorite = noFavorites): TvData {
+export function pickerCandidates(
+  data: TvData,
+  { mode, genres, favoritesOnly }: PickerOptions,
+  isFavorite: IsFavorite = noFavorites
+): TvData {
   const pool = pickerChipPool(data, mode, favoritesOnly, isFavorite)
   if (!genres.length) return pool
   const wanted = new Set(genres)
-  return pool.filter(s => s.genres.some(g => wanted.has(g)))
+  return pool.filter((s) => s.genres.some((g) => wanted.has(g)))
 }
 
 // The pool the mood chips come from: the mode's pool, narrowed to favorites with Favorites only on
-export function pickerChipPool(data: TvData, mode: PickerMode, favoritesOnly: boolean, isFavorite: IsFavorite = noFavorites): TvData {
+export function pickerChipPool(
+  data: TvData,
+  mode: PickerMode,
+  favoritesOnly: boolean,
+  isFavorite: IsFavorite = noFavorites
+): TvData {
   const pool = pickerPool(data, mode)
   return favoritesOnly ? pool.filter(isFavorite) : pool
 }
 
 // Genres present in a pool, most shows first then by name
-export const pickerGenres = (pool: TvData): string[] => rankedValues(pool, s => s.genres)
+export const pickerGenres = (pool: TvData): string[] => rankedValues(pool, (s) => s.genres)
 
 // Options with nothing the dialog can't show: Favorites only is dropped when the mode's pool has no
 // favorite (its toggle hides — e.g. another tab un-favorited the last one), and selected genres the
 // chip pool lacks are dropped (their chips disappear, so they would keep narrowing the pick with no
 // visible way to turn them off). Same object when nothing changed.
-export function normalizePickerOptions(data: TvData, options: PickerOptions, isFavorite: IsFavorite = noFavorites): PickerOptions {
+export function normalizePickerOptions(
+  data: TvData,
+  options: PickerOptions,
+  isFavorite: IsFavorite = noFavorites
+): PickerOptions {
   const favoritesOnly = options.favoritesOnly && pickerPool(data, options.mode).some(isFavorite)
-  const available = new Set(pickerGenres(pickerChipPool(data, options.mode, favoritesOnly, isFavorite)))
-  const genres = options.genres.filter(g => available.has(g))
+  const available = new Set(
+    pickerGenres(pickerChipPool(data, options.mode, favoritesOnly, isFavorite))
+  )
+  const genres = options.genres.filter((g) => available.has(g))
   return favoritesOnly === options.favoritesOnly && genres.length === options.genres.length
     ? options
     : { ...options, favoritesOnly, genres }
 }
 
 // Switch mode, normalized for the new mode's pool
-export function withPickerMode(data: TvData, options: PickerOptions, mode: PickerMode, isFavorite: IsFavorite = noFavorites): PickerOptions {
+export function withPickerMode(
+  data: TvData,
+  options: PickerOptions,
+  mode: PickerMode,
+  isFavorite: IsFavorite = noFavorites
+): PickerOptions {
   return normalizePickerOptions(data, { ...options, mode }, isFavorite)
 }
 
@@ -89,9 +113,10 @@ export function pickWeighted(
   exclude?: TvSeries | null,
   isFavorite: IsFavorite = noFavorites
 ): TvSeries | null {
-  const pool = exclude && candidates.length > 1 ? candidates.filter(s => s !== exclude) : candidates
+  const pool =
+    exclude && candidates.length > 1 ? candidates.filter((s) => s !== exclude) : candidates
   if (!pool.length) return null
-  const weights = pool.map(s => pickerWeight(s, mean, isFavorite(s)))
+  const weights = pool.map((s) => pickerWeight(s, mean, isFavorite(s)))
   let target = random() * weights.reduce((sum, w) => sum + w, 0)
   for (let i = 0; i < pool.length; i++) {
     target -= weights[i] ?? 0

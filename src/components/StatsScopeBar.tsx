@@ -23,16 +23,24 @@ interface Props {
 export function StatsScopeBar({ data, scope, onChange }: Props) {
   const theme = useTheme()
   const screens = useBreakpoints()
-  const genreOptions = useMemo(() => uniqueGenres(data).map(g => ({ label: g, value: g })), [data])
+  const genreOptions = useMemo(
+    () => uniqueGenres(data).map((g) => ({ label: g, value: g })),
+    [data]
+  )
   const statusOptions = useMemo(
-    () => sortStatuses(data.map(s => s.status).filter(Boolean)).map(s => ({ label: s, value: s })),
+    () =>
+      sortStatuses(data.map((s) => s.status).filter(Boolean)).map((s) => ({ label: s, value: s })),
     [data]
   )
   const yearSpan = useMemo(() => yearBounds(data), [data])
   const inline = screens.md
 
   const controls = (
-    <Row gutter={GUTTER.outer} align="bottom" style={inline ? undefined : { width: 'min(320px, 80vw)' }}>
+    <Row
+      gutter={GUTTER.outer}
+      align="bottom"
+      style={inline ? undefined : { width: 'min(320px, 80vw)' }}
+    >
       <Col xs={24} md={12} xl={7}>
         <Select
           id="stats-scope-genre"
@@ -41,7 +49,7 @@ export function StatsScopeBar({ data, scope, onChange }: Props) {
           aria-label="Scope by genre"
           style={{ width: '100%' }}
           value={scope.genres}
-          onChange={genres => onChange({ ...scope, genres })}
+          onChange={(genres) => onChange({ ...scope, genres })}
           options={genreOptions}
           maxTagCount="responsive"
           allowClear
@@ -53,7 +61,7 @@ export function StatsScopeBar({ data, scope, onChange }: Props) {
           aria-label="Genre match"
           block
           value={scope.genreMode}
-          onChange={genreMode => onChange({ ...scope, genreMode })}
+          onChange={(genreMode) => onChange({ ...scope, genreMode })}
           options={GENRE_MODE_OPTIONS}
         />
       </Col>
@@ -65,7 +73,7 @@ export function StatsScopeBar({ data, scope, onChange }: Props) {
           aria-label="Scope by status"
           style={{ width: '100%' }}
           value={scope.statuses}
-          onChange={statuses => onChange({ ...scope, statuses })}
+          onChange={(statuses) => onChange({ ...scope, statuses })}
           options={statusOptions}
           maxTagCount="responsive"
           allowClear
@@ -78,14 +86,19 @@ export function StatsScopeBar({ data, scope, onChange }: Props) {
           aria-label="Scope by progress"
           style={{ width: '100%' }}
           value={scope.progress === 'all' ? undefined : scope.progress}
-          onChange={progress => onChange({ ...scope, progress: progress ?? 'all' })}
+          onChange={(progress) => onChange({ ...scope, progress: progress ?? 'all' })}
           options={PROGRESS_OPTIONS}
           allowClear
         />
       </Col>
       {isYearSpan(yearSpan) && (
         <Col xs={24} md={8} xl={5}>
-          <YearRangeFilter id="stats-scope-years" span={yearSpan} value={scope.years} onCommit={years => onChange({ ...scope, years })} />
+          <YearRangeFilter
+            id="stats-scope-years"
+            span={yearSpan}
+            value={scope.years}
+            onCommit={(years) => onChange({ ...scope, years })}
+          />
         </Col>
       )}
     </Row>
@@ -104,7 +117,11 @@ export function StatsScopeBar({ data, scope, onChange }: Props) {
     <div style={{ marginBottom: SECTION_GAP }}>
       <Popover trigger="click" placement="bottomLeft" content={controls}>
         <Badge count={count} size="small" color={theme.token.colorPrimary}>
-          <Button id="stats-scope-toggle" icon={<FilterOutlined />} aria-label={count ? `Scope, ${count} active` : 'Scope'}>
+          <Button
+            id="stats-scope-toggle"
+            icon={<FilterOutlined />}
+            aria-label={count ? `Scope, ${count} active` : 'Scope'}
+          >
             Scope
           </Button>
         </Badge>

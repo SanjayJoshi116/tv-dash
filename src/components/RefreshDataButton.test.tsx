@@ -5,7 +5,9 @@ import { RefreshDataButton } from './RefreshDataButton'
 import { stubMatchMedia } from '../hooks/matchMedia.fixture'
 import type { LoadTiming } from '../utils/loadTiming'
 
-beforeEach(() => { stubMatchMedia(true) })
+beforeEach(() => {
+  stubMatchMedia(true)
+})
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
@@ -23,7 +25,7 @@ function hover(dev: boolean) {
       loadedAt={Date.now()}
       loadTiming={TIMING}
       disabled={false}
-    />,
+    />
   )
   // antd's Tooltip opens on the wrapper's mouse enter
   fireEvent.mouseEnter(screen.getByRole('button', { name: 'Refresh data' }))
@@ -31,7 +33,11 @@ function hover(dev: boolean) {
 
 it('development: the tooltip adds the fetch and parse durations', async () => {
   hover(true)
-  await waitFor(() => expect(screen.getByText(/Loaded just now · fetch 84 ms · parse 31 ms — refresh data/)).toBeTruthy())
+  await waitFor(() =>
+    expect(
+      screen.getByText(/Loaded just now · fetch 84 ms · parse 31 ms — refresh data/)
+    ).toBeTruthy()
+  )
 })
 
 it('production: no timing text', async () => {

@@ -1,4 +1,18 @@
-import { test, expect, content, expectDocTheme, expectThemePainted, holdRoute, markNoReload, pickTheme, rgb, saveTheme, selectedTheme, stillNoReload, themeSelect } from './fixtures'
+import {
+  test,
+  expect,
+  content,
+  expectDocTheme,
+  expectThemePainted,
+  holdRoute,
+  markNoReload,
+  pickTheme,
+  rgb,
+  saveTheme,
+  selectedTheme,
+  stillNoReload,
+  themeSelect,
+} from './fixtures'
 import { THEMES } from '../src/themes'
 import { SETTINGS_KEY } from '../src/utils/settings'
 
@@ -68,7 +82,9 @@ test.describe('System theme follows the OS', () => {
   })
 })
 
-test('first paint with ?reset ignores the saved theme (System from the start)', async ({ page }) => {
+test('first paint with ?reset ignores the saved theme (System from the start)', async ({
+  page,
+}) => {
   await saveTheme(page, 'Dracula')
   await page.emulateMedia({ colorScheme: 'light' })
   const release = await holdRoute(page, '**/src/main.tsx')
@@ -85,14 +101,19 @@ test('first paint: saved Default Light applies before the app bundle runs', asyn
   const release = await holdRoute(page, '**/src/main.tsx')
   await page.goto('/', { waitUntil: 'commit' })
   await expectDocTheme(page, 'light', BG.light)
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', THEMES['Default Light'].headerBg)
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
+    'content',
+    THEMES['Default Light'].headerBg
+  )
   await expect(page.locator('#root')).toBeEmpty() // app has not mounted yet
   release()
   await expect(selectedTheme(page)).toHaveText('Default Light')
   await expectDocTheme(page, 'light', BG.light)
 })
 
-test('selector lists System first, Custom last; a chosen theme persists across reload', async ({ page }) => {
+test('selector lists System first, Custom last; a chosen theme persists across reload', async ({
+  page,
+}) => {
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.goto('/')
   await themeSelect(page).click()
@@ -119,7 +140,9 @@ for (const name of ['High Contrast', 'OLED Black', 'Nord', 'Solarized Light'] as
   })
 }
 
-test('the theme selector previews each theme: its background with its chart colors', async ({ page }) => {
+test('the theme selector previews each theme: its background with its chart colors', async ({
+  page,
+}) => {
   await page.goto('/')
   await themeSelect(page).click()
   const options = page.locator('.ant-select-dropdown:visible .ant-select-item-option')

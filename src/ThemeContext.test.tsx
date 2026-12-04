@@ -11,14 +11,18 @@ import { stubMatchMedia } from './hooks/matchMedia.fixture'
 const OLD = { accent: '#6366f1', base: 'dark' } as const
 const RED = { accent: '#e11d48', base: 'dark' } as const
 
-const wrapper = ({ children }: { children: ReactNode }) => <AppThemeProvider>{children}</AppThemeProvider>
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <AppThemeProvider>{children}</AppThemeProvider>
+)
 const stored = () => JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}')
 
 // What another tab's save looks like here: storage already holds it, then the event fires
 function otherTabWrites(settings: Record<string, unknown>) {
   const value = JSON.stringify(settings)
   localStorage.setItem(SETTINGS_KEY, value)
-  window.dispatchEvent(new StorageEvent('storage', { key: SETTINGS_KEY, newValue: value, storageArea: localStorage }))
+  window.dispatchEvent(
+    new StorageEvent('storage', { key: SETTINGS_KEY, newValue: value, storageArea: localStorage })
+  )
 }
 
 beforeEach(() => {
@@ -39,7 +43,9 @@ describe('Custom theme settings', () => {
     act(() => result.current.setCustom(RED))
     expect(result.current.custom).toEqual(RED)
     expect(stored().customTheme).toEqual(OLD)
-    act(() => { vi.advanceTimersByTime(300) })
+    act(() => {
+      vi.advanceTimersByTime(300)
+    })
     expect(stored().customTheme).toEqual(RED)
   })
 
@@ -48,7 +54,9 @@ describe('Custom theme settings', () => {
     act(() => result.current.setCustom(RED))
     act(() => otherTabWrites({ themeName: 'Custom', customTheme: OLD, filters: { search: 'x' } }))
     expect(result.current.custom).toEqual(RED)
-    act(() => { vi.advanceTimersByTime(300) })
+    act(() => {
+      vi.advanceTimersByTime(300)
+    })
     expect(stored().customTheme).toEqual(RED)
     expect(result.current.custom).toEqual(RED)
   })
@@ -58,7 +66,9 @@ describe('Custom theme settings', () => {
     act(() => otherTabWrites({ themeName: 'Custom', customTheme: RED }))
     expect(result.current.custom).toEqual(RED)
     const setItem = vi.spyOn(Storage.prototype, 'setItem')
-    act(() => { vi.advanceTimersByTime(1000) })
+    act(() => {
+      vi.advanceTimersByTime(1000)
+    })
     expect(setItem).not.toHaveBeenCalled()
   })
 

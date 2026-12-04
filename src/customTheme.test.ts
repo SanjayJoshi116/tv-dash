@@ -4,7 +4,10 @@ import { CUSTOM_THEME } from './types/theme'
 import { MIN_CHART_CONTRAST, buildCustomTheme, customChartColors } from './customTheme'
 import { contrastRatio, hslToHex } from './utils/color'
 
-const BG: Record<CustomBase, string> = { dark: THEMES['Default Dark'].contentBg, light: THEMES['Default Light'].contentBg }
+const BG: Record<CustomBase, string> = {
+  dark: THEMES['Default Dark'].contentBg,
+  light: THEMES['Default Light'].contentBg,
+}
 
 function expectReadablePalette(accent: string, base: CustomBase) {
   const colors = customChartColors(accent, base)
@@ -12,15 +15,24 @@ function expectReadablePalette(accent: string, base: CustomBase) {
   expect(new Set(colors).size, `${accent} on ${base}: ${colors.join(' ')}`).toBe(10)
   for (const c of colors) {
     expect(c).toMatch(/^#[0-9a-f]{6}$/)
-    expect(contrastRatio(c, BG[base]), `${c} (from ${accent}) on ${base}`).toBeGreaterThanOrEqual(MIN_CHART_CONTRAST)
+    expect(contrastRatio(c, BG[base]), `${c} (from ${accent}) on ${base}`).toBeGreaterThanOrEqual(
+      MIN_CHART_CONTRAST
+    )
   }
 }
 
 describe('customChartColors', () => {
   it.each([
-    ['#fef08a', 'light'], ['#fef08a', 'dark'], ['#808080', 'light'], ['#808080', 'dark'],
-    ['#000000', 'light'], ['#000000', 'dark'], ['#ffffff', 'light'], ['#ffffff', 'dark'],
-    ['#e11d48', 'light'], ['#e11d48', 'dark'],
+    ['#fef08a', 'light'],
+    ['#fef08a', 'dark'],
+    ['#808080', 'light'],
+    ['#808080', 'dark'],
+    ['#000000', 'light'],
+    ['#000000', 'dark'],
+    ['#ffffff', 'light'],
+    ['#ffffff', 'dark'],
+    ['#e11d48', 'light'],
+    ['#e11d48', 'dark'],
   ] as const)('%s on %s: 10 distinct colors, each ≥ 3:1', (accent, base) => {
     expectReadablePalette(accent, base)
   })
@@ -52,7 +64,7 @@ describe('customChartColors', () => {
 })
 
 describe('buildCustomTheme', () => {
-  it.each(['dark', 'light'] as const)('keeps the %s base surfaces, overlays the accent', base => {
+  it.each(['dark', 'light'] as const)('keeps the %s base surfaces, overlays the accent', (base) => {
     const baseTheme = THEMES[base === 'dark' ? 'Default Dark' : 'Default Light']
     const theme = buildCustomTheme('#e11d48', base)
     expect(theme.name).toBe(CUSTOM_THEME)
@@ -66,13 +78,20 @@ describe('buildCustomTheme', () => {
     expect(theme.chartColors).toEqual(customChartColors('#e11d48', base))
   })
 
-  it.each([['#ffffff', 'light'], ['#fef08a', 'light'], ['#000000', 'dark']] as const)(
-    'an unreadable accent (%s on %s) gets the corrected primary, = chart color 0', (accent, base) => {
+  it.each([
+    ['#ffffff', 'light'],
+    ['#fef08a', 'light'],
+    ['#000000', 'dark'],
+  ] as const)(
+    'an unreadable accent (%s on %s) gets the corrected primary, = chart color 0',
+    (accent, base) => {
       const theme = buildCustomTheme(accent, base)
       expect(theme.token.colorPrimary).not.toBe(accent)
       expect(theme.token.colorPrimary).toBe(theme.chartColors[0])
-      expect(contrastRatio(theme.token.colorPrimary, BG[base])).toBeGreaterThanOrEqual(MIN_CHART_CONTRAST)
-    },
+      expect(contrastRatio(theme.token.colorPrimary, BG[base])).toBeGreaterThanOrEqual(
+        MIN_CHART_CONTRAST
+      )
+    }
   )
 
   it('does not mutate the base theme', () => {

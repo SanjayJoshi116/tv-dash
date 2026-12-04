@@ -21,7 +21,10 @@ it('a demo set that fails to parse shows a parse error (no unhandled rejection, 
   store.start()
   await vi.waitFor(() => expect(store.getSnapshot().status).toBe('error'))
   const state = store.getSnapshot()
-  expect(state.status === 'error' && state.error).toMatchObject({ kind: 'parse', message: expect.stringContaining('missing required columns') })
+  expect(state.status === 'error' && state.error).toMatchObject({
+    kind: 'parse',
+    message: expect.stringContaining('missing required columns'),
+  })
   expect(state.source).toEqual({ kind: 'demo' })
   expect(fetchFn).not.toHaveBeenCalled()
 })

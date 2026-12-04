@@ -16,7 +16,14 @@ import {
 
 // 10 episodes each: watched 0 = not started, 4 = in progress, 10 = completed
 const show = (tvId: number, watched: number, genres: string[], voteAverage: number | null = 7) =>
-  makeSeries({ tvId, name: `S${tvId}`, episodesWatched: watched, totalEpisodes: 10, genres, voteAverage })
+  makeSeries({
+    tvId,
+    name: `S${tvId}`,
+    episodesWatched: watched,
+    totalEpisodes: 10,
+    genres,
+    voteAverage,
+  })
 
 const data = [
   show(1, 0, ['Crime']),
@@ -25,7 +32,7 @@ const data = [
   show(4, 4, ['Comedy']),
   show(5, 0, ['Drama']),
 ]
-const ids = (list: readonly { tvId: number }[]) => list.map(s => s.tvId)
+const ids = (list: readonly { tvId: number }[]) => list.map((s) => s.tvId)
 
 describe('picker pool', () => {
   it('never includes completed shows', () => {
@@ -38,9 +45,21 @@ describe('picker pool', () => {
   })
 
   it('genres narrow to any of the chosen ones', () => {
-    expect(ids(pickerCandidates(data, { mode: 'continue', genres: ['Crime'], favoritesOnly: false }))).toEqual([2])
-    expect(ids(pickerCandidates(data, { mode: 'either', genres: ['Comedy', 'Drama'], favoritesOnly: false }))).toEqual([2, 4, 5])
-    expect(pickerCandidates(data, { mode: 'start', genres: ['Comedy'], favoritesOnly: false })).toEqual([])
+    expect(
+      ids(pickerCandidates(data, { mode: 'continue', genres: ['Crime'], favoritesOnly: false }))
+    ).toEqual([2])
+    expect(
+      ids(
+        pickerCandidates(data, {
+          mode: 'either',
+          genres: ['Comedy', 'Drama'],
+          favoritesOnly: false,
+        })
+      )
+    ).toEqual([2, 4, 5])
+    expect(
+      pickerCandidates(data, { mode: 'start', genres: ['Comedy'], favoritesOnly: false })
+    ).toEqual([])
   })
 
   it('chip genres come from the pool, most shows first', () => {
@@ -49,8 +68,16 @@ describe('picker pool', () => {
   })
 
   it('switching mode drops selected genres the new pool lacks (their chips are gone)', () => {
-    expect(withPickerMode(data, { mode: 'either', genres: ['Comedy', 'Drama'], favoritesOnly: false }, 'start')).toEqual({ mode: 'start', genres: ['Drama'], favoritesOnly: false })
-    expect(withPickerMode(data, { mode: 'start', genres: ['Drama'], favoritesOnly: false }, 'either')).toEqual({ mode: 'either', genres: ['Drama'], favoritesOnly: false })
+    expect(
+      withPickerMode(
+        data,
+        { mode: 'either', genres: ['Comedy', 'Drama'], favoritesOnly: false },
+        'start'
+      )
+    ).toEqual({ mode: 'start', genres: ['Drama'], favoritesOnly: false })
+    expect(
+      withPickerMode(data, { mode: 'start', genres: ['Drama'], favoritesOnly: false }, 'either')
+    ).toEqual({ mode: 'either', genres: ['Drama'], favoritesOnly: false })
   })
 })
 
@@ -98,7 +125,11 @@ describe('pickWeighted', () => {
 
 describe('favorites', () => {
   const isFav = (s: { tvId: number }) => s.tvId === 4
-  const opts = (mode: 'either' | 'continue' | 'start', favoritesOnly: boolean) => ({ mode, genres: [], favoritesOnly })
+  const opts = (mode: 'either' | 'continue' | 'start', favoritesOnly: boolean) => ({
+    mode,
+    genres: [],
+    favoritesOnly,
+  })
 
   it('a favorite weighs FAVORITE_WEIGHT times as much', () => {
     expect(FAVORITE_WEIGHT).toBe(2)
@@ -133,13 +164,23 @@ describe('normalizePickerOptions', () => {
   })
 
   it('Favorites only narrows the chip pool and drops genres no favorite has', () => {
-    expect(pickerChipPool(data, 'either', true, isFav).map(s => s.tvId)).toEqual([2])
-    expect(normalizePickerOptions(data, { mode: 'either', genres: ['Comedy', 'Drama'], favoritesOnly: true }, isFav))
-      .toEqual({ mode: 'either', genres: ['Drama'], favoritesOnly: true })
+    expect(pickerChipPool(data, 'either', true, isFav).map((s) => s.tvId)).toEqual([2])
+    expect(
+      normalizePickerOptions(
+        data,
+        { mode: 'either', genres: ['Comedy', 'Drama'], favoritesOnly: true },
+        isFav
+      )
+    ).toEqual({ mode: 'either', genres: ['Drama'], favoritesOnly: true })
   })
 
   it('Favorites only is dropped once no favorite is left (e.g. un-favorited in another tab)', () => {
-    expect(normalizePickerOptions(data, { mode: 'either', genres: ['Comedy'], favoritesOnly: true }, () => false))
-      .toEqual({ mode: 'either', genres: ['Comedy'], favoritesOnly: false })
+    expect(
+      normalizePickerOptions(
+        data,
+        { mode: 'either', genres: ['Comedy'], favoritesOnly: true },
+        () => false
+      )
+    ).toEqual({ mode: 'either', genres: ['Comedy'], favoritesOnly: false })
   })
 })

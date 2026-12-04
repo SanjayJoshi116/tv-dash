@@ -1,4 +1,12 @@
-import { test, expect, content, continueSection, pickOption, showCardNames, showCards } from './fixtures'
+import {
+  test,
+  expect,
+  content,
+  continueSection,
+  pickOption,
+  showCardNames,
+  showCards,
+} from './fixtures'
 
 // TEST_CSV progress states — not started: Unknowny, Huge; in progress: Alpha, Fraction, Newbie;
 // completed: Finished (all Drama)
@@ -45,7 +53,9 @@ test('an unknown progress value lists everything and is removed from the URL', a
 
 test('Dashboard Not Started → View all lists exactly the not-started shows', async ({ page }) => {
   await page.goto('/')
-  const card = page.locator('.ant-card', { has: page.locator('.ant-card-head-title', { hasText: 'Not Started' }) })
+  const card = page.locator('.ant-card', {
+    has: page.locator('.ant-card-head-title', { hasText: 'Not Started' }),
+  })
   await card.getByRole('button', { name: 'View all' }).click()
   await expect(page).toHaveURL(/\/shows\?progress=notStarted$/)
   await expect(page.locator('#shows-progress-filter')).toBeAttached()

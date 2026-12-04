@@ -23,8 +23,9 @@ describe('isTransient', () => {
   })
 })
 
-const aborted = (signal: AbortSignal) => new Promise<void>(r => signal.addEventListener('abort', () => r(), { once: true }))
-const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+const aborted = (signal: AbortSignal) =>
+  new Promise<void>((r) => signal.addEventListener('abort', () => r(), { once: true }))
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 describe('timeoutSignal', () => {
   it('aborts after the timeout and says it timed out', async () => {
@@ -108,7 +109,10 @@ describe('anySignal', () => {
     const b = new AbortController()
     let removed = 0
     const remove = b.signal.removeEventListener.bind(b.signal)
-    b.signal.removeEventListener = ((...args: Parameters<typeof remove>) => { removed++; remove(...args) }) as typeof remove
+    b.signal.removeEventListener = ((...args: Parameters<typeof remove>) => {
+      removed++
+      remove(...args)
+    }) as typeof remove
     anySignal(a.signal, b.signal)
     a.abort()
     expect(removed).toBe(1)

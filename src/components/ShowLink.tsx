@@ -5,7 +5,10 @@ import { prefetchShowDetail } from '../routes/pageLoaders'
 import { PLAIN_LINK } from '../constants/layout'
 import { showPath } from '../routes/paths'
 
-type AnchorProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href' | 'aria-label' | 'style' | 'children'>
+type AnchorProps = Omit<
+  AnchorHTMLAttributes<HTMLAnchorElement>,
+  'href' | 'aria-label' | 'style' | 'children'
+>
 
 interface Props extends AnchorProps {
   // Validated positive integer (parseSeriesCsv) — the href is /shows/<tvId>, never CSV text
@@ -33,11 +36,11 @@ export const ShowLink = forwardRef<HTMLAnchorElement, Props>(function ShowLink(
       to={showPath(tvId)}
       aria-label={ariaLabel}
       data-grid-index={gridIndex}
-      onMouseEnter={e => {
+      onMouseEnter={(e) => {
         prefetchShowDetail()
         onMouseEnter?.(e)
       }}
-      onFocus={e => {
+      onFocus={(e) => {
         prefetchShowDetail()
         onFocus?.(e)
       }}

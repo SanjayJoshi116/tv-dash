@@ -19,7 +19,14 @@ interface Props {
 // Header "Refresh data": reloads the CSV in the background (the data store's refresh) — the page stays,
 // new data replaces it on success, a failure keeps it and says so. The tooltip's age is computed
 // when it opens (no ticking timer).
-export function RefreshDataButton({ refresh, refreshing, loadedAt, loadTiming = null, disabled, localData = false }: Props) {
+export function RefreshDataButton({
+  refresh,
+  refreshing,
+  loadedAt,
+  loadTiming = null,
+  disabled,
+  localData = false,
+}: Props) {
   const [now, setNow] = useState(() => Date.now())
   const [messageApi, holder] = message.useMessage()
   const age = relativeTime(loadedAt, now)
@@ -32,8 +39,18 @@ export function RefreshDataButton({ refresh, refreshing, loadedAt, loadTiming = 
     <>
       {holder}
       <Tooltip
-        title={localData ? 'Local data — use Open again in Data to update it' : refreshing ? 'Refreshing…' : age ? `Loaded ${age}${timing} — refresh data` : 'Refresh data'}
-        onOpenChange={open => { if (open) setNow(Date.now()) }}
+        title={
+          localData
+            ? 'Local data — use Open again in Data to update it'
+            : refreshing
+              ? 'Refreshing…'
+              : age
+                ? `Loaded ${age}${timing} — refresh data`
+                : 'Refresh data'
+        }
+        onOpenChange={(open) => {
+          if (open) setNow(Date.now())
+        }}
       >
         <Button
           id="refresh-data"
@@ -42,7 +59,9 @@ export function RefreshDataButton({ refresh, refreshing, loadedAt, loadTiming = 
           aria-label="Refresh data"
           aria-busy={refreshing}
           disabled={disabled || localData}
-          onClick={() => { if (!refreshing) void onClick() }}
+          onClick={() => {
+            if (!refreshing) void onClick()
+          }}
         />
       </Tooltip>
     </>

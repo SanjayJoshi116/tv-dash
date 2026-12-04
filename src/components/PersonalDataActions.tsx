@@ -22,7 +22,11 @@ export function PersonalDataActions() {
 
   const onExport = () => {
     const now = new Date()
-    downloadBlob(exportFileName('personal', now), 'application/json', JSON.stringify(exportPersonal(entries, now), null, 2))
+    downloadBlob(
+      exportFileName('personal', now),
+      'application/json',
+      JSON.stringify(exportPersonal(entries, now), null, 2)
+    )
   }
 
   const onImport = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -45,10 +49,21 @@ export function PersonalDataActions() {
         Your notes · {showCount(count)} (this browser only)
       </Text>
       <Space wrap>
-        <Button id="personal-export" size="small" icon={<DownloadOutlined />} disabled={count === 0} onClick={onExport}>
+        <Button
+          id="personal-export"
+          size="small"
+          icon={<DownloadOutlined />}
+          disabled={count === 0}
+          onClick={onExport}
+        >
           Export my notes
         </Button>
-        <Button id="personal-import" size="small" icon={<UploadOutlined />} onClick={() => inputRef.current?.click()}>
+        <Button
+          id="personal-import"
+          size="small"
+          icon={<UploadOutlined />}
+          onClick={() => inputRef.current?.click()}
+        >
           Import
         </Button>
         <Popconfirm
@@ -62,7 +77,13 @@ export function PersonalDataActions() {
           }}
           disabled={count === 0}
         >
-          <Button id="personal-delete" size="small" danger icon={<DeleteOutlined />} disabled={count === 0}>
+          <Button
+            id="personal-delete"
+            size="small"
+            danger
+            icon={<DeleteOutlined />}
+            disabled={count === 0}
+          >
             Delete my notes…
           </Button>
         </Popconfirm>
@@ -75,7 +96,7 @@ export function PersonalDataActions() {
         accept=".json,application/json"
         aria-label="Notes export file"
         style={{ display: 'none' }}
-        onChange={e => void onImport(e)}
+        onChange={(e) => void onImport(e)}
       />
     </Space>
   )

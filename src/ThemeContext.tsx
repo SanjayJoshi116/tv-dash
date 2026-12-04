@@ -1,4 +1,14 @@
-import { createContext, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { ConfigProvider } from 'antd'
 import type { CustomThemeSettings, ThemePreference } from './themes'
 import type { Theme } from './types/theme'
@@ -59,7 +69,7 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
 
   const theme = useMemo(
     () => themeForPreference(preference, prefersDark, deferredCustom),
-    [deferredCustom, preference, prefersDark],
+    [deferredCustom, preference, prefersDark]
   )
 
   // Native controls (Content's scrollbar, autofill) + overscroll match the theme. The boot
@@ -74,26 +84,42 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
 
   // Debounced like ShowsPage's filters (useDebouncedSave: the latest value saved after the delay,
   // flushed on unmount and pagehide). Synced values from other tabs use setCustomState — never re-saved.
-  const customSave = useDebouncedSave<CustomThemeSettings>(next => writeSetting('customTheme', next), TIMING.customThemeSave)
-  const setCustom = useCallback((next: CustomThemeSettings) => {
-    setCustomState(next)
-    customSave.schedule(next)
-  }, [customSave])
+  const customSave = useDebouncedSave<CustomThemeSettings>(
+    (next) => writeSetting('customTheme', next),
+    TIMING.customThemeSave
+  )
+  const setCustom = useCallback(
+    (next: CustomThemeSettings) => {
+      setCustomState(next)
+      customSave.schedule(next)
+    },
+    [customSave]
+  )
 
   // Theme changed in another tab: apply it (not re-saved — storage already holds it). No saved
   // theme (a reset) → System (the schema default); an invalid value isn't delivered (strict parser),
   // keeping the current theme. setState runs in the storage callback, not in the effect body, and
   // React skips the re-render when the value is unchanged.
-  useEffect(() => subscribeSetting('themeName', ({ value }) => {
-    if (!fromUrl.current) setPreferenceState(value) // a URL override stays until the user picks a theme here
-  }), [])
+  useEffect(
+    () =>
+      subscribeSetting('themeName', ({ value }) => {
+        if (!fromUrl.current) setPreferenceState(value) // a URL override stays until the user picks a theme here
+      }),
+    []
+  )
 
   // The Custom accent / base follow too (missing → defaults; parseCustomTheme never fails) — not
   // while this tab's own accent change is still waiting to be saved: our pending save is about to win
-  useEffect(() => subscribeSetting('customTheme', ({ value: next }) => {
-    if (customSave.isPending()) return
-    setCustomState(prev => (next.accent === prev.accent && next.base === prev.base ? prev : next))
-  }), [customSave])
+  useEffect(
+    () =>
+      subscribeSetting('customTheme', ({ value: next }) => {
+        if (customSave.isPending()) return
+        setCustomState((prev) =>
+          next.accent === prev.accent && next.base === prev.base ? prev : next
+        )
+      }),
+    [customSave]
+  )
 
   const setPreference = useCallback((pref: ThemePreference) => {
     fromUrl.current = false // a chosen theme ends the URL override
@@ -103,7 +129,7 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
 
   const setting = useMemo(
     () => ({ preference, setPreference, custom, setCustom }),
-    [preference, setPreference, custom, setCustom],
+    [preference, setPreference, custom, setCustom]
   )
 
   // Algorithm, readable primary-button text, motion (see antdTheme.ts)

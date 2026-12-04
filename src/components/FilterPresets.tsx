@@ -2,7 +2,12 @@ import { useState } from 'react'
 import { Button, Input, Modal, Popconfirm, Typography } from 'antd'
 import { BookOutlined, CloseOutlined, SaveOutlined } from '@ant-design/icons'
 import type { Filters } from '../types/filters'
-import { PRESET_LIMIT, PRESET_NAME_MAX, presetSummary, type FilterPreset } from '../utils/filterPresets'
+import {
+  PRESET_LIMIT,
+  PRESET_NAME_MAX,
+  presetSummary,
+  type FilterPreset,
+} from '../utils/filterPresets'
 import { useSuspendShortcuts } from '../hooks/useShortcutsSuspended'
 import { focusOnOpen } from '../utils/a11y'
 import { FONT } from '../constants/layout'
@@ -34,7 +39,11 @@ export function SaveViewButton({ filters, onSave, count }: SaveProps) {
         id="shows-save-view"
         size="small"
         icon={<SaveOutlined />}
-        onClick={() => { setName(presetSummary(filters)); setError(null); setOpen(true) }}
+        onClick={() => {
+          setName(presetSummary(filters))
+          setError(null)
+          setOpen(true)
+        }}
       >
         Save view
       </Button>
@@ -48,20 +57,30 @@ export function SaveViewButton({ filters, onSave, count }: SaveProps) {
         destroyOnHidden
         afterOpenChange={focusOnOpen('shows-view-name')}
       >
-        <label htmlFor="shows-view-name" style={{ display: 'block', marginBottom: 6 }}>Name</label>
+        <label htmlFor="shows-view-name" style={{ display: 'block', marginBottom: 6 }}>
+          Name
+        </label>
         <Input
           id="shows-view-name"
           name="view-name"
           value={name}
           maxLength={PRESET_NAME_MAX}
           showCount
-          onChange={e => { setName(e.target.value); setError(null) }}
+          onChange={(e) => {
+            setName(e.target.value)
+            setError(null)
+          }}
           onPressEnter={submit}
         />
         <Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: FONT.small }}>
-          Saves the current filters and sort ({count} of {PRESET_LIMIT} views used). Saving with an existing name replaces it.
+          Saves the current filters and sort ({count} of {PRESET_LIMIT} views used). Saving with an
+          existing name replaces it.
         </Text>
-        {error && <Text type="danger" role="alert" style={{ display: 'block', marginTop: 8 }}>{error}</Text>}
+        {error && (
+          <Text type="danger" role="alert" style={{ display: 'block', marginTop: 8 }}>
+            {error}
+          </Text>
+        )}
       </Modal>
     </>
   )
@@ -78,14 +97,30 @@ interface ListProps {
 export function FilterPresets({ presets, onApply, onDelete }: ListProps) {
   if (!presets.length) return null
   return (
-    <div id="shows-saved-views" role="group" aria-label="Saved views" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-      <Text type="secondary" style={{ fontSize: FONT.small }}><BookOutlined /> Saved views</Text>
-      {presets.map(p => (
+    <div
+      id="shows-saved-views"
+      role="group"
+      aria-label="Saved views"
+      style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 12 }}
+    >
+      <Text type="secondary" style={{ fontSize: FONT.small }}>
+        <BookOutlined /> Saved views
+      </Text>
+      {presets.map((p) => (
         <span key={p.name} style={{ display: 'inline-flex', alignItems: 'center' }}>
-          <Button size="small" onClick={() => onApply(p)} style={{ borderTopRightRadius: 0, borderBottomRightRadius: 0 }}>
+          <Button
+            size="small"
+            onClick={() => onApply(p)}
+            style={{ borderTopRightRadius: 0, borderBottomRightRadius: 0 }}
+          >
             {p.name}
           </Button>
-          <Popconfirm title={<>Delete view &ldquo;{p.name}&rdquo;?</>} okText="Delete" okButtonProps={{ danger: true }} onConfirm={() => onDelete(p.name)}>
+          <Popconfirm
+            title={<>Delete view &ldquo;{p.name}&rdquo;?</>}
+            okText="Delete"
+            okButtonProps={{ danger: true }}
+            onConfirm={() => onDelete(p.name)}
+          >
             <Button
               size="small"
               icon={<CloseOutlined />}

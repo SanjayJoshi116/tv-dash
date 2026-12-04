@@ -4,8 +4,12 @@ import { act, renderHook } from '@testing-library/react'
 import { useSidebarCollapsed } from './useSidebarCollapsed'
 import { SIDEBAR_KEY } from '../utils/settings'
 
-beforeEach(() => { localStorage.clear() })
-afterEach(() => { vi.restoreAllMocks() })
+beforeEach(() => {
+  localStorage.clear()
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 describe('useSidebarCollapsed', () => {
   it('reads the saved state', () => {
@@ -29,8 +33,12 @@ describe('useSidebarCollapsed', () => {
   })
 
   it('blocked storage: expanded, and a change still applies', () => {
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked')
+    })
     const { result } = renderHook(() => useSidebarCollapsed())
     expect(result.current[0]).toBe(false)
     act(() => result.current[1](true))

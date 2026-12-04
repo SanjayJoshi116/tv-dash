@@ -33,12 +33,14 @@ function migrateStatus(filters: unknown): unknown {
 }
 
 const MIGRATIONS: readonly Migration[] = [
-  settings => settings,
-  settings => {
+  (settings) => settings,
+  (settings) => {
     const next: Settings = { ...settings }
     if ('filters' in next) next.filters = migrateStatus(next.filters)
     if (Array.isArray(next.filterPresets)) {
-      next.filterPresets = next.filterPresets.map((p: unknown) => (isRecord(p) && 'filters' in p ? { ...p, filters: migrateStatus(p.filters) } : p))
+      next.filterPresets = next.filterPresets.map((p: unknown) =>
+        isRecord(p) && 'filters' in p ? { ...p, filters: migrateStatus(p.filters) } : p
+      )
     }
     return next
   },
@@ -57,14 +59,20 @@ function storedVersion(raw: Settings): number {
  * A step that throws → the unmigrated object: the per-key parsers then default whatever is unusable.
  * Pure — reads never write; the next saveSetting persists the migrated form.
  */
-export function migrateSettings(raw: Settings, migrations: readonly Migration[] = MIGRATIONS): Settings {
+export function migrateSettings(
+  raw: Settings,
+  migrations: readonly Migration[] = MIGRATIONS
+): Settings {
   return migrateStored(raw, migrations).settings
 }
 
 // migrateSettings plus the version the result is at: the newest one after a full run (or the
 // stored one when newer), the stored one when a step threw — so saveSetting never labels an
 // unmigrated object as current, and the migration runs again on the next read
-export function migrateStored(raw: Settings, migrations: readonly Migration[] = MIGRATIONS): { settings: Settings; version: number } {
+export function migrateStored(
+  raw: Settings,
+  migrations: readonly Migration[] = MIGRATIONS
+): { settings: Settings; version: number } {
   const from = storedVersion(raw)
   const rest: Settings = { ...raw }
   delete rest.v
@@ -82,7 +90,9 @@ function parseStored(raw: string | null): Settings | null {
   if (raw == null) return {}
   try {
     const parsed: unknown = JSON.parse(raw)
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Settings) : null
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Settings)
+      : null
   } catch {
     return null
   }
@@ -110,12 +120,16 @@ export function getSettings(): Settings {
 // and is NOT called for a corrupt value, so garbage never looks like a reset. Returns unsubscribe.
 export function subscribeSettings(listener: (settings: Settings) => void): () => void {
   // parseSettings: {} on removal and on clear(), null (skipped) for garbage
-  return subscribeKey(SETTINGS_KEY, raw => parseSettings(raw) ?? undefined, listener)
+  return subscribeKey(SETTINGS_KEY, (raw) => parseSettings(raw) ?? undefined, listener)
 }
 
 // Another tab wrote `key` in this origin's localStorage (or cleared it — `e.key` null, newValue null):
 // the listener gets parse(newValue); `undefined` from parse = unusable value, not called.
-function subscribeKey<T>(key: string, parse: (raw: string | null) => T | undefined, listener: (value: T) => void): () => void {
+function subscribeKey<T>(
+  key: string,
+  parse: (raw: string | null) => T | undefined,
+  listener: (value: T) => void
+): () => void {
   const onStorage = (e: StorageEvent) => {
     if (e.key !== key && e.key !== null) return
     try {
@@ -177,14 +191,14 @@ const isResetSegment = (seg: string) => seg.split('=')[0] === RESET_PARAM
 // `reset` param — other params + hash kept, no new history entry. Returns whether it reset.
 export function consumeResetParam(
   loc: Pick<Location, 'href'> = location,
-  hist: Pick<History, 'state' | 'replaceState'> = history,
+  hist: Pick<History, 'state' | 'replaceState'> = history
 ): boolean {
   const url = new URL(loc.href)
   const segments = url.search.slice(1).split('&')
   if (!segments.some(isResetSegment)) return false
   resetSettings()
   // URL#search's setter keeps existing escapes as they are
-  url.search = segments.filter(s => s && !isResetSegment(s)).join('&')
+  url.search = segments.filter((s) => s && !isResetSegment(s)).join('&')
   hist.replaceState(hist.state, '', url.href)
   return true
 }

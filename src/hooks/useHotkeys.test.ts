@@ -68,7 +68,10 @@ describe('useHotkeys', () => {
     ['textarea', () => el('textarea')],
     ['contenteditable', () => el('div', { contenteditable: 'true' })],
     ['combobox', () => el('input', { role: 'combobox' })],
-    ['inside a textbox', () => el('div', { role: 'textbox' }).appendChild(document.createElement('span'))],
+    [
+      'inside a textbox',
+      () => el('div', { role: 'textbox' }).appendChild(document.createElement('span')),
+    ],
   ])('is suppressed in a %s', (_, make) => {
     renderHook(() => useHotkeys(map))
     const target = make()
@@ -85,7 +88,7 @@ describe('useHotkeys', () => {
     expect(spies.t).toHaveBeenCalledOnce()
   })
 
-  it.each(['ctrlKey', 'metaKey', 'altKey'])('is suppressed with %s', mod => {
+  it.each(['ctrlKey', 'metaKey', 'altKey'])('is suppressed with %s', (mod) => {
     renderHook(() => useHotkeys(map))
     const e = press('t', { [mod]: true })
     expect(spies.t).not.toHaveBeenCalled()
@@ -106,7 +109,9 @@ describe('useHotkeys', () => {
   })
 
   it('does nothing while disabled, and resumes when enabled', () => {
-    const { rerender } = renderHook(({ enabled }) => useHotkeys(map, { enabled }), { initialProps: { enabled: false } })
+    const { rerender } = renderHook(({ enabled }) => useHotkeys(map, { enabled }), {
+      initialProps: { enabled: false },
+    })
     press('t')
     expect(spies.t).not.toHaveBeenCalled()
     rerender({ enabled: true })
@@ -118,7 +123,9 @@ describe('useHotkeys', () => {
     const add = vi.spyOn(window, 'addEventListener')
     const first = vi.fn()
     const second = vi.fn()
-    const { rerender } = renderHook(({ m }) => useHotkeys(m), { initialProps: { m: { t: first } as HotkeyMap } })
+    const { rerender } = renderHook(({ m }) => useHotkeys(m), {
+      initialProps: { m: { t: first } as HotkeyMap },
+    })
     rerender({ m: { t: second } })
     press('t')
     expect(first).not.toHaveBeenCalled()
@@ -140,7 +147,8 @@ describe('useHotkeys', () => {
 })
 
 describe('Mod+ bindings', () => {
-  const setPlatform = (platform: string) => Object.defineProperty(navigator, 'platform', { configurable: true, get: () => platform })
+  const setPlatform = (platform: string) =>
+    Object.defineProperty(navigator, 'platform', { configurable: true, get: () => platform })
   afterEach(() => setPlatform(''))
 
   it('Ctrl+K on Windows / Linux fires and prevents the default, also inside an input', () => {
@@ -168,7 +176,12 @@ describe('Mod+ bindings', () => {
     setPlatform('Win32')
     const k = vi.fn()
     renderHook(() => useHotkeys({ 'Mod+k': k }))
-    for (const init of [{ ctrlKey: true, shiftKey: true }, { ctrlKey: true, altKey: true }, { ctrlKey: true, metaKey: true }, {}]) {
+    for (const init of [
+      { ctrlKey: true, shiftKey: true },
+      { ctrlKey: true, altKey: true },
+      { ctrlKey: true, metaKey: true },
+      {},
+    ]) {
       expect(press('k', init).defaultPrevented).toBe(false)
     }
     expect(k).not.toHaveBeenCalled()
@@ -201,7 +214,9 @@ describe('during a shortcut suspension', () => {
     const k = vi.fn()
     renderHook(() => useHotkeys({ ...map, 'Mod+k': k }))
     let release!: () => void
-    act(() => { release = suspendShortcuts() })
+    act(() => {
+      release = suspendShortcuts()
+    })
     press('t')
     expect(spies.t).not.toHaveBeenCalled()
     press('k', { ctrlKey: true })

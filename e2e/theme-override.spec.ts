@@ -1,10 +1,22 @@
-import { test, expect, countStorageEvents, expectThemePainted, holdRoute, pickTheme, seedSettings, selectedTheme, sidebarItem, storageEvents, storedSettings } from './fixtures'
+import {
+  test,
+  expect,
+  countStorageEvents,
+  expectThemePainted,
+  holdRoute,
+  pickTheme,
+  seedSettings,
+  selectedTheme,
+  sidebarItem,
+  storageEvents,
+  storedSettings,
+} from './fixtures'
 
 // `?theme=<option>`: one-visit theme override, never saved (readThemeOverride + boot script).
 
-
-
-test('?theme= applies for the visit, survives in-app navigation, and is never saved', async ({ page }) => {
+test('?theme= applies for the visit, survives in-app navigation, and is never saved', async ({
+  page,
+}) => {
   await seedSettings(page, { themeName: 'Default Light' })
 
   await page.goto('/stats?theme=dracula')

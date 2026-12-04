@@ -1,10 +1,27 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { IDBFactory, IDBObjectStore as FakeObjectStore } from 'fake-indexeddb'
-import { confirmCachedCsv, deleteCachedCsv, deleteLocalSource, readBoot, readCachedCsv, readLocalSource, rememberLocalFile, writeCachedCsv, writeLocalSource, type CachedCsv, type LocalSource } from './csvCache'
+import {
+  confirmCachedCsv,
+  deleteCachedCsv,
+  deleteLocalSource,
+  readBoot,
+  readCachedCsv,
+  readLocalSource,
+  rememberLocalFile,
+  writeCachedCsv,
+  writeLocalSource,
+  type CachedCsv,
+  type LocalSource,
+} from './csvCache'
 import { CSV_DB_NAME, resetSettings } from './settings'
 import { runTx } from './idb'
 
-const entry = (text: string): CachedCsv => ({ text, savedAt: 1_700_000_000_000, etag: '"v1"', lastModified: null })
+const entry = (text: string): CachedCsv => ({
+  text,
+  savedAt: 1_700_000_000_000,
+  etag: '"v1"',
+  lastModified: null,
+})
 // As read back: plus when its text was written
 const asRead = (e: CachedCsv) => ({ ...e, textSavedAt: e.savedAt })
 // A stored text record as read back: its content as the parser's input
@@ -13,14 +30,15 @@ const asRemembered = ({ text, blob, ...rest }: LocalSource) => ({ ...rest, conte
 // Raw records, straight from IndexedDB (no merging / validation), through the same plumbing
 const RAW_DB = { name: CSV_DB_NAME, version: 3, stores: ['csv', 'source', 'csvMeta'] }
 const rawRecord = async (store: string, key: string): Promise<unknown> =>
-  (await runTx(RAW_DB, store, 'readonly', tx => tx.objectStore(store).get(key)))?.result ?? undefined
+  (await runTx(RAW_DB, store, 'readonly', (tx) => tx.objectStore(store).get(key)))?.result ??
+  undefined
 const rawPut = async (store: string, key: string, value: unknown): Promise<void> => {
-  await runTx(RAW_DB, store, 'readwrite', tx => tx.objectStore(store).put(value, key))
+  await runTx(RAW_DB, store, 'readwrite', (tx) => tx.objectStore(store).put(value, key))
 }
 
 // An old-layout database at `version` with these stores + records
 function oldDatabase(version: number, records: Record<string, [string, unknown][]>): Promise<void> {
-  return new Promise(resolve => {
+  return new Promise((resolve) => {
     const req = indexedDB.open(CSV_DB_NAME, version)
     req.onupgradeneeded = () => {
       for (const [store, entries] of Object.entries(records)) {
@@ -28,7 +46,10 @@ function oldDatabase(version: number, records: Record<string, [string, unknown][
         entries.forEach(([key, value]) => os.put(value, key))
       }
     }
-    req.onsuccess = () => { req.result.close(); resolve() }
+    req.onsuccess = () => {
+      req.result.close()
+      resolve()
+    }
   })
 }
 
@@ -73,7 +94,11 @@ describe('csvCache', () => {
   })
 
   it('never throws when IndexedDB throws', async () => {
-    vi.stubGlobal('indexedDB', { open: () => { throw new Error('SecurityError') } })
+    vi.stubGlobal('indexedDB', {
+      open: () => {
+        throw new Error('SecurityError')
+      },
+    })
     expect(await readCachedCsv('k')).toBeNull()
   })
 
@@ -88,8 +113,19 @@ describe('csvCache', () => {
   it('a confirmation moves savedAt / validators without rewriting the text', async () => {
     await writeCachedCsv('k', entry('a'))
     const textSavedAt = entry('a').savedAt
-    await confirmCachedCsv('k', { textSavedAt, savedAt: textSavedAt + 5, etag: '"v2"', lastModified: 'D' })
-    expect(await readCachedCsv('k')).toEqual({ text: 'a', savedAt: textSavedAt + 5, etag: '"v2"', lastModified: 'D', textSavedAt })
+    await confirmCachedCsv('k', {
+      textSavedAt,
+      savedAt: textSavedAt + 5,
+      etag: '"v2"',
+      lastModified: 'D',
+    })
+    expect(await readCachedCsv('k')).toEqual({
+      text: 'a',
+      savedAt: textSavedAt + 5,
+      etag: '"v2"',
+      lastModified: 'D',
+      textSavedAt,
+    })
     // The stored text entry itself is untouched
     expect(await rawRecord('csv', 'k')).toEqual(entry('a'))
   })
@@ -102,7 +138,12 @@ describe('csvCache', () => {
 
   it('a new text replaces the confirmation too; delete removes both', async () => {
     await writeCachedCsv('k', entry('a'))
-    await confirmCachedCsv('k', { textSavedAt: entry('a').savedAt, savedAt: 2e12, etag: null, lastModified: null })
+    await confirmCachedCsv('k', {
+      textSavedAt: entry('a').savedAt,
+      savedAt: 2e12,
+      etag: null,
+      lastModified: null,
+    })
     const next = { text: 'b', savedAt: 2_000_000_000_000, etag: '"v3"', lastModified: null }
     await writeCachedCsv('k', next)
     expect(await readCachedCsv('k')).toEqual(asRead(next))
@@ -143,10 +184,13 @@ describe('local source store', () => {
 
   it('upgrading a v1 database keeps the saved CSV copy', async () => {
     // A v1 database as 0.4.69 created it: only the `csv` store
-    await new Promise<void>(resolve => {
+    await new Promise<void>((resolve) => {
       const req = indexedDB.open(CSV_DB_NAME, 1)
       req.onupgradeneeded = () => req.result.createObjectStore('csv').put(entry('old'), 'k')
-      req.onsuccess = () => { req.result.close(); resolve() }
+      req.onsuccess = () => {
+        req.result.close()
+        resolve()
+      }
     })
     expect((await readCachedCsv('k'))?.text).toBe('old')
     expect(await writeLocalSource(local)).toBe(true)
@@ -165,7 +209,11 @@ describe('local source with a file handle (v0.4.75)', () => {
   })
 
   it('a handle that cannot be cloned is refused (the caller retries without it)', async () => {
-    const handle = { kind: 'file', name: 'mine.csv', getFile: () => Promise.resolve(new File([], 'mine.csv')) } as unknown as FileSystemFileHandle
+    const handle = {
+      kind: 'file',
+      name: 'mine.csv',
+      getFile: () => Promise.resolve(new File([], 'mine.csv')),
+    } as unknown as FileSystemFileHandle
     expect(await writeLocalSource({ ...local, handle })).toBe(false)
   })
 })
@@ -175,14 +223,22 @@ describe('readBoot (one transaction)', () => {
 
   it('without a remembered file: the saved site copy (with its confirmation)', async () => {
     await writeCachedCsv('k', entry('a'))
-    expect(await readBoot('k')).toEqual({ local: null, site: asRead(entry('a')), localUnreadable: false })
+    expect(await readBoot('k')).toEqual({
+      local: null,
+      site: asRead(entry('a')),
+      localUnreadable: false,
+    })
   })
 
   it("with a remembered file: the file, and the site copy isn't read", async () => {
     await writeCachedCsv('k', entry('a'))
     await writeLocalSource(local)
     const get = vi.spyOn(FakeObjectStore.prototype, 'get')
-    expect(await readBoot('k')).toEqual({ local: asRemembered(local), site: null, localUnreadable: false })
+    expect(await readBoot('k')).toEqual({
+      local: asRemembered(local),
+      site: null,
+      localUnreadable: false,
+    })
     // Only the source record was read — no site text cloned
     expect(get).toHaveBeenCalledOnce()
   })
@@ -194,19 +250,31 @@ describe('readBoot (one transaction)', () => {
     vi.spyOn(FakeObjectStore.prototype, 'get').mockImplementationOnce(() => {
       throw new DOMException('Failed to read large IndexedDB value', 'UnknownError')
     })
-    expect(await readBoot('k')).toEqual({ local: null, site: asRead(entry('a')), localUnreadable: true })
+    expect(await readBoot('k')).toEqual({
+      local: null,
+      site: asRead(entry('a')),
+      localUnreadable: true,
+    })
   })
 
   it('a malformed remembered entry counts as none', async () => {
     await writeCachedCsv('k', entry('a'))
     await rawPut('source', 'local', { name: 'no text' })
-    expect(await readBoot('k')).toEqual({ local: null, site: asRead(entry('a')), localUnreadable: false })
+    expect(await readBoot('k')).toEqual({
+      local: null,
+      site: asRead(entry('a')),
+      localUnreadable: false,
+    })
   })
 
   it('no / throwing / hanging IndexedDB → nothing', async () => {
     vi.stubGlobal('indexedDB', undefined)
     expect(await readBoot('k')).toEqual({ local: null, site: null, localUnreadable: false })
-    vi.stubGlobal('indexedDB', { open: () => { throw new Error('SecurityError') } })
+    vi.stubGlobal('indexedDB', {
+      open: () => {
+        throw new Error('SecurityError')
+      },
+    })
     expect(await readBoot('k')).toEqual({ local: null, site: null, localUnreadable: false })
     vi.useFakeTimers()
     vi.stubGlobal('indexedDB', { open: () => ({}) })
@@ -247,7 +315,11 @@ describe('remembered file as a Blob (v0.4.94)', () => {
 describe('rememberLocalFile (the fallbacks)', () => {
   const file = () => new File(['TV ID,Name'], 'mine.csv', { type: 'text/csv', lastModified: 77 })
   // Not structured-cloneable (a function property) — as a handle some private modes can't store
-  const badHandle = { kind: 'file', name: 'mine.csv', getFile: () => Promise.resolve(file()) } as unknown as FileSystemFileHandle
+  const badHandle = {
+    kind: 'file',
+    name: 'mine.csv',
+    getFile: () => Promise.resolve(file()),
+  } as unknown as FileSystemFileHandle
 
   it('stores the File itself as a Blob', async () => {
     expect(await rememberLocalFile(file(), { openedAt: 5 })).toBe(true)
@@ -263,13 +335,23 @@ describe('rememberLocalFile (the fallbacks)', () => {
 
   it("a Blob that can't be stored: the text is stored instead", async () => {
     // A File-like whose Blob can't be cloned, but whose text can be read
-    const notCloneable = { name: 'mine.csv', size: 3, lastModified: 1, text: () => Promise.resolve('abc') } as unknown as File
+    const notCloneable = {
+      name: 'mine.csv',
+      size: 3,
+      lastModified: 1,
+      text: () => Promise.resolve('abc'),
+    } as unknown as File
     expect(await rememberLocalFile(notCloneable, { openedAt: 5 })).toBe(true)
     expect((await readLocalSource())?.content).toBe('abc')
   })
 
   it('tries Blob + handle, Blob, text + handle, text — in that order', async () => {
-    const notCloneable = { name: 'mine.csv', size: 3, lastModified: 1, text: () => Promise.resolve('abc') } as unknown as File
+    const notCloneable = {
+      name: 'mine.csv',
+      size: 3,
+      lastModified: 1,
+      text: () => Promise.resolve('abc'),
+    } as unknown as File
     const put = vi.spyOn(FakeObjectStore.prototype, 'put')
     expect(await rememberLocalFile(notCloneable, { openedAt: 5 }, { handle: badHandle })).toBe(true)
     const shapes = put.mock.calls.map(([v]) => {

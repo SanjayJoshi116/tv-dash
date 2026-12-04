@@ -48,8 +48,18 @@ export const CSV_COLUMNS = [
   { header: 'Age Rating', field: 'ageRating', kind: 'optString' },
   { header: 'Seasons Watched', field: 'seasonsWatched', kind: 'numberList' },
   { header: 'Episodes Watched', field: 'episodesWatched', kind: 'number' },
-  { header: 'Total Runtime Watched (min)', field: 'totalRuntimeWatched', kind: 'number', aliases: ['Total Runtime Watched', 'Runtime Watched'] },
-] as const satisfies readonly { header: string; field: keyof TvSeries; kind: ColumnKind; aliases?: readonly string[] }[]
+  {
+    header: 'Total Runtime Watched (min)',
+    field: 'totalRuntimeWatched',
+    kind: 'number',
+    aliases: ['Total Runtime Watched', 'Runtime Watched'],
+  },
+] as const satisfies readonly {
+  header: string
+  field: keyof TvSeries
+  kind: ColumnKind
+  aliases?: readonly string[]
+}[]
 
 // Compile-time: every TvSeries field has a column (a new field without one fails here)
 type UncoveredField = Exclude<keyof TvSeries, (typeof CSV_COLUMNS)[number]['field']>
@@ -57,19 +67,27 @@ const EVERY_FIELD_HAS_A_COLUMN: [UncoveredField] extends [never] ? true : Uncove
 void EVERY_FIELD_HAS_A_COLUMN
 
 // Field → header, built once (complete: every field has a column, checked above)
-const HEADER = Object.fromEntries(CSV_COLUMNS.map(c => [c.field, c.header])) as Record<keyof TvSeries, string>
+const HEADER = Object.fromEntries(CSV_COLUMNS.map((c) => [c.field, c.header])) as Record<
+  keyof TvSeries,
+  string
+>
 
 // Loose header matching: trimmed, inner whitespace collapsed, case ignored ("  tv  id " = "TV ID")
 const headerKey = (h: string): string => h.trim().replace(/\s+/g, ' ').toLowerCase()
 
 // headerKey of every header and alias → its canonical header (CSV_COLUMNS is the one source)
 const CANONICAL_HEADER: ReadonlyMap<string, string> = new Map(
-  CSV_COLUMNS.flatMap(c => [c.header, ...('aliases' in c ? c.aliases : [])].map(name => [headerKey(name), c.header] as const)),
+  CSV_COLUMNS.flatMap((c) =>
+    [c.header, ...('aliases' in c ? c.aliases : [])].map(
+      (name) => [headerKey(name), c.header] as const
+    )
+  )
 )
 
 // A recognized header → its canonical name, anything else → trimmed. Stateless and idempotent —
 // only the fallback when resolveHeaderRow couldn't read the header row
-const canonicalHeader = (header: string): string => CANONICAL_HEADER.get(headerKey(header)) ?? header.trim()
+const canonicalHeader = (header: string): string =>
+  CANONICAL_HEADER.get(headerKey(header)) ?? header.trim()
 
 /**
  * The header row, resolved per column index before Papa sees it (v0.4.125): each column's canonical
@@ -84,8 +102,8 @@ function resolveHeaderRow(chunk: string): string[] | null {
   const row = first.data[0]
   // [''] = no header text at all (empty file): nothing to resolve
   if (!row || first.errors.length > 0 || (row.length === 1 && row[0] === '')) return null
-  const keys = row.map(h => headerKey(h))
-  const canon = keys.map(k => CANONICAL_HEADER.get(k))
+  const keys = row.map((h) => headerKey(h))
+  const canon = keys.map((k) => CANONICAL_HEADER.get(k))
   const exact = (i: number) => canon[i] != null && headerKey(canon[i]) === keys[i]
   const names: string[] = []
   const taken = new Set<string>()
@@ -94,8 +112,12 @@ function resolveHeaderRow(chunk: string): string[] | null {
     names[i] = taken.has(name) ? `__ignored_${i}` : name
     taken.add(name)
   }
-  row.forEach((_, i) => { if (exact(i)) claim(i) })
-  row.forEach((_, i) => { if (!exact(i)) claim(i) })
+  row.forEach((_, i) => {
+    if (exact(i)) claim(i)
+  })
+  row.forEach((_, i) => {
+    if (!exact(i)) claim(i)
+  })
   return names
 }
 
@@ -115,7 +137,9 @@ function firstRecordText(chunk: string): string {
 }
 
 // TV ID is required: it's the React key and the /shows/:id route param
-const REQUIRED_COLUMNS = (['tvId', 'name', 'voteAverage', 'genres', 'status'] as const).map(f => HEADER[f])
+const REQUIRED_COLUMNS = (['tvId', 'name', 'voteAverage', 'genres', 'status'] as const).map(
+  (f) => HEADER[f]
+)
 
 // What exportData's safeCell puts an apostrophe in front of: a cell a spreadsheet would read as a formula
 export const FORMULA_START = /^[=+\-@\t\r]/
@@ -132,12 +156,19 @@ type RawRow = Record<string, string | undefined>
 // Trimmed, non-empty, deduped (first occurrence kept): a name listed twice in one row must not
 // count the show twice in a chart whose drill-down lists it once
 function splitList(val: string | undefined): string[] {
-  return [...new Set((val ?? '').split(',').map(s => s.trim()).filter(Boolean))]
+  return [
+    ...new Set(
+      (val ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    ),
+  ]
 }
 
 // Season numbers: unique positive integers only (a duplicate would inflate seasonsWatched.length)
 function parseNumList(val: string | undefined): number[] {
-  return [...new Set(splitList(val).map(Number))].filter(n => Number.isInteger(n) && n > 0)
+  return [...new Set(splitList(val).map(Number))].filter((n) => Number.isInteger(n) && n > 0)
 }
 
 // Blank or non-numeric → fallback (e.g. 'N/A' runtime → null)
@@ -174,14 +205,14 @@ function isoDateOrNull(val: string | undefined): IsoDate | null {
 
 // Text cells (string / optString / date / list) are unguarded first, so an exported file reads back as written
 const PARSE: Record<ColumnKind, (val: string | undefined) => unknown> = {
-  id: val => num(val, 0),
-  string: val => unguardCell(val) ?? '',
-  optString: val => optStr(unguardCell(val)),
+  id: (val) => num(val, 0),
+  string: (val) => unguardCell(val) ?? '',
+  optString: (val) => optStr(unguardCell(val)),
   date: isoDateOrNull,
-  number: val => num(val, 0),
+  number: (val) => num(val, 0),
   optNumber: posNum,
   seasons: seasonCount,
-  list: val => splitList(unguardCell(val)),
+  list: (val) => splitList(unguardCell(val)),
   numberList: parseNumList,
   poster: posterText,
 }
@@ -195,10 +226,12 @@ function posterText(val: string | undefined): string | null {
 // The notices whose field *was* changed to null (unknown) from a non-blank cell — called only when
 // the parsed field is already null, so a valid row pays nothing extra:
 // a poster off the allow-list (→ `unsafe-poster`; the URL is attacker text and is not echoed)
-const posterDropped = (raw: RawRow): boolean => (unguardCell(raw[HEADER.posterUrl]) ?? '').trim() !== ''
+const posterDropped = (raw: RawRow): boolean =>
+  (unguardCell(raw[HEADER.posterUrl]) ?? '').trim() !== ''
 // an unreadable First Air Date (→ `bad-date`, its text as the detail; shown as '–' before v0.4.150
 // too). Blank / 'N/A' is unknown, not unreadable (older generator rows wrote 'N/A')
-const unreadableFirstAirDate = (raw: RawRow): string | null => optStr(unguardCell(raw[HEADER.firstAirDate]))
+const unreadableFirstAirDate = (raw: RawRow): string | null =>
+  optStr(unguardCell(raw[HEADER.firstAirDate]))
 
 // null when the row has no usable TV ID (blank → would be 0, garbage → NaN:
 // duplicate React keys / unreachable /shows/:id)
@@ -217,7 +250,13 @@ function toSeries(row: RawRow): TvSeries | null {
 // Why a row was skipped (the first three), or why a kept row looks inconsistent (notices) — fixed
 // order (WARNING_REASONS) for the banner's summary: skips first, then notices
 const SKIP_REASONS = ['field-count', 'invalid-id', 'duplicate-id'] as const
-const NOTICE_REASONS = ['episodes-over-total', 'season-over-count', 'negative-value', 'bad-date', 'unsafe-poster'] as const
+const NOTICE_REASONS = [
+  'episodes-over-total',
+  'season-over-count',
+  'negative-value',
+  'bad-date',
+  'unsafe-poster',
+] as const
 export const WARNING_REASONS = [...SKIP_REASONS, ...NOTICE_REASONS] as const
 export type WarningReason = (typeof WARNING_REASONS)[number]
 type SkipReason = (typeof SKIP_REASONS)[number]
@@ -254,7 +293,13 @@ function formatNotice(record: number, name: string, why: string): string {
 }
 
 // Counts that can't be negative, by field (popularity / vote count too: TMDB never sends one)
-const NON_NEGATIVE = ['totalEpisodes', 'episodesWatched', 'totalRuntimeWatched', 'popularity', 'voteCount'] as const
+const NON_NEGATIVE = [
+  'totalEpisodes',
+  'episodesWatched',
+  'totalRuntimeWatched',
+  'popularity',
+  'voteCount',
+] as const
 
 /**
  * Soft checks on a row that was kept (v0.4.105): values that contradict each other or can't be
@@ -265,24 +310,40 @@ const NON_NEGATIVE = ['totalEpisodes', 'episodesWatched', 'totalRuntimeWatched',
 export function checkRow(s: TvSeries): { reason: NoticeReason; why: string; detail: string }[] {
   const out: { reason: NoticeReason; why: string; detail: string }[] = []
   if (s.totalEpisodes > 0 && s.episodesWatched > s.totalEpisodes) {
-    out.push({ reason: 'episodes-over-total', why: 'episodes watched exceed total episodes', detail: `${s.episodesWatched} watched, ${s.totalEpisodes} total` })
+    out.push({
+      reason: 'episodes-over-total',
+      why: 'episodes watched exceed total episodes',
+      detail: `${s.episodesWatched} watched, ${s.totalEpisodes} total`,
+    })
   }
   const seasons = s.seasons
   if (seasons != null) {
-    const beyond = s.seasonsWatched.find(n => n > seasons)
-    if (beyond != null) out.push({ reason: 'season-over-count', why: 'a watched season is beyond the season count', detail: `season ${beyond} of ${seasons}` })
+    const beyond = s.seasonsWatched.find((n) => n > seasons)
+    if (beyond != null)
+      out.push({
+        reason: 'season-over-count',
+        why: 'a watched season is beyond the season count',
+        detail: `season ${beyond} of ${seasons}`,
+      })
   }
-  const negative = NON_NEGATIVE.find(f => s[f] < 0)
-  if (negative) out.push({ reason: 'negative-value', why: `negative ${HEADER[negative]}`, detail: String(s[negative]) })
+  const negative = NON_NEGATIVE.find((f) => s[f] < 0)
+  if (negative)
+    out.push({
+      reason: 'negative-value',
+      why: `negative ${HEADER[negative]}`,
+      detail: String(s[negative]),
+    })
   return out
 }
 
 // Count per reason that occurs, in WARNING_REASONS order
-export function summarizeWarnings(warnings: readonly CsvWarning[]): { reason: WarningReason; count: number }[] {
+export function summarizeWarnings(
+  warnings: readonly CsvWarning[]
+): { reason: WarningReason; count: number }[] {
   // One pass (v0.4.124): a file with thousands of notices is counted once, not once per reason
   const counts = new Map<WarningReason, number>()
   for (const w of warnings) counts.set(w.reason, (counts.get(w.reason) ?? 0) + 1)
-  return WARNING_REASONS.flatMap(reason => {
+  return WARNING_REASONS.flatMap((reason) => {
     const count = counts.get(reason)
     return count ? [{ reason, count }] : []
   })
@@ -299,7 +360,10 @@ export function summarizeWarnings(warnings: readonly CsvWarning[]): { reason: Wa
  * One driver (v0.4.94): Papa's step mode, row by row, optionally reporting how much of the text has
  * been consumed (`onProgress(fraction)`, 0–1, never decreasing — the worker's progress indication).
  */
-export function parseSeriesCsv(text: string, onProgress?: (fraction: number) => void): { rows: TvData; warnings: CsvWarning[] } {
+export function parseSeriesCsv(
+  text: string,
+  onProgress?: (fraction: number) => void
+): { rows: TvData; warnings: CsvWarning[] } {
   const input = stripBom(text)
   const acc = createAccumulator()
   let fields: string[] = []
@@ -310,13 +374,14 @@ export function parseSeriesCsv(text: string, onProgress?: (fraction: number) => 
   let resolved: string[] | null = null
   Papa.parse<RawRow>(input, {
     ...PAPA_OPTIONS,
-    beforeFirstChunk: chunk => {
+    beforeFirstChunk: (chunk) => {
       resolved = resolveHeaderRow(chunk)
     },
     // An empty header stays empty: Papa passes a leading empty line through here too and skips it only
     // when it comes back empty (a resolved name there would make that line the header). A genuinely
     // blank column resolves to '' or an ignored name anyway — nothing reads either
-    transformHeader: (header, i) => (header === '' ? '' : resolved?.[i] ?? canonicalHeader(header)),
+    transformHeader: (header, i) =>
+      header === '' ? '' : (resolved?.[i] ?? canonicalHeader(header)),
     step: (results, parser) => {
       if (fatal) return
       try {
@@ -364,8 +429,15 @@ function createAccumulator() {
     // into one field, and its `row` is off by one (counts the header) — so skipping "that row" would
     // keep the corrupted one and silently lose the rest of the file.
     error(e: Papa.ParseError) {
-      if (e.type !== 'FieldMismatch' || e.row == null) throw new Error(`CSV parse error: ${e.message}`)
-      fieldWarnings.push({ record: e.row + 1, name: null, tvId: null, reason: 'field-count', message: formatWarning(e.row + 1, null, e.message) })
+      if (e.type !== 'FieldMismatch' || e.row == null)
+        throw new Error(`CSV parse error: ${e.message}`)
+      fieldWarnings.push({
+        record: e.row + 1,
+        name: null,
+        tvId: null,
+        reason: 'field-count',
+        message: formatWarning(e.row + 1, null, e.message),
+      })
     },
     // Data row `i` (0-based); `bad` = it had a field-count error (already warned about)
     row(raw: RawRow, i: number, bad: boolean) {
@@ -373,23 +445,38 @@ function createAccumulator() {
       if (bad) return
       const name = raw[HEADER.name] ?? ''
       const skip = (reason: SkipReason, why: string, tvId: number | null = null) => {
-        rowWarnings.push({ record: i + 1, name: name || null, tvId, reason, message: formatWarning(i + 1, name, why) })
+        rowWarnings.push({
+          record: i + 1,
+          name: name || null,
+          tvId,
+          reason,
+          message: formatWarning(i + 1, name, why),
+        })
       }
       const series = toSeries(raw)
       if (!series) return skip('invalid-id', 'invalid TV ID')
-      if (seenIds.has(series.tvId)) return skip('duplicate-id', `duplicate TV ID ${series.tvId}`, series.tvId)
+      if (seenIds.has(series.tvId))
+        return skip('duplicate-id', `duplicate TV ID ${series.tvId}`, series.tvId)
       seenIds.add(series.tvId)
       rows.push(series)
       const notice = (reason: NoticeReason, why: string, detail?: string) => {
-        noticeWarnings.push({ record: i + 1, name: name || null, tvId: series.tvId, reason, message: formatNotice(i + 1, name, why), ...(detail != null ? { detail } : {}) })
+        noticeWarnings.push({
+          record: i + 1,
+          name: name || null,
+          tvId: series.tvId,
+          reason,
+          message: formatNotice(i + 1, name, why),
+          ...(detail != null ? { detail } : {}),
+        })
       }
       for (const { reason, why, detail } of checkRow(series)) notice(reason, why, detail)
       const badDate = series.firstAirDate == null ? unreadableFirstAirDate(raw) : null
       if (badDate != null) notice('bad-date', `unreadable ${HEADER.firstAirDate}`, badDate)
-      if (series.posterUrl == null && posterDropped(raw)) notice('unsafe-poster', 'poster URL not allowed, placeholder shown')
+      if (series.posterUrl == null && posterDropped(raw))
+        notice('unsafe-poster', 'poster URL not allowed, placeholder shown')
     },
     finish(cols: string[]): { rows: TvData; warnings: CsvWarning[] } {
-      const missing = REQUIRED_COLUMNS.filter(c => !cols.includes(c))
+      const missing = REQUIRED_COLUMNS.filter((c) => !cols.includes(c))
       if (total > 0 && missing.length > 0) {
         throw new Error(`CSV missing required columns: ${missing.join(', ')}`)
       }
@@ -397,7 +484,9 @@ function createAccumulator() {
       // Every row skipped is a file-level problem (e.g. header/column-count drift), not row noise —
       // fail visibly instead of rendering the "no data" empty state
       if (total > 0 && rows.length === 0) {
-        throw new Error(`CSV has no valid rows — all ${total} skipped. First: ${warnings[0]?.message ?? 'none'}`)
+        throw new Error(
+          `CSV has no valid rows — all ${total} skipped. First: ${warnings[0]?.message ?? 'none'}`
+        )
       }
       return { rows, warnings }
     },

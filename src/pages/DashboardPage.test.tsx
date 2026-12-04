@@ -34,16 +34,31 @@ it('no favorites → no Favorites section', async () => {
 })
 
 it('favorites → the section lists them, most recently watched first', async () => {
-  renderWithTvData(<DashboardPage />, { rows }, { personal: { '1': { favorite: true, updatedAt: 1 }, '3': { favorite: true, myRating: 7, updatedAt: 1 } } })
+  renderWithTvData(
+    <DashboardPage />,
+    { rows },
+    {
+      personal: {
+        '1': { favorite: true, updatedAt: 1 },
+        '3': { favorite: true, myRating: 7, updatedAt: 1 },
+      },
+    }
+  )
   await screen.findByText('Highlights')
-  const links = [...section('favorites')!.querySelectorAll('a')].map(a => a.getAttribute('aria-label') ?? '')
+  const links = [...section('favorites')!.querySelectorAll('a')].map(
+    (a) => a.getAttribute('aria-label') ?? ''
+  )
   expect(links).toHaveLength(2)
   expect(links[0]).toMatch(/^Gamma/)
   expect(section('favorites')!.textContent).toContain('You 7')
 })
 
 it('a dropped show leaves Continue Watching', async () => {
-  renderWithTvData(<DashboardPage />, { rows }, { personal: { '3': { dropped: true, updatedAt: 1 } } })
+  renderWithTvData(
+    <DashboardPage />,
+    { rows },
+    { personal: { '3': { dropped: true, updatedAt: 1 } } }
+  )
   await screen.findByText('Highlights')
   const text = section('continue')!.textContent ?? ''
   expect(text).toContain('Alpha')

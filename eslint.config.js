@@ -20,7 +20,8 @@ const TEST_ONLY_IMPORTS = [
   {
     regex: '(^|/)csvCache$',
     importNames: ['writeLocalSource'],
-    message: 'Tests only (seeding exact records) — the app remembers a file through rememberLocalFile.',
+    message:
+      'Tests only (seeding exact records) — the app remembers a file through rememberLocalFile.',
   },
   {
     regex: '(^|/)tvDataStore$',
@@ -39,7 +40,8 @@ const RAW_NAVIGATE_IMPORT = {
 const RAW_SETTINGS_IMPORT = {
   regex: '(^|/)settings$',
   importNames: ['getSettings', 'saveSetting', 'subscribeSettings'],
-  message: 'Read / write / subscribe with readSetting / writeSetting / subscribeSetting (utils/settingsSchema.ts) — a new setting is a SETTINGS_SCHEMA row.',
+  message:
+    'Read / write / subscribe with readSetting / writeSetting / subscribeSetting (utils/settingsSchema.ts) — a new setting is a SETTINGS_SCHEMA row.',
 }
 
 // Layout conventions as constants (constants/layout.ts, constants/motion.ts): a value on the scale must use its name.
@@ -47,7 +49,7 @@ const RAW_SETTINGS_IMPORT = {
 // keep the two in sync. Flat config replaces a rule's options per block, so every src block that
 // uses no-restricted-syntax must spread LAYOUT_SYNTAX too.
 const FONT_SCALE = [10, 11, 12, 13, 14]
-const ON_SCALE = FONT_SCALE.map(v => `[value=${v}]`).join(', ')
+const ON_SCALE = FONT_SCALE.map((v) => `[value=${v}]`).join(', ')
 const LAYOUT_SYNTAX = [
   {
     selector: `Property:matches([key.name='fontSize'], [key.value='fontSize']) Literal:matches(${ON_SCALE})`,
@@ -63,16 +65,18 @@ const LAYOUT_SYNTAX = [
   },
   {
     selector: "JSXAttribute[name.name='debounce'] > JSXExpressionContainer > Literal",
-    message: 'Use TIMING.chartResizeDebounce (constants/motion.ts) for a ResponsiveContainer debounce.',
+    message:
+      'Use TIMING.chartResizeDebounce (constants/motion.ts) for a ResponsiveContainer debounce.',
   },
   // Typed routes (v0.4.152): a show URL comes from showPath() (routes/paths.ts)
   {
-    selector: "TemplateLiteral[quasis.0.value.raw=/^\\/shows\\//]",
+    selector: 'TemplateLiteral[quasis.0.value.raw=/^\\/shows\\//]',
     message: 'Build a show URL with showPath(tvId) (routes/paths.ts).',
   },
   // ES2023 (v0.4.148): copy-then-sort / copy-then-reverse → toSorted / toReversed
   {
-    selector: "CallExpression[callee.property.name=/^(sort|reverse)$/][callee.object.type='ArrayExpression'][callee.object.elements.length=1][callee.object.elements.0.type='SpreadElement']",
+    selector:
+      "CallExpression[callee.property.name=/^(sort|reverse)$/][callee.object.type='ArrayExpression'][callee.object.elements.length=1][callee.object.elements.0.type='SpreadElement']",
     message: 'Use toSorted / toReversed instead of copying with a spread first.',
   },
 ]
@@ -102,13 +106,25 @@ export default ts.config(
   // Settings (v0.4.107): app code reads / writes through settingsSchema.ts' readSetting / writeSetting
   {
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/**/*.test.{ts,tsx}', 'src/**/*.fixture.{ts,tsx}', 'src/**/*.bench.{ts,tsx}', 'src/utils/settingsSchema.ts'],
-    rules: { 'no-restricted-imports': ['error', { patterns: [...TEST_ONLY_IMPORTS, RAW_SETTINGS_IMPORT, RAW_NAVIGATE_IMPORT] }] },
+    ignores: [
+      'src/**/*.test.{ts,tsx}',
+      'src/**/*.fixture.{ts,tsx}',
+      'src/**/*.bench.{ts,tsx}',
+      'src/utils/settingsSchema.ts',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [...TEST_ONLY_IMPORTS, RAW_SETTINGS_IMPORT, RAW_NAVIGATE_IMPORT] },
+      ],
+    },
   },
   // useGo.ts wraps useNavigate; the other fences still apply
   {
     files: ['src/routes/useGo.ts'],
-    rules: { 'no-restricted-imports': ['error', { patterns: [...TEST_ONLY_IMPORTS, RAW_SETTINGS_IMPORT] }] },
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [...TEST_ONLY_IMPORTS, RAW_SETTINGS_IMPORT] }],
+    },
   },
   // settingsSchema.ts is the one module on top of the raw settings API; the test-only fence still applies
   {
@@ -118,7 +134,13 @@ export default ts.config(
   // Layout constants: font sizes on the scale come from FONT (v0.4.136), Row gutters from GUTTER (v0.4.137)
   {
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/**/*.test.{ts,tsx}', 'src/**/*.fixture.{ts,tsx}', 'src/**/*.bench.{ts,tsx}', 'src/constants/layout.ts', 'src/routes/paths.ts'],
+    ignores: [
+      'src/**/*.test.{ts,tsx}',
+      'src/**/*.fixture.{ts,tsx}',
+      'src/**/*.bench.{ts,tsx}',
+      'src/constants/layout.ts',
+      'src/routes/paths.ts',
+    ],
     rules: { 'no-restricted-syntax': ['error', ...LAYOUT_SYNTAX] },
   },
   // Boot-script modules (v0.4.158): vite.config.ts bundles themes.ts + settings.ts into the inline
@@ -126,7 +148,17 @@ export default ts.config(
   {
     files: ['src/themes.ts', 'src/utils/settings.ts'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [{ regex: '^(?!\\.\\.?/types/theme$)', message: 'themes.ts / settings.ts may import only types/theme.ts (boot script).' }] }],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^(?!\\.\\.?/types/theme$)',
+              message: 'themes.ts / settings.ts may import only types/theme.ts (boot script).',
+            },
+          ],
+        },
+      ],
     },
   },
   // noUncheckedIndexedAccess (v0.4.156): app code handles a missing index instead of asserting it
@@ -151,13 +183,21 @@ export default ts.config(
   {
     files: ['e2e/**/*.spec.ts'],
     rules: {
-      'no-restricted-syntax': ['error', {
-        selector: "CallExpression[callee.property.name=/^(evaluateAll|allTextContents|allInnerTexts|boundingBox)$/]:not(CallExpression[callee.property.name='poll'] *)",
-        message: 'One-shot DOM read: use stableList / stableTexts / stableInnerTexts / stableBox (e2e/fixtures.ts), or read inside expect.poll.',
-      }, {
-        selector: "Property[key.name='once'][value.value=true]:not(CallExpression[callee.property.name='poll'] *)",
-        message: '{ once: true } skips settling — only inside an expect.poll, which retries the read.',
-      }],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression[callee.property.name=/^(evaluateAll|allTextContents|allInnerTexts|boundingBox)$/]:not(CallExpression[callee.property.name='poll'] *)",
+          message:
+            'One-shot DOM read: use stableList / stableTexts / stableInnerTexts / stableBox (e2e/fixtures.ts), or read inside expect.poll.',
+        },
+        {
+          selector:
+            "Property[key.name='once'][value.value=true]:not(CallExpression[callee.property.name='poll'] *)",
+          message:
+            '{ once: true } skips settling — only inside an expect.poll, which retries the read.',
+        },
+      ],
     },
   },
   // node_modules is ignored by default, dist/ is not (matters for `eslint .` / editor plugins)

@@ -5,7 +5,13 @@ import { SPACING } from '../../constants/layout'
 import { useSuspendShortcuts } from '../../hooks/useShortcutsSuspended'
 import { useBreakpoints } from '../../hooks/useBreakpoints'
 import { columnEntries } from '../../utils/dashboardLayout'
-import { COLUMN_LABELS, DASHBOARD_COLUMNS, sectionDef, type DashboardLayout, type SectionId } from './sections'
+import {
+  COLUMN_LABELS,
+  DASHBOARD_COLUMNS,
+  sectionDef,
+  type DashboardLayout,
+  type SectionId,
+} from './sections'
 
 const { Text } = Typography
 
@@ -22,7 +28,15 @@ interface Props {
 const moveId = (id: SectionId, dir: 'up' | 'down') => `dash-move-${id}-${dir}`
 
 // Per section: show / hide switch + move up / down within its column; grouped by column
-export function CustomizeDrawer({ open, onClose, layout, onToggle, onMove, onReset, theme }: Props) {
+export function CustomizeDrawer({
+  open,
+  onClose,
+  layout,
+  onToggle,
+  onMove,
+  onReset,
+  theme,
+}: Props) {
   const screens = useBreakpoints()
   // The drawer owns the keyboard while open (like the cheat sheet / picker)
   useSuspendShortcuts(open)
@@ -33,7 +47,9 @@ export function CustomizeDrawer({ open, onClose, layout, onToggle, onMove, onRes
     // or on its twin when the row reached the column's end (the pressed one is now disabled)
     requestAnimationFrame(() => {
       const same = document.getElementById(moveId(id, dir)) as HTMLButtonElement | null
-      const other = document.getElementById(moveId(id, dir === 'up' ? 'down' : 'up')) as HTMLButtonElement | null
+      const other = document.getElementById(
+        moveId(id, dir === 'up' ? 'down' : 'up')
+      ) as HTMLButtonElement | null
       ;(same && !same.disabled ? same : other)?.focus()
     })
   }
@@ -46,14 +62,24 @@ export function CustomizeDrawer({ open, onClose, layout, onToggle, onMove, onRes
       onClose={onClose}
       width={screens.md ? 400 : '100%'}
       footer={
-        <Button id="dash-layout-reset" onClick={onReset}>Reset to default</Button>
+        <Button id="dash-layout-reset" onClick={onReset}>
+          Reset to default
+        </Button>
       }
     >
-      {DASHBOARD_COLUMNS.map(column => {
+      {DASHBOARD_COLUMNS.map((column) => {
         const entries = columnEntries(layout, column)
         return (
-          <section key={column} aria-labelledby={`dash-column-${column}`} style={{ marginBottom: SPACING.xl }}>
-            <Text id={`dash-column-${column}`} strong style={{ display: 'block', marginBottom: SPACING.sm }}>
+          <section
+            key={column}
+            aria-labelledby={`dash-column-${column}`}
+            style={{ marginBottom: SPACING.xl }}
+          >
+            <Text
+              id={`dash-column-${column}`}
+              strong
+              style={{ display: 'block', marginBottom: SPACING.sm }}
+            >
               {COLUMN_LABELS[column]}
             </Text>
             {entries.map((e, i) => {
@@ -70,7 +96,12 @@ export function CustomizeDrawer({ open, onClose, layout, onToggle, onMove, onRes
                     borderBottom: `1px solid ${theme.borderColor}`,
                   }}
                 >
-                  <Switch id={switchId} size="small" checked={e.visible} onChange={v => onToggle(e.id, v)} />
+                  <Switch
+                    id={switchId}
+                    size="small"
+                    checked={e.visible}
+                    onChange={(v) => onToggle(e.id, v)}
+                  />
                   <label htmlFor={switchId} style={{ flex: 1, minWidth: 0, cursor: 'pointer' }}>
                     <Text {...(e.visible ? {} : { type: 'secondary' as const })}>{label}</Text>
                   </label>

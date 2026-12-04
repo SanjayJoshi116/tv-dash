@@ -32,14 +32,25 @@ interface Props {
 }
 
 // Hover text matching what the tile renders (precision + suffix), not the raw float
-function hoverText(value: string | number, precision?: number, suffix?: string, formatted = false): string {
-  const v = typeof value === 'number' && !formatted
-    ? (precision != null ? value.toFixed(precision) : formatCount(value))
-    : String(value)
+function hoverText(
+  value: string | number,
+  precision?: number,
+  suffix?: string,
+  formatted = false
+): string {
+  const v =
+    typeof value === 'number' && !formatted
+      ? precision != null
+        ? value.toFixed(precision)
+        : formatCount(value)
+      : String(value)
   return suffix ? `${v} ${suffix}` : v
 }
 
-type ValueProps = Pick<Props, 'title' | 'value' | 'suffix' | 'precision' | 'formatter' | 'color' | 'compact'>
+type ValueProps = Pick<
+  Props,
+  'title' | 'value' | 'suffix' | 'precision' | 'formatter' | 'color' | 'compact'
+>
 
 // The Statistic itself — its own component, so the count-up's per-frame state re-renders only this,
 // not the tile's Card / Link / Tooltip. Plain quantities count up once on first display (not under
@@ -59,16 +70,39 @@ function TileValue({ title, value, suffix, precision, formatter, color, compact 
         suffix={suffix}
         {...(precision != null ? { precision } : {})}
         {...(formatter ? { formatter } : {})}
-        valueStyle={compact
-          ? { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color, fontWeight: 700, fontSize: FONT.stat }
-          : { color, fontWeight: 700 }}
+        valueStyle={
+          compact
+            ? {
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                color,
+                fontWeight: 700,
+                fontSize: FONT.stat,
+              }
+            : { color, fontWeight: 700 }
+        }
       />
     </div>
   )
 }
 
 // Stat tile: tinted icon badge + colored top border + colored value (TileValue)
-export function StatCard({ title, value, color, prefix, suffix, precision, formatter, shadow, compact, hover, info, to, toLabel = 'view shows' }: Props) {
+export function StatCard({
+  title,
+  value,
+  color,
+  prefix,
+  suffix,
+  precision,
+  formatter,
+  shadow,
+  compact,
+  hover,
+  info,
+  to,
+  toLabel = 'view shows',
+}: Props) {
   const exact = hoverText(value, precision, suffix, formatter != null)
   const badge = compact ? 36 : 40
   const link = to != null && value !== '–' ? to : undefined
@@ -77,10 +111,37 @@ export function StatCard({ title, value, color, prefix, suffix, precision, forma
     <Card
       size="small"
       hoverable={link != null}
-      style={{ height: '100%', borderRadius: 10, border: `1px solid ${withAlpha(color, 0.25)}`, borderTop: `3px solid ${color}`, boxShadow: shadow }}
-      styles={{ body: { display: 'flex', alignItems: 'center', gap: 12, paddingRight: info ? 32 : undefined } }}
+      style={{
+        height: '100%',
+        borderRadius: 10,
+        border: `1px solid ${withAlpha(color, 0.25)}`,
+        borderTop: `3px solid ${color}`,
+        boxShadow: shadow,
+      }}
+      styles={{
+        body: {
+          display: 'flex',
+          alignItems: 'center',
+          gap: 12,
+          paddingRight: info ? 32 : undefined,
+        },
+      }}
     >
-      <div aria-hidden="true" style={{ width: badge, height: badge, borderRadius: compact ? 8 : 10, background: withAlpha(color, 0.13), color, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: compact ? 16 : 18, flexShrink: 0 }}>
+      <div
+        aria-hidden="true"
+        style={{
+          width: badge,
+          height: badge,
+          borderRadius: compact ? 8 : 10,
+          background: withAlpha(color, 0.13),
+          color,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontSize: compact ? 16 : 18,
+          flexShrink: 0,
+        }}
+      >
         {prefix}
       </div>
       {/* minWidth 0: a flex child won't shrink below its content otherwise, so the compact
@@ -88,27 +149,50 @@ export function StatCard({ title, value, color, prefix, suffix, precision, forma
       <div style={{ flex: 1, minWidth: 0 }} title={compact ? (hover ?? exact) : undefined}>
         {/* Screen readers: title + exact value once; the (animating) Statistic is hidden from them */}
         <span style={VISUALLY_HIDDEN}>{`${title}: ${exact}`}</span>
-        <TileValue title={title} value={value} suffix={suffix} precision={precision} formatter={formatter} color={color} compact={compact} />
+        <TileValue
+          title={title}
+          value={value}
+          suffix={suffix}
+          precision={precision}
+          formatter={formatter}
+          color={color}
+          compact={compact}
+        />
       </div>
     </Card>
   )
 
   return (
     <div style={{ position: 'relative', height: '100%' }}>
-      {link != null
-        ? (
-            <Link to={link} aria-label={`${title}: ${exact} — ${toLabel}`} style={{ ...PLAIN_LINK, height: '100%' }}>
-              {card}
-            </Link>
-          )
-        : card}
+      {link != null ? (
+        <Link
+          to={link}
+          aria-label={`${title}: ${exact} — ${toLabel}`}
+          style={{ ...PLAIN_LINK, height: '100%' }}
+        >
+          {card}
+        </Link>
+      ) : (
+        card
+      )}
       {/* Outside the link — no nested interactive elements */}
       {info && (
         <Tooltip title={info} trigger={['hover', 'focus']}>
           <button
             type="button"
             aria-label={`About ${title}`}
-            style={{ position: 'absolute', top: 8, right: 6, padding: 4, lineHeight: 0, border: 0, background: 'transparent', color: 'inherit', opacity: 0.6, cursor: 'help' }}
+            style={{
+              position: 'absolute',
+              top: 8,
+              right: 6,
+              padding: 4,
+              lineHeight: 0,
+              border: 0,
+              background: 'transparent',
+              color: 'inherit',
+              opacity: 0.6,
+              cursor: 'help',
+            }}
           >
             <InfoCircleOutlined />
           </button>

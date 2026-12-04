@@ -14,12 +14,20 @@ afterEach(restoreBrowser)
 const GENRES = ['Drama', 'Crime', 'Comedy']
 // 30 shows, Show 01 … Show 30; genres cycle Drama / Crime / Comedy
 const rows = Array.from({ length: 30 }, (_, i) =>
-  makeSeries({ tvId: i + 1, name: `Show ${String(i + 1).padStart(2, '0')}`, genres: [GENRES[i % 3]!], posterUrl: null }))
+  makeSeries({
+    tvId: i + 1,
+    name: `Show ${String(i + 1).padStart(2, '0')}`,
+    genres: [GENRES[i % 3]!],
+    posterUrl: null,
+  })
+)
 
 const at = (route: string, spec = {}, options = {}) =>
   renderWithTvData(<ShowsPage />, { rows, ...spec }, { path: '/shows', route, ...options })
 const cardNames = () =>
-  [...document.querySelectorAll('[data-grid-index]')].map(el => (el.getAttribute('aria-label') ?? '').split(',')[0])
+  [...document.querySelectorAll('[data-grid-index]')].map(
+    (el) => (el.getAttribute('aria-label') ?? '').split(',')[0]
+  )
 
 it('saved filters seed a bare URL once, with replace (no history entry)', async () => {
   const r = at('/shows', {}, { settings: { filters: { ...DEFAULT_FILTERS, genres: ['Crime'] } } })
@@ -29,7 +37,11 @@ it('saved filters seed a bare URL once, with replace (no history entry)', async 
 })
 
 it('a filtered URL beats the saved filters', async () => {
-  const r = at('/shows?genre=Comedy', {}, { settings: { filters: { ...DEFAULT_FILTERS, genres: ['Crime'] } } })
+  const r = at(
+    '/shows?genre=Comedy',
+    {},
+    { settings: { filters: { ...DEFAULT_FILTERS, genres: ['Crime'] } } }
+  )
   await waitFor(() => expect(cardNames()).toHaveLength(10))
   expect(r.location().search).toBe('?genre=Comedy')
   expect(cardNames()[0]).toBe('Show 30')
@@ -52,19 +64,29 @@ it('page 999 is clamped to the last page once loaded — not while loading', asy
 })
 
 it('?mine=favorites lists the seeded favorites', async () => {
-  at('/shows?mine=favorites', {}, { personal: { '2': { favorite: true, updatedAt: 1 }, '5': { favorite: true, updatedAt: 1 } } })
+  at(
+    '/shows?mine=favorites',
+    {},
+    { personal: { '2': { favorite: true, updatedAt: 1 }, '5': { favorite: true, updatedAt: 1 } } }
+  )
   await waitFor(() => expect(cardNames()).toEqual(['Show 05', 'Show 02']))
 })
 
 it('?sort=myRating puts rated shows first, highest first', async () => {
-  at('/shows?sort=myRating', {}, { personal: { '4': { myRating: 6, updatedAt: 1 }, '9': { myRating: 9, updatedAt: 1 } } })
+  at(
+    '/shows?sort=myRating',
+    {},
+    { personal: { '4': { myRating: 6, updatedAt: 1 }, '9': { myRating: 9, updatedAt: 1 } } }
+  )
   await waitFor(() => expect(cardNames().slice(0, 2)).toEqual(['Show 09', 'Show 04']))
 })
 
 it('a search with a typo and no exact match lists close matches under a notice', async () => {
   at('/shows?q=shwo+07')
   await waitFor(() => expect(cardNames()).toEqual(['Show 07']))
-  expect(document.getElementById('shows-close-matches')?.textContent).toBe('No exact matches for “shwo 07” — showing close matches')
+  expect(document.getElementById('shows-close-matches')?.textContent).toBe(
+    'No exact matches for “shwo 07” — showing close matches'
+  )
   expect(document.getElementById('shows-result-count')?.textContent).toBe('1 close match')
 })
 

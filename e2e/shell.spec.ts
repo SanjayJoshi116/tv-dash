@@ -1,4 +1,16 @@
-import { test, expect, allowProvokedErrors, content, controlVisibility, CSV_GLOB, row, setVisibility, showCards, showLinkNamed, sidebarItem } from './fixtures'
+import {
+  test,
+  expect,
+  allowProvokedErrors,
+  content,
+  controlVisibility,
+  CSV_GLOB,
+  row,
+  setVisibility,
+  showCards,
+  showLinkNamed,
+  sidebarItem,
+} from './fixtures'
 import { csv } from '../src/utils/parseSeriesCsv.fixture'
 
 // App shell controls: header Refresh data, sidebar logo and collapsed labels.
@@ -8,9 +20,14 @@ test.describe('Refresh data', () => {
   // The provoked failed refresh request
   test.use({ allowConsoleErrors: allowProvokedErrors('Failed to load resource|500') })
 
-  test('new rows appear in place: URL kept, no skeleton; the tooltip says how old the data is', async ({ page }) => {
-    let body = csv(row({ id: 1, name: 'Alpha', poster: '' }), row({ id: 2, name: 'Beta', poster: '' }))
-    await page.route(CSV_GLOB, r => r.fulfill({ status: 200, contentType: 'text/csv', body }))
+  test('new rows appear in place: URL kept, no skeleton; the tooltip says how old the data is', async ({
+    page,
+  }) => {
+    let body = csv(
+      row({ id: 1, name: 'Alpha', poster: '' }),
+      row({ id: 2, name: 'Beta', poster: '' })
+    )
+    await page.route(CSV_GLOB, (r) => r.fulfill({ status: 200, contentType: 'text/csv', body }))
     await page.goto('/shows?sort=name')
     await expect(showCards(page)).toHaveCount(2)
 
@@ -18,25 +35,42 @@ test.describe('Refresh data', () => {
     await refresh.hover()
     await expect(page.getByRole('tooltip')).toContainText('Loaded just now')
 
-    body = csv(row({ id: 1, name: 'Alpha', poster: '' }), row({ id: 2, name: 'Beta', poster: '' }), row({ id: 3, name: 'Gamma', poster: '' }))
+    body = csv(
+      row({ id: 1, name: 'Alpha', poster: '' }),
+      row({ id: 2, name: 'Beta', poster: '' }),
+      row({ id: 3, name: 'Gamma', poster: '' })
+    )
     await refresh.click()
     await expect(showLinkNamed(page, 'Gamma')).toBeVisible()
     await expect(page).toHaveURL(/\/shows\?sort=name$/)
     await expect(content(page).locator('.page-skeleton')).toHaveCount(0)
   })
 
-  test('load timing: performance measures after load; the dev tooltip shows the durations', async ({ page }) => {
+  test('load timing: performance measures after load; the dev tooltip shows the durations', async ({
+    page,
+  }) => {
     await page.goto('/stats')
     await expect(page.locator('.recharts-wrapper').first()).toBeVisible()
-    const names = await page.evaluate(() => performance.getEntriesByType('measure').map(m => m.name))
-    expect(names).toEqual(expect.arrayContaining(['tvdash:fetch', 'tvdash:parse', 'tvdash:data-shown', 'tvdash:first-chart']))
+    const names = await page.evaluate(() =>
+      performance.getEntriesByType('measure').map((m) => m.name)
+    )
+    expect(names).toEqual(
+      expect.arrayContaining([
+        'tvdash:fetch',
+        'tvdash:parse',
+        'tvdash:data-shown',
+        'tvdash:first-chart',
+      ])
+    )
     await page.locator('#refresh-data').hover()
     await expect(page.getByRole('tooltip')).toContainText(/fetch \d+ ms · parse \d+ ms/)
   })
 
   test('a failed refresh keeps the data and says so', async ({ page }) => {
     let fail = false
-    await page.route(CSV_GLOB, r => (fail ? r.fulfill({ status: 500, body: 'boom' }) : r.fallback()))
+    await page.route(CSV_GLOB, (r) =>
+      fail ? r.fulfill({ status: 500, body: 'boom' }) : r.fallback()
+    )
     await page.goto('/shows')
     await expect(showCards(page)).toHaveCount(6)
     fail = true
@@ -70,14 +104,18 @@ test.describe('refresh on returning to the tab', () => {
 
   test.beforeEach(({ page }) => controlVisibility(page))
 
-  test('back after 30s+ → new rows in place; sooner → no request; a failure stays silent', async ({ page }) => {
+  test('back after 30s+ → new rows in place; sooner → no request; a failure stays silent', async ({
+    page,
+  }) => {
     await page.clock.install()
     let body = csv(row({ id: 1, name: 'Alpha', poster: '' }))
     let fail = false
     let requests = 0
-    await page.route(CSV_GLOB, r => {
+    await page.route(CSV_GLOB, (r) => {
       requests++
-      return fail ? r.fulfill({ status: 500, body: 'boom' }) : r.fulfill({ status: 200, contentType: 'text/csv', body })
+      return fail
+        ? r.fulfill({ status: 500, body: 'boom' })
+        : r.fulfill({ status: 200, contentType: 'text/csv', body })
     })
     await page.goto('/shows?sort=name')
     await expect(showCards(page)).toHaveCount(1)
@@ -119,7 +157,7 @@ test.describe('conditional refresh', () => {
   test('an unchanged CSV answers 304: same shows, "Loaded just now"', async ({ page }) => {
     const body = csv(row({ id: 1, name: 'Alpha', poster: '' }))
     const seen: (string | undefined)[] = []
-    await page.route(CSV_GLOB, r => {
+    await page.route(CSV_GLOB, (r) => {
       const tag = r.request().headers()['if-none-match']
       seen.push(tag)
       return tag === '"v1"'

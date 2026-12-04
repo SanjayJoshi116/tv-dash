@@ -23,7 +23,11 @@ export type DataSource =
   | { kind: 'demo' }
 
 // Re-reading a followed file: nothing new, the open result, or why it couldn't be read
-export type LocalRefreshResult = { kind: 'unchanged' } | { kind: 'opened'; result: OpenFileResult } | { kind: 'unavailable'; reason: string } | { kind: 'skipped' }
+export type LocalRefreshResult =
+  | { kind: 'unchanged' }
+  | { kind: 'opened'; result: OpenFileResult }
+  | { kind: 'unavailable'; reason: string }
+  | { kind: 'skipped' }
 
 // `superseded`: overtaken by a newer choice (another file, the site's data, the dashboard closing)
 // before it finished — nothing changed and nothing is announced. Switch on `status` (exhaustively).
@@ -104,9 +108,12 @@ function useTvStore(hook: string): ExternalStore<TvDataState> {
 
 function selectData(s: TvDataState): TvDataValue {
   switch (s.status) {
-    case 'loading': return { status: 'loading', refetch: s.refetch }
-    case 'error': return { status: 'error', error: s.error, refetch: s.refetch }
-    default: return { status: 'ready', data: s.data, refetch: s.refetch }
+    case 'loading':
+      return { status: 'loading', refetch: s.refetch }
+    case 'error':
+      return { status: 'error', error: s.error, refetch: s.refetch }
+    default:
+      return { status: 'ready', data: s.data, refetch: s.refetch }
   }
 }
 
@@ -131,16 +138,19 @@ export type ShowLookup =
   | { status: 'found'; show: TvSeries }
 
 function lookupShow(state: LoadState, id: string | undefined): ShowLookup {
-  if (state.status !== 'ready') return state.status === 'error' ? { status: 'error', error: state.error } : { status: 'loading' }
+  if (state.status !== 'ready')
+    return state.status === 'error'
+      ? { status: 'error', error: state.error }
+      : { status: 'loading' }
   const show = findShow(state.data, id)
   return show ? { status: 'found', show } : { status: 'not-found' }
 }
 
 // Same status and the same show object (rows equal to the previous data keep their objects)
 const sameLookup = (a: ShowLookup, b: ShowLookup) =>
-  a.status === b.status
-  && (a.status !== 'found' || (b.status === 'found' && a.show === b.show))
-  && (a.status !== 'error' || (b.status === 'error' && a.error === b.error))
+  a.status === b.status &&
+  (a.status !== 'found' || (b.status === 'found' && a.show === b.show)) &&
+  (a.status !== 'error' || (b.status === 'error' && a.error === b.error))
 
 // The show a `/shows/:id` param points at, with the load state (findShow's canonical-id rule). Reads
 // the store through a selector: a refresh that changes other shows only doesn't re-render the caller.

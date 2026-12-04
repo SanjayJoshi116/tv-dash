@@ -7,14 +7,26 @@ import { shallowEqual } from '../utils/shallowEqual'
 import { TIMING } from '../constants/motion'
 
 // What the provider's own effects need (refresh on tab return, dev CSV reload)
-const selectRefresh = ({ refresh, status, loadedAt }: TvDataState) => ({ refresh, ready: status === 'ready', loadedAt })
+const selectRefresh = ({ refresh, status, loadedAt }: TvDataState) => ({
+  refresh,
+  ready: status === 'ready',
+  loadedAt,
+})
 
 // Hands the TV data store down; useTvData / useTvMeta / useShow / useOpenProgress are selectors over
 // it (each consumer re-renders only on its own slice). `store` defaults to the page's store (main.tsx
 // started it before React rendered); start() here is idempotent, and it's never stopped —
 // StrictMode's double effects can't restart the boot.
-export function TvDataProvider({ children, store = getAppTvDataStore() }: { children: ReactNode; store?: TvDataStore }) {
-  useEffect(() => { store.start() }, [store])
+export function TvDataProvider({
+  children,
+  store = getAppTvDataStore(),
+}: {
+  children: ReactNode
+  store?: TvDataStore
+}) {
+  useEffect(() => {
+    store.start()
+  }, [store])
   const { refresh, ready, loadedAt } = useStoreSelector(store, selectRefresh, shallowEqual)
 
   // Back to the tab with data ≥ 30s old → background refresh (failures ignored)

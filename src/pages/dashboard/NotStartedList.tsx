@@ -24,10 +24,24 @@ export function NotStartedList({ shows, theme, go }: Props) {
   if (shows.length === 0) {
     return (
       <Card size="small" style={baseCard}>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', padding: '20px 8px' }}>
-          <CheckCircleOutlined style={{ fontSize: 28, color: STATUSES['Returning Series'].hex, marginBottom: 8 }} />
-          <Text strong style={{ fontSize: FONT.body }}>All caught up</Text>
-          <Text type="secondary" style={{ fontSize: FONT.small, marginTop: 2 }}>Every show in your list has been started</Text>
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            textAlign: 'center',
+            padding: '20px 8px',
+          }}
+        >
+          <CheckCircleOutlined
+            style={{ fontSize: 28, color: STATUSES['Returning Series'].hex, marginBottom: 8 }}
+          />
+          <Text strong style={{ fontSize: FONT.body }}>
+            All caught up
+          </Text>
+          <Text type="secondary" style={{ fontSize: FONT.small, marginTop: 2 }}>
+            Every show in your list has been started
+          </Text>
         </div>
       </Card>
     )
@@ -38,12 +52,33 @@ export function NotStartedList({ shows, theme, go }: Props) {
       title="Not Started"
       size="small"
       style={baseCard}
-      extra={<Button type="link" size="small" style={{ padding: 0 }} onClick={() => go(showsLink({ progress: 'notStarted' }))}>View all</Button>}
+      extra={
+        <Button
+          type="link"
+          size="small"
+          style={{ padding: 0 }}
+          onClick={() => go(showsLink({ progress: 'notStarted' }))}
+        >
+          View all
+        </Button>
+      }
     >
       {shows.map((series, i) => (
-        <CompactShowRow key={series.tvId} series={series} theme={theme} ariaLabel={showAccessibleName(series)} divided={i > 0}>
+        <CompactShowRow
+          key={series.tvId}
+          series={series}
+          theme={theme}
+          ariaLabel={showAccessibleName(series)}
+          divided={i > 0}
+        >
           {series.firstAirYear ?? '–'}
-          {series.voteAverage != null && <> · <StarFilled style={{ color: theme.star, fontSize: FONT.micro }} /> {formatRating(series.voteAverage)}</>}
+          {series.voteAverage != null && (
+            <>
+              {' '}
+              · <StarFilled style={{ color: theme.star, fontSize: FONT.micro }} />{' '}
+              {formatRating(series.voteAverage)}
+            </>
+          )}
         </CompactShowRow>
       ))}
     </Card>

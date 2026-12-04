@@ -6,7 +6,8 @@ import type { MineFilter } from '../types/personal'
 // Stat tile definitions (StatCard `info`) — shared by Statistics' StatsBar and the Dashboard tiles
 export const STATS_TILE_INFO = {
   avgRating: 'Mean TMDB rating of the shows that have one (unrated shows are left out).',
-  completion: 'Episodes watched divided by total episodes, across all shows — long shows weigh more.',
+  completion:
+    'Episodes watched divided by total episodes, across all shows — long shows weigh more.',
   hours: 'Total runtime watched (episodes watched × episode runtime), all shows.',
   runtime: 'Mean episode length of the shows with a known runtime.',
   topGenre: 'The genre with the most watch time (a show counts for each of its genres).',
@@ -26,7 +27,10 @@ const SORT_LABELS: Record<SortKey, string> = {
   episodesWatched: 'Episodes watched',
   name: 'Name',
 }
-export const SORT_OPTIONS = (Object.keys(SORT_LABELS) as SortKey[]).map(value => ({ label: SORT_LABELS[value], value }))
+export const SORT_OPTIONS = (Object.keys(SORT_LABELS) as SortKey[]).map((value) => ({
+  label: SORT_LABELS[value],
+  value,
+}))
 
 // Progress filter options (FilterBar select + chip) — a new Progress value without a label fails
 // to compile; 'all' is the cleared select, not an option
@@ -35,11 +39,20 @@ export const PROGRESS_LABELS: Record<Exclude<Progress, 'all'>, string> = {
   inProgress: 'In progress',
   completed: 'Completed',
 }
-export const PROGRESS_OPTIONS = (Object.keys(PROGRESS_LABELS) as Exclude<Progress, 'all'>[]).map(value => ({ label: PROGRESS_LABELS[value], value }))
+export const PROGRESS_OPTIONS = (Object.keys(PROGRESS_LABELS) as Exclude<Progress, 'all'>[]).map(
+  (value) => ({ label: PROGRESS_LABELS[value], value })
+)
 
 // Shows "Mine" filter (personal data) — select options + chip labels
-export const MINE_LABELS: Record<MineFilter, string> = { favorites: 'Favorites', rated: 'Rated by me', dropped: 'Dropped' }
-export const MINE_OPTIONS = (Object.keys(MINE_LABELS) as MineFilter[]).map(value => ({ label: MINE_LABELS[value], value }))
+export const MINE_LABELS: Record<MineFilter, string> = {
+  favorites: 'Favorites',
+  rated: 'Rated by me',
+  dropped: 'Dropped',
+}
+export const MINE_OPTIONS = (Object.keys(MINE_LABELS) as MineFilter[]).map((value) => ({
+  label: MINE_LABELS[value],
+  value,
+}))
 
 // Genre match mode Segmented (Shows "More filters" + Statistics scope)
 export const GENRE_MODE_OPTIONS: { label: string; value: GenreMode }[] = [

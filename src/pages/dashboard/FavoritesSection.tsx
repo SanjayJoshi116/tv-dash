@@ -23,15 +23,35 @@ interface Props {
 export function FavoritesSection({ shows, personal, theme, go }: Props) {
   return (
     <Card
-      title={<span><HeartFilled aria-hidden="true" style={{ color: theme.star, marginRight: 6 }} />Favorites</span>}
+      title={
+        <span>
+          <HeartFilled aria-hidden="true" style={{ color: theme.star, marginRight: 6 }} />
+          Favorites
+        </span>
+      }
       size="small"
       style={cardStyle(theme)}
-      extra={<Button type="link" size="small" style={{ padding: 0 }} onClick={() => go(showsLink({ mine: 'favorites' }))}>View all</Button>}
+      extra={
+        <Button
+          type="link"
+          size="small"
+          style={{ padding: 0 }}
+          onClick={() => go(showsLink({ mine: 'favorites' }))}
+        >
+          View all
+        </Button>
+      }
     >
       {shows.map((series, i) => {
         const mine = personalEntry(personal, series.tvId)
         return (
-          <CompactShowRow key={series.tvId} series={series} theme={theme} ariaLabel={showAccessibleName(series, mine)} divided={i > 0}>
+          <CompactShowRow
+            key={series.tvId}
+            series={series}
+            theme={theme}
+            ariaLabel={showAccessibleName(series, mine)}
+            divided={i > 0}
+          >
             {episodesLabel(series.episodesWatched, series.totalEpisodes)}
             {mine?.myRating != null && <> · You {mine.myRating}</>}
           </CompactShowRow>

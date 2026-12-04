@@ -2,14 +2,35 @@ import type { Progress } from './filters'
 
 // TMDB statuses the UI knows (order = display order, e.g. FilterBar / sortStatuses). Colors per
 // status live in constants/colors.ts STATUSES, keyed off this list.
-export const KNOWN_STATUSES = ['Returning Series', 'Ended', 'Canceled', 'In Production', 'Planned', 'Pilot'] as const
+export const KNOWN_STATUSES = [
+  'Returning Series',
+  'Ended',
+  'Canceled',
+  'In Production',
+  'Planned',
+  'Pilot',
+] as const
 export type KnownStatus = (typeof KNOWN_STATUSES)[number]
 
 // TMDB's TV genre list (not its movie genres: no plain Action / Thriller / Horror in TV data). Tag
 // colors per genre live in constants/colors.ts, keyed off this list.
 export const KNOWN_GENRES = [
-  'Action & Adventure', 'Animation', 'Comedy', 'Crime', 'Documentary', 'Drama', 'Family', 'Kids',
-  'Mystery', 'News', 'Reality', 'Sci-Fi & Fantasy', 'Soap', 'Talk', 'War & Politics', 'Western',
+  'Action & Adventure',
+  'Animation',
+  'Comedy',
+  'Crime',
+  'Documentary',
+  'Drama',
+  'Family',
+  'Kids',
+  'Mystery',
+  'News',
+  'Reality',
+  'Sci-Fi & Fantasy',
+  'Soap',
+  'Talk',
+  'War & Politics',
+  'Western',
 ] as const
 export type TvGenre = (typeof KNOWN_GENRES)[number]
 
@@ -78,4 +99,7 @@ export interface TvSeriesView {
 export type Bucket<K, X = unknown> = { key: K; value: number } & X
 
 // Recharts dataKey strings for Bucket rows (dataKey isn't type-checked)
-export const BUCKET_KEYS = { key: 'key', value: 'value' } as const satisfies Record<keyof Bucket<unknown>, string>
+export const BUCKET_KEYS = { key: 'key', value: 'value' } as const satisfies Record<
+  keyof Bucket<unknown>,
+  string
+>

@@ -30,7 +30,12 @@ export const DASHBOARD_SECTIONS = [
   { id: 'tabs', label: 'Top Genres / Status / Ratings', column: 'side', limit: 6 },
   { id: 'notStarted', label: 'Not Started', column: 'side', limit: 8 },
   { id: 'explore', label: 'Explore', column: 'bottom' },
-] as const satisfies readonly { id: string; label: string; column: DashboardColumn; limit?: number }[]
+] as const satisfies readonly {
+  id: string
+  label: string
+  column: DashboardColumn
+  limit?: number
+}[]
 
 export type SectionId = (typeof DASHBOARD_SECTIONS)[number]['id']
 type SectionDef = (typeof DASHBOARD_SECTIONS)[number]
@@ -43,14 +48,17 @@ export interface LayoutEntry {
 // Ordered; hidden sections keep their slot
 export type DashboardLayout = readonly LayoutEntry[]
 
-export const DEFAULT_LAYOUT: DashboardLayout = DASHBOARD_SECTIONS.map(s => ({ id: s.id, visible: true }))
+export const DEFAULT_LAYOUT: DashboardLayout = DASHBOARD_SECTIONS.map((s) => ({
+  id: s.id,
+  visible: true,
+}))
 
 // `some` over the table, not an object lookup — 'constructor' / 'toString' are not sections
 export const isSectionId = (x: unknown): x is SectionId =>
-  typeof x === 'string' && DASHBOARD_SECTIONS.some(s => s.id === x)
+  typeof x === 'string' && DASHBOARD_SECTIONS.some((s) => s.id === x)
 
 // Built once: moves / column filters look sections up per entry
-const SECTION_BY_ID = new Map<SectionId, SectionDef>(DASHBOARD_SECTIONS.map(s => [s.id, s]))
+const SECTION_BY_ID = new Map<SectionId, SectionDef>(DASHBOARD_SECTIONS.map((s) => [s.id, s]))
 export const sectionDef = (id: SectionId): SectionDef => SECTION_BY_ID.get(id) as SectionDef
 
 // Sections that cap a list — sectionLimit() only takes these, so a missing limit fails to compile

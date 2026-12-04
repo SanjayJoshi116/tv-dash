@@ -16,7 +16,7 @@ const many = (n: number, overrides: Partial<TvSeries> = {}) =>
   Array.from({ length: n }, (_, i) => makeSeries({ tvId: i + 1, ...overrides }))
 
 const track = (data: TvData, id: MilestoneTrackId) => {
-  const t = milestoneProgress(data).find(p => p.track.id === id)
+  const t = milestoneProgress(data).find((p) => p.track.id === id)
   if (!t) throw new Error(`no track ${id}`)
   return { value: t.value, earned: t.earned, next: t.next }
 }
@@ -48,7 +48,11 @@ describe('milestoneProgress', () => {
   })
 
   it('hours: 742 h → 500 earned, next 1,000, 74%', () => {
-    expect(track([makeSeries({ totalRuntimeWatched: 742 * 60 })], 'hours')).toEqual({ value: 742, earned: 500, next: 1000 })
+    expect(track([makeSeries({ totalRuntimeWatched: 742 * 60 })], 'hours')).toEqual({
+      value: 742,
+      earned: 500,
+      next: 1000,
+    })
     expect(milestonePercent(742, 1000)).toBe(74)
   })
 
@@ -59,7 +63,11 @@ describe('milestoneProgress', () => {
   })
 
   it('completed: none → "0 / 1"; counts progressOf completed only', () => {
-    expect(track([makeSeries({ episodesWatched: 3, totalEpisodes: 10 })], 'completed')).toEqual({ value: 0, earned: null, next: 1 })
+    expect(track([makeSeries({ episodesWatched: 3, totalEpisodes: 10 })], 'completed')).toEqual({
+      value: 0,
+      earned: null,
+      next: 1,
+    })
     const data = [
       makeSeries({ tvId: 1, episodesWatched: 10, totalEpisodes: 10 }),
       makeSeries({ tvId: 2, episodesWatched: 12, totalEpisodes: 10 }), // over-watched still completed
@@ -69,11 +77,15 @@ describe('milestoneProgress', () => {
   })
 
   it('episodes: sum of episodes watched', () => {
-    expect(track(many(5, { episodesWatched: 100 }), 'episodes')).toEqual({ value: 500, earned: 500, next: 1000 })
+    expect(track(many(5, { episodesWatched: 100 }), 'episodes')).toEqual({
+      value: 500,
+      earned: 500,
+      next: 1000,
+    })
   })
 
   it('tracks come in table order', () => {
-    expect(milestoneProgress([]).map(p => p.track.id)).toEqual(MILESTONE_TRACKS.map(t => t.id))
+    expect(milestoneProgress([]).map((p) => p.track.id)).toEqual(MILESTONE_TRACKS.map((t) => t.id))
   })
 })
 
@@ -81,8 +93,12 @@ describe('exploredGenres', () => {
   const done = { episodesWatched: 10, totalEpisodes: 10 }
 
   it(`needs at least ${EXPLORED_GENRE_MIN_SHOWS} shows, all completed`, () => {
-    expect(exploredGenres(many(EXPLORED_GENRE_MIN_SHOWS - 1, { genres: ['Documentary'], ...done }))).toBe(0)
-    expect(exploredGenres(many(EXPLORED_GENRE_MIN_SHOWS, { genres: ['Documentary'], ...done }))).toBe(1)
+    expect(
+      exploredGenres(many(EXPLORED_GENRE_MIN_SHOWS - 1, { genres: ['Documentary'], ...done }))
+    ).toBe(0)
+    expect(
+      exploredGenres(many(EXPLORED_GENRE_MIN_SHOWS, { genres: ['Documentary'], ...done }))
+    ).toBe(1)
   })
 
   it('one unfinished show keeps the genre unexplored', () => {
@@ -94,13 +110,25 @@ describe('exploredGenres', () => {
   })
 
   it('prototype-like genre names are plain keys (a Map)', () => {
-    const data = many(EXPLORED_GENRE_MIN_SHOWS, { genres: ['constructor', '__proto__', 'toString'], ...done })
+    const data = many(EXPLORED_GENRE_MIN_SHOWS, {
+      genres: ['constructor', '__proto__', 'toString'],
+      ...done,
+    })
     expect(exploredGenres(data)).toBe(3)
-    expect(exploredGenres([...data, makeSeries({ tvId: 99, genres: ['__proto__'], episodesWatched: 0, totalEpisodes: 10 })])).toBe(2)
+    expect(
+      exploredGenres([
+        ...data,
+        makeSeries({ tvId: 99, genres: ['__proto__'], episodesWatched: 0, totalEpisodes: 10 }),
+      ])
+    ).toBe(2)
   })
 
   it('all 6 Documentary shows completed → one explored genre', () => {
-    expect(track(many(6, { genres: ['Documentary'], ...done }), 'genres')).toEqual({ value: 1, earned: 1, next: 3 })
+    expect(track(many(6, { genres: ['Documentary'], ...done }), 'genres')).toEqual({
+      value: 1,
+      earned: 1,
+      next: 3,
+    })
   })
 
   it('a multi-genre show counts for each of its genres', () => {
@@ -108,7 +136,9 @@ describe('exploredGenres', () => {
   })
 
   it('inherited-key genre names are plain genres', () => {
-    expect(exploredGenres(many(5, { genres: ['constructor', 'toString', '__proto__'], ...done }))).toBe(3)
+    expect(
+      exploredGenres(many(5, { genres: ['constructor', 'toString', '__proto__'], ...done }))
+    ).toBe(3)
     expect(exploredGenres(many(4, { genres: ['constructor'], ...done }))).toBe(0)
   })
 })

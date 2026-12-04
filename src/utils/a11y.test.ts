@@ -8,7 +8,9 @@ afterEach(cleanup)
 
 function setup() {
   const fn = vi.fn()
-  const view = render(createElement('div', { role: 'button', tabIndex: 0, ...activateOnKey(fn) }, 'Open'))
+  const view = render(
+    createElement('div', { role: 'button', tabIndex: 0, ...activateOnKey(fn) }, 'Open')
+  )
   return { fn, el: screen.getByRole('button'), view }
 }
 
@@ -42,7 +44,9 @@ describe('activateOnKey', () => {
   it('a re-render between Space press and release still fires', () => {
     const { fn, el, view } = setup()
     fireEvent.keyDown(el, { key: ' ' })
-    view.rerender(createElement('div', { role: 'button', tabIndex: 0, ...activateOnKey(fn) }, 'Open'))
+    view.rerender(
+      createElement('div', { role: 'button', tabIndex: 0, ...activateOnKey(fn) }, 'Open')
+    )
     fireEvent.keyUp(el, { key: ' ' })
     expect(fn).toHaveBeenCalledTimes(1)
   })

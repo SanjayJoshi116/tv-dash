@@ -9,7 +9,11 @@ export interface GridNavOptions {
 
 // The index focus moves to for `key`, or null when the key isn't a grid key. Never wraps: at an
 // edge the same index comes back (still handled — the caller prevents the default scroll).
-export function nextIndex(index: number, key: string, { count, columns, ctrl = false }: GridNavOptions): number | null {
+export function nextIndex(
+  index: number,
+  key: string,
+  { count, columns, ctrl = false }: GridNavOptions
+): number | null {
   if (count <= 0) return null
   const cols = Math.max(1, Math.floor(columns))
   const i = Math.min(Math.max(0, index), count - 1)

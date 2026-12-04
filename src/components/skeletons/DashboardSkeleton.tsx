@@ -2,8 +2,13 @@ import { Col, Row } from 'antd'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { SECTION_STACK as STACK, SPACING, GUTTER } from '../../constants/layout'
 import { sectionLimit } from '../../pages/dashboard/sections'
-import { SkeletonBox, SkeletonCard, SkeletonFrame, SkeletonLine, StatTileSkeleton } from './SkeletonFrame'
-
+import {
+  SkeletonBox,
+  SkeletonCard,
+  SkeletonFrame,
+  SkeletonLine,
+  StatTileSkeleton,
+} from './SkeletonFrame'
 
 // The default Dashboard layout: Customize button, stat row, picker button, Milestones, then the
 // main (Highlights / Continue Watching / Recently Watched) and side (Insights / tabs / Not Started)
@@ -19,7 +24,9 @@ export function DashboardSkeleton() {
       <div style={STACK}>
         <Row gutter={GUTTER.outer}>
           {Array.from({ length: 5 }, (_, i) => (
-            <Col key={i} flex="1 1 180px"><StatTileSkeleton /></Col>
+            <Col key={i} flex="1 1 180px">
+              <StatTileSkeleton />
+            </Col>
           ))}
         </Row>
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -8 }}>
@@ -28,7 +35,15 @@ export function DashboardSkeleton() {
         <SkeletonCard title>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: SPACING.md }}>
             {Array.from({ length: 5 }, (_, i) => (
-              <div key={i} style={{ flex: '1 1 170px', display: 'flex', flexDirection: 'column', gap: SPACING.sm }}>
+              <div
+                key={i}
+                style={{
+                  flex: '1 1 170px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: SPACING.sm,
+                }}
+              >
                 <SkeletonLine active={active} width="70%" height={12} />
                 <SkeletonLine active={active} width="50%" />
                 <SkeletonLine active={active} width="100%" height={6} />
@@ -43,7 +58,9 @@ export function DashboardSkeleton() {
                 {sectionTitle}
                 <Row gutter={GUTTER.inner} style={{ marginTop: SPACING.inner }}>
                   {Array.from({ length: 3 }, (_, i) => (
-                    <Col key={i} xs={24} sm={8}><SkeletonBox active={active} height={112} radius={10} /></Col>
+                    <Col key={i} xs={24} sm={8}>
+                      <SkeletonBox active={active} height={112} radius={10} />
+                    </Col>
                   ))}
                 </Row>
               </div>
@@ -51,7 +68,9 @@ export function DashboardSkeleton() {
                 {sectionTitle}
                 <Row gutter={GUTTER.inner} style={{ marginTop: SPACING.inner }}>
                   {Array.from({ length: 4 }, (_, i) => (
-                    <Col key={i} xs={24} md={12}><SkeletonBox active={active} height={96} radius={10} /></Col>
+                    <Col key={i} xs={24} md={12}>
+                      <SkeletonBox active={active} height={96} radius={10} />
+                    </Col>
                   ))}
                 </Row>
               </div>
@@ -60,13 +79,19 @@ export function DashboardSkeleton() {
           <Col xs={24} lg={8}>
             <div style={STACK}>
               <SkeletonCard title>
-                {[90, 75, 85].map(w => <div key={w} style={{ marginBottom: SPACING.sm }}><SkeletonLine active={active} width={`${w}%`} /></div>)}
+                {[90, 75, 85].map((w) => (
+                  <div key={w} style={{ marginBottom: SPACING.sm }}>
+                    <SkeletonLine active={active} width={`${w}%`} />
+                  </div>
+                ))}
               </SkeletonCard>
               <SkeletonCard>
                 {Array.from({ length: sectionLimit('tabs') }, (_, i) => (
                   <div key={i} style={{ marginBottom: SPACING.sm }}>
                     <SkeletonLine active={active} width="40%" height={12} />
-                    <div style={{ marginTop: 4 }}><SkeletonLine active={active} width="100%" height={8} /></div>
+                    <div style={{ marginTop: 4 }}>
+                      <SkeletonLine active={active} width="100%" height={8} />
+                    </div>
                   </div>
                 ))}
               </SkeletonCard>

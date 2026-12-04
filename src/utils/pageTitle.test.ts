@@ -52,7 +52,9 @@ describe('pageTitleFor', () => {
   })
 
   it('error state (loaded, no data) → Show not found', () => {
-    expect(title({ path: '/shows/1', showId: '1', data: [], loading: false })).toBe('Show not found')
+    expect(title({ path: '/shows/1', showId: '1', data: [], loading: false })).toBe(
+      'Show not found'
+    )
   })
 
   it('nav routes are unaffected by loading', () => {

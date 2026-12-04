@@ -18,9 +18,13 @@ export function dominantColor(rgba: ArrayLike<number>): string | null {
   const buckets = new Map<number, { weight: number; r: number; g: number; b: number; n: number }>()
   for (let i = 0; i + 3 < rgba.length; i += 4) {
     // In range by the loop bound; `?? 0` only satisfies the index type (no allocation per pixel)
-    const r = rgba[i] ?? 0, g = rgba[i + 1] ?? 0, b = rgba[i + 2] ?? 0, a = rgba[i + 3] ?? 0
+    const r = rgba[i] ?? 0,
+      g = rgba[i + 1] ?? 0,
+      b = rgba[i + 2] ?? 0,
+      a = rgba[i + 3] ?? 0
     if (a < MIN_ALPHA) continue
-    const max = Math.max(r, g, b), min = Math.min(r, g, b)
+    const max = Math.max(r, g, b),
+      min = Math.min(r, g, b)
     if (max < 24 || min > 232) continue
     const [, s] = rgbToHsl([r, g, b])
     if (s < MIN_SATURATION) continue
@@ -40,11 +44,16 @@ export function dominantColor(rgba: ArrayLike<number>): string | null {
   return rgbToHex([r / n, g / n, b / n])
 }
 
-const mixRgb = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+const mixRgb = (a: Rgb, b: Rgb, t: number): Rgb => [
+  a[0] + (b[0] - a[0]) * t,
+  a[1] + (b[1] - a[1]) * t,
+  a[2] + (b[2] - a[2]) * t,
+]
 
 // `t` of the way from a to b (0 = a, 1 = b), as hex
 export function mixHex(a: string, b: string, t: number): string {
-  const x = parseHex(a), y = parseHex(b)
+  const x = parseHex(a),
+    y = parseHex(b)
   if (!x || !y) return a
   return rgbToHex(mixRgb(x, y, t))
 }
@@ -70,18 +79,27 @@ export interface Tint {
 // "Show more" — which the theme contract only guarantees on contentBg / colorBgContainer); null
 // when no step works (or a color can't be parsed). The border (TINT_BORDER) is decorative, so it
 // has no contrast floor.
-export function tintBackground(contentBg: string, color: string, textBase: string, extraText: readonly string[] = []): Tint | null {
-  const bg = parseHex(contentBg), c = parseHex(color), text = parseHex(textBase)
+export function tintBackground(
+  contentBg: string,
+  color: string,
+  textBase: string,
+  extraText: readonly string[] = []
+): Tint | null {
+  const bg = parseHex(contentBg),
+    c = parseHex(color),
+    text = parseHex(textBase)
   const extra = extraText.map(parseHex)
-  if (!bg || !c || !text || extra.some(x => !x)) return null
+  if (!bg || !c || !text || extra.some((x) => !x)) return null
   for (let step = Math.round(TINT_START / TINT_STEP); step >= 1; step--) {
     const tinted = mixRgb(bg, c, step * TINT_STEP)
     // Rounded first: what gets rendered is the hex
     const rendered = parseHex(rgbToHex(tinted)) as Rgb
     const readable =
-      HERO_TEXT_ALPHAS.every(alpha => contrastRgb(mixRgb(rendered, text, alpha), rendered) >= AA_TEXT_CONTRAST) &&
-      extra.every(x => contrastRgb(x as Rgb, rendered) >= AA_TEXT_CONTRAST)
-    if (readable) return { background: rgbToHex(rendered), border: rgbToHex(mixRgb(bg, c, TINT_BORDER)) }
+      HERO_TEXT_ALPHAS.every(
+        (alpha) => contrastRgb(mixRgb(rendered, text, alpha), rendered) >= AA_TEXT_CONTRAST
+      ) && extra.every((x) => contrastRgb(x as Rgb, rendered) >= AA_TEXT_CONTRAST)
+    if (readable)
+      return { background: rgbToHex(rendered), border: rgbToHex(mixRgb(bg, c, TINT_BORDER)) }
   }
   return null
 }

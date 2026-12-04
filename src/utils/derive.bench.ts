@@ -9,18 +9,43 @@ import { summarize } from './summary'
 import { getTvIndex } from './tvIndex'
 import { chartRows } from '../components/charts/chartRows'
 import {
-  avgEpisodeRuntime, avgRating, completionRate, genreDistribution, maxBy, networkDistribution, ratingBuckets, recentFirst,
-  statusDistribution, topByWatchTime, topGenreByWatchTime, totalEpisodesWatched, totalHoursWatched, totalMinutesWatched,
-  totalYearsWatched, uniqueGenres,
+  avgEpisodeRuntime,
+  avgRating,
+  completionRate,
+  genreDistribution,
+  maxBy,
+  networkDistribution,
+  ratingBuckets,
+  recentFirst,
+  statusDistribution,
+  topByWatchTime,
+  topGenreByWatchTime,
+  totalEpisodesWatched,
+  totalHoursWatched,
+  totalMinutesWatched,
+  totalYearsWatched,
+  uniqueGenres,
 } from './derive'
 
 // What DashboardPage + StatsBar compute on a new data array
 function dashboardSet(data: TvData) {
   return [
-    totalHoursWatched(data), totalMinutesWatched(data), totalYearsWatched(data), totalEpisodesWatched(data),
-    completionRate(data), avgRating(data), avgEpisodeRuntime(data), genreDistribution(data), statusDistribution(data),
-    networkDistribution(data), ratingBuckets(data), topByWatchTime(data), topGenreByWatchTime(data), uniqueGenres(data),
-    recentFirst(data), maxBy(data, s => s.voteAverage),
+    totalHoursWatched(data),
+    totalMinutesWatched(data),
+    totalYearsWatched(data),
+    totalEpisodesWatched(data),
+    completionRate(data),
+    avgRating(data),
+    avgEpisodeRuntime(data),
+    genreDistribution(data),
+    statusDistribution(data),
+    networkDistribution(data),
+    ratingBuckets(data),
+    topByWatchTime(data),
+    topGenreByWatchTime(data),
+    uniqueGenres(data),
+    recentFirst(data),
+    maxBy(data, (s) => s.voteAverage),
   ]
 }
 

@@ -31,10 +31,13 @@ it('plain: description in title, no tab stop', () => {
   expect(tag.hasAttribute('tabindex')).toBe(false)
 })
 
-it.each(['Hiatus', 'constructor'])('unknown status %s: text only, no icon, no description', status => {
-  const { container } = render(<StatusTag status={status} />)
-  expect(screen.getByText(status)).toBeTruthy()
-  expect(container.querySelector('.anticon')).toBeNull()
-  expect(container.querySelector('.ant-tag')?.hasAttribute('tabindex')).toBe(false)
-  expect(statusIcon(status)).toBeNull()
-})
+it.each(['Hiatus', 'constructor'])(
+  'unknown status %s: text only, no icon, no description',
+  (status) => {
+    const { container } = render(<StatusTag status={status} />)
+    expect(screen.getByText(status)).toBeTruthy()
+    expect(container.querySelector('.anticon')).toBeNull()
+    expect(container.querySelector('.ant-tag')?.hasAttribute('tabindex')).toBe(false)
+    expect(statusIcon(status)).toBeNull()
+  }
+)

@@ -26,7 +26,7 @@ const show = () => {
 
 function setup(loadedAgoMs: number, enabled = true) {
   const refresh = vi.fn(() => Promise.resolve(true))
-  const hook = renderHook(props => useRefreshOnVisible(props), {
+  const hook = renderHook((props) => useRefreshOnVisible(props), {
     initialProps: { refresh, enabled, loadedAt: Date.now() - loadedAgoMs },
   })
   return { refresh, hook }
@@ -62,7 +62,7 @@ it('uses the latest loadedAt without re-subscribing', () => {
   hook.rerender({ refresh, enabled: true, loadedAt: Date.now() })
   show()
   expect(refresh).not.toHaveBeenCalled()
-  expect(add.mock.calls.filter(c => c[0] === 'visibilitychange')).toHaveLength(1)
+  expect(add.mock.calls.filter((c) => c[0] === 'visibilitychange')).toHaveLength(1)
 })
 
 it('stops listening on unmount', () => {

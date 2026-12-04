@@ -4,7 +4,7 @@ import { PAGES, type PageKey, type PageModule } from './pages'
 // One place for page code loading: the route `lazy` functions (App), intent prefetch (nav items,
 // show cards) and the idle prefetch policy. The loaders themselves live in the PAGES table.
 
-export const PAGE_LOADERS = Object.fromEntries(PAGES.map(p => [p.page, p.load])) as Record<
+export const PAGE_LOADERS = Object.fromEntries(PAGES.map((p) => [p.page, p.load])) as Record<
   PageKey,
   () => Promise<PageModule>
 >
@@ -12,17 +12,24 @@ export const PAGE_LOADERS = Object.fromEntries(PAGES.map(p => [p.page, p.load]))
 // Data-router route `lazy`: calls the raw loader (the browser's module map dedupes it with an
 // in-flight prefetch) and hands the page over as the route's Component
 export function lazyPage(key: PageKey): () => Promise<{ Component: ComponentType }> {
-  return () => PAGE_LOADERS[key]().then(m => ({ Component: m.default }))
+  return () => PAGE_LOADERS[key]().then((m) => ({ Component: m.default }))
 }
 
 // A prefetcher with its own cache: each page's code starts loading at most once (cheap to call on
 // every hover). Never rejects: a failure clears the entry so a later trigger retries, and real
 // navigation surfaces the error through the route's error element (PageError).
-export function createPrefetcher(loaders: Record<PageKey, () => Promise<unknown>>): (key: PageKey) => void {
+export function createPrefetcher(
+  loaders: Record<PageKey, () => Promise<unknown>>
+): (key: PageKey) => void {
   const started = new Map<PageKey, Promise<unknown>>()
-  return key => {
+  return (key) => {
     if (started.has(key)) return
-    started.set(key, loaders[key]().catch(() => { started.delete(key) }))
+    started.set(
+      key,
+      loaders[key]().catch(() => {
+        started.delete(key)
+      })
+    )
   }
 }
 
@@ -39,12 +46,16 @@ interface ConnectionInfo {
 }
 
 function currentConnection(): ConnectionInfo | undefined {
-  return typeof navigator === 'undefined' ? undefined : (navigator as Navigator & { connection?: ConnectionInfo }).connection
+  return typeof navigator === 'undefined'
+    ? undefined
+    : (navigator as Navigator & { connection?: ConnectionInfo }).connection
 }
 
 // Idle prefetch of every page: off under Data Saver or a 2G-class connection; on when the
 // browser doesn't say (Firefox / Safari). Intent prefetch ignores this.
-export function shouldIdlePrefetch(conn: ConnectionInfo | undefined = currentConnection()): boolean {
+export function shouldIdlePrefetch(
+  conn: ConnectionInfo | undefined = currentConnection()
+): boolean {
   if (!conn) return true
   if (conn.saveData) return false
   return conn.effectiveType !== '2g' && conn.effectiveType !== 'slow-2g'
