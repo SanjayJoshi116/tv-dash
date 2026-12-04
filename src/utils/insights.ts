@@ -33,7 +33,7 @@ export function genreShareOfWatchTime(data: TvData): { genre: string; pct: numbe
   if (total < INSIGHT_MIN.totalWatchMinutes) return null
   // The same ranking as topGenreByWatchTime (the StatsBar tile), so both always name one genre
   const top = rank(summarize(data).genreMinutes, 1)[0]
-  return top ? { genre: top.name, pct: Math.round((top.value / total) * 100) } : null
+  return top ? { genre: top.key, pct: Math.round((top.value / total) * 100) } : null
 }
 
 // Episode completion per genre (watched / total episodes, whole %), genres with ≥ genreShows shows
@@ -75,9 +75,9 @@ export function ratingByProgress(data: TvData): { completed: number; notStarted:
 export function topDecadeByWatchTime(data: TvData): Omit<Extract<Insight, { kind: 'topDecade' }>, 'kind'> | null {
   if (totalMinutes(data) < INSIGHT_MIN.totalWatchMinutes) return null
   const top = watchTimeByDecade(data).reduce<ReturnType<typeof watchTimeByDecade>[number] | null>(
-    (best, d) => (best == null || d.hours > best.hours ? d : best), null
+    (best, d) => (best == null || d.value > best.value ? d : best), null
   )
-  return top && top.hours > 0 ? { decade: top.decade, from: top.from, to: top.to, hours: top.hours } : null
+  return top && top.value > 0 ? { decade: top.key, from: top.from, to: top.to, hours: top.value } : null
 }
 
 // Every insight that meets its minimum data, in a fixed order

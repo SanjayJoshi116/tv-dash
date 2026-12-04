@@ -1,5 +1,41 @@
 # Changelog
 
+## [0.4.162] — 2026-12-04
+
+13 of 13 Types changes (`type-level-tests`) — IDEAS → Types is closed. 0.4.160–0.4.162 archived under `openspec/changes/archive/2026-12-04-*` (no delta specs). Applied and verified 2026-12-04: lint + typecheck + build green, unit 104 files / 1624 tests, targeted e2e 114 / 114 (7 specs; 6 load timeouts green on rerun — `personal.spec` "Statistics compares with TMDB" takes ~20 s alone and passes serially, times out at 30 s with 3 parallel copies); each negative check proven by temporarily breaking its guarantee (`tsc -b` failed, then restored).
+
+### Changed
+
+- Internal: `src/types/types.test.ts` pins the type guarantees the code relies on — `NumericSortKey`, sort options = `SortKey`, `status` (any string, known ones kept), `STATUSES` = `KnownStatus`, read-only `TvData`, `TvId` / `IsoDate` brands, typed routes (`showPath()` only), `Bucket` extras, `THEMES` = `ThemeName`, exact optional `PersonalEntry` fields — with `expectTypeOf` and `@ts-expect-error`, checked by `tsc -b` (build / CI). No visible change
+
+### Docs
+
+- `CLAUDE.md` Tests (type guarantees file), trimmed back under ~12 KB (moved facts in `Claude_History.md`); `Claude_History.md` (Tests); `README.md` (`types.test.ts`, `Bucket`, stats export field names); `IDEAS.md` (Types section closed)
+
+## [0.4.161] — 2026-12-04
+
+12 of 13 Types changes (`runtime-schema`). Applied, then **reverted** 2026-12-04: it had to keep the bundle within +3 KB gzip **and** shrink the validator code. `vite build` gzip total 625.4 → 627.4 kB (+2.0, passed); validator code 130 → 147 lines (failed — the per-field fallbacks, legacy fields and cleanup rules stay hand-written around a `valibot` schema).
+
+### Changed
+
+- Nothing: the code and dependencies are back as they were in 0.4.160 (the attempt and its numbers are recorded in `Claude_History.md`)
+
+### Docs
+
+- `Claude_History.md` (runtime schema attempt and measurement); `IDEAS.md` (Types P3 "Runtime schema → inferred types" removed as measured and rejected)
+
+## [0.4.160] — 2026-12-04
+
+11 of 13 Types changes (`bucket-type`). Applied and verified 2026-12-04: lint + typecheck + build green, unit 104 files / 1624 tests, targeted e2e 114 / 114 (7 specs; 6 load timeouts green on rerun — `personal.spec` "Statistics compares with TMDB" takes ~20 s alone and passes serially, times out at 30 s with 3 parallel copies).
+
+### Changed
+
+- Internal: every distribution helper returns `Bucket<K, X>` rows (`{ key, value }` + extras like rating-band `min` / `max`, decade `from` / `to`, language `code`) instead of `NameValue` / `NameCount` and six ad-hoc shapes (both aliases removed). Charts read `BUCKET_KEYS` for their `dataKey`s; the chart registry's `countTable` / `hoursTable` became one `bucketTable`. Labels, tooltips, chart tables and the stats JSON export are unchanged (export field names mapped back, pinned by a test). No visible change
+
+### Docs
+
+- `CLAUDE.md` shared helpers (`Bucket`, `BUCKET_KEYS`); `Claude_History.md` (Bucket, chart helpers); `IDEAS.md` (Types P3 "Unified bucket type" removed)
+
 ## [0.4.159] — 2026-12-04
 
 `/simplify` + `/code-review` fixes for 0.4.154–0.4.158. Verified 2026-12-04: typecheck + lint green, unit 102 files / 1596 tests (`App.test.tsx` and e2e not rerun).

@@ -215,6 +215,7 @@ python series-search.py
 - `src/themeBootScript.test.ts` — runs the generated no-flash script against URL overrides, saved / corrupt settings and `?reset`
 - `src/constants/colors.test.ts` — color helpers (per-theme rating / completion tiers), status labels / descriptions / badge contrast, status ordering, and the **palette collision** rules (status, genre, tier and star colors ΔE ≥ 15 apart in every theme)
 - `src/components/StatusTag.test.tsx` / `src/pages/dashboard/sections.test.ts` — status tag icon / tooltip / unknown statuses; Dashboard list caps
+- `src/types/types.test.ts` — type-level guarantees (read-only data, `TvId` / `IsoDate` brands, typed routes, `Bucket`, exhaustive status / sort / theme tables, exact optional personal fields); they fail `npm run build` (`tsc -b`), not Vitest
 - `src/themes.test.ts` — theme preference parsing (incl. Custom settings fallbacks), System → Default Dark / Light resolution, `THEME_NAMES` = the built-in themes in picker order, and a **theme contract** (every theme — built-ins and sample Custom themes — complete, 10 distinct chart colors, WCAG AA contrast for chart text and colors, tier fills, badge text on fills, tier fills ≥ 1.4:1 apart in luminance, the card look, and the rating star)
 - `src/hooks/useMediaQuery.test.ts` / `src/hooks/useOnlineStatus.test.ts` — live `matchMedia` and online/offline hooks (jsdom)
 - `src/hooks/useHotkeys.test.ts` — keyboard shortcut hook: sequences + timeout, suppression while typing / with modifiers (jsdom)
@@ -243,7 +244,7 @@ python series-search.py
 - `src/utils/a11y.test.ts` — Enter / Space activation like a native button (held Enter fires once, Space on release)
 - `src/utils/gridNav.test.ts` — Shows grid arrow / Home / End navigation
 - `src/utils/posterColor.test.ts` / `src/hooks/usePosterColor.test.ts` — poster dominant color and a tint that keeps hero text and links ≥ 4.5:1 in every theme
-- `src/utils/exportData.test.ts` / `src/utils/exportData.property.test.ts` / `src/utils/download.test.ts` — CSV / JSON export (formula guard, the one lossy `'=` case) and the Blob download; a property test (`fast-check`, generators in `exportData.fixture.ts`) checks that any generated library — with or without personal columns — survives export → parse unchanged, with no warnings
+- `src/utils/exportData.test.ts` / `src/utils/exportData.property.test.ts` / `src/utils/download.test.ts` — CSV / JSON export (formula guard, the one lossy `'=` case) and the Blob download; a property test (`fast-check`, generators in `exportData.fixture.ts`) checks that any generated library — with or without personal columns — survives export → parse unchanged, with no warnings; the Statistics JSON keeps its field names for every chart
 
 ```bash
 npm run test        # run once
@@ -340,7 +341,8 @@ src/
 ├── types/
 │   ├── filters.ts             # Filters, SortKey (Shows page)
 │   ├── personal.ts            # PersonalEntry / PersonalData / MineFilter
-│   ├── series.ts              # TvSeries (read-only; unknown = null), TvData, TvId / IsoDate brands, TvSeriesView, NameValue/NameCount
+│   ├── types.test.ts          # Type-level guarantees (expectTypeOf + @ts-expect-error, checked by tsc -b)
+│   ├── series.ts              # TvSeries (read-only; unknown = null), TvData, TvId / IsoDate brands, TvSeriesView, Bucket rows (+ BUCKET_KEYS)
 │   └── theme.ts               # Theme / ThemeDef / ThemeName / Tier / ChartColors, THEME_NAMES, CUSTOM_THEME (import-free)
 ├── utils/
 │   ├── a11y.ts                # activateOnKey (Enter/Space for role="button")

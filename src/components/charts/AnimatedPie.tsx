@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
-import type { NameValue } from '../../types/series'
+import { BUCKET_KEYS, type Bucket } from '../../types/series'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { DRILL_HINT } from './chartHints'
 import type { ChartTooltipProps } from './tooltipProps'
@@ -13,7 +13,7 @@ import { MOTION, TIMING } from '../../constants/motion'
 // Reduced motion: no animation → onAnimationEnd never fires, so the legend must not wait for it.
 export type PieLabel = false | ((p: { name: string; percent: number }) => string)
 interface Props {
-  data: NameValue[]
+  data: Bucket<string>[]
   colors: string[]
   height: number
   ariaLabel: string
@@ -41,8 +41,8 @@ export function AnimatedPie({ data, colors, height, ariaLabel, innerRadius, oute
       <PieChart>
         <Pie
           data={data}
-          dataKey="value"
-          nameKey="name"
+          dataKey={BUCKET_KEYS.value}
+          nameKey={BUCKET_KEYS.key}
           cx="50%"
           cy="50%"
           innerRadius={innerRadius}

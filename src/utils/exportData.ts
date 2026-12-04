@@ -1,5 +1,5 @@
 import Papa from 'papaparse'
-import type { TvSeries, TvData } from '../types/series'
+import type { Bucket, TvSeries, TvData } from '../types/series'
 import { CSV_COLUMNS, FORMULA_START, type ColumnKind } from './parseSeriesCsv'
 import {
   ageRatingDistribution,
@@ -81,6 +81,11 @@ export interface StatsExport {
   charts: Record<string, unknown>
 }
 
+// Bucket rows under the export's field names (a user-visible contract, older than Bucket): key →
+// keyName, value → valueName, extras kept after them
+const named = <K, X>(rows: readonly Bucket<K, X>[], keyName: string, valueName: string) =>
+  rows.map(({ key, value, ...extra }) => ({ [keyName]: key, [valueName]: value, ...extra }))
+
 // Statistics for `data` (already the scoped subset) — the same derive helpers the charts use
 export function statsExport(data: TvData, scope: Scope | null, now: Date = new Date()): StatsExport {
   return {
@@ -94,23 +99,23 @@ export function statsExport(data: TvData, scope: Scope | null, now: Date = new D
       completion: completionRate(data),
     },
     charts: {
-      genres: genreDistribution(data),
-      statuses: statusDistribution(data),
-      languages: languageDistribution(data),
-      ageRatings: ageRatingDistribution(data),
-      showsByFirstAirYear: showsByYear(data),
+      genres: named(genreDistribution(data), 'name', 'value'),
+      statuses: named(statusDistribution(data), 'name', 'value'),
+      languages: named(languageDistribution(data), 'name', 'value'),
+      ageRatings: named(ageRatingDistribution(data), 'name', 'value'),
+      showsByFirstAirYear: named(showsByYear(data), 'year', 'count'),
       topByWatchTime: topByWatchTime(data).map(s => ({ tvId: s.tvId, name: s.name, minutes: s.totalRuntimeWatched })),
-      seasonsWatchedDepth: seasonsWatchedDepth(data),
-      watchTimeByDecade: watchTimeByDecade(data),
-      watchTimeByYear: watchTimeByYear(data),
-      ratingBuckets: ratingBuckets(data),
+      seasonsWatchedDepth: named(seasonsWatchedDepth(data), 'depth', 'count'),
+      watchTimeByDecade: named(watchTimeByDecade(data), 'decade', 'hours'),
+      watchTimeByYear: named(watchTimeByYear(data), 'year', 'hours'),
+      ratingBuckets: named(ratingBuckets(data), 'range', 'count'),
       ratingVsPopularity: data
         .filter(s => s.voteAverage != null)
         .map(s => ({ tvId: s.tvId, name: s.name, rating: s.voteAverage, popularity: s.popularity })),
-      completionByGenre: completionByGenre(data),
-      networks: networkDistribution(data),
-      actors: topActors(data),
-      creators: topCreators(data),
+      completionByGenre: named(completionByGenre(data), 'genre', 'pct'),
+      networks: named(networkDistribution(data), 'name', 'value'),
+      actors: named(topActors(data), 'name', 'count'),
+      creators: named(topCreators(data), 'name', 'count'),
     },
   }
 }

@@ -72,14 +72,10 @@ export interface TvSeriesView {
   readonly remainingMinutes: number | null
 }
 
-// Shared { name, value } / { name, count } rows for derive.ts distributions and AnimatedPie.
-// Bucketed helpers (ratingBuckets, showsByYear, …) keep their own field names.
-export interface NameValue {
-  name: string
-  value: number
-}
+// One row shape for every derive.ts distribution (genres, years, rating bands, decades, …): the label
+// `key` and a number `value` (count, hours or percent — the unit is the chart's, not the type's).
+// Extras a chart needs (drill-down ranges, a language code) come in through X.
+export type Bucket<K, X = unknown> = { key: K; value: number } & X
 
-export interface NameCount {
-  name: string
-  count: number
-}
+// Recharts dataKey strings for Bucket rows (dataKey isn't type-checked)
+export const BUCKET_KEYS = { key: 'key', value: 'value' } as const satisfies Record<keyof Bucket<unknown>, string>

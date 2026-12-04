@@ -59,7 +59,7 @@ export const ChartsSection = memo(function ChartsSection({ data, activeTab, onTa
   const rows = useMemo(() => chartRows(data), [data])
   const genreColors = useMemo(() => rows.genres.map((_, i) => paletteAt(chartColors, i)), [rows, chartColors])
   const statusColors = useMemo(
-    () => rows.statuses.map((s, i) => statusHex(s.name, paletteAt(chartColors, i))),
+    () => rows.statuses.map((s, i) => statusHex(s.key, paletteAt(chartColors, i))),
     [rows, chartColors]
   )
   const tooltip = useMemo(() => tooltipProps(theme), [theme])

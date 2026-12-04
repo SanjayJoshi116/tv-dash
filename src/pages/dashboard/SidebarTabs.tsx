@@ -3,7 +3,7 @@ import type { To } from 'react-router-dom'
 import { Card, Progress, Tabs, Typography } from 'antd'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { BarChartOutlined, StarOutlined, TagsOutlined } from '@ant-design/icons'
-import type { NameValue } from '../../types/series'
+import { BUCKET_KEYS, type Bucket } from '../../types/series'
 import type { Theme } from '../../types/theme'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { FONT, cardStyle } from '../../constants/layout'
@@ -20,9 +20,9 @@ import { paletteAt } from '../../utils/color'
 const { Text } = Typography
 
 interface Props {
-  topGenres: NameValue[]
-  statuses: NameValue[]
-  ratingDist: { range: string; count: number }[]
+  topGenres: Bucket<string>[]
+  statuses: Bucket<string>[]
+  ratingDist: Bucket<string>[]
   theme: Theme
 }
 
@@ -33,10 +33,10 @@ function RatingsChart({ ratingDist, theme, reducedMotion }: Pick<Props, 'ratingD
     <ResponsiveContainer width="100%" height={180} debounce={TIMING.chartResizeDebounce}>
       <BarChart data={ratingDist} margin={{ top: 5, right: 10, bottom: 5, left: 0 }}>
         <CartesianGrid strokeDasharray="3 3" stroke={theme.chartGrid} />
-        <XAxis dataKey="range" tick={{ fill: theme.chartText, fontSize: FONT.caption }} />
+        <XAxis dataKey={BUCKET_KEYS.key} tick={{ fill: theme.chartText, fontSize: FONT.caption }} />
         <YAxis tick={{ fill: theme.chartText, fontSize: FONT.caption }} allowDecimals={false} />
         <Tooltip {...tooltipProps(theme)} formatter={(v: number) => [countLabel(v, ['show', 'shows']), 'Count']} />
-        <Bar isAnimationActive={!reducedMotion} dataKey="count" name="Shows" fill={theme.token.colorPrimary} radius={[3, 3, 0, 0]} />
+        <Bar isAnimationActive={!reducedMotion} dataKey={BUCKET_KEYS.value} name="Shows" fill={theme.token.colorPrimary} radius={[3, 3, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>
   )
@@ -70,12 +70,12 @@ export const SidebarTabs = memo(function SidebarTabs({ topGenres, statuses, rati
           {
             key: 'genres',
             label: <><TagsOutlined style={{ marginRight: 6 }} />Top Genres</>,
-            children: topGenres.map(({ name, value }) => renderBar(name, value, Math.round((value / genreMax) * 100), theme.token.colorPrimary, { to: showsLink({ genre: name }), label: `${countLabel(value, ['show', 'shows'])} in genre ${name}` })),
+            children: topGenres.map(({ key: name, value }) => renderBar(name, value, Math.round((value / genreMax) * 100), theme.token.colorPrimary, { to: showsLink({ genre: name }), label: `${countLabel(value, ['show', 'shows'])} in genre ${name}` })),
           },
           {
             key: 'status',
             label: <><BarChartOutlined style={{ marginRight: 6 }} />Watch Status</>,
-            children: statuses.map(({ name, value }, i) => renderBar(name, value, Math.round((value / statusTotal) * 100), statusHex(name, paletteAt(theme.chartColors, i)), { to: showsLink({ status: name }), label: `${countLabel(value, ['show', 'shows'])} with status ${name}` }, statusIcon(name, { marginRight: 6 }))),
+            children: statuses.map(({ key: name, value }, i) => renderBar(name, value, Math.round((value / statusTotal) * 100), statusHex(name, paletteAt(theme.chartColors, i)), { to: showsLink({ status: name }), label: `${countLabel(value, ['show', 'shows'])} with status ${name}` }, statusIcon(name, { marginRight: 6 }))),
           },
           {
             key: 'ratings',

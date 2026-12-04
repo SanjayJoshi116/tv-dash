@@ -71,12 +71,12 @@ describe('sumBy', () => {
       makeSeries({ genres: ['Animation'], totalRuntimeWatched: 100 }),
     ]
     expect(sumBy(data, s => s.genres, s => s.totalRuntimeWatched)).toEqual([
-      { name: 'Comedy', value: 150 },
-      { name: 'Animation', value: 100 },
-      { name: 'Crime', value: 100 },
-      { name: 'Drama', value: 100 },
+      { key: 'Comedy', value: 150 },
+      { key: 'Animation', value: 100 },
+      { key: 'Crime', value: 100 },
+      { key: 'Drama', value: 100 },
     ])
-    expect(sumBy(data, s => s.genres, s => s.totalRuntimeWatched, 2).map(r => r.name)).toEqual(['Comedy', 'Animation'])
+    expect(sumBy(data, s => s.genres, s => s.totalRuntimeWatched, 2).map(r => r.key)).toEqual(['Comedy', 'Animation'])
   })
 
   it('skips zero / negative weights and null keys', () => {
@@ -86,7 +86,7 @@ describe('sumBy', () => {
       makeSeries({ status: '', totalRuntimeWatched: 30 }),
       makeSeries({ status: 'Canceled', totalRuntimeWatched: 30 }),
     ]
-    expect(sumBy(data, s => s.status || null, s => s.totalRuntimeWatched)).toEqual([{ name: 'Canceled', value: 30 }])
+    expect(sumBy(data, s => s.status || null, s => s.totalRuntimeWatched)).toEqual([{ key: 'Canceled', value: 30 }])
   })
 })
 
@@ -97,9 +97,9 @@ describe('countBy', () => {
       makeSeries({ genres: ['Alpha', 'Drama'] }),
     ]
     expect(countBy(data, s => s.genres)).toEqual([
-      { name: 'Drama', value: 2 },
-      { name: 'Alpha', value: 1 },
-      { name: 'Zeta', value: 1 },
+      { key: 'Drama', value: 2 },
+      { key: 'Alpha', value: 1 },
+      { key: 'Zeta', value: 1 },
     ])
     expect(countBy([...data].reverse(), s => s.genres)).toEqual(countBy(data, s => s.genres))
   })
@@ -109,22 +109,22 @@ describe('countBy', () => {
       makeSeries({ status: 'Ended', genres: ['Drama', 'Drama'] }),
       makeSeries({ status: '', genres: [] }),
     ]
-    expect(countBy(data, s => s.genres)).toEqual([{ name: 'Drama', value: 1 }])
-    expect(countBy(data, s => s.status || null)).toEqual([{ name: 'Ended', value: 1 }])
+    expect(countBy(data, s => s.genres)).toEqual([{ key: 'Drama', value: 1 }])
+    expect(countBy(data, s => s.status || null)).toEqual([{ key: 'Ended', value: 1 }])
   })
 
   it('is safe for prototype-like keys', () => {
     const data = [makeSeries({ genres: ['constructor', '__proto__', 'toString'] }), makeSeries({ genres: ['__proto__'] })]
     expect(countBy(data, s => s.genres)).toEqual([
-      { name: '__proto__', value: 2 },
-      { name: 'constructor', value: 1 },
-      { name: 'toString', value: 1 },
+      { key: '__proto__', value: 2 },
+      { key: 'constructor', value: 1 },
+      { key: 'toString', value: 1 },
     ])
   })
 
   it('n keeps the top n', () => {
     const data = [makeSeries({ genres: ['A', 'B', 'C'] }), makeSeries({ genres: ['C'] })]
-    expect(countBy(data, s => s.genres, 2)).toEqual([{ name: 'C', value: 2 }, { name: 'A', value: 1 }])
+    expect(countBy(data, s => s.genres, 2)).toEqual([{ key: 'C', value: 2 }, { key: 'A', value: 1 }])
     expect(countBy(data, s => s.genres, 0)).toEqual([])
   })
 })
@@ -136,8 +136,8 @@ describe('genreDistribution', () => {
       makeSeries({ genres: ['Drama'] }),
     ]
     const result = genreDistribution(data)
-    expect(result[0]).toEqual({ name: 'Drama', value: 2 })
-    expect(result[1]).toEqual({ name: 'Comedy', value: 1 })
+    expect(result[0]).toEqual({ key: 'Drama', value: 2 })
+    expect(result[1]).toEqual({ key: 'Comedy', value: 1 })
   })
 
   it('returns empty for empty data', () => {
@@ -149,14 +149,14 @@ describe('ratingBuckets', () => {
   it('places shows in correct bucket', () => {
     const data = [makeSeries({ voteAverage: 7.5 }), makeSeries({ voteAverage: 8.9 })]
     const buckets = ratingBuckets(data)
-    expect(buckets[7]!.count).toBe(1)
-    expect(buckets[8]!.count).toBe(1)
+    expect(buckets[7]!.value).toBe(1)
+    expect(buckets[8]!.value).toBe(1)
   })
 
   it('skips unrated (null) shows', () => {
     const data = [makeSeries({ voteAverage: null })]
     const buckets = ratingBuckets(data)
-    expect(buckets.every(b => b.count === 0)).toBe(true)
+    expect(buckets.every(b => b.value === 0)).toBe(true)
   })
 
   it('returns 10 buckets', () => {
@@ -165,8 +165,8 @@ describe('ratingBuckets', () => {
 
   it('buckets by the displayed one-decimal rating (8.96 shows as 9.0)', () => {
     const buckets = ratingBuckets([makeSeries({ voteAverage: 8.96 }), makeSeries({ voteAverage: 8.94 }), makeSeries({ voteAverage: 10 })])
-    expect(buckets[8]!.count).toBe(1)
-    expect(buckets[9]!.count).toBe(2)
+    expect(buckets[8]!.value).toBe(1)
+    expect(buckets[9]!.value).toBe(2)
     expect(buckets.map(b => [b.min, b.max])).toEqual([...Array.from({ length: 9 }, (_, i) => [i, (i * 10 + 9) / 10]), [9, 10]])
   })
 
@@ -175,7 +175,7 @@ describe('ratingBuckets', () => {
     const data = ratings.map((voteAverage, i) => makeSeries({ tvId: i + 1, voteAverage }))
     const index = buildSearchIndex(data)
     for (const b of ratingBuckets(data)) {
-      expect(filterAndSortShows(data, { ...DEFAULT_FILTERS, rating: [b.min, b.max] }, index).shows, b.range).toHaveLength(b.count)
+      expect(filterAndSortShows(data, { ...DEFAULT_FILTERS, rating: [b.min, b.max] }, index).shows, b.key).toHaveLength(b.value)
     }
   })
 })
@@ -188,18 +188,18 @@ describe('showsByYear', () => {
       makeSeries({ firstAirYear: 2020 }),
     ]
     const result = showsByYear(data)
-    expect(result.find(r => r.year === 2020)?.count).toBe(2)
-    expect(result.find(r => r.year === 2021)?.count).toBe(1)
+    expect(result.find(r => r.key === 2020)?.value).toBe(2)
+    expect(result.find(r => r.key === 2021)?.value).toBe(1)
   })
 
   it('skips unknown (null) years', () => {
-    expect(showsByYear([makeSeries({ firstAirYear: null }), makeSeries({ firstAirYear: 2020 })])).toEqual([{ year: 2020, count: 1 }])
+    expect(showsByYear([makeSeries({ firstAirYear: null }), makeSeries({ firstAirYear: 2020 })])).toEqual([{ key: 2020, value: 1 }])
   })
 
   it('sorts by year ascending', () => {
     const data = [makeSeries({ firstAirYear: 2022 }), makeSeries({ firstAirYear: 2018 })]
     const result = showsByYear(data)
-    expect(result[0]!.year).toBe(2018)
+    expect(result[0]!.key).toBe(2018)
   })
 })
 
@@ -225,7 +225,7 @@ describe('networkDistribution', () => {
     ]
     const result = networkDistribution(data, 1)
     expect(result).toHaveLength(1)
-    expect(result[0]).toEqual({ name: 'Netflix', value: 2 })
+    expect(result[0]).toEqual({ key: 'Netflix', value: 2 })
   })
 })
 
@@ -237,12 +237,12 @@ describe('statusDistribution', () => {
       makeSeries({ status: 'Returning Series' }),
     ]
     const result = statusDistribution(data)
-    expect(result[0]).toEqual({ name: 'Ended', value: 2 })
+    expect(result[0]).toEqual({ key: 'Ended', value: 2 })
   })
 
   it('skips a blank status; equal counts in name order', () => {
     const data = [makeSeries({ status: 'Returning Series' }), makeSeries({ status: '' }), makeSeries({ status: 'Ended' })]
-    expect(statusDistribution(data)).toEqual([{ name: 'Ended', value: 1 }, { name: 'Returning Series', value: 1 }])
+    expect(statusDistribution(data)).toEqual([{ key: 'Ended', value: 1 }, { key: 'Returning Series', value: 1 }])
   })
 })
 
@@ -301,13 +301,13 @@ describe('watchTimeByDecade', () => {
       makeSeries({ firstAirYear: 2005, totalRuntimeWatched: 120 }),
     ]
     const result = watchTimeByDecade(data)
-    expect(result.find(r => r.decade === '1990s')?.hours).toBe(20)
-    expect(result.find(r => r.decade === '2000s')?.hours).toBe(2)
+    expect(result.find(r => r.key === '1990s')?.value).toBe(20)
+    expect(result.find(r => r.key === '2000s')?.value).toBe(2)
   })
 
   it('rows carry the decade years, sorted by decade', () => {
     const data = [makeSeries({ firstAirYear: 2005, totalRuntimeWatched: 60 }), makeSeries({ firstAirYear: 1995, totalRuntimeWatched: 60 })]
-    expect(watchTimeByDecade(data).map(r => [r.decade, r.from, r.to])).toEqual([['1990s', 1990, 1999], ['2000s', 2000, 2009]])
+    expect(watchTimeByDecade(data).map(r => [r.key, r.from, r.to])).toEqual([['1990s', 1990, 1999], ['2000s', 2000, 2009]])
   })
 })
 
@@ -318,7 +318,7 @@ describe('watchTimeByYear', () => {
       makeSeries({ firstAirYear: 2020, totalRuntimeWatched: 60 }),
     ]
     const result = watchTimeByYear(data)
-    expect(result.find(r => r.year === 2020)?.hours).toBe(3)
+    expect(result.find(r => r.key === 2020)?.value).toBe(3)
   })
 })
 
@@ -329,7 +329,7 @@ describe('completionByGenre', () => {
       makeSeries({ genres: ['Drama'], totalEpisodes: 10, episodesWatched: 10 }),
     ]
     const result = completionByGenre(data)
-    expect(result.find(r => r.genre === 'Drama')?.pct).toBe(75)
+    expect(result.find(r => r.key === 'Drama')?.value).toBe(75)
   })
 
   it('prototype-like genre names are plain keys (a Map)', () => {
@@ -338,9 +338,9 @@ describe('completionByGenre', () => {
       makeSeries({ genres: ['toString', '__proto__'], totalEpisodes: 10, episodesWatched: 0 }),
     ]
     expect(completionByGenre(data)).toEqual([
-      { genre: 'constructor', pct: 100 },
-      { genre: '__proto__', pct: 50 },
-      { genre: 'toString', pct: 0 },
+      { key: 'constructor', value: 100 },
+      { key: '__proto__', value: 50 },
+      { key: 'toString', value: 0 },
     ])
   })
 })
@@ -352,7 +352,7 @@ describe('topActors', () => {
       makeSeries({ actors: ['Alice'] }),
     ]
     const result = topActors(data, 1)
-    expect(result[0]).toEqual({ name: 'Alice', count: 2 })
+    expect(result[0]).toEqual({ key: 'Alice', value: 2 })
   })
 })
 
@@ -363,7 +363,7 @@ describe('topCreators', () => {
       makeSeries({ creators: ['Alice'] }),
     ]
     const result = topCreators(data, 1)
-    expect(result[0]).toEqual({ name: 'Alice', count: 2 })
+    expect(result[0]).toEqual({ key: 'Alice', value: 2 })
   })
 })
 
@@ -371,20 +371,20 @@ describe('languageDistribution', () => {
   it('maps known codes to display names', () => {
     const data = [makeSeries({ language: 'en' }), makeSeries({ language: 'ja' })]
     const result = languageDistribution(data)
-    expect(result.find(r => r.name === 'English')?.value).toBe(1)
-    expect(result.find(r => r.name === 'Japanese')?.value).toBe(1)
-    expect(result.find(r => r.name === 'Japanese')?.code).toBe('ja')
+    expect(result.find(r => r.key === 'English')?.value).toBe(1)
+    expect(result.find(r => r.key === 'Japanese')?.value).toBe(1)
+    expect(result.find(r => r.key === 'Japanese')?.code).toBe('ja')
   })
 
   it('breaks ties by the displayed name, before the top-n cut', () => {
     const data = [makeSeries({ language: 'zh' }), makeSeries({ language: 'en' })]
-    expect(languageDistribution(data).map(r => r.name)).toEqual(['Chinese', 'English'])
+    expect(languageDistribution(data).map(r => r.key)).toEqual(['Chinese', 'English'])
     expect(languageDistribution(data, 1).map(r => r.code)).toEqual(['zh'])
   })
 
   it('uppercases unknown codes', () => {
     const data = [makeSeries({ language: 'xx' })]
-    expect(languageDistribution(data)).toEqual([{ name: 'XX', value: 1, code: 'xx' }])
+    expect(languageDistribution(data)).toEqual([{ key: 'XX', value: 1, code: 'xx' }])
   })
 
   it('excludes unknown (null) language', () => {
@@ -397,8 +397,8 @@ describe('ageRatingDistribution', () => {
   it('counts age ratings', () => {
     const data = [makeSeries({ ageRating: 'TV-14' }), makeSeries({ ageRating: 'TV-MA' })]
     const result = ageRatingDistribution(data)
-    expect(result.find(r => r.name === 'TV-14')?.value).toBe(1)
-    expect(result.find(r => r.name === 'TV-MA')?.value).toBe(1)
+    expect(result.find(r => r.key === 'TV-14')?.value).toBe(1)
+    expect(result.find(r => r.key === 'TV-MA')?.value).toBe(1)
   })
 
   it('excludes unknown (null) age rating', () => {
@@ -417,33 +417,33 @@ describe('seasonsWatchedDepth', () => {
     ]
     const result = seasonsWatchedDepth(data)
     expect(result).toEqual([
-      { depth: '1 season', count: 1 },
-      { depth: '2 seasons', count: 1 },
-      { depth: '3 seasons', count: 1 },
-      { depth: '4+ seasons', count: 1 },
+      { key: '1 season', value: 1 },
+      { key: '2 seasons', value: 1 },
+      { key: '3 seasons', value: 1 },
+      { key: '4+ seasons', value: 1 },
     ])
   })
 
   it('excludes shows with no seasons watched', () => {
     const data = [makeSeries({ seasonsWatched: [] })]
     const result = seasonsWatchedDepth(data)
-    expect(result.every(b => b.count === 0)).toBe(true)
+    expect(result.every(b => b.value === 0)).toBe(true)
   })
 
   it('keeps fixed bucket order regardless of input order', () => {
     const data = [makeSeries({ seasonsWatched: [1, 2, 3, 4] }), makeSeries({ seasonsWatched: [1] })]
     const result = seasonsWatchedDepth(data)
-    expect(result.map(b => b.depth)).toEqual(['1 season', '2 seasons', '3 seasons', '4+ seasons'])
+    expect(result.map(b => b.key)).toEqual(['1 season', '2 seasons', '3 seasons', '4+ seasons'])
   })
 })
 
 describe('count maps ignore Object.prototype keys', () => {
   it('counts a "constructor" status like any other', () => {
-    expect(statusDistribution([makeSeries({ status: 'constructor' })])).toEqual([{ name: 'constructor', value: 1 }])
+    expect(statusDistribution([makeSeries({ status: 'constructor' })])).toEqual([{ key: 'constructor', value: 1 }])
   })
   it('completionByGenre handles "constructor" / "__proto__" genres without touching prototypes', () => {
     const data = [makeSeries({ genres: ['constructor', '__proto__'], episodesWatched: 5, totalEpisodes: 10 })]
-    expect(completionByGenre(data).map(d => d.genre).sort()).toEqual(['__proto__', 'constructor'])
+    expect(completionByGenre(data).map(d => d.key).sort()).toEqual(['__proto__', 'constructor'])
     expect(({} as Record<string, unknown>).watched).toBeUndefined()
     expect((Object as unknown as Record<string, unknown>).watched).toBeUndefined()
   })
@@ -457,7 +457,7 @@ describe('compareDescNullsLast', () => {
 
 describe('languageDistribution own-key lookup', () => {
   it('does not resolve inherited keys as language names', () => {
-    expect(languageDistribution([makeSeries({ language: 'constructor' })])).toEqual([{ name: 'CONSTRUCTOR', value: 1, code: 'constructor' }])
+    expect(languageDistribution([makeSeries({ language: 'constructor' })])).toEqual([{ key: 'CONSTRUCTOR', value: 1, code: 'constructor' }])
   })
 })
 

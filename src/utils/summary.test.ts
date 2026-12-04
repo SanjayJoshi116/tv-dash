@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { NameValue, TvSeries, TvData } from '../types/series'
+import type { Bucket, TvSeries, TvData } from '../types/series'
 import { makeSeries, seededRandom } from './series.fixture'
 import { rank, summarize } from './summary'
 import {
@@ -11,16 +11,16 @@ import { genreShareOfWatchTime } from './insights'
 import { LOCALE } from './format'
 
 // The pre-0.4.117 implementations (one pass each), kept as the reference: every delegated derive.ts
-// function must return exactly what these return
+// function must return exactly what these return (row shapes updated to Bucket, v0.4.160)
 const byName = new Intl.Collator(LOCALE).compare
-function refCountBy(data: TvData, keys: (s: TvSeries) => string | null | readonly string[], n?: number): NameValue[] {
+function refCountBy(data: TvData, keys: (s: TvSeries) => string | null | readonly string[], n?: number): Bucket<string>[] {
   const counts = new Map<string, number>()
   for (const s of data) {
     const k = keys(s)
     if (k == null) continue
     for (const key of typeof k === 'string' ? [k] : new Set(k)) counts.set(key, (counts.get(key) ?? 0) + 1)
   }
-  const ranked = [...counts].sort((a, b) => b[1] - a[1] || byName(a[0], b[0])).map(([name, value]) => ({ name, value }))
+  const ranked = [...counts].sort((a, b) => b[1] - a[1] || byName(a[0], b[0])).map(([key, value]) => ({ key, value }))
   return n == null ? ranked : ranked.slice(0, n)
 }
 const REF = {
@@ -42,25 +42,25 @@ const REF = {
   statusDistribution: (d: TvData) => refCountBy(d, s => s.status || null),
   networkDistribution: (d: TvData) => refCountBy(d, s => s.networks, 10),
   ageRatingDistribution: (d: TvData) => refCountBy(d, s => s.ageRating),
-  topActors: (d: TvData) => refCountBy(d, s => s.actors, 10).map(({ name, value }) => ({ name, count: value })),
-  topCreators: (d: TvData) => refCountBy(d, s => s.creators, 10).map(({ name, value }) => ({ name, count: value })),
-  uniqueNetworks: (d: TvData) => refCountBy(d, s => s.networks).map(r => r.name),
+  topActors: (d: TvData) => refCountBy(d, s => s.actors, 10),
+  topCreators: (d: TvData) => refCountBy(d, s => s.creators, 10),
+  uniqueNetworks: (d: TvData) => refCountBy(d, s => s.networks).map(r => r.key),
   languageCodes: (d: TvData) => refCountBy(d, s => s.language),
   // v0.4.123: watch minutes per genre, ties by name (pre-0.4.123 the tile kept first-seen order on a tie)
   genreMinutes: (d: TvData) => {
     const m = new Map<string, number>()
     for (const s of d) if (s.totalRuntimeWatched > 0) new Set(s.genres).forEach(g => m.set(g, (m.get(g) ?? 0) + s.totalRuntimeWatched))
-    return [...m].sort((a, b) => b[1] - a[1] || byName(a[0], b[0])).map(([name, value]) => ({ name, value }))
+    return [...m].sort((a, b) => b[1] - a[1] || byName(a[0], b[0])).map(([key, value]) => ({ key, value }))
   },
   showsByYear: (d: TvData) => {
     const c: Record<number, number> = {}
     d.forEach(s => { if (s.firstAirYear != null) c[s.firstAirYear] = (c[s.firstAirYear] || 0) + 1 })
-    return Object.entries(c).map(([year, count]) => ({ year: Number(year), count })).sort((a, b) => a.year - b.year)
+    return Object.entries(c).map(([year, count]) => ({ key: Number(year), value: count })).sort((a, b) => a.key - b.key)
   },
   watchTimeByYear: (d: TvData) => {
     const t: Record<number, number> = {}
     d.forEach(s => { if (s.firstAirYear != null && s.totalRuntimeWatched > 0) t[s.firstAirYear] = (t[s.firstAirYear] || 0) + s.totalRuntimeWatched })
-    return Object.entries(t).map(([year, mins]) => ({ year: Number(year), hours: Math.round(mins / 60) })).sort((a, b) => a.year - b.year)
+    return Object.entries(t).map(([year, mins]) => ({ key: Number(year), value: Math.round(mins / 60) })).sort((a, b) => a.key - b.key)
   },
   watchTimeByDecade: (d: TvData) => {
     const t: Record<number, number> = {}
@@ -71,7 +71,7 @@ const REF = {
       }
     })
     return Object.entries(t)
-      .map(([dec, mins]) => ({ decade: `${dec}s`, hours: Math.round(mins / 60), from: Number(dec), to: Number(dec) + 9 }))
+      .map(([dec, mins]) => ({ key: `${dec}s`, value: Math.round(mins / 60), from: Number(dec), to: Number(dec) + 9 }))
       .sort((a, b) => a.from - b.from)
   },
 }
@@ -120,10 +120,10 @@ describe('summarize — delegated derive functions equal the reference implement
       expect(topActors(d)).toEqual(REF.topActors(d))
       expect(topCreators(d)).toEqual(REF.topCreators(d))
       expect(uniqueNetworks(d)).toEqual(REF.uniqueNetworks(d))
-      expect(languageDistribution(d, 100).map(r => r.code).sort()).toEqual(REF.languageCodes(d).map(r => r.name).sort())
+      expect(languageDistribution(d, 100).map(r => r.code).sort()).toEqual(REF.languageCodes(d).map(r => r.key).sort())
       expect(rank(summarize(d).languages)).toEqual(REF.languageCodes(d))
       expect(rank(summarize(d).genreMinutes)).toEqual(REF.genreMinutes(d))
-      expect(topGenreByWatchTime(d)).toBe(REF.genreMinutes(d)[0]?.name ?? '–')
+      expect(topGenreByWatchTime(d)).toBe(REF.genreMinutes(d)[0]?.key ?? '–')
       const share = genreShareOfWatchTime(d)
       if (share) expect(share.genre).toBe(topGenreByWatchTime(d)) // tile and insight always agree
       expect(showsByYear(d)).toEqual(REF.showsByYear(d))
@@ -149,7 +149,7 @@ describe('summarize cache', () => {
 describe('rank', () => {
   it('most first, ties by name, optional top n', () => {
     const m = new Map([['b', 2], ['a', 2], ['c', 3], ['d', 1]])
-    expect(rank(m)).toEqual([{ name: 'c', value: 3 }, { name: 'a', value: 2 }, { name: 'b', value: 2 }, { name: 'd', value: 1 }])
-    expect(rank(m, 2).map(r => r.name)).toEqual(['c', 'a'])
+    expect(rank(m)).toEqual([{ key: 'c', value: 3 }, { key: 'a', value: 2 }, { key: 'b', value: 2 }, { key: 'd', value: 1 }])
+    expect(rank(m, 2).map(r => r.key)).toEqual(['c', 'a'])
   })
 })

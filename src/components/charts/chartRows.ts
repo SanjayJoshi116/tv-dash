@@ -35,7 +35,7 @@ export function chartRows(data: TvData) {
     scatter: data.flatMap(s =>
       s.voteAverage != null && s.popularity > 0 ? [{ x: s.voteAverage, y: s.popularity, name: showName(s), tvId: s.tvId }] : []
     ),
-    genreCompletion: completionByGenre(data).map(g => ({ name: g.genre, pct: g.pct })),
+    genreCompletion: completionByGenre(data),
     networks: networkDistribution(data, 10),
     actors: topActors(data, 10),
     creators: topCreators(data, 10),

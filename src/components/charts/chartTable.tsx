@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from 'react'
-import type { TvId } from '../../types/series'
+import { BUCKET_KEYS, type Bucket, type TvId } from '../../types/series'
 import { Tabs, Typography } from 'antd'
 import {
   Area,
@@ -109,7 +109,7 @@ const showsTip = (v: number) => [countLabel(v, ['show', 'shows']), 'Count']
 const hoursLabel = (v: number) => [`${formatCount(v)}h`, 'Hours watched']
 
 // No positive value to plot (an all-zero bucket list draws only axes)
-const noValues = <T,>(rows: readonly T[], pick: (r: T) => number) => rows.every(r => !(pick(r) > 0))
+const noValues = (rows: readonly Bucket<unknown>[]) => rows.every(r => !(r.value > 0))
 
 // Chart-level onClick for a list of rows: row → target (null = not drillable, e.g. an empty band)
 const drillRow = <T,>(ctx: ChartContext, rows: readonly T[], toTarget: (row: T) => DrillTarget | null) =>
@@ -123,8 +123,8 @@ const drillRow = <T,>(ctx: ChartContext, rows: readonly T[], toTarget: (row: T) 
 // Horizontal "N shows per name" bar chart — Languages, Networks, Actors, Creators. `toTarget`
 // null = not drillable: Actors / Creators have no exact filter (a search for the name would also
 // match other fields and list more shows than the bar counts)
-function countBarChart<T extends { name: string }>(
-  ctx: ChartContext, items: T[], dataKey: string, color: string, toTarget: ((row: T) => DrillTarget) | null, ariaLabel?: string
+function countBarChart<T extends Bucket<string>>(
+  ctx: ChartContext, items: T[], color: string, toTarget: ((row: T) => DrillTarget) | null, ariaLabel?: string
 ) {
   const tick = axisTick(ctx)
   return (
@@ -137,9 +137,9 @@ function countBarChart<T extends { name: string }>(
       >
         <CartesianGrid strokeDasharray="3 3" stroke={ctx.theme.chartGrid} />
         <XAxis type="number" tick={tick} allowDecimals={false} tickFormatter={formatAxisValue} />
-        <YAxis type="category" dataKey="name" width={ctx.yAxisWidth} tick={tick} tickFormatter={TICK_NAME} />
+        <YAxis type="category" dataKey={BUCKET_KEYS.key} width={ctx.yAxisWidth} tick={tick} tickFormatter={TICK_NAME} />
         <Tooltip {...ctx.tooltip} formatter={showsTip} {...(toTarget ? { labelFormatter: listLabel } : {})} />
-        <Bar isAnimationActive={!ctx.reducedMotion} dataKey={dataKey} name="Shows" fill={color} radius={[0, 3, 3, 0]} />
+        <Bar isAnimationActive={!ctx.reducedMotion} dataKey={BUCKET_KEYS.value} name="Shows" fill={color} radius={[0, 3, 3, 0]} />
       </BarChart>
     </ResponsiveContainer>
   )
@@ -149,8 +149,6 @@ function countBarChart<T extends { name: string }>(
 // by Release Year, Rating Distribution. `target` makes the whole category band drillable (null
 // rows aren't); `yTick` formats the value axis (default: whole numbers only)
 interface ColumnChart<T> {
-  xKey: string
-  valueKey: string
   name: string
   color: string
   formatter: (v: number) => string[]
@@ -159,7 +157,7 @@ interface ColumnChart<T> {
   interval?: 'preserveStartEnd'
   ariaLabel?: string
 }
-function columnBarChart<T>(ctx: ChartContext, rows: T[], o: ColumnChart<T>) {
+function columnBarChart<T extends Bucket<string | number>>(ctx: ChartContext, rows: T[], o: ColumnChart<T>) {
   const tick = axisTick(ctx)
   return (
     <ResponsiveContainer width="100%" height={ctx.barHeight} debounce={TIMING.chartResizeDebounce} aria-label={o.ariaLabel}>
@@ -169,10 +167,10 @@ function columnBarChart<T>(ctx: ChartContext, rows: T[], o: ColumnChart<T>) {
         {...(o.target ? { onClick: drillRow(ctx, rows, o.target), style: pointer } : {})}
       >
         <CartesianGrid strokeDasharray="3 3" stroke={ctx.theme.chartGrid} />
-        <XAxis dataKey={o.xKey} tick={tick} {...(o.interval ? { interval: o.interval } : {})} />
+        <XAxis dataKey={BUCKET_KEYS.key} tick={tick} {...(o.interval ? { interval: o.interval } : {})} />
         <YAxis tick={tick} allowDecimals={o.yTick ? undefined : false} tickFormatter={o.yTick ?? formatAxisValue} />
         <Tooltip {...ctx.tooltip} formatter={o.formatter} {...(o.target ? { labelFormatter: listLabel } : {})} />
-        <Bar isAnimationActive={!ctx.reducedMotion} dataKey={o.valueKey} name={o.name} fill={o.color} radius={[3, 3, 0, 0]} />
+        <Bar isAnimationActive={!ctx.reducedMotion} dataKey={BUCKET_KEYS.value} name={o.name} fill={o.color} radius={[3, 3, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>
   )
@@ -186,15 +184,15 @@ const statusPieLabel = ({ percent }: { percent: number }) => `${(percent * 100).
 
 // Per-row drill targets — shared by each chart's click handler and its table links
 type Row<K extends keyof ChartRows> = ChartRows[K][number]
-const genreTarget = (r: { name: string }): DrillTarget => ({ kind: 'shows', link: { genre: r.name } })
+const genreTarget = (r: Bucket<string>): DrillTarget => ({ kind: 'shows', link: { genre: r.key } })
 const statusLegendIcon = (name: string) => statusIcon(name, { marginRight: 4 })
-const statusTarget = (r: Row<'statuses'>): DrillTarget => ({ kind: 'shows', link: { status: r.name } })
+const statusTarget = (r: Row<'statuses'>): DrillTarget => ({ kind: 'shows', link: { status: r.key } })
 const languageTarget = (r: Row<'languages'>): DrillTarget => ({ kind: 'shows', link: { language: r.code } })
-const yearTarget = (r: { year: number }): DrillTarget => ({ kind: 'shows', link: { years: [r.year, r.year] } })
+const yearTarget = (r: Bucket<number>): DrillTarget => ({ kind: 'shows', link: { years: [r.key, r.key] } })
 const showTarget = (r: { tvId: TvId }): DrillTarget => ({ kind: 'show', tvId: r.tvId })
 const decadeTarget = (r: Row<'decades'>): DrillTarget => ({ kind: 'shows', link: { years: [r.from, r.to] } })
-const ratingTarget = (r: Row<'ratings'>): DrillTarget | null => (r.count ? { kind: 'shows', link: { rating: [r.min, r.max] } } : null)
-const networkTarget = (r: Row<'networks'>): DrillTarget => ({ kind: 'shows', link: { network: r.name } })
+const ratingTarget = (r: Row<'ratings'>): DrillTarget | null => (r.value ? { kind: 'shows', link: { rating: [r.min, r.max] } } : null)
+const networkTarget = (r: Row<'networks'>): DrillTarget => ({ kind: 'shows', link: { network: r.key } })
 const noTarget = (): null => null
 
 const SHOWS_COL: ChartTableColumn = { key: 'shows', title: 'Shows' }
@@ -210,23 +208,25 @@ function valueTable<T>(
     rows: rows.map((r, i) => ({ key: `${i}`, label: label(r), values: { [column.key]: value(r) }, target: target(r) })),
   }
 }
-// "N shows per label" / "N h per label"
-const countTable = <T,>(labelTitle: string, rows: readonly T[], label: (r: T) => string, count: (r: T) => number, target: (r: T) => DrillTarget | null) =>
-  valueTable(labelTitle, SHOWS_COL, rows, label, r => formatCount(count(r)), target)
-const hoursTable = <T extends { hours: number }>(labelTitle: string, rows: readonly T[], label: (r: T) => string, target: (r: T) => DrillTarget | null) =>
-  valueTable(labelTitle, HOURS_COL, rows, label, r => `${formatCount(r.hours)}h`, target)
+const PCT_COL: ChartTableColumn = { key: 'pct', title: 'Episodes watched' }
+const hoursCell = (v: number) => `${formatCount(v)}h`
+const pctCell = (v: number) => `${v}%`
+// A Bucket list as a table: its key as the label, its value formatted for the column
+const bucketTable = <T extends Bucket<string | number>>(
+  labelTitle: string, column: ChartTableColumn, rows: readonly T[], format: (v: number) => string, target: (r: T) => DrillTarget | null
+) => valueTable(labelTitle, column, rows, r => String(r.key), r => format(r.value), target)
 
 // The Statistics charts in page order (= CHART_IDS), grouped into tabs by `tab`. A new chart = a
 // row here + its id in chartCount.ts + its rows in chartRows.ts.
 export const CHARTS: readonly ChartDef[] = [
   {
     id: 'genres',
-    table: ctx => countTable('Genre', ctx.rows.genres, r => r.name, r => r.value, genreTarget),
+    table: ctx => bucketTable('Genre', SHOWS_COL, ctx.rows.genres, formatCount, genreTarget),
     tab: 'overview',
     title: 'Top Genres',
     span: HALF,
     render: ctx => ({
-      empty: noValues(ctx.rows.genres, r => r.value),
+      empty: noValues(ctx.rows.genres),
       emptyText: 'No genre data',
       height: ctx.chartHeight,
       node: (
@@ -245,12 +245,12 @@ export const CHARTS: readonly ChartDef[] = [
   },
   {
     id: 'status',
-    table: ctx => countTable('Status', ctx.rows.statuses, r => r.name, r => r.value, statusTarget),
+    table: ctx => bucketTable('Status', SHOWS_COL, ctx.rows.statuses, formatCount, statusTarget),
     tab: 'overview',
     title: 'Status Breakdown',
     span: HALF,
     render: ctx => ({
-      empty: noValues(ctx.rows.statuses, r => r.value),
+      empty: noValues(ctx.rows.statuses),
       emptyText: 'No status data',
       height: ctx.chartHeight,
       node: (
@@ -271,45 +271,45 @@ export const CHARTS: readonly ChartDef[] = [
   },
   {
     id: 'languages',
-    table: ctx => countTable('Language', ctx.rows.languages, r => r.name, r => r.value, languageTarget),
+    table: ctx => bucketTable('Language', SHOWS_COL, ctx.rows.languages, formatCount, languageTarget),
     tab: 'overview',
     title: 'Language Breakdown',
     span: HALF,
     render: ctx => ({
-      empty: noValues(ctx.rows.languages, r => r.value),
+      empty: noValues(ctx.rows.languages),
       emptyText: 'No language data',
       height: ctx.barHeight,
-      node: countBarChart(ctx, ctx.rows.languages, 'value', ctx.theme.chartColors[7], languageTarget, 'Language breakdown bar chart'),
+      node: countBarChart(ctx, ctx.rows.languages, ctx.theme.chartColors[7], languageTarget, 'Language breakdown bar chart'),
     }),
   },
   {
     id: 'ageRatings',
-    table: ctx => countTable('Age rating', ctx.rows.ageRatings, r => r.name, r => r.value, noTarget),
+    table: ctx => bucketTable('Age rating', SHOWS_COL, ctx.rows.ageRatings, formatCount, noTarget),
     tab: 'overview',
     title: 'Age Rating Distribution',
     span: HALF,
     render: ctx => ({
-      empty: noValues(ctx.rows.ageRatings, r => r.value),
+      empty: noValues(ctx.rows.ageRatings),
       emptyText: 'No age rating data',
       height: ctx.barHeight,
       node: columnBarChart(ctx, ctx.rows.ageRatings, {
-        xKey: 'name', valueKey: 'value', name: 'Shows', color: ctx.theme.chartColors[8], formatter: showsTip,
+        name: 'Shows', color: ctx.theme.chartColors[8], formatter: showsTip,
         ariaLabel: 'Age rating distribution bar chart',
       }),
     }),
   },
   {
     id: 'firstAirYear',
-    table: ctx => countTable('First air year', ctx.rows.byYear, r => String(r.year), r => r.count, yearTarget),
+    table: ctx => bucketTable('First air year', SHOWS_COL, ctx.rows.byYear, formatCount, yearTarget),
     tab: 'overview',
     title: 'Shows by First Air Year',
     span: FULL,
     render: ctx => ({
-      empty: noValues(ctx.rows.byYear, r => r.count),
+      empty: noValues(ctx.rows.byYear),
       emptyText: 'No first-air year data',
       height: ctx.barHeight,
       node: columnBarChart(ctx, ctx.rows.byYear, {
-        xKey: 'year', valueKey: 'count', name: 'Shows', color: ctx.theme.chartColors[1], formatter: showsTip,
+        name: 'Shows', color: ctx.theme.chartColors[1], formatter: showsTip,
         target: yearTarget, interval: 'preserveStartEnd',
       }),
     }),
@@ -324,7 +324,7 @@ export const CHARTS: readonly ChartDef[] = [
       const tick = axisTick(ctx)
       const rows = ctx.rows.topShows
       return {
-        empty: noValues(rows, r => r.mins),
+        empty: !rows.some(r => r.mins > 0),
         emptyText: 'No watch time data',
         height: ctx.barHeight,
         node: (
@@ -352,23 +352,23 @@ export const CHARTS: readonly ChartDef[] = [
   },
   {
     id: 'seasonsDepth',
-    table: ctx => countTable('Seasons watched', ctx.rows.depth, r => r.depth, r => r.count, noTarget),
+    table: ctx => bucketTable('Seasons watched', SHOWS_COL, ctx.rows.depth, formatCount, noTarget),
     tab: 'watchtime',
     title: 'Seasons Watched Depth',
     subtitle: 'Shows by seasons watched',
     span: HALF,
     render: ctx => ({
-      empty: noValues(ctx.rows.depth, r => r.count),
+      empty: noValues(ctx.rows.depth),
       emptyText: 'No seasons watched yet',
       height: ctx.barHeight,
       node: columnBarChart(ctx, ctx.rows.depth, {
-        xKey: 'depth', valueKey: 'count', name: 'Shows', color: ctx.theme.chartColors[9], formatter: showsTip,
+        name: 'Shows', color: ctx.theme.chartColors[9], formatter: showsTip,
       }),
     }),
   },
   {
     id: 'decadeWatchTime',
-    table: ctx => hoursTable('Decade', ctx.rows.decades, r => r.decade, decadeTarget),
+    table: ctx => bucketTable('Decade', HOURS_COL, ctx.rows.decades, hoursCell, decadeTarget),
     tab: 'watchtime',
     title: 'Watch Time by Decade',
     subtitle: 'Hours watched, grouped by show era',
@@ -378,7 +378,7 @@ export const CHARTS: readonly ChartDef[] = [
       const rows = ctx.rows.decades
       const fill = ctx.theme.token.colorPrimary
       return {
-        empty: noValues(rows, r => r.hours),
+        empty: noValues(rows),
         emptyText: 'No watch time data',
         height: ctx.chartHeight,
         node: (
@@ -396,7 +396,7 @@ export const CHARTS: readonly ChartDef[] = [
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke={ctx.theme.chartGrid} />
-              <XAxis dataKey="decade" tick={tick} />
+              <XAxis dataKey={BUCKET_KEYS.key} tick={tick} />
               <YAxis tick={tick} tickFormatter={hoursTick} />
               <Tooltip
                 {...ctx.tooltip}
@@ -407,7 +407,7 @@ export const CHARTS: readonly ChartDef[] = [
               <Area
                 isAnimationActive={!ctx.reducedMotion}
                 type="monotone"
-                dataKey="hours"
+                dataKey={BUCKET_KEYS.value}
                 stroke={fill}
                 strokeWidth={2}
                 fill="url(#decadeGradient)"
@@ -422,33 +422,33 @@ export const CHARTS: readonly ChartDef[] = [
   },
   {
     id: 'yearWatchTime',
-    table: ctx => hoursTable('Release year', ctx.rows.yearWatch, r => String(r.year), yearTarget),
+    table: ctx => bucketTable('Release year', HOURS_COL, ctx.rows.yearWatch, hoursCell, yearTarget),
     tab: 'watchtime',
     title: 'Watch Time by Release Year',
     subtitle: 'Hours watched per year',
     span: FULL,
     render: ctx => ({
-      empty: noValues(ctx.rows.yearWatch, r => r.hours),
+      empty: noValues(ctx.rows.yearWatch),
       emptyText: 'No watch time data',
       height: ctx.barHeight,
       node: columnBarChart(ctx, ctx.rows.yearWatch, {
-        xKey: 'year', valueKey: 'hours', name: 'Hours', color: ctx.theme.chartColors[3], formatter: hoursLabel,
+        name: 'Hours', color: ctx.theme.chartColors[3], formatter: hoursLabel,
         target: yearTarget, interval: 'preserveStartEnd', yTick: hoursTick,
       }),
     }),
   },
   {
     id: 'ratingDistribution',
-    table: ctx => countTable('Rating', ctx.rows.ratings, r => r.range, r => r.count, ratingTarget),
+    table: ctx => bucketTable('Rating', SHOWS_COL, ctx.rows.ratings, formatCount, ratingTarget),
     tab: 'ratings',
     title: 'Rating Distribution',
     span: HALF,
     render: ctx => ({
-      empty: noValues(ctx.rows.ratings, r => r.count),
+      empty: noValues(ctx.rows.ratings),
       emptyText: 'No rating data',
       height: ctx.barHeight,
       node: columnBarChart(ctx, ctx.rows.ratings, {
-        xKey: 'range', valueKey: 'count', name: 'Shows', color: ctx.theme.chartColors[0], formatter: showsTip,
+        name: 'Shows', color: ctx.theme.chartColors[0], formatter: showsTip,
         target: ratingTarget,
       }),
     }),
@@ -597,7 +597,7 @@ export const CHARTS: readonly ChartDef[] = [
   },
   {
     id: 'genreCompletion',
-    table: ctx => valueTable('Genre', { key: 'pct', title: 'Episodes watched' }, ctx.rows.genreCompletion, r => r.name, r => `${r.pct}%`, genreTarget),
+    table: ctx => bucketTable('Genre', PCT_COL, ctx.rows.genreCompletion, pctCell, genreTarget),
     tab: 'ratings',
     title: 'Completion Rate by Genre',
     subtitle: '% episodes watched',
@@ -621,11 +621,11 @@ export const CHARTS: readonly ChartDef[] = [
             >
               <CartesianGrid strokeDasharray="3 3" stroke={ctx.theme.chartGrid} />
               <XAxis type="number" domain={[0, 100]} tick={tick} tickFormatter={v => `${v}%`} />
-              <YAxis type="category" dataKey="name" width={ctx.yAxisWidth} tick={tick} tickFormatter={TICK_NAME_18} />
+              <YAxis type="category" dataKey={BUCKET_KEYS.key} width={ctx.yAxisWidth} tick={tick} tickFormatter={TICK_NAME_18} />
               <Tooltip {...ctx.tooltip} formatter={(v: number) => [`${v}%`, 'Completion']} labelFormatter={listLabel} />
-              <Bar isAnimationActive={!ctx.reducedMotion} dataKey="pct" name="Completion" radius={[0, 3, 3, 0]}>
+              <Bar isAnimationActive={!ctx.reducedMotion} dataKey={BUCKET_KEYS.value} name="Completion" radius={[0, 3, 3, 0]}>
                 {rows.map((entry, i) => (
-                  <Cell key={i} fill={completionColor(entry.pct, ctx.theme)} />
+                  <Cell key={i} fill={completionColor(entry.value, ctx.theme)} />
                 ))}
               </Bar>
             </BarChart>
@@ -636,15 +636,15 @@ export const CHARTS: readonly ChartDef[] = [
   },
   {
     id: 'networks',
-    table: ctx => countTable('Network', ctx.rows.networks, r => r.name, r => r.value, networkTarget),
+    table: ctx => bucketTable('Network', SHOWS_COL, ctx.rows.networks, formatCount, networkTarget),
     tab: 'people',
     title: 'Top Networks',
     span: HALF,
     render: ctx => ({
-      empty: noValues(ctx.rows.networks, r => r.value),
+      empty: noValues(ctx.rows.networks),
       emptyText: 'No network data',
       height: ctx.barHeight,
-      node: countBarChart(ctx, ctx.rows.networks, 'value', ctx.theme.chartColors[2], networkTarget, 'Top networks bar chart'),
+      node: countBarChart(ctx, ctx.rows.networks, ctx.theme.chartColors[2], networkTarget, 'Top networks bar chart'),
     }),
   },
   {
@@ -654,8 +654,8 @@ export const CHARTS: readonly ChartDef[] = [
       labelTitle: 'Name',
       columns: [{ key: 'role', title: 'Role' }, { key: 'shows', title: 'Shows' }],
       rows: [
-        ...ctx.rows.actors.map((r, i) => ({ key: `a${i}`, label: r.name, values: { role: 'Actor', shows: String(r.count) }, target: null })),
-        ...ctx.rows.creators.map((r, i) => ({ key: `c${i}`, label: r.name, values: { role: 'Creator', shows: String(r.count) }, target: null })),
+        ...ctx.rows.actors.map((r, i) => ({ key: `a${i}`, label: r.key, values: { role: 'Actor', shows: String(r.value) }, target: null })),
+        ...ctx.rows.creators.map((r, i) => ({ key: `c${i}`, label: r.key, values: { role: 'Creator', shows: String(r.value) }, target: null })),
       ],
     }),
     tab: 'people',
@@ -677,14 +677,14 @@ export const CHARTS: readonly ChartDef[] = [
                 key: 'actors',
                 label: 'Actors',
                 children: actors.length
-                  ? countBarChart(ctx, actors, 'count', ctx.theme.chartColors[5], null)
+                  ? countBarChart(ctx, actors, ctx.theme.chartColors[5], null)
                   : <ChartEmpty text="No actor data" height={ctx.barHeight} />,
               },
               {
                 key: 'creators',
                 label: 'Creators',
                 children: creators.length
-                  ? countBarChart(ctx, creators, 'count', ctx.theme.chartColors[6], null)
+                  ? countBarChart(ctx, creators, ctx.theme.chartColors[6], null)
                   : <ChartEmpty text="No creator data" height={ctx.barHeight} />,
               },
             ]}

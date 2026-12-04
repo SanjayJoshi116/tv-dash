@@ -1,4 +1,4 @@
-import type { TvSeries, TvData } from '../types/series'
+import type { Bucket, TvSeries, TvData } from '../types/series'
 import { showName, topActors, topCreators } from './derive'
 import { closeMatchScore, distinctWords, normalizeText } from './fuzzy'
 
@@ -34,8 +34,8 @@ const RECENT_COUNT = 5
 const DEFAULT_PER_GROUP = 5
 
 // Distinct names with their show count — the same counting as the Statistics Actors / Creators bars
-const people = (counts: { name: string; count: number }[]): PersonEntry[] =>
-  counts.map(({ name, count }) => ({ name, norm: normalizeText(name), count }))
+const people = (counts: Bucket<string>[]): PersonEntry[] =>
+  counts.map(({ key: name, value: count }) => ({ name, norm: normalizeText(name), count }))
 
 const cache = new WeakMap<TvData, SuggestionIndex>()
 

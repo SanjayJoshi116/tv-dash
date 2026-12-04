@@ -76,6 +76,28 @@ describe('statsExport', () => {
     expect(JSON.parse(JSON.stringify(out))).toEqual(out)
   })
 
+  it('chart rows keep their field names (Bucket key / value mapped back)', () => {
+    const rich = [
+      makeSeries({ tvId: 1, genres: ['Crime'], status: 'Ended', language: 'en', ageRating: 'TV-MA', networks: ['HBO'], actors: ['Ann'], creators: ['Bo'], firstAirYear: 1999, voteAverage: 8, totalRuntimeWatched: 120, seasonsWatched: [1] }),
+    ]
+    const keysOf = (rows: unknown) => Object.keys((rows as Record<string, unknown>[])[0] ?? {})
+    const { charts } = statsExport(rich, null)
+    expect(keysOf(charts.genres)).toEqual(['name', 'value'])
+    expect(keysOf(charts.statuses)).toEqual(['name', 'value'])
+    expect(keysOf(charts.languages)).toEqual(['name', 'value', 'code'])
+    expect(keysOf(charts.ageRatings)).toEqual(['name', 'value'])
+    expect(keysOf(charts.showsByFirstAirYear)).toEqual(['year', 'count'])
+    expect(keysOf(charts.seasonsWatchedDepth)).toEqual(['depth', 'count'])
+    expect(keysOf(charts.watchTimeByDecade)).toEqual(['decade', 'hours', 'from', 'to'])
+    expect(keysOf(charts.watchTimeByYear)).toEqual(['year', 'hours'])
+    expect(keysOf(charts.ratingBuckets)).toEqual(['range', 'count', 'min', 'max'])
+    expect(keysOf(charts.completionByGenre)).toEqual(['genre', 'pct'])
+    expect(keysOf(charts.networks)).toEqual(['name', 'value'])
+    expect(keysOf(charts.actors)).toEqual(['name', 'count'])
+    expect(keysOf(charts.creators)).toEqual(['name', 'count'])
+    expect(charts.watchTimeByDecade).toEqual([{ decade: '1990s', hours: 2, from: 1990, to: 1999 }])
+  })
+
   it('whole library → scope null; empty data still exports', () => {
     expect(statsExport(data, null).scope).toBeNull()
     expect(statsExport([], null).summary).toMatchObject({ shows: 0, avgRating: null })

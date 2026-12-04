@@ -1,4 +1,4 @@
-import type { NameCount, NameValue, TvId, TvSeries, TvData } from '../types/series'
+import type { Bucket, TvId, TvSeries, TvData } from '../types/series'
 import { getTvIndex } from './tvIndex'
 import { parseTvId } from './tvId'
 import { LOCALE, countLabel, displayedRating, formatCount, formatRating } from './format'
@@ -132,7 +132,7 @@ type KeyPick = (s: TvSeries) => string | null | readonly string[]
  * not counted); a show adds its weight once per distinct key. Shows whose weight isn't > 0 are
  * skipped. A Map, so keys like 'constructor' are safe. Optional `n` = top n.
  */
-export function sumBy(data: TvData, keys: KeyPick, weight: (s: TvSeries) => number, n?: number): NameValue[] {
+export function sumBy(data: TvData, keys: KeyPick, weight: (s: TvSeries) => number, n?: number): Bucket<string>[] {
   const totals = new Map<string, number>()
   for (const s of data) {
     const w = weight(s)
@@ -145,7 +145,7 @@ export function sumBy(data: TvData, keys: KeyPick, weight: (s: TvSeries) => numb
 }
 
 // Shows per key: sumBy with weight 1
-export const countBy = (data: TvData, keys: KeyPick, n?: number): NameValue[] => sumBy(data, keys, () => 1, n)
+export const countBy = (data: TvData, keys: KeyPick, n?: number): Bucket<string>[] => sumBy(data, keys, () => 1, n)
 
 // Year-keyed sums (numeric keys, shaped and sorted by year by each caller)
 const addTo = (m: Map<number, number>, key: number, w: number) => m.set(key, (m.get(key) ?? 0) + w)
@@ -156,58 +156,58 @@ export function uniqueGenres(data: TvData): string[] {
   return Array.from(set).sort()
 }
 
-export function genreDistribution(data: TvData): NameValue[] {
+export function genreDistribution(data: TvData): Bucket<string>[] {
   return rank(summarize(data).genres)
 }
 
 // 10 one-point bands by the *displayed* (one-decimal) rating, like formatRating and the Shows
 // rating filter — so a band's count equals its drill-down list. `min` / `max` = the band as a
 // rating filter range (band i → i–i.9, the last one 9–10).
-export function ratingBuckets(data: TvData): { range: string; count: number; min: number; max: number }[] {
+export function ratingBuckets(data: TvData): Bucket<string, { min: number; max: number }>[] {
   const buckets = Array.from({ length: 10 }, (_, i) => ({
-    range: `${i}-${i + 1}`,
-    count: 0,
+    key: `${i}-${i + 1}`,
+    value: 0,
     min: i,
     max: i === 9 ? 10 : (i * 10 + 9) / 10, // same division as the displayed rating — no float drift
   }))
   data.forEach(s => {
     if (s.voteAverage != null) {
       const bucket = buckets[Math.min(Math.floor(displayedRating(s.voteAverage)), 9)]
-      if (bucket) bucket.count++ // displayed ratings are 0–10, so always a bucket
+      if (bucket) bucket.value++ // displayed ratings are 0–10, so always a bucket
     }
   })
   return buckets
 }
 
-export function showsByYear(data: TvData): { year: number; count: number }[] {
+export function showsByYear(data: TvData): Bucket<number>[] {
   const counts = new Map<number, number>()
   for (const s of data) if (s.firstAirYear != null) addTo(counts, s.firstAirYear, 1)
   return [...counts]
-    .map(([year, count]) => ({ year, count }))
-    .sort((a, b) => a.year - b.year)
+    .map(([key, value]) => ({ key, value }))
+    .sort((a, b) => a.key - b.key)
 }
 
 export function topByWatchTime(data: TvData, n = 10): TvData {
   return data.toSorted((a, b) => b.totalRuntimeWatched - a.totalRuntimeWatched).slice(0, n)
 }
 
-export function statusDistribution(data: TvData): NameValue[] {
+export function statusDistribution(data: TvData): Bucket<string>[] {
   return rank(summarize(data).statuses)
 }
 
 // A show counts once per network (countBy dedupes; parseSeriesCsv already does)
-export function networkDistribution(data: TvData, n = 10): NameValue[] {
+export function networkDistribution(data: TvData, n = 10): Bucket<string>[] {
   return rank(summarize(data).networks, n)
 }
 
 // `from` / `to` = the decade's first / last year (a Shows years range)
-export function watchTimeByDecade(data: TvData): { decade: string; hours: number; from: number; to: number }[] {
+export function watchTimeByDecade(data: TvData): Bucket<string, { from: number; to: number }>[] {
   const totals = new Map<number, number>()
   for (const s of data) {
     if (s.firstAirYear != null && s.totalRuntimeWatched > 0) addTo(totals, Math.floor(s.firstAirYear / 10) * 10, s.totalRuntimeWatched)
   }
   return [...totals]
-    .map(([decade, mins]) => ({ decade: `${decade}s`, hours: Math.round(mins / 60), from: decade, to: decade + 9 }))
+    .map(([decade, mins]) => ({ key: `${decade}s`, value: Math.round(mins / 60), from: decade, to: decade + 9 }))
     .sort((a, b) => a.from - b.from)
 }
 
@@ -230,20 +230,20 @@ export function avgEpisodeRuntime(data: TvData): number | null {
 // The genre with the most watch time ('–' when nothing is watched); ties → alphabetical — the same
 // genre the genre-share insight names (both read summarize().genreMinutes)
 export function topGenreByWatchTime(data: TvData): string {
-  return rank(summarize(data).genreMinutes, 1)[0]?.name ?? '–'
+  return rank(summarize(data).genreMinutes, 1)[0]?.key ?? '–'
 }
 
-export function watchTimeByYear(data: TvData): { year: number; hours: number }[] {
+export function watchTimeByYear(data: TvData): Bucket<number>[] {
   const totals = new Map<number, number>()
   for (const s of data) {
     if (s.firstAirYear != null && s.totalRuntimeWatched > 0) addTo(totals, s.firstAirYear, s.totalRuntimeWatched)
   }
   return [...totals]
-    .map(([year, mins]) => ({ year, hours: Math.round(mins / 60) }))
-    .sort((a, b) => a.year - b.year)
+    .map(([key, mins]) => ({ key, value: Math.round(mins / 60) }))
+    .sort((a, b) => a.key - b.key)
 }
 
-export function completionByGenre(data: TvData): { genre: string; pct: number }[] {
+export function completionByGenre(data: TvData): Bucket<string>[] {
   const acc = new Map<string, { watched: number; total: number }>() // CSV-keyed: a Map
   data.forEach(s => {
     if (!s.totalEpisodes) return
@@ -256,16 +256,16 @@ export function completionByGenre(data: TvData): { genre: string; pct: number }[
   })
   return [...acc]
     .filter(([, { total }]) => total > 0)
-    .map(([genre, { watched, total }]) => ({ genre, pct: Math.round((watched / total) * 100) }))
-    .sort((a, b) => b.pct - a.pct)
+    .map(([key, { watched, total }]) => ({ key, value: Math.round((watched / total) * 100) }))
+    .sort((a, b) => b.value - a.value)
 }
 
-export function topActors(data: TvData, n = 10): NameCount[] {
-  return rank(summarize(data).actors, n).map(({ name, value }) => ({ name, count: value }))
+export function topActors(data: TvData, n = 10): Bucket<string>[] {
+  return rank(summarize(data).actors, n)
 }
 
-export function topCreators(data: TvData, n = 10): NameCount[] {
-  return rank(summarize(data).creators, n).map(({ name, value }) => ({ name, count: value }))
+export function topCreators(data: TvData, n = 10): Bucket<string>[] {
+  return rank(summarize(data).creators, n)
 }
 
 // English names for ISO language codes, created on first use (not at import)
@@ -298,37 +298,37 @@ export function yearBounds(data: TvData): [number, number] | null {
 // Every value of a list field, by number of shows having it (most first, then by name); a value
 // repeated within one show counts once
 export function rankedValues(data: TvData, pick: (s: TvSeries) => readonly string[]): string[] {
-  return countBy(data, pick).map(r => r.name)
+  return countBy(data, pick).map(r => r.key)
 }
 
 // Every network in the data, most shows first, then by name
-export const uniqueNetworks = (data: TvData): string[] => rank(summarize(data).networks).map(r => r.name)
+export const uniqueNetworks = (data: TvData): string[] => rank(summarize(data).networks).map(r => r.key)
 
-// By ISO code (the Shows language filter needs it); `name` = display name for the chart
+// By ISO code (the Shows language filter needs it); `key` = display name for the chart
 // Ties by the displayed name (Chinese before English), not the code — before the top-n cut
-export function languageDistribution(data: TvData, n = 10): (NameValue & { code: string })[] {
+export function languageDistribution(data: TvData, n = 10): Bucket<string, { code: string }>[] {
   return rank(summarize(data).languages)
-    .map(({ name: code, value }) => ({ name: languageName(code), value, code }))
-    .sort((a, b) => b.value - a.value || byName(a.name, b.name))
+    .map(({ key: code, value }) => ({ key: languageName(code), value, code }))
+    .sort((a, b) => b.value - a.value || byName(a.key, b.key))
     .slice(0, n)
 }
 
-export function ageRatingDistribution(data: TvData): NameValue[] {
+export function ageRatingDistribution(data: TvData): Bucket<string>[] {
   return rank(summarize(data).ageRatings)
 }
 
-export function seasonsWatchedDepth(data: TvData): { depth: string; count: number }[] {
+export function seasonsWatchedDepth(data: TvData): Bucket<string>[] {
   const buckets = [
-    { depth: '1 season',   count: 0 },
-    { depth: '2 seasons',  count: 0 },
-    { depth: '3 seasons',  count: 0 },
-    { depth: '4+ seasons', count: 0 },
+    { key: '1 season',   value: 0 },
+    { key: '2 seasons',  value: 0 },
+    { key: '3 seasons',  value: 0 },
+    { key: '4+ seasons', value: 0 },
   ]
   data.forEach(s => {
     const n = s.seasonsWatched.length
     if (n === 0) return
     const bucket = buckets[Math.min(n, 4) - 1]
-    if (bucket) bucket.count++
+    if (bucket) bucket.value++
   })
   return buckets
 }

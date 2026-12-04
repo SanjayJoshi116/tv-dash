@@ -96,7 +96,7 @@ describe('chart tables', () => {
     const rows = chartRowsById[id] as readonly Record<string, unknown>[]
     expect(t.rows).toHaveLength(rows.length)
     expect(rows.length).toBeGreaterThan(0)
-    const name = (r: Record<string, unknown>) => String(r.name ?? r.year ?? r.range ?? r.depth ?? r.decade)
+    const name = (r: Record<string, unknown>) => String(r.key ?? r.name)
     expect(t.rows.map(r => r.label)).toEqual(rows.map(name))
   })
 

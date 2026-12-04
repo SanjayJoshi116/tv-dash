@@ -1,4 +1,4 @@
-import type { NameValue, TvData } from '../types/series'
+import type { Bucket, TvData } from '../types/series'
 import { LOCALE } from './format'
 
 // One pass over the rows for the library-wide totals and count maps (v0.4.117). Dashboard, StatsBar
@@ -31,10 +31,10 @@ export interface Summary {
 export const byName = new Intl.Collator(LOCALE).compare
 
 /** A count map → rows, most first, ties by name (pinned-locale collator); optional `n` = top n. */
-export function rank(counts: ReadonlyMap<string, number>, n?: number): NameValue[] {
+export function rank(counts: ReadonlyMap<string, number>, n?: number): Bucket<string>[] {
   const ranked = Array.from(counts)
     .sort((a, b) => b[1] - a[1] || byName(a[0], b[0]))
-    .map(([name, value]) => ({ name, value }))
+    .map(([key, value]) => ({ key, value }))
   return n == null ? ranked : ranked.slice(0, n)
 }
 

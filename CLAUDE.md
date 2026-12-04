@@ -7,7 +7,7 @@ Lean rules only. Details, rationale, past bugs, tests: **`Claude_History.md`** (
 - Single-page React app with no backend. Data comes from the static `public/tv_series.csv`, fetched at runtime.
 - **Base path:** the app must work at the domain root or under a sub-path (`--base=/tv-dash/`). Use `BASE_PATH` / `CSV_URL` from `src/constants/paths.ts`. **Never hardcode an absolute app URL** (`'/tv_series.csv'`, `'/index.html'`).
 - **Provider stack + route errors:** `Claude_History.md` § Architecture.
-- **Data store:** `src/data/tvDataStore.ts` (page store: `getAppTvDataStore()`). Fetch: `utils/csvResource.ts` + `utils/csvFetch.ts`.
+- **Data store:** `src/data/tvDataStore.ts` (page store: `getAppTvDataStore()`).
 - **Two selectors over one store:** `useTvData()` / `useShow(id)` are for pages; `useTvMeta()` (warnings, `loadedAt`, refreshing, source) is for the shell. A new meta field goes in `META_FIELD`. The only context is `TvDataStoreContext`. Hooks (`src/context/useTvDataContext.ts`) throw outside the provider. Never add a second published copy of store state.
 - **`refetch`** = full reload (skeletons, data cleared on error). **`refresh()`** = background reload: touches nothing until it succeeds, and on failure keeps the data and resolves `false`.
 - **Lookups:** use `getTvIndex(data)` / `findShow` (WeakMap per data array). Data is `TvData` (read-only rows + array, `types/series.ts`); never cast it mutable. A `TvId` comes only from the parser or `parseTvId`.
@@ -31,7 +31,7 @@ Lean rules only. Details, rationale, past bugs, tests: **`Claude_History.md`** (
 ## Theme system
 
 - Built-in themes: `THEME_DEFS` (`src/themes.ts`). A new theme is data only and must pass the contract test (`themes.test.ts`).
-- **Every theme-dependent color comes from the `Theme` object.** Never hardcode dark / light hexes. Access it with `useTheme()`. Tier colors come from `ratingTierColors` / `ratingColor` / `completionColor`. Tier fills stay ≥ 1.4:1 apart; status / genre / tier / star colors ΔE ≥ 15 (`colors.test.ts`).
+- **Every theme-dependent color comes from the `Theme` object.** Never hardcode dark / light hexes. Access it with `useTheme()`. Tier colors come from `ratingTierColors` / `ratingColor` / `completionColor`. Color distance / contrast floors: `colors.test.ts`.
 - **`src/themes.ts` and `src/utils/settings.ts` may import only `src/types/theme.ts`** (boot script; lint-fenced). Theme types come from `types/theme`.
 - Validate input with `isThemeName` / `parseThemePreference` / `parseCustomTheme`, never `THEMES[x] ?? fallback`.
 - `?theme=` overrides the theme for the visit and is never saved.
@@ -39,9 +39,9 @@ Lean rules only. Details, rationale, past bugs, tests: **`Claude_History.md`** (
 
 ## Shared helpers (`src/constants/{layout,colors,labels}.ts`, `src/utils/derive.ts`)
 
-- Display formatting lives in `utils/format.ts` (pinned `en-US`; never a bare `toLocaleString`). Counts in labels: `countLabel(n, [one, many])`. Ratings: `formatRating(v)` (never `toFixed`) and `<RatingBadge>`. Names: `showName(s)`. Progress: `getTvIndex(data).view(s)`; without an index, `utils/progress.ts` (the only import path; a percent is `progressPercent`). Statuses: the `STATUSES` table + its helpers; a status tag is `<StatusTag>`.
+- Display formatting lives in `utils/format.ts` (pinned `en-US`; never a bare `toLocaleString`). Counts in labels: `countLabel(n, [one, many])`. Ratings: `formatRating(v)` (never `toFixed`) and `<RatingBadge>`. Names: `showName(s)`. Progress: `getTvIndex(data).view(s)`; without an index, `utils/progress.ts` (the only import path). Statuses: the `STATUSES` table + its helpers; a status tag is `<StatusTag>`.
 - Cards: `cardStyle(theme)` / `cardShadow(theme)` (`theme.card`). Spacing: `SECTION_GAP` (24), `SPACING` (`SPACING.inner` = 10), Row gutters `GUTTER.outer` / `GUTTER.inner` (lint-fenced). Font sizes: `FONT` (lint-fenced on the scale); chart axis ticks use `FONT.caption`.
-- **Never index a plain object with a CSV string.** CSV-keyed runtime maps are `Map`s; `lookup()` (own-key) + `Object.create(null)` only for static config and persisted records. Counts / weighted sums: `countBy` / `sumBy` / `summarize`.
+- **Never index a plain object with a CSV string.** CSV-keyed runtime maps are `Map`s; `lookup()` (own-key) + `Object.create(null)` only for static config and persisted records. Counts / weighted sums: `countBy` / `sumBy` / `summarize`. Distributions return `Bucket` rows; chart `dataKey`s use `BUCKET_KEYS`.
 - Dates are `YYYY-MM-DD` and parse as UTC; display them with `formatDate`.
 
 ## Persistence
@@ -62,7 +62,6 @@ Lean rules only. Details, rationale, past bugs, tests: **`Claude_History.md`** (
 - A new Dashboard section = a row in `pages/dashboard/sections.ts` + a renderer file; a list cap is its row's `limit` (`sectionLimit`). A new chart = an id + a `CHARTS` row + rows in `chartRows.ts`.
 - A page layout change must update its skeleton (`src/components/skeletons/`).
 - Breakpoints: `useBreakpoints()` / `useResponsiveColumns()` for every layout. Only `AppLayout` / `FilterBar` keep antd's `Grid.useBreakpoint()`. Show Detail hero + its skeleton: `heroLayout()`.
-- `React.memo` is on `ShowCard`, `ShowGrid`, `ShowTable`, `StatsBar`, `ChartsSection`.
 
 ## Security (CSV text is untrusted)
 
@@ -96,7 +95,8 @@ Writes `public/tv_series.csv`. TMDB calls run in workers only (`run_bg` / `post`
 ## Tests
 
 - Unit: Vitest. The default env is **node**; DOM tests need `// @vitest-environment jsdom`. There is no setup file. Shared fakes live in `src/**/*.fixture.ts(x)`. Never re-declare them in a test.
-- Data-layer tests drive `createTvDataStore()` directly (`src/data/tvDataStore*.test.ts`: `start()`, snapshot waits, `dispose()`). No React wrapper. Wait with `store.whenIdle()`, never a fixed sleep.
+- Type guarantees (must / must-not compile): `src/types/types.test.ts`.
+- Data-layer tests drive `createTvDataStore()` directly (`tvDataStore*.test.ts`). No React wrapper. Wait with `store.whenIdle()`, never a fixed sleep.
 - A hand-rolled `matchMedia` stub calls `resetBreakpointStores()` (`stubMatchMedia` does). Test-only helpers are lint-fenced from app code (`eslint.config.js`); `whenIdle` is only on `TestableTvDataStore`.
 - `App.test.tsx` is slow: run it around root refactors; add no more full-`<App />` renders.
 - E2E: Playwright. Import `test` / `expect` from `e2e/fixtures.ts` (it serves `TEST_CSV` and fails on console errors). Reuse its helpers; use `newTab()` for a second tab. Add cases to `TEST_CSV` instead of new CSV strings.
@@ -104,7 +104,6 @@ Writes `public/tv_series.csv`. TMDB calls run in workers only (`run_bg` / `post`
 ## Lock file / versions
 
 - After any `package.json` change, run **`npx -y npm@10 install`** (CI's npm). Check that `grep vitest/node_modules/esbuild package-lock.json` hits.
-- Delete any stray root `vite.config.js` / `.d.ts`.
 - **Version bump:** `package.json` → `npx -y npm@10 install` → `CHANGELOG.md`, `features.txt` header, `BUG_BACKLOG.md`, `IDEAS.md` "Last updated", README if user-facing.
 
 ## Project docs

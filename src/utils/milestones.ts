@@ -34,7 +34,7 @@ const completedShows = (data: TvData): TvSeries[] =>
 
 export function exploredGenres(data: TvData): number {
   // Shows per genre (the cached summary) vs completed shows per genre — a show counts once per genre
-  const completed = new Map(countBy(completedShows(data), s => s.genres).map(r => [r.name, r.value]))
+  const completed = new Map(countBy(completedShows(data), s => s.genres).map(r => [r.key, r.value]))
   return [...summarize(data).genres].filter(([g, n]) => n >= EXPLORED_GENRE_MIN_SHOWS && completed.get(g) === n).length
 }
 

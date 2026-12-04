@@ -51,7 +51,7 @@ export const StatsBar = memo(function StatsBar({ data, scope, ratingScale }: Pro
     }
     return {
       totalEpisodes: totalEpisodesWatched(data),
-      topNetwork: networkDistribution(data, 1)[0]?.name ?? '–',
+      topNetwork: networkDistribution(data, 1)[0]?.key ?? '–',
       // Hours via totalHoursWatched (rounds the raw sum once) so it matches the Dashboard
       hours: totalHoursWatched(data),
       minutes: totalMinutesWatched(data),
