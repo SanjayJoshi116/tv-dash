@@ -1,5 +1,5 @@
 TV Dashboard — Feature List
-Version 0.4.174
+Version 0.4.175
 
 ═══════════════════════════════════════
 DASHBOARD PAGE
@@ -527,8 +527,7 @@ TECHNICAL
   the generator's pure functions plus ruff / mypy (CI), parser /
   derive benchmarks on 1k–50k-row libraries (npm run bench, local)
 - CI also checks formatting (Prettier) and each built chunk's gzip size
-  against a budget (npm run analyze draws the bundle treemap); Dependabot
-  opens grouped weekly dependency updates
+  against a budget (npm run analyze draws the bundle treemap)
 - The dev server listens on localhost only — your CSV isn't served to the
   network; npm run dev:lan (and preview:lan for a production build) opt in
   for testing on a phone

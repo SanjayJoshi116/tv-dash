@@ -1,6 +1,6 @@
 # The CSV generator (series-search.py), run by path — not an installable package.
-# Dependencies: requirements.txt (run) / requirements-dev.txt (+ pinned checks) — pip and Dependabot
-# read those; this file holds tool config only.
+# Dependencies: requirements.txt (run) / requirements-dev.txt (+ pinned checks) — bumped by
+# hand; this file holds tool config only.
 #   ruff check . && ruff format --check . && mypy && pytest
 [project]
 name = "tv-dash-generator"

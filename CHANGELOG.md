@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.4.175] — 2026-12-04
+
+### Removed
+
+- Dependabot (`.github/dependabot.yml`, added in 0.4.170): weekly grouped update PRs for npm, GitHub Actions and pip. The first run opened 4 PRs right after the 0.4.174 push (5 action bumps, 4 Python, 11 npm-dev, 7 npm-prod), each running the full CI; for a single-user app that's more review and CI time than it saves. The 4 PRs were closed unmerged (branches deleted). Dependencies are bumped by hand (the npm lock-file command in `CLAUDE.md`; `requirements-dev.txt` pins); GitHub's Dependabot *alerts* (repo Settings → Code security) still flag vulnerable packages without opening PRs
+
+### Docs
+
+- README (CI), `features.txt` (Technical), `Claude_History.md` (generator deps, header), `pyproject.toml` / `requirements*.txt` comments, `IDEAS.md` + `BUG_BACKLOG.md` headers; the 13 remaining Outside `src/` changes are planned 0.4.176–0.4.188 (`IDEAS.md`, their proposals and task lists)
+
 ## [0.4.174] — 2026-12-04
 
 10 of 23 Outside `src/` changes (`python-project`). Applied 2026-12-04. Verified 2026-12-04 (0.4.170–0.4.174 together): lint + `format:check` green, `test:coverage` 104 files / 1624 tests with the new floors, build + bundle budget green, e2e 337 / 337 (first run 275 / 337: `npm run analyze` had left `stats.html` at the repo root and the dev server served it for `/stats` — the 62 Statistics-page failures; the treemap now goes to `reports/bundle-stats.html`, the 62 green on rerun), e2e:pwa 5 / 5, e2e:subpath 9 / 9, pytest 17 / 17, `test:gen` 38 / 38, `dev` localhost-only / `dev:lan` network URL checked. 0.4.170–0.4.174 archived under `openspec/changes/archive/2026-12-04-*` (no delta specs).
