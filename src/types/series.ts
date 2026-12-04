@@ -74,6 +74,19 @@ export interface TvSeries {
   readonly seasonsWatched: readonly number[]
   readonly episodesWatched: number
   readonly totalRuntimeWatched: number
+  // The date the generator last added watched seasons (v0.4.182); null on older rows / files.
+  // Display only — "recent" order stays the CSV row order
+  readonly lastWatched: IsoDate | null
+  // The one season in progress (v0.4.183, Partial Season `S3:5/8`); null when none / older files.
+  // Its episodes are already part of episodesWatched / totalRuntimeWatched
+  readonly partialSeason: PartialSeason | null
+}
+
+// `episodes` watched of `season` (≥ 1, and < `total` when the season's episode count is known)
+export interface PartialSeason {
+  readonly season: number
+  readonly episodes: number
+  readonly total: number | null
 }
 
 // The published library: read-only, so no page can reorder or edit the shared rows (CSV order =

@@ -4,6 +4,8 @@ import { describe, it, expect } from 'vitest'
 import {
   CSV_COLUMNS,
   checkRow,
+  formatPartialSeason,
+  parsePartialSeason,
   parseSeriesCsv,
   summarizeWarnings,
   unguardCell,
@@ -12,9 +14,12 @@ import {
 import { makeSeries } from './series.fixture'
 import { VALID_CSV, VALID_ROW, csv, withId } from './parseSeriesCsv.fixture'
 
-/** `FIELDNAMES = [ … ]` from series-search.py; [] when the block is missing (the length guard fails). */
+/** `FIELDNAMES = [ … ]` from the generator core (tvdash_gen/core.py); [] when the block is missing (the length guard fails). */
 function readGeneratorFieldnames(): string[] {
-  const py = readFileSync(fileURLToPath(new URL('../../series-search.py', import.meta.url)), 'utf8')
+  const py = readFileSync(
+    fileURLToPath(new URL('../../tvdash_gen/core.py', import.meta.url)),
+    'utf8'
+  )
   const body = /^FIELDNAMES = \[([\s\S]*?)^\]/m.exec(py)?.[1] ?? ''
   return [...body.matchAll(/["']([^"']*)["']/g)].map((m) => m[1] ?? '')
 }
@@ -174,7 +179,7 @@ describe('parseSeriesCsv', () => {
 
   it('maps N/A or garbage runtime to null and keeps fractional numbers', () => {
     const row = (runtime: string, watched: string) =>
-      VALID_ROW.replace(',47,', `,${runtime},`).replace(/,2914$/, `,${watched}`)
+      VALID_ROW.replace(',47,', `,${runtime},`).replace(/,2914,,$/, `,${watched},,`)
     const { rows } = parseSeriesCsv(csv(row('N/A', '125.5'), withId('2', row('abc', 'x'))))
     expect(rows[0]!.episodeRuntime).toBeNull()
     expect(rows[0]!.totalRuntimeWatched).toBe(125.5)
@@ -213,6 +218,18 @@ describe('notices (kept rows that look inconsistent)', () => {
     expect(checkRow(makeSeries({ popularity: -3, voteCount: -1 }))).toEqual([
       { reason: 'negative-value', why: 'negative Popularity', detail: '-3' },
     ])
+  })
+
+  it('checkRow: a season in progress beyond the season count (when no watched one is)', () => {
+    const partialSeason = { season: 9, episodes: 2, total: null }
+    expect(checkRow(makeSeries({ seasons: 4, seasonsWatched: [1], partialSeason }))).toEqual([
+      {
+        reason: 'season-over-count',
+        why: 'a watched season is beyond the season count',
+        detail: 'season 9 of 4 (in progress)',
+      },
+    ])
+    expect(checkRow(makeSeries({ seasons: 9, seasonsWatched: [1], partialSeason }))).toEqual([])
   })
 
   it('checkRow ignores what is unknown: total 0, seasons null', () => {
@@ -480,15 +497,15 @@ describe('forgiving headers', () => {
 })
 
 describe('CSV_COLUMNS', () => {
-  // series-search.py's FIELDNAMES, in order — the generator writes the file, the app reads it,
+  // the generator's FIELDNAMES (tvdash_gen/core.py), in order — the generator writes the file, the app reads it,
   // the export writes it back: all three must agree. Read from the .py itself (regex, no Python
   // run), so a column added there but not here fails CI.
   const FIELDNAMES = readGeneratorFieldnames()
 
-  it('reads FIELDNAMES from series-search.py', () => {
+  it('reads FIELDNAMES from tvdash_gen/core.py', () => {
     expect(
       FIELDNAMES.length,
-      'FIELDNAMES not found in series-search.py — check the regex in readGeneratorFieldnames()'
+      'FIELDNAMES not found in tvdash_gen/core.py — check the regex in readGeneratorFieldnames()'
     ).toBeGreaterThan(20)
   })
 
@@ -500,6 +517,101 @@ describe('CSV_COLUMNS', () => {
   it('each field appears once', () => {
     const fields = CSV_COLUMNS.map((c) => c.field)
     expect(new Set(fields).size).toBe(fields.length)
+  })
+})
+
+describe('Last Watched (optional, v0.4.182)', () => {
+  // VALID_ROW ends with an empty Last Watched and Partial Season; this fills Last Watched
+  const withLastWatched = (value: string, row = VALID_ROW) => row.replace(/,,$/, `,${value},`)
+
+  it('a file from before the column loads as before, with no warning', () => {
+    const header = csv()
+      .split('\n')[0]!
+      .replace(/,Last Watched,Partial Season$/, '')
+    const { rows, warnings } = parseSeriesCsv([header, VALID_ROW.replace(/,,$/, '')].join('\n'))
+    expect(warnings).toEqual([])
+    expect(rows[0]).toMatchObject({
+      name: 'Breaking Bad',
+      totalRuntimeWatched: 2914,
+      lastWatched: null,
+      partialSeason: null,
+    })
+  })
+
+  it('empty → null, no warning; a date → the date', () => {
+    const { rows, warnings } = parseSeriesCsv(
+      csv(VALID_ROW, withId('2', withLastWatched('2027-02-01')))
+    )
+    expect(warnings).toEqual([])
+    expect(rows.map((r) => r.lastWatched)).toEqual([null, '2027-02-01'])
+  })
+
+  it('an unreadable value → null and a bad-last-watched notice naming the record', () => {
+    const { rows, warnings } = parseSeriesCsv(csv(withLastWatched('yesterday')))
+    expect(rows[0]!.lastWatched).toBeNull()
+    expect(warnings).toEqual([
+      {
+        record: 1,
+        name: 'Breaking Bad',
+        tvId: 1,
+        reason: 'bad-last-watched',
+        message: 'tv_series.csv: record 1 (Breaking Bad) — unreadable Last Watched',
+        detail: 'yesterday',
+      },
+    ])
+    expect(warningLevel(warnings[0]!.reason)).toBe('notice')
+  })
+
+  it('with an unreadable First Air Date too: one notice per reason', () => {
+    const row = withLastWatched('yesterday').replace('2008-01-20', 'soon')
+    const { warnings } = parseSeriesCsv(csv(row))
+    expect(warnings.map((w) => [w.reason, w.detail])).toEqual([
+      ['bad-date', 'soon'],
+      ['bad-last-watched', 'yesterday'],
+    ])
+  })
+})
+
+describe('Partial Season (optional, v0.4.183)', () => {
+  // VALID_ROW ends with an empty Partial Season (its last field)
+  const withPartial = (value: string, row = VALID_ROW) => row.replace(/,$/, `,${value}`)
+
+  it('S3:5/8 and S3:5 parse; empty is none, with no warning', () => {
+    const { rows, warnings } = parseSeriesCsv(
+      csv(withPartial('S3:5/8'), withId('2', withPartial('s3:5')), withId('3'))
+    )
+    expect(warnings).toEqual([])
+    expect(rows.map((r) => r.partialSeason)).toEqual([
+      { season: 3, episodes: 5, total: 8 },
+      { season: 3, episodes: 5, total: null },
+      null,
+    ])
+  })
+
+  it.each(['S3:x', '3:5', 'S0:1', 'S3:0', 'S3:8/8', 'S3:9/8', 'S3:5/', 'S3'])(
+    '%s → none, and a notice naming the record',
+    (value) => {
+      const { rows, warnings } = parseSeriesCsv(csv(withPartial(value)))
+      expect(rows[0]!.partialSeason).toBeNull()
+      expect(warnings).toEqual([
+        {
+          record: 1,
+          name: 'Breaking Bad',
+          tvId: 1,
+          reason: 'bad-partial-season',
+          message: 'tv_series.csv: record 1 (Breaking Bad) — unreadable Partial Season',
+          detail: value,
+        },
+      ])
+      expect(warningLevel(warnings[0]!.reason)).toBe('notice')
+    }
+  )
+
+  it('formatPartialSeason writes what parsePartialSeason reads', () => {
+    for (const text of ['S3:5/8', 'S12:1']) {
+      expect(formatPartialSeason(parsePartialSeason(text)!)).toBe(text)
+    }
+    expect(parsePartialSeason('S3:5/0')).toEqual({ season: 3, episodes: 5, total: null })
   })
 })
 

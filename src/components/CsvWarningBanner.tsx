@@ -26,6 +26,8 @@ const REASON_LABELS: Record<WarningReason, [one: string, many: string]> = {
   ],
   'negative-value': ['negative value', 'negative values'],
   'bad-date': ['unreadable first air date', 'unreadable first air dates'],
+  'bad-last-watched': ['unreadable last-watched date', 'unreadable last-watched dates'],
+  'bad-partial-season': ['unreadable season in progress', 'unreadable seasons in progress'],
   'unsafe-poster': ['poster URL not allowed', 'poster URLs not allowed'],
 }
 

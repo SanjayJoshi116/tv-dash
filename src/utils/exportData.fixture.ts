@@ -63,6 +63,22 @@ const arbIsoDate = fc
   .map((d) => isoDate(d.toISOString().slice(0, 10)))
 const optDate = fc.option(arbIsoDate, { nil: null })
 
+// A parser-reachable season in progress: episodes ≥ 1 and, with a count, fewer than it
+const optPartialSeason = fc.option(
+  fc
+    .tuple(
+      fc.integer({ min: 1, max: 1000 }),
+      fc.integer({ min: 1, max: 60 }),
+      fc.option(fc.integer({ min: 1, max: 60 }), { nil: null })
+    )
+    .map(([season, episodes, extra]) => ({
+      season,
+      episodes,
+      total: extra == null ? null : episodes + extra,
+    })),
+  { nil: null }
+)
+
 const poster = fc.constantFrom(
   null,
   'https://image.tmdb.org/t/p/w500/abc.jpg',
@@ -97,6 +113,8 @@ export const arbTvSeries = (tvId: number): fc.Arbitrary<TvSeries> =>
       seasonsWatched: fc.uniqueArray(fc.integer({ min: 1, max: 1000 }), { maxLength: 6 }),
       episodesWatched: nonNegative,
       totalRuntimeWatched: nonNegative,
+      lastWatched: optDate,
+      partialSeason: optPartialSeason,
     })
     .map((s) => ({
       tvId: asTvId(tvId),

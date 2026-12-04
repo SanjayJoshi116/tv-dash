@@ -1,5 +1,5 @@
 import Papa from 'papaparse'
-import type { IsoDate, TvSeries, TvData } from '../types/series'
+import type { IsoDate, PartialSeason, TvSeries, TvData } from '../types/series'
 import { isIsoDate } from './format'
 import { isAllowedPosterUrl } from './posterUrl'
 
@@ -17,9 +17,10 @@ export type ColumnKind =
   | 'list' // comma-separated, trimmed, deduped
   | 'numberList' // comma-separated unique positive integers
   | 'poster' // trimmed string; null unless isAllowedPosterUrl (https on image.tmdb.org) — v0.4.113
+  | 'partial' // the season in progress, `S3:5` or `S3:5/8` → PartialSeason; anything else → null (v0.4.183)
 
 // The one column table: header ↔ field ↔ kind, in the file's column order. It must match
-// series-search.py's FIELDNAMES (the generator writes the file) — parseSeriesCsv.test.ts pins it.
+// the generator's FIELDNAMES (tvdash_gen/core.py; it writes the file) — parseSeriesCsv.test.ts pins it.
 // Parsing reads headers from here and toSeriesCsv (exportData.ts) writes them, so a rename
 // happens in one place. `aliases` (v0.4.111) = other names a hand-made / spreadsheet file may use
 // for the column; only `header` is ever written.
@@ -54,6 +55,11 @@ export const CSV_COLUMNS = [
     kind: 'number',
     aliases: ['Total Runtime Watched', 'Runtime Watched'],
   },
+  // v0.4.182: optional, last (older files simply lack it). The date the generator last added seasons
+  { header: 'Last Watched', field: 'lastWatched', kind: 'date' },
+  // v0.4.183: optional. The one season in progress (episodes watched of it; Episodes Watched and
+  // Total Runtime Watched already include them)
+  { header: 'Partial Season', field: 'partialSeason', kind: 'partial' },
 ] as const satisfies readonly {
   header: string
   field: keyof TvSeries
@@ -215,7 +221,32 @@ const PARSE: Record<ColumnKind, (val: string | undefined) => unknown> = {
   list: (val) => splitList(unguardCell(val)),
   numberList: parseNumList,
   poster: posterText,
+  partial: parsePartialSeason,
 }
+
+// `S<season>:<episodes>` or `S<season>:<episodes>/<season's episode count>` (the generator's
+// PartialSeason, tvdash_gen/core.py — same rule): season ≥ 1, episodes ≥ 1 and, with a count, fewer
+// than it (all of them = a watched season). A count of 0 = unknown. Anything else → null
+const PARTIAL_SEASON = /^S(\d+):(\d+)(?:\/(\d+))?$/i
+export function parsePartialSeason(val: string | undefined): PartialSeason | null {
+  const m = PARTIAL_SEASON.exec((unguardCell(val) ?? '').trim())
+  if (!m) return null
+  const season = Number(m[1])
+  const episodes = Number(m[2])
+  const total = m[3] != null && Number(m[3]) > 0 ? Number(m[3]) : null
+  const ok =
+    Number.isSafeInteger(season) &&
+    season >= 1 &&
+    season <= MAX_SEASONS &&
+    Number.isSafeInteger(episodes) &&
+    episodes >= 1 &&
+    (total == null || (Number.isSafeInteger(total) && episodes < total))
+  return ok ? { season, episodes, total } : null
+}
+
+// The cell for a PartialSeason (export round trip): `S3:5/8`, or `S3:5` without a count
+export const formatPartialSeason = (p: PartialSeason): string =>
+  `S${p.season}:${p.episodes}${p.total != null ? `/${p.total}` : ''}`
 
 // The poster cell (unguarded, trimmed) when non-blank and allowed by isAllowedPosterUrl, else null
 function posterText(val: string | undefined): string | null {
@@ -228,10 +259,18 @@ function posterText(val: string | undefined): string | null {
 // a poster off the allow-list (→ `unsafe-poster`; the URL is attacker text and is not echoed)
 const posterDropped = (raw: RawRow): boolean =>
   (unguardCell(raw[HEADER.posterUrl]) ?? '').trim() !== ''
-// an unreadable First Air Date (→ `bad-date`, its text as the detail; shown as '–' before v0.4.150
-// too). Blank / 'N/A' is unknown, not unreadable (older generator rows wrote 'N/A')
-const unreadableFirstAirDate = (raw: RawRow): string | null =>
-  optStr(unguardCell(raw[HEADER.firstAirDate]))
+// an unreadable cell (its text as the detail), one reason per column so a row gets at most one notice
+// per reason: First Air Date (→ `bad-date`; shown as '–' before v0.4.150 too), Last Watched
+// (→ `bad-last-watched`), Partial Season (→ `bad-partial-season`). Blank / 'N/A' / a missing column
+// is unknown, not unreadable (older generator rows wrote 'N/A'; older files lack the newer columns).
+// A new column that normalizes bad text to null gets a row here.
+const UNREADABLE = [
+  ['firstAirDate', 'bad-date'],
+  ['lastWatched', 'bad-last-watched'],
+  ['partialSeason', 'bad-partial-season'],
+] as const
+const unreadableCell = (raw: RawRow, field: (typeof UNREADABLE)[number][0]): string | null =>
+  optStr(unguardCell(raw[HEADER[field]]))
 
 // null when the row has no usable TV ID (blank → would be 0, garbage → NaN:
 // duplicate React keys / unreachable /shows/:id)
@@ -255,6 +294,8 @@ const NOTICE_REASONS = [
   'season-over-count',
   'negative-value',
   'bad-date',
+  'bad-last-watched',
+  'bad-partial-season',
   'unsafe-poster',
 ] as const
 export const WARNING_REASONS = [...SKIP_REASONS, ...NOTICE_REASONS] as const
@@ -304,8 +345,8 @@ const NON_NEGATIVE = [
 /**
  * Soft checks on a row that was kept (v0.4.105): values that contradict each other or can't be
  * right. The row is never changed — these only become `notice` warnings. At most one per reason.
- * An unreadable First Air Date is reported from the raw cell (unreadableFirstAirDate): the parsed
- * field is already null.
+ * An unreadable cell (a date, Partial Season) is reported from the raw cell (UNREADABLE): the
+ * parsed field is already null.
  */
 export function checkRow(s: TvSeries): { reason: NoticeReason; why: string; detail: string }[] {
   const out: { reason: NoticeReason; why: string; detail: string }[] = []
@@ -319,11 +360,18 @@ export function checkRow(s: TvSeries): { reason: NoticeReason; why: string; deta
   const seasons = s.seasons
   if (seasons != null) {
     const beyond = s.seasonsWatched.find((n) => n > seasons)
+    const inProgress = s.partialSeason?.season
     if (beyond != null)
       out.push({
         reason: 'season-over-count',
         why: 'a watched season is beyond the season count',
         detail: `season ${beyond} of ${seasons}`,
+      })
+    else if (inProgress != null && inProgress > seasons)
+      out.push({
+        reason: 'season-over-count',
+        why: 'a watched season is beyond the season count',
+        detail: `season ${inProgress} of ${seasons} (in progress)`,
       })
   }
   const negative = NON_NEGATIVE.find((f) => s[f] < 0)
@@ -470,8 +518,10 @@ function createAccumulator() {
         })
       }
       for (const { reason, why, detail } of checkRow(series)) notice(reason, why, detail)
-      const badDate = series.firstAirDate == null ? unreadableFirstAirDate(raw) : null
-      if (badDate != null) notice('bad-date', `unreadable ${HEADER.firstAirDate}`, badDate)
+      for (const [field, reason] of UNREADABLE) {
+        const text = series[field] == null ? unreadableCell(raw, field) : null
+        if (text != null) notice(reason, `unreadable ${HEADER[field]}`, text)
+      }
       if (series.posterUrl == null && posterDropped(raw))
         notice('unsafe-poster', 'poster URL not allowed, placeholder shown')
     },

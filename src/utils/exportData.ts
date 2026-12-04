@@ -1,6 +1,6 @@
 import Papa from 'papaparse'
-import type { Bucket, TvSeries, TvData } from '../types/series'
-import { CSV_COLUMNS, FORMULA_START, type ColumnKind } from './parseSeriesCsv'
+import type { Bucket, PartialSeason, TvSeries, TvData } from '../types/series'
+import { CSV_COLUMNS, FORMULA_START, formatPartialSeason, type ColumnKind } from './parseSeriesCsv'
 import {
   ageRatingDistribution,
   avgRating,
@@ -38,6 +38,8 @@ function cell(kind: ColumnKind, value: unknown): string {
       return safeCell((value as string[]).join(', '))
     case 'numberList':
       return (value as number[]).join(', ')
+    case 'partial':
+      return formatPartialSeason(value as PartialSeason)
     case 'string':
     case 'optString':
     case 'poster':

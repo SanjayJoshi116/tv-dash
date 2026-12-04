@@ -48,7 +48,7 @@ jobs:
       - name: Bundle budget
         run: node scripts/bundle-budget.mjs
 
-  # series-search.py: lint, format, types and the pure-function tests (no Tk window needed —
+  # The generator (series-search.py + tvdash_gen/): lint, format, types and the core + CLI tests (no Tk window needed —
   # the widget-driven `npm run test:gen` stays local)
   python:
     runs-on: ubuntu-latest

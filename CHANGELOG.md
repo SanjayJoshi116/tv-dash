@@ -1,5 +1,156 @@
 # Changelog
 
+## [0.4.184] — 2026-12-04
+
+`/simplify` + `/code-review` fixes for 0.4.176–0.4.183. Verified 2026-12-04: pytest 64 / 64, ruff + `ruff format` + mypy clean, `test:gen` 55 / 55, lint + `format:check` green, unit (derive, parser, banner, warning list) 186 / 186, build green (`public/tv_series.csv.bak` no longer in `dist`), e2e `show-detail` + `time-left` + `export` + `dashboard` 60 / 60 (1 `export` load timeout, green alone).
+
+### Fixed
+
+- Generator: moving or clearing the season in progress when its season fails to download no longer subtracts an estimate (the exact runtime was added, so Total Runtime Watched drifted for good). The saved one is kept and the window says "The season in progress was not changed."
+- Generator: Refresh All no longer counts (or writes, or backs up) a row whose only changes are Popularity / Vote Count — they ride along with a real change. "Everything is up to date" can appear again, and refreshes stop pushing save backups out of the 10 kept
+- Generator: `add` without `--seasons` no longer stamps Last Watched on a show nothing of which was watched
+- Generator: Undo ignores hand-made files in `backups/` (a `tv_series-old.csv` sorted as the newest and would have been restored)
+- Generator: a TV ID cell with spaces (` 1399`) is matched everywhere (Refresh All fetched it, then silently skipped the row)
+- Generator: a Partial Season the dashboard rejects (season > 1000, non-ASCII digits) is rejected by the generator too
+- Build: a leftover save temp file (`public/.tv_series-*.csv.tmp`) or `public/*.bak` copy no longer ships in `dist` (personal data)
+- Dashboard: an unreadable Last Watched gets its own notice reason, `bad-last-watched` ("unreadable last-watched date(s)"), so a row never gets two notices of one reason; `bad-date` reads "unreadable first air date(s)" again. Messages are unchanged (dismissals hold)
+- Dashboard: a season in progress beyond the show's season count is not shown (nor used as Next) and gets the `season-over-count` notice ("season 9 of 4 (in progress)")
+
+### Changed (internal)
+
+- `seasonInProgress(s)` (`derive.ts`) is the one "season in progress" rule (Show Detail + `nextSeason`); the parser's unreadable-cell notices come from one `UNREADABLE` table
+- Generator cleanups: `missing_columns_note`, `row_id`, `RIDE_ALONG_FIELDS`; the window uses core's `tmdb_seasons` / `season_episode_count`; `undo` writes through `_write_atomically`; a fresh (refresh) details fetch no longer fills the session cache; `TmdbClient` takes a `Credential` only
+- Tests: the `gen` fixture is gone (`from tvdash_gen import core`), new tests use the `store` fixture, `test_series_search.py` reuses `tests/fake_tmdb.py`; e2e Last Watched / season-in-progress cases moved into `TEST_CSV` (Newbie, Alpha) — the malformed value and the pre-column file keep their own CSV
+
+### Docs
+
+- Specs `watch-dates`, `csv-generator`, `episode-progress`, `csv-warnings`; README (notices, backups, Refresh All, Last Watched, Partial Season), `CLAUDE.md` (`UNREADABLE`, `row_id`, build leftovers), `.gitignore` comment, `features.txt`, `Claude_History.md`, `BUG_BACKLOG.md` header, `IDEAS.md` "Last updated"
+
+## [0.4.183] — 2026-12-04
+
+18 of 23 Outside `src/` changes (`episode-progress`). Applied and verified 2026-12-04 with 0.4.181–0.4.183: pytest 59 / 59, ruff + mypy clean, `test:gen` 55 / 55, lint + `format:check` green, unit 104 files / 1638 tests (1 `tvDataStore.test.ts` retry-timing failure under the parallel run, 86 / 86 alone; `src/data` untouched), build + bundle budget green (a probe file in `public/backups/` did not reach `dist`), targeted e2e 62 / 62 — show-detail, dashboard, data-source, export, real-csv, one worker — and e2e:pwa 5 / 5.
+
+### Added
+
+- Generator season panel: **In progress** — one unfinished season and the episodes watched of it, saved in a new optional `Partial Season` column as `S3:5/8` (`S3:5` when TMDB has no episode count). Episodes and runtime watched count those episodes exactly (the first N episodes' runtimes); moving it replaces the old count; ticking that season as watched clears it. The panel shows the saved one next time; an impossible count (8 of 8) is refused with a warning
+- Dashboard: the column is optional (files without it load as before). Show Detail's Watch History shows "In progress · S3 · 5 of 8 episodes", and that season is the next season. A malformed value is treated as none and reported as a notice ("unreadable Partial Season"). CSV export writes it back
+- Tests: parser (both forms, malformed values, round trip), `nextSeason`, pytest (set / move / complete / keep / clear / reject), `test:gen` N, e2e `show-detail`
+
+### Changed
+
+- Data notices: the `bad-date` summary label reads "unreadable date(s)" (it now covers Last Watched as well as First Air Date)
+
+### Design note
+
+- The format gained the optional `/<episode count>` during apply: the CSV has no per-season episode counts, so "of 8" needs it in the value (design + proposal amended)
+
+### Docs
+
+- README (CSV columns, generator steps), `Claude_History.md`, `features.txt`, `IDEAS.md` (Episode-level progress removed), `BUG_BACKLOG.md` header
+
+## [0.4.182] — 2026-12-04
+
+17 of 23 Outside `src/` changes (`last-watched-column`). Applied and verified 2026-12-04 with 0.4.181–0.4.183: pytest 59 / 59, ruff + mypy clean, `test:gen` 55 / 55, lint + `format:check` green, unit 104 files / 1638 tests (1 `tvDataStore.test.ts` retry-timing failure under the parallel run, 86 / 86 alone; `src/data` untouched), build + bundle budget green (a probe file in `public/backups/` did not reach `dist`), targeted e2e 62 / 62 — show-detail, dashboard, data-source, export, real-csv, one worker — and e2e:pwa 5 / 5.
+
+### Added
+
+- Optional `Last Watched` CSV column (`YYYY-MM-DD`, last in `FIELDNAMES` / `CSV_COLUMNS`): the generator writes the day's date when it adds a show or new seasons and keeps it otherwise (bulk refresh never touches it). A CSV from before the column is upgraded to the full header on its next save (old rows stay empty) instead of dropping the value
+- The dashboard reads it as `lastWatched` (null when missing or empty; an unreadable value → null + a `bad-date` notice "unreadable Last Watched"); files without the column load as before with no warning. Show Detail's Watch History card shows "Last watched · Feb 1, 2027" when known. "Recently watched" order is still the row order. CSV export writes the column
+- Tests: parser (old file, empty, date, unreadable), pytest (stamp / keep, header upgrade), `test:gen` C, e2e `show-detail` (date shown / hidden, a CSV without the column)
+
+### Docs
+
+- README (CSV columns, generator notes), `CLAUDE.md` (new columns go last, optional), `Claude_History.md`, `features.txt`, `IDEAS.md` ("Last Watched" column removed), `BUG_BACKLOG.md` header
+
+## [0.4.181] — 2026-12-04
+
+16 of 23 Outside `src/` changes (`csv-backups`). Applied and verified 2026-12-04 with 0.4.181–0.4.183: pytest 59 / 59, ruff + mypy clean, `test:gen` 55 / 55, lint + `format:check` green, unit 104 files / 1638 tests (1 `tvDataStore.test.ts` retry-timing failure under the parallel run, 86 / 86 alone; `src/data` untouched), build + bundle budget green (a probe file in `public/backups/` did not reach `dist`), targeted e2e 62 / 62 — show-detail, dashboard, data-source, export, real-csv, one worker — and e2e:pwa 5 / 5. 0.4.181–0.4.183 archived under `openspec/changes/archive/2026-12-04-*`; delta specs synced (`csv-generator` + Backups before every save; new `watch-dates`, `episode-progress`). Verification fix: `ruff format` reflowed two generator lines (a blank line, one call).
+
+### Added
+
+- Generator backups: before every write the current CSV is copied to `public/backups/tv_series-<timestamp>.csv`; the newest 10 are kept. A backup that can't be written stops the save (nothing is written, the error says so)
+- **Undo Last Save** in the window and `undo` on the command line: restore the newest backup, after backing up the current file — so undoing again brings back what was replaced
+- `public/backups/` is gitignored; the build removes `dist/backups` (and fails if it can't) and the service worker never precaches it; in dev, writing a backup doesn't reload the page
+- Tests: `test_core.py` (backup per write, pruning, undo / redo byte for byte, failed backup), `test_cli.py` `undo`, `test:gen` M
+
+### Docs
+
+- README, `CLAUDE.md` (generator writes), `Claude_History.md`, `features.txt`, `IDEAS.md` (Rolling CSV backups removed), `BUG_BACKLOG.md` header
+
+## [0.4.180] — 2026-12-04
+
+15 of 23 Outside `src/` changes (`tmdb-bearer-token`). Applied and verified 2026-12-04 with 0.4.176–0.4.180: pytest 48 / 48, ruff + mypy clean, `test:gen` 47 / 47, unit 104 files / 1624 tests, targeted e2e 40 / 40 — real-csv, data-source, dashboard, export, one worker. 0.4.176–0.4.180 archived under `openspec/changes/archive/2026-12-04-*`; delta specs synced into the new main specs `generator-cli` and `csv-generator`. Verification fix: `test_series_search.py` reads the results table through a `table()` helper (the typed `App` import made mypy see `app.tree` as possibly `None`).
+
+### Added
+
+- Generator: a TMDB v4 read access token in `TMDB_READ_TOKEN` is sent as `Authorization: Bearer …` and never appears in a request URL; `TMDB_API_KEY` (v3, query parameter) still works, and the token wins when both are set. With neither set, the window and the CLI exit with a message naming both variables
+- `Credential` / `read_credential` in the core (`TmdbClient` takes either; a plain string is a v3 key); `redact` covers both credentials. Tests: token preferred, header not URL, error text without the token or the key, `repr` hides the secret
+
+### Docs
+
+- README (env vars), `.env.example`, `CLAUDE.md` (generator credential rule), `Claude_History.md`, `features.txt`, `IDEAS.md` (TMDB v4 bearer token removed), `BUG_BACKLOG.md` header
+
+## [0.4.179] — 2026-12-04
+
+14 of 23 Outside `src/` changes (`saved-marker-search`). Applied and verified 2026-12-04 with 0.4.176–0.4.180: pytest 48 / 48, ruff + mypy clean, `test:gen` 47 / 47, unit 104 files / 1624 tests, targeted e2e 40 / 40 — real-csv, data-source, dashboard, export, one worker.
+
+### Added
+
+- Generator search results: a **Saved** column — empty for new shows, `✓ S1–S3, S5` (seasons watched, consecutive ones as ranges) for shows already in the CSV, so you don't open a show just to find it's saved. Updated for that row right after a save, without a new search
+- Core helpers `season_ranges` / `saved_mark` with tests; `test:gen` C and L
+
+### Docs
+
+- README, `Claude_History.md`, `features.txt`, `IDEAS.md` (Mark already-saved shows removed), `BUG_BACKLOG.md` header
+
+## [0.4.178] — 2026-12-04
+
+13 of 23 Outside `src/` changes (`bulk-refresh`). Applied and verified 2026-12-04 with 0.4.176–0.4.180: pytest 48 / 48, ruff + mypy clean, `test:gen` 47 / 47, unit 104 files / 1624 tests, targeted e2e 40 / 40 — real-csv, data-source, dashboard, export, one worker.
+
+### Added
+
+- Generator **Refresh All** (window) / `refresh` (command line): re-fetches every saved show's TMDB details through the parallel pool and updates only the TMDB columns (`TMDB_FIELDS`) — status, total episodes, rating, last air date… — never seasons / episodes / runtime watched or the row order. The CSV is written once, after every fetch (re-read first, so a save made meanwhile is kept); Cancel stops new fetches and writes nothing. A summary says what changed ("12 of 40 shows updated: 3 changed status (2 now Ended), 5 have new episodes") and lists shows whose fetch failed (left unchanged)
+- `CsvStore.update_fields` (several rows, one atomic write, order kept); `TmdbClient.details(..., fresh=True)`
+- Tests: `TMDB_FIELDS` against `FIELDNAMES` / `new_row`, `apply_refresh` (TMDB fields only, failed / unchanged rows untouched, no write when nothing changed), `fetch_all_details` cancel + progress, CLI `refresh`, `test:gen` K (cancel, refresh)
+
+### Docs
+
+- README, `Claude_History.md`, `features.txt`, `IDEAS.md` (Bulk metadata refresh removed), `BUG_BACKLOG.md` header
+
+## [0.4.177] — 2026-12-04
+
+12 of 23 Outside `src/` changes (`rewatch-moves-row`). Applied and verified 2026-12-04 with 0.4.176–0.4.180: pytest 48 / 48, ruff + mypy clean, `test:gen` 47 / 47, unit 104 files / 1624 tests, targeted e2e 40 / 40 — real-csv, data-source, dashboard, export, one worker.
+
+### Fixed
+
+- Generator: adding seasons to a saved show rewrote its row in place, so a re-watched show never reached Dashboard "Recently Watched" or the Shows recent-first order (row order is the watch history). The updated row now moves to the end of the CSV; other rows keep their order (`CsvStore.update(..., move_to_end=True)`, one atomic write)
+
+### Added
+
+- "Keep position" checkbox in the season panel (shown for a show already saved; per save, off by default) and `add --keep-position` on the command line: update the row where it is, for metadata-only fixes
+- Tests: `test_core.py` (moved / kept / others' order), `test_cli.py`, `test:gen` H (updated row is last) and J (Keep position)
+
+### Docs
+
+- README, `Claude_History.md`, `features.txt`, `IDEAS.md` (Re-watch moves the row to the end removed), `BUG_BACKLOG.md` (re-watch item → Fixed in 0.4.177, header)
+
+## [0.4.176] — 2026-12-04
+
+11 of 23 Outside `src/` changes (`generator-cli`). Applied and verified 2026-12-04 with 0.4.176–0.4.180: pytest 48 / 48, ruff + mypy clean, `test:gen` 47 / 47, unit 104 files / 1624 tests, targeted e2e 40 / 40 — real-csv, data-source, dashboard, export, one worker.
+
+### Added
+
+- Generator command line: `python series-search.py add "Severance" --seasons 1-2` (or `--id N`; `--pick N` when the title matches several shows) writes the same row the window would; an ambiguous title lists the candidates (name, year, TMDB ID), writes nothing and exits 2. `list` prints name, TMDB ID and seasons watched (`--missing-posters`, `--returning`). No command → the window, as before; `--help` lists the commands
+- `tests/test_cli.py` (fake TMDB session in `tests/fake_tmdb.py`, temp CSV) and core tests for `parse_seasons`, `tmdb_seasons`, `is_allowed_poster_url`, `save_seasons` — run in CI's `python` job
+
+### Changed
+
+- The generator code moved to `tvdash_gen/`: `core.py` (TMDB client, CSV store, rows, the shared `save_seasons` — no Tk), `gui.py` (the window, behavior unchanged), `cli.py`. `series-search.py` stays the entry point and only dispatches. `FIELDNAMES` now lives in `tvdash_gen/core.py` (the `CSV_COLUMNS` contract test reads it there); ruff / mypy / pytest config covers the package
+
+### Docs
+
+- README (command line, layout, tests), `CLAUDE.md` (generator rules), `Claude_History.md`, `features.txt`, `IDEAS.md` (Headless CLI removed), `BUG_BACKLOG.md` header
+
 ## [0.4.175] — 2026-12-04
 
 ### Removed

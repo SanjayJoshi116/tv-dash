@@ -15,8 +15,8 @@ Lean rules only. Details, rationale, past bugs, tests: **`Claude_History.md`** (
 
 ## CSV parsing (`src/utils/parseSeriesCsv.ts`, pure)
 
-- Only a wrong field count skips a row (with a warning). Inconsistent kept rows get a `notice` (`checkRow`, after all skips), never a change. Exception: a field normalized to `null` (bad date, unsafe poster) notices from the raw cell. Quote / delimiter errors are fatal. A row with an invalid or duplicate `TV ID` is skipped. If every row is skipped, that's fatal.
-- `CSV_COLUMNS` is the one column table. Keep it in sync with `series-search.py`'s `FIELDNAMES`.
+- Only a wrong field count skips a row (with a warning). Inconsistent kept rows get a `notice` (`checkRow`, after all skips), never a change. Exception: a field normalized to `null` (bad date, unsafe poster) notices from the raw cell (`UNREADABLE`: one reason per column). Quote / delimiter errors are fatal. A row with an invalid or duplicate `TV ID` is skipped. If every row is skipped, that's fatal.
+- `CSV_COLUMNS` is the one column table. A new column goes last and is optional (older files must load). Keep it in sync with the generator's `FIELDNAMES` (`tvdash_gen/core.py`).
 - **Unknown = `null`**, normalized only here. Consumers check `!= null` (never `> 0` or truthiness), render `'–'` or hide the element, and sort with `compareAscNullsLast` / `compareDescNullsLast` (never negate one to get the other).
 - **Never reword a warning's `message`:** it is hashed for `dismissedWarnings`; values that change go in `detail` (not hashed). Warnings say `record N`, never a line number.
 - Parsing goes through `parseCsvAsync(string | Blob)` (worker at ≥ `workerThreshold()`). One driver: `parseSeriesCsv`; its header pre-scan reads only `firstRecordText`. A local file is passed as its `File`, never read into a string on the main thread first.
@@ -87,9 +87,9 @@ Lean rules only. Details, rationale, past bugs, tests: **`Claude_History.md`** (
 
 Last CSV rows = most recently watched (no timestamp): "recent" = `recentFirst()`.
 
-## CSV generator (`series-search.py`)
+## CSV generator (`series-search.py` → `tvdash_gen/`)
 
-Writes `public/tv_series.csv`. TMDB calls run in workers only (`run_bg` / `post`), never touching Tk. Key from `TMDB_API_KEY` (never hardcoded). Writes go to a temp file + `os.replace`. Deps: `requirements*.txt` (dev tools pinned exactly); config: `pyproject.toml`; `ruff check`, `ruff format --check`, `mypy`, `pytest` must pass (CI).
+Writes `public/tv_series.csv`. `series-search.py` only dispatches. `core.py` never imports Tk; window and CLI save through `save_seasons` / `CsvStore`. Window TMDB calls run in workers only (`run_bg` / `post`). Credential via `read_credential` only (env; never hardcoded or printed; errors through `redact`). Writes: backup to `public/backups/` (`CsvStore.backup`; a failed backup aborts the save), then temp file + `os.replace`. Backups / temp / `.bak` never reach `dist` (`dropCsvBackups`). Rows match by `row_id` (trimmed). Deps: `requirements*.txt` (dev tools pinned exactly); config: `pyproject.toml`; `ruff check`, `ruff format --check`, `mypy`, `pytest` must pass (CI).
 
 ## Tests
 

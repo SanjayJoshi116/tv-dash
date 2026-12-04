@@ -1,6 +1,9 @@
 public/tv_series.csv
 public/*.bak
-# CsvStore.update writes here, then os.replace()s it over tv_series.csv (left only if the process dies mid-write)
+# The generator's rolling CSV backups (CsvStore.backup) — personal data, never committed or built
+public/backups/
+# Every CsvStore write goes here, then os.replace()s it over tv_series.csv (left only if the process dies
+# mid-write); the build drops it and public/*.bak from dist too (vite.config.ts dropCsvBackups)
 public/.tv_series-*.csv.tmp
 
 node_modules/

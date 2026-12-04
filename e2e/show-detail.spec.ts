@@ -395,3 +395,66 @@ test('a broken poster → no tint', async ({ page }) => {
   await expect(fallbackIcon(page.locator('#show-hero')).first()).toBeVisible()
   await expect(page.locator('#show-hero')).not.toHaveAttribute('data-tinted', 'true')
 })
+
+test.describe('Last Watched (v0.4.182)', () => {
+  test('the detail page shows a known date; a show without one shows nothing', async ({ page }) => {
+    await page.goto('/shows/5') // TEST_CSV Newbie
+    await expect(page.locator('#last-watched')).toHaveText('Last watched · Feb 1, 2027')
+    await spaNavigate(page, '/shows/1') // Alpha: none
+    await expect(content(page).getByRole('heading', { name: 'Alpha', exact: true })).toBeVisible()
+    await expect(page.locator('#last-watched')).toHaveCount(0)
+  })
+
+  test.describe('a CSV from before the column', () => {
+    // The header and every row without the last two (Last Watched, Partial Season) fields
+    const old = csv(row({ id: 1, name: 'Old Show' }), row({ id: 2, name: 'Older Show' }))
+      .split('\n')
+      .map((line) => line.replace(/,Last Watched,Partial Season$/, '').replace(/,,$/, ''))
+      .join('\n')
+    test.use({ csv: old })
+
+    test('loads as before, with no warning', async ({ page }) => {
+      await page.goto('/shows')
+      await expect(content(page).getByText('Old Show', { exact: true }).first()).toBeVisible()
+      await expect(content(page).getByText('Older Show', { exact: true }).first()).toBeVisible()
+      await expect(page.locator('#csv-warnings')).toHaveCount(0)
+      await page.goto('/shows/1')
+      await expect(
+        content(page).getByRole('heading', { name: 'Old Show', exact: true })
+      ).toBeVisible()
+      await expect(page.locator('#last-watched')).toHaveCount(0)
+    })
+  })
+})
+
+test.describe('Season in progress (v0.4.183)', () => {
+  test('Show Detail shows it and makes it the next season', async ({ page }) => {
+    await page.goto('/shows/5') // TEST_CSV Newbie: S2:5/8
+    await expect(page.locator('#season-in-progress')).toHaveText(
+      'In progress · S2 · 5 of 8 episodes'
+    )
+    await expect(content(page).getByText('Next · Season 2')).toBeVisible()
+    await spaNavigate(page, '/shows/1') // Alpha: S2:3, no count
+    await expect(page.locator('#season-in-progress')).toHaveText('In progress · S2 · 3 episodes')
+  })
+})
+
+test.describe('Season in progress: a malformed value', () => {
+  // Its own CSV: the notice would change TEST_CSV's shared warnings banner for every spec
+  test.use({
+    csv: csv(
+      row({ id: 3, name: 'Garbled', seasons: '4', seasonsWatched: '1', partialSeason: 'S3:x' })
+    ),
+  })
+
+  test('no season in progress, a notice for the record', async ({ page }) => {
+    await page.goto('/shows/3')
+    await expect(content(page).getByRole('heading', { name: 'Garbled', exact: true })).toBeVisible()
+    await expect(page.locator('#season-in-progress')).toHaveCount(0)
+    await expect(content(page).getByText('Next · Season 2')).toBeVisible()
+    await page.goto('/')
+    await expect(page.locator('#csv-warnings-summary')).toHaveText(
+      '1 unreadable season in progress'
+    )
+  })
+})

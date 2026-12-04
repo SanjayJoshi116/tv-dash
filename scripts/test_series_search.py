@@ -1,10 +1,10 @@
-"""End-to-end check of series-search.py, driven through its real Tk widgets with TMDB faked.
+"""End-to-end check of the generator window (tvdash_gen/gui.py), driven through its real Tk widgets with TMDB faked.
 
     npm run test:gen        (= python -I scripts/test_series_search.py)
 
-Imports `App` / `TmdbClient` / `CsvStore` from series-search.py and builds them with fakes passed
+Imports `App` (tvdash_gen.gui) / `TmdbClient` / `CsvStore` (tvdash_gen.core) and builds them with fakes passed
 in (a fake HTTP session, a dialog recorder, a temp CSV) — no global monkeypatching. The real CSV
-and any real TMDB_API_KEY are never touched, and no network request is made. Needs a display (a Tk
+and any real TMDB credential is never touched, and no network request is made. Needs a display (a Tk
 window opens briefly); Linux CI would need xvfb-run. Exit code 1 if any check fails. The pure functions
 are also covered without Tk by tests/test_core.py (pytest, CI).
 
@@ -12,7 +12,6 @@ The scenario runs as a generator stepped from inside `mainloop` (the app's worke
 through its polled queue): `yield None` = one tick, `yield <callable>` = wait (8s) until it's true.
 """
 
-import importlib.util
 import os
 import shutil
 import sys
@@ -21,17 +20,16 @@ import threading
 import time
 import tkinter as tk
 import traceback
+from datetime import date
 from typing import Any
 
-import requests
-
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-KEY = "dummy-test-key"
 
-spec = importlib.util.spec_from_file_location("series_search", os.path.join(REPO, "series-search.py"))
-assert spec is not None and spec.loader is not None
-gen = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(gen)  # import only — main() is guarded by __name__
+sys.path.insert(0, REPO)  # `python -I` leaves the repo off sys.path
+sys.path.insert(0, os.path.join(REPO, "tests"))  # the shared fake TMDB pieces
+from fake_tmdb import KEY, FakeResponse, show  # noqa: E402
+
+from tvdash_gen import core, gui  # noqa: E402  (import only — no window until App is built)
 
 TMP = tempfile.mkdtemp(prefix="series-search-test-")
 CSV = os.path.join(TMP, "public", "tv_series.csv")
@@ -60,18 +58,6 @@ fail_search = set()  # pages whose search request fails
 fail_seasons = set()  # (tv_id, season) whose fetch fails
 
 
-class Resp:
-    def __init__(self, url, data, status=200):
-        self.url, self.data, self.status = url, data, status
-
-    def raise_for_status(self):
-        if self.status >= 400:  # real requests puts the full URL (incl. api_key) in this message
-            raise requests.HTTPError(f"{self.status} Server Error: Internal Server Error for url: {self.url}")
-
-    def json(self):
-        return self.data
-
-
 def page_of(tid):
     return (tid - 1000) // 10
 
@@ -97,8 +83,8 @@ def fake_get(url, params):
         p = params["page"]
         wait_gate(f"search:{p}")
         if p in fail_search:
-            return Resp(full, None, 500)
-        return Resp(
+            return FakeResponse(full, None, 500)
+        return FakeResponse(
             full,
             {
                 "results": [
@@ -112,40 +98,18 @@ def fake_get(url, params):
     tid = int(parts[1])
     if len(parts) == 2:
         wait_gate(f"details:{page_of(tid)}")
-        return Resp(
-            full,
-            {
-                "id": tid,
-                "name": f"Show {tid}",
-                "original_language": "en",
-                "number_of_seasons": 3,
-                "episode_run_time": [45],
-                "first_air_date": "2010-01-01",
-                "genres": [{"name": "Drama"}],
-                "created_by": [],
-                "networks": [{"name": "Net"}],
-                "status": "Ended",
-                "number_of_episodes": 24,
-                "seasons": [
-                    {"season_number": 0, "episode_count": 2},
-                    {"season_number": 1, "episode_count": 10},
-                    {"season_number": 2, "episode_count": 8},
-                    {"season_number": 3, "episode_count": 6},
-                ],
-                "credits": {"cast": []},
-                "keywords": {"results": []},
-                "content_ratings": {"results": []},
-            },
-        )
+        return FakeResponse(full, show(tid, f"Show {tid}", {1: 10, 2: 8, 3: 6}))
     sn = int(parts[3])
     wait_gate("season")
     if (tid, sn) in fail_seasons:
-        return Resp(full, None, 500)
-    return Resp(full, {"episodes": [{"runtime": 45}] * {1: 10, 2: 8, 3: 6}[sn]})
+        return FakeResponse(full, None, 500)
+    return FakeResponse(full, {"episodes": [{"runtime": 45}] * {1: 10, 2: 8, 3: 6}[sn]})
 
 
 root = tk.Tk()
-app = gen.App(root, gen.TmdbClient(KEY, session=FakeSession()), gen.CsvStore(CSV), dialogs=DialogRecorder())
+app = gui.App(
+    root, core.TmdbClient(core.Credential("key", KEY), session=FakeSession()), core.CsvStore(CSV), dialogs=DialogRecorder()
+)
 
 # --- helpers -----------------------------------------------------------------------------------
 
@@ -174,13 +138,39 @@ def row(tid):
     return [x for x in app.store.load()[1] if x["TV ID"] == str(tid)]
 
 
+def table():
+    """The results table (a search has run by the time a check reads it)."""
+    assert app.tree is not None
+    return app.tree
+
+
+def result_iid(tid):
+    tree = table()
+    return next(i for i in tree.get_children() if str(tree.item(i, "values")[0]) == str(tid))
+
+
+def mark(tid):
+    """The search table's "Saved" cell for a result row."""
+    return table().set(result_iid(tid), "Saved")
+
+
+def ids():
+    """TV IDs in CSV row order (row order = watch order)."""
+    return [x["TV ID"] for x in app.store.load()[1]]
+
+
 def season_popup():
     tops = [w for w in root.winfo_children() if isinstance(w, tk.Toplevel) and w.winfo_exists()]
     return tops[-1] if tops else None
 
 
 def select_row(tid):
-    app.tree.selection_set(next(i for i in app.tree.get_children() if str(app.tree.item(i, "values")[0]) == str(tid)))
+    table().selection_set(result_iid(tid))
+
+
+def progress_inputs(pop: Any) -> tuple[Any, Any]:
+    """The season panel's In progress inputs: season Combobox, episodes Spinbox."""
+    return pop.progress_season, pop.progress_episodes
 
 
 def click(pop, text):
@@ -190,8 +180,8 @@ def click(pop, text):
     ).invoke()
 
 
-def save_show(tid, pick, out):
-    """Select row tid, click Save, tick seasons in `pick`, Confirm, wait for the save to finish.
+def save_show(tid, pick, out, keep=False):
+    """Select row tid, click Save, tick seasons in `pick` (and Keep position if `keep`), Confirm, wait for the save to finish.
     out["seen"] = {season: (checked, disabled)} as shown in the panel, or None if no panel opened."""
     select_row(tid)
     yield None
@@ -213,6 +203,8 @@ def save_show(tid, pick, out):
         seen[sn] = (bool(int(root.getvar(cb.cget("variable")))), disabled)
         if sn in pick and not disabled:
             cb.invoke()
+    if keep:
+        click(pop, "Keep position")
     click(pop, "Confirm")
     yield None
     yield lambda: app.saving == 0
@@ -316,6 +308,8 @@ def scenario():
     )
     check("C Seasons / Runtime from TMDB details", r and r[0]["Seasons"] == "3" and r[0]["Episode Runtime"] == "45", r)
     check("C Success dialog", any(d[1] == "Success" for d in dialogs), dialogs)
+    check("C Last Watched stamped with today's date", r and r[0]["Last Watched"] == date.today().isoformat(), r)
+    check("C Saved column marks the show without a new search", mark(1030) == "✓ S1–S2" and mark(1031) == "", mark(1030))
 
     # D: add season 3 to that existing show — saved back when TMDB still had fewer seasons / episodes
     stale = dict(row(1030)[0], **{"Seasons": "2", "Total Episodes": "18", "Status": "Returning Series"})
@@ -431,6 +425,7 @@ def scenario():
     gates["season"].set()
     yield lambda: app.saving == 0
     check("H save completes after release", row(1031)[0]["Seasons Watched"] == "1,2,3", row(1031))
+    check("H updated row moved to the end (watch order)", ids()[-1] == "1031", ids())
 
     # I1: the same season saved twice concurrently (two panels) is counted once
     details_1032 = app.client.details("1032")
@@ -497,6 +492,148 @@ def scenario():
         and str(app.save_button["state"]) == "normal"
         and row(1031)[0]["Seasons Watched"] == "1,2",
         (dialogs, app.save_button["state"]),
+    )
+
+    # J: "Keep position" updates a saved row where it is
+    r = dict(row(1030)[0])
+    r["Seasons Watched"], r["Episodes Watched"] = "1,2", "18"
+    app.store.update("1030", r, move_to_end=False)
+    before = ids().index("1030")
+    dialogs.clear()
+    yield from save_show(1030, {3}, out, keep=True)
+    check(
+        "J Keep position: season added, row stays where it was",
+        row(1030)[0]["Seasons Watched"] == "1,2,3" and ids().index("1030") == before and ids()[-1] != "1030",
+        (ids(), dialogs),
+    )
+
+    # K: Refresh All — cancel writes nothing; a full refresh updates TMDB columns only, keeps the order
+    stale = dict(row(1031)[0], **{"Status": "Returning Series", "Total Episodes": "20"})
+    app.store.update("1031", stale, move_to_end=False)
+    with open(CSV, "rb") as fb:
+        before_bytes = fb.read()
+    order = ids()
+    gates["details:3"] = threading.Event()
+    dialogs.clear()
+    app.refresh_button.invoke()
+    yield None
+    check(
+        "K refresh running: status + Cancel button, UI responsive",
+        app.status_label.cget("text").startswith("Refreshing") and app.refresh_button.cget("text") == "Cancel Refresh",
+        (app.status_label.cget("text"), app.refresh_button.cget("text")),
+    )
+    app.refresh_button.invoke()  # cancel
+    gates["details:3"].set()
+    yield lambda: app.refresh_cancel is None
+    with open(CSV, "rb") as fb:
+        unchanged = fb.read() == before_bytes
+    check("K cancelled: dialog, CSV byte-identical", unchanged and any(d[1] == "Refresh Cancelled" for d in dialogs), dialogs)
+    dialogs.clear()
+    app.refresh_button.invoke()
+    yield lambda: app.refresh_cancel is None
+    r = row(1031)[0]
+    done = [d for d in dialogs if d[1] == "Refresh Complete"]
+    check(
+        "K refresh: status / total refreshed, watched columns and row order unchanged",
+        r["Status"] == "Ended"
+        and r["Total Episodes"] == "24"
+        and r["Seasons Watched"] == stale["Seasons Watched"]
+        and r["Episodes Watched"] == stale["Episodes Watched"]
+        and ids() == order,
+        (r, ids(), order),
+    )
+    check(
+        "K summary counts the status change and new episodes",
+        done and "1 now Ended" in done[0][2] and "1 have new episodes" in done[0][2],
+        dialogs,
+    )
+    check("K refresh requests ran off the main thread", not any(c[2] for c in calls))
+
+    # L: a new search marks saved shows from the CSV
+    n_search = len(searches())
+    app.prev_page_button.invoke()
+    yield lambda: not app.loading
+    app.next_page_button.invoke()
+    yield lambda: not app.loading and app.current_page == 3
+    check(
+        "L new search: saved shows marked with their seasons",
+        len(searches()) == n_search + 2 and mark(1030) == "✓ S1–S3" and mark(1031) == "✓ S1–S2",
+        (mark(1030), mark(1031)),
+    )
+
+    # M: Undo Last Save restores the file before the save (marks follow); undo again redoes
+    yield from save_show(1031, {3}, out)
+    with open(CSV, "rb") as fb:
+        saved_bytes = fb.read()
+    check("M every save leaves a backup next to the CSV", len(app.store.backups()) >= 1, app.store.backups())
+    dialogs.clear()
+    app.undo_button.invoke()
+    check(
+        "M undo: season 3 gone again, Saved mark updated, dialog",
+        row(1031)[0]["Seasons Watched"] == "1,2" and mark(1031) == "✓ S1–S2" and any(d[1] == "Save Undone" for d in dialogs),
+        (row(1031), mark(1031), dialogs),
+    )
+    app.undo_button.invoke()
+    with open(CSV, "rb") as fb:
+        check("M undo again: the saved file is back, byte for byte", fb.read() == saved_bytes and mark(1031) == "✓ S1–S3")
+
+    # N: a season in progress (Partial Season) — exact episodes / runtime, kept in the panel, cleared
+    # once the season is ticked as watched; an impossible count keeps the panel open
+    r = dict(row(1031)[0])
+    r.update({"Seasons Watched": "1,2", "Episodes Watched": "18", "Total Runtime Watched (min)": "810", "Partial Season": ""})
+    app.store.update("1031", r, move_to_end=False)
+
+    def open_panel(tid):
+        select_row(tid)
+        yield None
+        app.save_button.invoke()
+        yield lambda: season_popup() is not None
+
+    def set_progress(pop, label, n):
+        season_box, episodes_box = progress_inputs(pop)
+        season_box.set(label)
+        episodes_box.delete(0, tk.END)
+        episodes_box.insert(0, str(n))
+
+    yield from open_panel(1031)
+    pop = season_popup()
+    dialogs.clear()
+    set_progress(pop, "Season 3", 6)  # season 3 has 6 episodes: 6 is a watched season, not one in progress
+    click(pop, "Confirm")
+    yield None
+    check(
+        "N 6 of 6 in progress: warning, panel stays open",
+        season_popup() is pop and any(d[1] == "Episodes In Progress" for d in dialogs),
+        dialogs,
+    )
+    set_progress(pop, "Season 3", 2)
+    click(pop, "Confirm")
+    yield None
+    yield lambda: app.saving == 0
+    r = row(1031)[0]
+    check(
+        "N 2 of season 3 in progress: 20 eps / 900 min / S3:2/6",
+        (r["Seasons Watched"], r["Episodes Watched"], r["Total Runtime Watched (min)"], r["Partial Season"])
+        == ("1,2", "20", "900", "S3:2/6"),
+        r,
+    )
+    yield from open_panel(1031)
+    pop = season_popup()
+    check(
+        "N panel shows the saved progress",
+        [w.get() for w in progress_inputs(pop)] == ["Season 3", "2"],
+        [w.get() for w in progress_inputs(pop)],
+    )
+    click(pop, "Season 3")
+    click(pop, "Confirm")
+    yield None
+    yield lambda: app.saving == 0
+    r = row(1031)[0]
+    check(
+        "N season 3 ticked as watched: progress cleared, 24 eps / 1080 min",
+        (r["Seasons Watched"], r["Episodes Watched"], r["Total Runtime Watched (min)"], r["Partial Season"])
+        == ("1,2,3", "24", "1080", ""),
+        r,
     )
 
     # Idle: the result queue stops being polled once no work is in flight

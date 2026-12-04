@@ -36,6 +36,8 @@ export function makeSeries(
     seasonsWatched: [1],
     episodesWatched: 10,
     totalRuntimeWatched: 450,
+    lastWatched: null,
+    partialSeason: null,
     ...overrides,
     tvId: tvId(overrides.tvId ?? 1),
   }

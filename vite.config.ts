@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import path from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -26,11 +27,13 @@ function themeBoot(): Plugin {
 // the client code sits behind `import.meta.hot`).
 function csvWatch(): Plugin {
   let csvPath = ''
+  let backupsDir = ''
   return {
     name: 'tvdash-csv-watch',
     apply: 'serve',
     configResolved(config) {
       csvPath = path.resolve(config.publicDir, CSV_FILE)
+      backupsDir = path.resolve(config.publicDir, BACKUPS_DIR) + path.sep
     },
     configureServer(server) {
       server.watcher.add(csvPath)
@@ -41,9 +44,38 @@ function csvWatch(): Plugin {
       server.watcher.on('change', notify)
       server.watcher.on('add', notify)
     },
-    // Vite would otherwise do its own full reload for a changed public file
+    // Vite would otherwise do its own full reload for a changed public file (the CSV, or the backup
+    // the generator writes before it)
     handleHotUpdate({ file }) {
-      if (path.resolve(file) === csvPath) return []
+      const changed = path.resolve(file)
+      if (changed === csvPath || changed.startsWith(backupsDir)) return []
+    },
+  }
+}
+
+// Build only: Vite copies public/ verbatim, so the generator's CSV backups (public/backups/, personal
+// data) would ship in dist/. Removed after the bundle is written, and the build fails if any remain.
+// Same for the other personal-data leftovers .gitignore lists in public/: a temp file a killed save left
+// behind (CsvStore._write_atomically) and old `*.bak` copies.
+const BACKUPS_DIR = 'backups'
+const LEFTOVER_FILE = /^(\.tv_series-.*\.csv\.tmp|.*\.bak)$/
+function dropCsvBackups(): Plugin {
+  let outDir = ''
+  return {
+    name: 'tvdash-drop-csv-backups',
+    apply: 'build',
+    configResolved(config) {
+      outDir = path.resolve(config.root, config.build.outDir)
+    },
+    closeBundle() {
+      const leftovers = [
+        BACKUPS_DIR,
+        ...fs.readdirSync(outDir).filter((name) => LEFTOVER_FILE.test(name)),
+      ].map((name) => path.join(outDir, name))
+      for (const file of leftovers) {
+        fs.rmSync(file, { recursive: true, force: true })
+        if (fs.existsSync(file)) throw new Error(`${file} could not be removed from the build`)
+      }
     },
   }
 }
@@ -79,7 +111,8 @@ const pwa = VitePWA({
     // manifest.webmanifest is added by the plugin itself; the pwa-*.png icons are only fetched
     // by the browser at install time, so they stay out of the precache
     globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
-    globIgnores: ['pwa-*.png'],
+    // backups/: the generator's CSV backups, never precached (also removed from dist, dropCsvBackups)
+    globIgnores: ['pwa-*.png', `${BACKUPS_DIR}/**`],
     // Deep links (/shows/12) open offline; a URL with a file extension (/tv_series.csv opened in
     // a tab) is a file, not an app route — let it through to the network
     // Relative (the plugin's default, resolved under the SW's base) — never '/index.html'
@@ -99,7 +132,7 @@ const analyze =
   )
 
 export default defineConfig({
-  plugins: [react(), themeBoot(), csvWatch(), pwa, analyze],
+  plugins: [react(), themeBoot(), csvWatch(), pwa, dropCsvBackups(), analyze],
   // Browser floor = first versions with ES2023 array methods (toSorted / toReversed / findLast),
   // which the app calls at runtime. esbuild transpiles syntax only and adds no polyfills.
   build: {

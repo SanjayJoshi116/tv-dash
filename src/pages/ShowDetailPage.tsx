@@ -32,6 +32,7 @@ import {
   languageName,
   libraryRank,
   nextSeason,
+  seasonInProgress,
   showAccessibleName,
   showName,
   similarShows,
@@ -243,6 +244,7 @@ export function ShowDetailPage() {
     const leftEps = episodesLeft(series)
     const leftMins = view.remainingMinutes
     const next = nextSeason(series)
+    const inProgress = seasonInProgress(series)
     const allSeasons = Array.from({ length: series.seasons ?? 0 }, (_, i) => i + 1)
     const cardStyle = baseCardStyle(theme)
     const highlight = isTopTenth(ranks?.rating ?? null)
@@ -619,6 +621,29 @@ export function ShowDetailPage() {
                 {next != null && (
                   <Text type="secondary" style={{ display: 'block', fontSize: FONT.body }}>
                     Next · <Text strong>Season {next}</Text>
+                  </Text>
+                )}
+                {/* The season in progress (Partial Season, v0.4.183): "S3 · 5 of 8 episodes" */}
+                {inProgress != null && (
+                  <Text
+                    type="secondary"
+                    id="season-in-progress"
+                    style={{ display: 'block', fontSize: FONT.body }}
+                  >
+                    In progress · <Text strong>S{inProgress.season}</Text> ·{' '}
+                    {inProgress.total != null
+                      ? `${formatCount(inProgress.episodes)} of ${countLabel(inProgress.total, ['episode', 'episodes'])}`
+                      : countLabel(inProgress.episodes, ['episode', 'episodes'])}
+                  </Text>
+                )}
+                {/* The generator's Last Watched date (v0.4.182); nothing for older rows */}
+                {series.lastWatched != null && (
+                  <Text
+                    type="secondary"
+                    id="last-watched"
+                    style={{ display: 'block', fontSize: FONT.body }}
+                  >
+                    Last watched · <Text strong>{formatDate(series.lastWatched)}</Text>
                   </Text>
                 )}
               </div>

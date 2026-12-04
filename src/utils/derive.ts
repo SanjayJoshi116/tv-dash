@@ -1,4 +1,4 @@
-import type { Bucket, TvId, TvSeries, TvData } from '../types/series'
+import type { Bucket, PartialSeason, TvId, TvSeries, TvData } from '../types/series'
 import { getTvIndex } from './tvIndex'
 import { parseTvId } from './tvId'
 import { LOCALE, countLabel, displayedRating, formatCount, formatRating } from './format'
@@ -113,8 +113,19 @@ export function compareAscNullsLast(a: number | null, b: number | null): number 
   return a - b
 }
 
-// Lowest season in 1..seasons not yet watched; null when the count is unknown or all are watched
+// The season in progress (Partial Season, v0.4.183); null when none, or when that season is also
+// listed as watched or beyond a known season count (a hand-edited row; checkRow notices the latter)
+export function seasonInProgress(s: TvSeries): PartialSeason | null {
+  const p = s.partialSeason
+  if (p == null || s.seasonsWatched.includes(p.season)) return null
+  return s.seasons != null && p.season > s.seasons ? null : p
+}
+
+// The season in progress when there is one; else the lowest season in 1..seasons not yet watched;
+// null when the count is unknown or all are watched
 export function nextSeason(s: TvSeries): number | null {
+  const inProgress = seasonInProgress(s)
+  if (inProgress != null) return inProgress.season
   if (s.seasons == null) return null
   const watched = new Set(s.seasonsWatched)
   for (let n = 1; n <= s.seasons; n++) if (!watched.has(n)) return n

@@ -9,6 +9,7 @@ import {
   compareAscNullsLast,
   compareDescNullsLast,
   nextSeason,
+  seasonInProgress,
   completionByGenre,
   completionRate,
   countBy,
@@ -595,6 +596,26 @@ describe('nextSeason', () => {
 
   it('unknown season count → null', () => {
     expect(nextSeason(makeSeries({ seasons: null, seasonsWatched: [1] }))).toBeNull()
+  })
+
+  it('the season in progress comes first, even past an earlier gap or with an unknown count', () => {
+    const partialSeason = { season: 3, episodes: 5, total: 8 }
+    expect(nextSeason(makeSeries({ seasons: 5, seasonsWatched: [2], partialSeason }))).toBe(3)
+    expect(nextSeason(makeSeries({ seasons: null, seasonsWatched: [1, 2], partialSeason }))).toBe(3)
+    // Inconsistent (also listed as watched): ignored, the usual rule applies
+    expect(nextSeason(makeSeries({ seasons: 4, seasonsWatched: [1, 2, 3], partialSeason }))).toBe(4)
+  })
+
+  it('seasonInProgress: none when also watched or beyond a known season count', () => {
+    const partialSeason = { season: 9, episodes: 2, total: null }
+    expect(seasonInProgress(makeSeries({ seasons: null, partialSeason }))).toBe(partialSeason)
+    expect(
+      seasonInProgress(makeSeries({ seasons: 4, seasonsWatched: [1, 2, 3, 4], partialSeason }))
+    ).toBeNull()
+    expect(
+      nextSeason(makeSeries({ seasons: 4, seasonsWatched: [1, 2, 3, 4], partialSeason }))
+    ).toBeNull()
+    expect(seasonInProgress(makeSeries({ seasonsWatched: [9], partialSeason }))).toBeNull()
   })
 })
 

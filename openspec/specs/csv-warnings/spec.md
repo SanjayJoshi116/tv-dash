@@ -34,7 +34,7 @@ Dismissing the banner SHALL keep it hidden — across reloads and later visits �
 - **THEN** the banner is shown with all current warnings
 
 ### Requirement: Warnings are summarized by reason
-The CSV warning banner SHALL summarize the warnings by reason — wrong field count, invalid TV ID, duplicate TV ID, then episodes watched over total, watched season beyond the season count, negative value, unreadable first air date — with a count per reason that occurs, in that fixed order, singular / plural as appropriate. Each listed and copied warning for a skipped row SHALL keep its existing text, so a dismissed set of warnings stays dismissed as long as no new warning appears.
+The CSV warning banner SHALL summarize the warnings by reason — wrong field count, invalid TV ID, duplicate TV ID, then episodes watched over total, watched season beyond the season count, negative value, unreadable first air date, unreadable last-watched date, unreadable season in progress, poster URL not allowed — with a count per reason that occurs, in that fixed order, singular / plural as appropriate. Each listed and copied warning for a skipped row SHALL keep its existing text, so a dismissed set of warnings stays dismissed as long as no new warning appears.
 
 #### Scenario: Mixed reasons
 - **WHEN** the CSV has one row with a wrong field count and two rows with duplicate TV IDs
@@ -45,7 +45,7 @@ The CSV warning banner SHALL summarize the warnings by reason — wrong field co
 - **THEN** the banner stays hidden
 
 ### Requirement: Inconsistent rows are flagged but kept
-A row whose values contradict each other or are invalid — episodes watched above total episodes, a watched season above the season count, a negative count, popularity or runtime, a non-empty first air date that is not a valid date — SHALL be kept and shown unchanged everywhere, and SHALL produce a warning naming the record, the show and the problem, without saying the row was skipped. Such warnings SHALL never make the file fail to load. When only such warnings exist, the banner SHALL be informational rather than a warning. The banner SHALL count affected rows, not warnings (one row with several problems is one row). The values behind a problem (counts, the unreadable date) SHALL be listed and copied with the warning but SHALL NOT be part of what a dismissal remembers, so a dismissed banner stays dismissed when only those values change.
+A row whose values contradict each other or are invalid — episodes watched above total episodes, a watched season or the season in progress above the season count, a negative count, popularity or runtime, a non-empty first air date that is not a valid date — SHALL be kept and shown unchanged everywhere, and SHALL produce a warning naming the record, the show and the problem, without saying the row was skipped. Such warnings SHALL never make the file fail to load. When only such warnings exist, the banner SHALL be informational rather than a warning. The banner SHALL count affected rows, not warnings (one row with several problems is one row). The values behind a problem (counts, the unreadable date) SHALL be listed and copied with the warning but SHALL NOT be part of what a dismissal remembers, so a dismissed banner stays dismissed when only those values change.
 
 #### Scenario: Over-watched show
 - **WHEN** a row has 110 episodes watched and 100 total episodes

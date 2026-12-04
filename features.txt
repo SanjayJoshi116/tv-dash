@@ -1,5 +1,5 @@
 TV Dashboard — Feature List
-Version 0.4.175
+Version 0.4.184
 
 ═══════════════════════════════════════
 DASHBOARD PAGE
@@ -179,7 +179,9 @@ SHOW DETAIL PAGE
 - Watch History card: episode completion progress bar, season-by-season
   tracker with check/clock icons (watched / not watched); "Time left"
   (remaining episodes × runtime) and "Next · Season N", each hidden when
-  unknown or nothing is left
+  unknown or nothing is left; "In progress · S3 · 5 of 8 episodes" for the
+  season in progress (which is then also Next); "Last watched · Feb 1,
+  2027" when the CSV has the date (Last Watched column)
 - Cast: top 15 actors with overflow count
 - Keywords: up to 20 tags
 - Everything is a link: genre, status and network tags open Shows filtered
@@ -404,22 +406,53 @@ CSV GENERATOR (series-search.py)
 ═══════════════════════════════════════
 - Tkinter desktop app, queries TMDB API
 - Search by show name, paginated results table with sortable columns
-- Season selection panel (new seasons only, shows already-saved seasons)
+- Saved column in the results: shows already in the CSV are marked with
+  the seasons watched ("✓ S1–S3, S5"), updated right after a save
+- Season selection panel (new seasons only, shows already-saved seasons);
+  In progress: one unfinished season and the episodes watched of it
+  (Partial Season, S3:5/8) — counted exactly in episodes / runtime
+  watched, shown again next time, cleared once that season is ticked
 - Saves: metadata, cast (top 5), keywords, age rating, poster URL,
   seasons watched, episodes watched, total runtime
-- Re-adding a show updates existing row (no duplicates)
+- Re-adding a show updates existing row (no duplicates) and moves it to
+  the end of the CSV, so it shows under Recently Watched; "Keep position"
+  in the season panel (CLI: --keep-position) leaves it where it is
 - A season whose episode fetch fails is skipped and reported (stays
   addable later), never saved as 0 episodes
 - Search / paging buttons ignored while a page is loading; page counter
   only moves once a page loads; Next / Prev page through the last search
 - Window stays responsive: all TMDB requests run in background threads
   (Loading... / Saving... status, Save disabled while saving)
-- API key stripped from any error message
+- TMDB credential from the environment: a v4 read access token
+  (TMDB_READ_TOKEN, sent in the Authorization header — never in a URL)
+  or a v3 API key (TMDB_API_KEY); the token wins when both are set.
+  Neither is ever shown: stripped from any error message
 - Safe CSV writes: rewrites go through a temp file (never a half-written
   CSV), Excel's UTF-8 BOM is handled, a season already in the CSV is never
   counted twice, and any save error is shown in a dialog
+- Last Watched: adding watched seasons or changing the season in
+  progress stamps the day's date in the optional Last Watched column (a
+  show added with nothing watched gets none; a file from before the
+  column gets it on the next save; older rows stay empty)
+- Backups: before every save the current CSV is copied to
+  public/backups/ (newest 10 kept; gitignored, never in the built site);
+  Undo Last Save (CLI: undo) restores the file from before the last save,
+  and undoing again brings back what was replaced; files dropped into
+  backups/ by hand are ignored
 - Writes public/tv_series.csv directly (path resolved from the script);
   unknown values written blank; appends follow the existing header
+- Refresh All: re-fetches every saved show's TMDB details in the
+  background (progress, Cancel writes nothing) and updates only TMDB
+  columns (status, episodes, rating, …) — never seasons / episodes /
+  runtime watched or row order; one write at the end, then a summary
+  ("12 of 40 shows updated: 3 changed status (2 now Ended), 5 have new
+  episodes"); shows that failed to fetch are listed and left unchanged;
+  popularity / vote count alone don't count as a change (no write)
+- Command line (no window): `add "Title" --seasons 1-3,5` (or `--id N`)
+  writes the same row the window would; a title matching several shows
+  lists them (name, year, TMDB ID) and saves nothing until `--pick N`;
+  `list` prints name, TMDB ID and seasons watched, `--missing-posters` /
+  `--returning` filter it; `refresh` = Refresh All; `undo` = Undo Last Save
 
 ═══════════════════════════════════════
 HEADER
@@ -524,7 +557,7 @@ TECHNICAL
   src/hooks coverage drops below its floor), Playwright browser e2e with a
   synthetic CSV (npm run e2e, also in CI), Tk-driven check of
   series-search.py with TMDB faked (npm run test:gen, local), pytest for
-  the generator's pure functions plus ruff / mypy (CI), parser /
+  the generator core and command line plus ruff / mypy (CI), parser /
   derive benchmarks on 1k–50k-row libraries (npm run bench, local)
 - CI also checks formatting (Prettier) and each built chunk's gzip size
   against a budget (npm run analyze draws the bundle treemap)
@@ -573,8 +606,9 @@ TECHNICAL
   changes (a reset shows it again). A summary line counts the skipped
   rows by reason ("1 wrong field count · 2 duplicate TV IDs")
 - Kept rows that contradict themselves (episodes watched over the total, a
-  watched season beyond the season count, a negative count, an unreadable
-  First Air Date) are listed in the same banner as notices — "2 rows in
+  watched season or the season in progress beyond the season count, a
+  negative count, an unreadable First Air Date / Last Watched / Partial
+  Season, a disallowed poster URL) are listed in the same banner as notices — "2 rows in
   tv_series.csv skipped · 3 rows look inconsistent" (rows, not problems);
   a notice-only banner is informational. The rows themselves are shown
   unchanged. Each notice lists its values ("24 watched, 13 total"); a

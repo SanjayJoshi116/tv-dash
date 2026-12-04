@@ -23,6 +23,8 @@ interface DemoShow {
   lang?: string
   creator?: string
   keywords?: string
+  lastWatched?: string // YYYY-MM-DD (v0.4.182); most demo rows leave it unknown, like older files
+  partialSeason?: string // S3:5/8 (v0.4.183): the season in progress
 }
 
 // One CSV row in the column order of parseSeriesCsv's CSV_COLUMNS
@@ -56,6 +58,8 @@ function demoRow(s: DemoShow): string {
     `"${s.watchedSeasons ?? ''}"`,
     watched,
     minutes,
+    s.lastWatched ?? '',
+    s.partialSeason ?? '',
   ].join(',')
 }
 
@@ -69,6 +73,7 @@ export const DEMO_CSV = csv(
     rating: '8.6',
     watchedSeasons: '1,2,3',
     episodes: [30, 30],
+    lastWatched: '2024-11-02',
   }),
   demoRow({
     id: 102,
@@ -80,6 +85,8 @@ export const DEMO_CSV = csv(
     rating: '8.1',
     seasons: '4',
     watchedSeasons: '1,2',
+    // 20 watched = seasons 1–2 (8 each) + 4 of season 3
+    partialSeason: 'S3:4/12',
     episodes: [20, 40],
   }),
   demoRow({

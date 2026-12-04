@@ -1,7 +1,7 @@
 import zlib from 'node:zlib'
 import { test as base, expect, type Locator, type Page } from '@playwright/test'
 // Synthetic CSV for the e2e suite — `csv()` adds the header shared with the unit tests
-// (series-search.py FIELDNAMES order), so the column contract lives in one TS place
+// (generator FIELDNAMES order, tvdash_gen/core.py), so the column contract lives in one TS place
 import { csv } from '../src/utils/parseSeriesCsv.fixture'
 import { SETTINGS_KEY } from '../src/utils/settings'
 import { CSV_FILE } from '../src/constants/csvFile'
@@ -37,6 +37,10 @@ export interface Row {
   totalEpisodes?: string
   runtimeWatched?: string
   firstAirDate?: string
+  // Last Watched (YYYY-MM-DD); '' = unknown, like rows written before v0.4.182
+  lastWatched?: string
+  // Partial Season (`S3:5/8`); '' = none
+  partialSeason?: string
   // Comma-separated, written as one quoted CSV field
   genres?: string
   keywords?: string
@@ -59,6 +63,8 @@ export function row(r: Row): string {
     totalEpisodes: '30',
     runtimeWatched: '450',
     firstAirDate: '2015-03-01',
+    lastWatched: '',
+    partialSeason: '',
     genres: 'Drama',
     keywords: 'kw',
     status: 'Ended',
@@ -92,6 +98,8 @@ export function row(r: Row): string {
     `"${d.seasonsWatched}"`,
     d.episodesWatched,
     d.runtimeWatched,
+    d.lastWatched,
+    d.partialSeason,
   ].join(',')
 }
 
@@ -106,6 +114,7 @@ export const TEST_CSV = csv(
     poster: BROKEN_POSTER,
     genres: 'Drama,Sci-Fi & Fantasy',
     keywords: 'kw,javascript:alert(1)',
+    partialSeason: 'S2:3', // in progress, no episode count (Next stays Season 2)
   }),
   row({
     id: 2,
@@ -162,6 +171,8 @@ export const TEST_CSV = csv(
     runtimeWatched: '3000',
     episodesWatched: '20',
     totalEpisodes: '40',
+    lastWatched: '2027-02-01',
+    partialSeason: 'S2:5/8', // in progress, with its episode count
   }),
   '6,Too,Few,Fields', // wrong field count
   row({ id: 1, name: 'Alpha Duplicate' }), // duplicate TV ID

@@ -29,7 +29,7 @@ A personal TV watch-history dashboard built with React, TypeScript, and Ant Desi
 - Fully responsive: icon-rail collapsible sidebar on desktop, fixed auto-hiding bottom nav bar on phone, 2–8 column poster grid, capped/centered content column
 - Debounced search + memoized filter pipeline, route chunks prefetched at idle (not under Data Saver / 2G) and on hover/focus intent
 - Installable PWA: works offline after one visit (cached CSV, offline notice), offers new versions with a Reload prompt
-- Standalone TMDB-powered CSV generator (`series-search.py`) with incremental updates
+- Standalone TMDB-powered CSV generator (`series-search.py`: a window, or `add` / `list` on the command line) with incremental updates
 
 ## Features
 
@@ -119,7 +119,7 @@ Place your `tv_series.csv` in the `public/` directory. The app fetches it at run
 
 > **Note:** The last rows in the CSV are treated as most recently watched (no timestamp field).
 
-Required columns: `TV ID`, `Name`, `Vote Average`, `Genres`, `Status` — a file missing any of them fails to load. A row with the wrong number of fields or a blank/invalid/duplicate `TV ID` is skipped rather than failing the whole file — a warning banner above every page lists skipped rows (full list in the console). Kept rows whose values contradict each other (episodes watched over the total, a watched season beyond the season count, a negative count, an unreadable First Air Date) are listed in the same banner as notices and shown unchanged; a notice-only banner is informational. Column headers match regardless of extra spaces and letter case, and a few short names work too (`Actors` / `Cast`, `Keywords` / `Tags`, `Runtime Watched`); when a file has both a short name and the standard one, the standard column is used wherever it is, and of two columns with the same name the first is used. A broken quote fails the load (it would otherwise swallow every following row), and so does every row being skipped. Empty lines before the header row are ignored. An empty file shows the Dashboard empty state. CSV values are only ever rendered as text or image sources (never raw HTML or links).
+Required columns: `TV ID`, `Name`, `Vote Average`, `Genres`, `Status` — a file missing any of them fails to load. A row with the wrong number of fields or a blank/invalid/duplicate `TV ID` is skipped rather than failing the whole file — a warning banner above every page lists skipped rows (full list in the console). Kept rows whose values contradict each other (episodes watched over the total, a watched season or the season in progress beyond the season count, a negative count, an unreadable First Air Date, Last Watched or Partial Season, a disallowed poster URL) are listed in the same banner as notices and shown unchanged; a notice-only banner is informational. Column headers match regardless of extra spaces and letter case, and a few short names work too (`Actors` / `Cast`, `Keywords` / `Tags`, `Runtime Watched`); when a file has both a short name and the standard one, the standard column is used wherever it is, and of two columns with the same name the first is used. A broken quote fails the load (it would otherwise swallow every following row), and so does every row being skipped. Empty lines before the header row are ignored. An empty file shows the Dashboard empty state. CSV values are only ever rendered as text or image sources (never raw HTML or links).
 
 ### Expected columns
 
@@ -150,10 +150,12 @@ Required columns: `TV ID`, `Name`, `Vote Average`, `Genres`, `Status` — a file
 | Seasons Watched | string | Comma-separated season numbers (duplicates and non-positive values ignored) |
 | Episodes Watched | number | |
 | Total Runtime Watched (min) | number | |
+| Last Watched | date | `YYYY-MM-DD`, optional (since 0.4.182): the day the generator last added watched seasons; files and rows without it load as before. Shown on Show Detail; "recent" order is still the row order |
+| Partial Season | string | Optional (since 0.4.183): the one season in progress, `S3:5/8` (5 of its 8 episodes watched) or `S3:5` when the count is unknown; its episodes are already in Episodes Watched / Total Runtime Watched. Anything else, or a season beyond `Seasons`, = none (a data notice) |
 
 ## Generating the CSV
 
-`series-search.py` is a Tkinter desktop app that builds and maintains `tv_series.csv` by querying the [TMDB API](https://www.themoviedb.org/documentation/api). It updates incrementally — re-adding a show with newly watched seasons updates its existing row instead of recreating the whole file. Network calls run in background threads, so the window stays responsive, and the API key is stripped from any error message. Writes are safe: a rewrite goes through a temp file (never a half-written CSV), a file re-saved by Excel (UTF-8 BOM) still works, and any save error is shown in a dialog.
+`series-search.py` is a Tkinter desktop app (plus a command line, below) that builds and maintains `tv_series.csv` by querying the [TMDB API](https://www.themoviedb.org/documentation/api). It updates incrementally — re-adding a show with newly watched seasons updates its existing row instead of recreating the whole file. Network calls run in background threads, so the window stays responsive, and the TMDB credential is stripped from any error message. Writes are safe: the current file is first copied to `public/backups/` (the newest 10 are kept; gitignored and never part of the built site, like a temp file left by an interrupted save — **Undo Last Save** restores the file from before the last save, and pressing it again brings back what was replaced; other files dropped into `backups/` are ignored), a rewrite goes through a temp file (never a half-written CSV), a file re-saved by Excel (UTF-8 BOM) still works, and any save error is shown in a dialog.
 
 **Requirements:** Python 3.13 (`.python-version`, with Tk) and `requests` — declared in `requirements.txt`:
 
@@ -162,10 +164,11 @@ pip install -r requirements.txt
 pip install -r requirements-dev.txt   # optional: + pinned ruff, mypy, pytest
 ```
 
-Set your TMDB API key as an env var (get one free at [themoviedb.org](https://www.themoviedb.org/documentation/api); see `.env.example`):
+Set a TMDB credential as an env var (free at [themoviedb.org](https://www.themoviedb.org/documentation/api) → Settings → API; see `.env.example`) — preferably the **v4 read access token**, which is sent in the `Authorization` header and never appears in a URL; the v3 API key still works (it travels as the `api_key` query parameter). When both are set, the token is used. Neither is ever printed, logged or shown in an error message.
 
 ```bash
-export TMDB_API_KEY=your_key_here   # Windows: set TMDB_API_KEY=your_key_here
+export TMDB_READ_TOKEN=your_v4_read_access_token   # Windows: set TMDB_READ_TOKEN=...
+# or: export TMDB_API_KEY=your_v3_api_key
 ```
 
 **Run:**
@@ -174,16 +177,30 @@ export TMDB_API_KEY=your_key_here   # Windows: set TMDB_API_KEY=your_key_here
 python series-search.py
 ```
 
+**Command line** (no window — same rows as the window writes; `--help` for all options):
+
+```bash
+python series-search.py add "Severance" --seasons 1-2   # search, add / update the show
+python series-search.py add --id 95396 --seasons 3      # by TMDB ID (no search); --keep-position: don't move the row
+python series-search.py add "The Office" --pick 2       # the title matched several: use the 2nd listed
+python series-search.py list --missing-posters          # name, TMDB ID, seasons watched (also --returning)
+python series-search.py refresh                         # = Refresh All: re-fetch every show's TMDB details
+python series-search.py undo                            # = Undo Last Save (run again to redo)
+```
+
+A title matching several shows writes nothing: the candidates (name, year, TMDB ID) are printed and the exit status is 2 — rerun with `--pick N` or `--id`. `--seasons` takes `1-3,5`; without it a new show is saved with nothing watched yet. Exit status 1 when anything failed (a season that couldn't be fetched is skipped, as in the window). `list` needs no TMDB credential.
+
 **How it works:**
 
 1. Search a TV series by name — results pulled from TMDB
-2. Select a show from the results table
-3. Pick which seasons you watched in the season panel
+2. Select a show from the results table — the **Saved** column marks shows already in the CSV with the seasons you've watched (`✓ S1–S3, S5`)
+3. Pick which seasons you watched in the season panel — and, for a season you're partway through, pick it under **In progress** with the episodes watched (saved as `Partial Season`, counted exactly in episodes and runtime watched; ticking that season as watched later clears it)
 4. Click **Save to CSV** — appends a new row (or updates an existing one) in `public/tv_series.csv`
+5. Now and then click **Refresh All** — re-fetches every saved show's TMDB details (status, total episodes, rating, last air date…) so "New eps" and completion stay current. Only TMDB columns change, never what you watched or the row order; the CSV is written once at the end (Cancel writes nothing; nothing at all when only popularity / vote counts moved) and a summary lists what changed and which shows failed
 
 **Notes:**
-- Re-adding a show with new seasons updates the existing row rather than duplicating it.
-- Last row = most recently watched — row order is watch order (no timestamp field).
+- Re-adding a show with new seasons updates the existing row rather than duplicating it, and moves it to the end of the file (it was just watched, so it shows under Recently Watched). Tick **Keep position** in the season panel (`--keep-position` on the command line) to update it where it is, e.g. for a metadata-only fix.
+- Last row = most recently watched — row order is watch order. Each save that adds seasons or changes the season in progress also stamps `Last Watched` with the day's date (a show added with nothing watched gets none) (a CSV from before that column gets it on the next save, empty for older rows).
 - Writes straight to `public/tv_series.csv` next to the script, whatever folder you run it from — no copy step.
 - Unknown values are written as blank (older rows may contain `N/A`; the dashboard treats both as unknown).
 
@@ -265,7 +282,7 @@ npm run e2e:pwa                   # PWA suite: builds, then runs against vite pr
 npm run e2e:subpath               # sub-path suite: builds with --base=/sub/, then vite preview on :5299
 ```
 
-**CSV generator** — `scripts/test_series_search.py` imports `series-search.py` and drives its real Tk window with TMDB faked and a temp CSV (your CSV and API key are never used) — including checks that the window stays responsive while a request is slow. Needs a display, so it's local-only. `npm run test:gen` finds `python` / `py` / `python3` itself (`scripts/run-python.mjs`). The pure functions (`new_row`, `us_certification`, `first_runtime`, `redact`, `saved_seasons`, `CsvStore`) are also tested without Tk in `tests/` (pytest), and CI's `python` job runs those with ruff and mypy.
+**CSV generator** — `scripts/test_series_search.py` imports the generator window (`tvdash_gen/gui.py`) and drives its real Tk window with TMDB faked and a temp CSV (your CSV and API key are never used) — including checks that the window stays responsive while a request is slow. Needs a display, so it's local-only. `npm run test:gen` finds `python` / `py` / `python3` itself (`scripts/run-python.mjs`). The core (`new_row`, `us_certification`, `first_runtime`, `redact`, `saved_seasons`, `parse_seasons`, `save_seasons`, `CsvStore`) and the command line (`add`, `list`, with a fake TMDB session) are also tested without Tk in `tests/` (pytest), and CI's `python` job runs those with ruff and mypy.
 
 ```bash
 npm run test:gen
@@ -293,7 +310,7 @@ ruff check && ruff format --check && mypy && pytest
 
 ## CI
 
-[GitHub Actions](.github/workflows/ci.yml) runs on every push/PR to `main`: Node 24 (from `.nvmrc`): `npm run lint` (ESLint on `src`, `e2e/` and the Playwright configs, then a type-check of `e2e/`; also keeps the test-only helpers `createTvDataStore`, `resetBreakpointStores` and `writeLocalSource` out of app code), `npm run format:check` (Prettier on `src` + `e2e`), `npm run test:coverage` (unit tests with v8 coverage, HTML report uploaded), `npm run build` (type-check + production bundle), a bundle budget (`scripts/bundle-budget.mjs`: each chunk's gzip size against `bundle-budget.json`), a `python` job (`ruff check`, `ruff format --check`, `mypy`, `pytest` for `series-search.py`), and a separate `e2e` job (`npm run e2e` on Chromium with one retry, then `npm run e2e:pwa` on a production build + `vite preview`, then `npm run e2e:subpath` on a `--base=/sub/` build). Tests that passed only on the retry are listed in the job summary, per suite (`scripts/flaky-summary.mjs`), and each suite's HTML report is uploaded on every run.
+[GitHub Actions](.github/workflows/ci.yml) runs on every push/PR to `main`: Node 24 (from `.nvmrc`): `npm run lint` (ESLint on `src`, `e2e/` and the Playwright configs, then a type-check of `e2e/`; also keeps the test-only helpers `createTvDataStore`, `resetBreakpointStores` and `writeLocalSource` out of app code), `npm run format:check` (Prettier on `src` + `e2e`), `npm run test:coverage` (unit tests with v8 coverage, HTML report uploaded), `npm run build` (type-check + production bundle), a bundle budget (`scripts/bundle-budget.mjs`: each chunk's gzip size against `bundle-budget.json`), a `python` job (`ruff check`, `ruff format --check`, `mypy`, `pytest` for the generator, `series-search.py` + `tvdash_gen/`), and a separate `e2e` job (`npm run e2e` on Chromium with one retry, then `npm run e2e:pwa` on a production build + `vite preview`, then `npm run e2e:subpath` on a `--base=/sub/` build). Tests that passed only on the retry are listed in the job summary, per suite (`scripts/flaky-summary.mjs`), and each suite's HTML report is uploaded on every run.
 
 ## Project Structure
 
@@ -457,8 +474,9 @@ public/
 ├── pwa-*.png, apple-touch-icon.png # Generated app icons (192 / 512 / maskable)
 └── tv_series.csv              # Your data (gitignored)
 
-series-search.py               # TMDB → tv_series.csv generator (Tk); deps in requirements*.txt, ruff / mypy / pytest config in pyproject.toml
-tests/                         # pytest for the generator's pure functions (no Tk)
+series-search.py               # TMDB → tv_series.csv generator entry: the window, or a command (add / list)
+tvdash_gen/                    # Generator code: core.py (TMDB, CSV, rows — no Tk), gui.py (window), cli.py; deps in requirements*.txt, ruff / mypy / pytest config in pyproject.toml
+tests/                         # pytest for the generator core + CLI (fake TMDB, no Tk)
 scripts/
 ├── test_series_search.py      # Tk-driven generator check (npm run test:gen)
 ├── run-python.mjs             # Finds python / py / python3 for test:gen

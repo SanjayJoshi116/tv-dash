@@ -1,4 +1,4 @@
-# The CSV generator (series-search.py), run by path — not an installable package.
+# The CSV generator (series-search.py → tvdash_gen/), run by path — not an installable package.
 # Dependencies: requirements.txt (run) / requirements-dev.txt (+ pinned checks) — bumped by
 # hand; this file holds tool config only.
 #   ruff check . && ruff format --check . && mypy && pytest
@@ -10,18 +10,19 @@ requires-python = ">=3.13,<3.14"
 
 [tool.ruff]
 line-length = 130  # target version: from requires-python
-include = ["series-search.py", "scripts/**/*.py", "tests/**/*.py"]
+include = ["series-search.py", "tvdash_gen/**/*.py", "scripts/**/*.py", "tests/**/*.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP"]
 
 [tool.mypy]
 python_version = "3.13"
-files = ["series-search.py", "scripts", "tests"]
-# Tk widgets / the App class stay in normal mode (Tk stubs are loose); the pure core is typed
+files = ["series-search.py", "tvdash_gen", "scripts", "tests"]
+# Tk widgets / the App class (tvdash_gen/gui.py) stay in normal mode (Tk stubs are loose); core + cli are typed
 check_untyped_defs = true
 warn_unused_ignores = true
 warn_redundant_casts = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]  # tvdash_gen imports by name
