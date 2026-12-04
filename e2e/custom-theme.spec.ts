@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
-import { test, expect, expectDocTheme, holdRoute, pickTheme, rgb, seedSettings, selectedTheme, storedSettings } from './fixtures'
+import { test, expect, expectDocTheme, holdRoute, pickTheme, rgb, seedSettings, selectedTheme, storedSettings, stableList } from './fixtures'
+import { channels } from '../src/utils/contrast.fixture'
 import { THEMES } from '../src/themes'
 
 // Custom accent theme: picker + base switch, live apply, persistence, first paint.
@@ -10,7 +11,6 @@ const baseSwitch = (page: Page) => page.locator('#theme-base')
 // dark algorithm shifts it, so compare against what a known primary renders, not the raw hex)
 const selectedMenuItem = (page: Page) => page.locator('.ant-layout-sider .ant-menu-item-selected')
 const menuBg = (page: Page) => selectedMenuItem(page).evaluate(el => getComputedStyle(el).backgroundColor)
-const channels = (css: string) => (css.match(/\d+/g) ?? []).slice(0, 3).map(Number)
 
 async function seedSettingsReloaded(page: Page, settings: Record<string, unknown>) {
   await seedSettings(page, settings)
@@ -90,6 +90,8 @@ test('leaving Custom and coming back restores accent and base', async ({ page })
 })
 
 test('a corrupt saved accent falls back to the base primary', async ({ page }) => {
+  // ~26 s in a full parallel run (2026-12-04) against the 30 s limit
+  test.slow()
   await seedSettingsReloaded(page, { themeName: 'Default Dark' })
   const defaultDarkBg = await menuBg(page)
   await seedSettingsReloaded(page, { themeName: 'Custom', customTheme: { accent: 'javascript:alert(1)', base: 'dark' } })
@@ -132,6 +134,6 @@ test('accent presets are listed once each', async ({ page }) => {
   await accentButton(page).click()
   const swatches = page.locator('.ant-color-picker-presets-color')
   await expect(swatches.first()).toBeVisible()
-  const colors = await swatches.evaluateAll(els => els.map(el => getComputedStyle(el.querySelector('*') ?? el).backgroundColor))
+  const colors = await stableList(swatches, els => els.map(el => getComputedStyle(el.querySelector('*') ?? el).backgroundColor))
   expect(new Set(colors).size).toBe(colors.length)
 })

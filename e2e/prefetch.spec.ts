@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { test, expect, content, showCards } from './fixtures'
+import { test, expect, showCards } from './fixtures'
 
 // In the dev server every module is its own request, so a page's code = its page module URL
 const PAGES = ['DashboardPage', 'ShowsPage', 'StatisticsPage', 'ShowDetailPage'] as const

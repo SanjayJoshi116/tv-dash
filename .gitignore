@@ -42,5 +42,7 @@ dev-dist/
 # Playwright
 test-results/
 playwright-report/
+# CI's Playwright json report (scripts/flaky-summary.mjs)
+reports/
 blob-report/
 playwright/.cache/

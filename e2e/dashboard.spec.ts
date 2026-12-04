@@ -1,4 +1,4 @@
-import { test, expect, content, CSV_GLOB, fallbackIcon, SHOW_LINK, showLinkNamed, row, seedSettings, storedSettings, type Page } from './fixtures'
+import { test, expect, content, CSV_GLOB, fallbackIcon, SHOW_LINK, showLinkNamed, row, seedSettings, storedSettings, type Page, stableBox, stableList, type StableOptions } from './fixtures'
 import { DASHBOARD_SECTIONS } from '../src/pages/dashboard/sections'
 import { csv } from '../src/utils/parseSeriesCsv.fixture'
 
@@ -258,11 +258,11 @@ test.describe('milestones', () => {
     expect(overflow.card).toBeLessThanOrEqual(0)
     expect(overflow.content).toBeLessThanOrEqual(overflow.view)
     // Every tile stays inside the card
-    const cardBox = await card.boundingBox()
+    const cardBox = await stableBox(card)
     for (const id of ['shows', 'hours', 'completed', 'episodes', 'genres']) {
-      const box = await tile(page, id).boundingBox()
-      expect(box!.x).toBeGreaterThanOrEqual(cardBox!.x)
-      expect(box!.x + box!.width).toBeLessThanOrEqual(cardBox!.x + cardBox!.width + 0.5)
+      const box = await stableBox(tile(page, id))
+      expect(box.x).toBeGreaterThanOrEqual(cardBox.x)
+      expect(box.x + box.width).toBeLessThanOrEqual(cardBox.x + cardBox.width + 0.5)
     }
   })
 })
@@ -272,8 +272,8 @@ test.describe('customizable dashboard', () => {
   const section = (page: Page, id: string) => page.locator(`#dashboard-section-${id}`)
   const drawer = (page: Page) => page.getByRole('dialog', { name: 'Customize dashboard' })
   // Section ids in DOM order
-  const order = (page: Page) =>
-    page.locator('[id^="dashboard-section-"]').evaluateAll(els => els.map(e => e.id.replace('dashboard-section-', '')))
+  const order = (page: Page, options?: StableOptions) =>
+    stableList(page.locator('[id^="dashboard-section-"]'), els => els.map(e => e.id.replace('dashboard-section-', '')), options)
   const openCustomize = async (page: Page) => {
     await page.locator('#customize-dashboard').click()
     await expect(drawer(page)).toBeVisible()
@@ -306,7 +306,7 @@ test.describe('customizable dashboard', () => {
 
     await openCustomize(page)
     await page.getByRole('button', { name: 'Move Not Started up' }).click()
-    await expect.poll(async () => { ids = await order(page); return ids.indexOf('notStarted') < ids.indexOf('tabs') }).toBe(true)
+    await expect.poll(async () => { ids = await order(page, { once: true }); return ids.indexOf('notStarted') < ids.indexOf('tabs') }).toBe(true)
     // Still in the side column, under Insights
     expect(ids.indexOf('insights')).toBeLessThan(ids.indexOf('notStarted'))
   })

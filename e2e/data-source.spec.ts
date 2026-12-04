@@ -1,4 +1,4 @@
-import { test, expect, allowProvokedErrors, content, CSV_GLOB, disableFilePicker, row, showCards, showLinkNamed, type Page } from './fixtures'
+import { test, expect, allowProvokedErrors, content, CSV_GLOB, disableFilePicker, row, showCards, showLinkNamed, type Page, recordOnMutation, recorded } from './fixtures'
 import { csv } from '../src/utils/parseSeriesCsv.fixture'
 
 // Open your own CSV (Data panel picker / window drop), remembered across reloads, back to the site's
@@ -23,6 +23,8 @@ async function openViaPanel(page: Page, file: ReturnType<typeof csvFile>) {
 }
 
 test('a picked file replaces the shows in place, is named in the panel and survives a reload', async ({ page }) => {
+  // ~22 s in a full parallel run (2026-12-04) against the 30 s limit
+  test.slow()
   let siteRequests = 0
   page.on('request', r => { if (r.url().endsWith('/tv_series.csv')) siteRequests++ })
   await page.goto('/shows?sort=name')
@@ -128,15 +130,7 @@ test('?data=demo on the dev server shows the demo set for that visit only', asyn
 test('a big file shows how far its background parse has got, then its shows', async ({ page }) => {
   test.slow()
   // Every text the progress chip shows, recorded as it changes (the parse may be quick)
-  await page.addInitScript(() => {
-    const seen: string[] = []
-    ;(window as unknown as { __progress: string[] }).__progress = seen
-    new MutationObserver(() => {
-      const chip = document.getElementById('file-open-progress-label')
-      const text = chip?.textContent ?? ''
-      if (text && seen[seen.length - 1] !== text) seen.push(text)
-    }).observe(document, { childList: true, subtree: true, characterData: true })
-  })
+  await recordOnMutation(page, 'progress', () => document.getElementById('file-open-progress-label')?.textContent)
   // ~5 MB: well past the 1 MB worker threshold
   const rows: string[] = []
   for (let i = 1, length = 0; length < 5_000_000; i++) {
@@ -149,7 +143,7 @@ test('a big file shows how far its background parse has got, then its shows', as
   await openViaPanel(page, csvFile(csv(...rows), 'big.csv'))
   await expect(showLinkNamed(page, 'Big Show 1')).toBeVisible()
   await expect(page.locator('#file-open-progress')).toHaveCount(0)
-  const seen = await page.evaluate(() => (window as unknown as { __progress: string[] }).__progress)
+  const seen = await recorded<string>(page, 'progress')
   expect(seen.length).toBeGreaterThan(0)
   for (const text of seen) expect(text).toMatch(/^Reading big\.csv… \d{1,3}%$/)
 })

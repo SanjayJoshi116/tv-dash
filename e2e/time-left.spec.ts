@@ -1,11 +1,10 @@
-import { test, expect, cardName, content, continueSection, SHOW_LINK, showLinkNamed, type Page } from './fixtures'
+import { test, expect, content, continueSection, SHOW_LINK, showLinkNamed, type Page, stableList, stableBox, cardOrder, type StableOptions } from './fixtures'
 
 // TEST_CSV in-progress shows — Alpha: 10/30 × 45m → 15h left, seasons 3 with S1 watched → next S2;
 // Fraction: 5/10, runtime 0 (unknown) → no time left; Newbie: 20/40 × 30m → 10h left.
 // Most watched: Fraction / Newbie (50%, data order) then Alpha (33%). Least time left: Newbie, Alpha, Fraction.
 
-const rowNames = (page: Page) =>
-  continueSection(page).locator(SHOW_LINK).evaluateAll(els => els.map(e => e.getAttribute('aria-label'))).then(ls => ls.map(cardName))
+const rowNames = (page: Page, options?: StableOptions) => cardOrder(continueSection(page).locator(SHOW_LINK), options)
 
 test('Show Detail shows time left and the next season', async ({ page }) => {
   await page.goto('/shows/1')
@@ -36,11 +35,11 @@ test('Continue Watching order toggle: Most watched by default, Least time left p
   await expect(showLinkNamed(section, 'Fraction')).toContainText(/5\/10 eps · 50%$/)
 
   await section.getByText('Least time left', { exact: true }).click()
-  await expect.poll(() => rowNames(page)).toEqual(['Newbie', 'Alpha', 'Fraction'])
+  await expect.poll(() => rowNames(page, { once: true })).toEqual(['Newbie', 'Alpha', 'Fraction'])
 
   // Per visit — not saved
   await page.reload()
-  await expect.poll(() => rowNames(page)).toEqual(['Fraction', 'Newbie', 'Alpha'])
+  await expect.poll(() => rowNames(page, { once: true })).toEqual(['Fraction', 'Newbie', 'Alpha'])
 })
 
 for (const width of [375, 768, 1280]) {
@@ -49,15 +48,16 @@ for (const width of [375, 768, 1280]) {
     await page.goto('/')
     const rows = continueSection(page).locator(SHOW_LINK)
     await expect(rows).toHaveCount(3)
-    const overflowing = await rows.evaluateAll(els =>
+    const overflowing = await stableList(rows, els =>
       els.filter(el => {
         const card = el.getBoundingClientRect()
         return Array.from(el.querySelectorAll('span')).some(t => t.getBoundingClientRect().right > card.right + 0.5)
       }).map(el => el.getAttribute('aria-label')),
+      { allowEmpty: true },
     )
     expect(overflowing).toEqual([])
     // the order toggle stays on screen too
-    const toggle = await continueSection(page).locator('.ant-segmented').boundingBox()
-    expect(toggle && toggle.x + toggle.width).toBeLessThanOrEqual(width)
+    const toggle = await stableBox(continueSection(page).locator('.ant-segmented'))
+    expect(toggle.x + toggle.width).toBeLessThanOrEqual(width)
   })
 }

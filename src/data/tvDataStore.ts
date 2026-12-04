@@ -34,10 +34,6 @@ export const MAX_LOCAL_CSV_BYTES = 20 * 1024 * 1024
 
 const SITE: DataSource = { kind: 'site' }
 
-// Dev builds only: `?data=demo` shows the bundled synthetic dataset for the visit (never saved)
-const demoRequested = () => import.meta.env.DEV && new URLSearchParams(window.location.search).get('data') === 'demo'
-
-
 export interface TvDataStore {
   subscribe: (listener: () => void) => () => void
   // The current state — the same object until something changes (useSyncExternalStore)
@@ -294,7 +290,10 @@ export function createTvDataStore(): TestableTvDataStore {
     const signal = epoch.signal
     const isActive = () => !signal.aborted
     void track((async () => {
-      if (demoRequested()) {
+      // Dev builds only: `?data=demo` shows the bundled synthetic dataset for the visit (never saved).
+      // The `import.meta.env.DEV &&` must stay inline here: Vite 8's bundler doesn't inline a helper,
+      // and only a literal `false && …` at this `if` drops the demo chunk from a production build
+      if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('data') === 'demo') {
         const imported = fetchTimer()
         const { DEMO_CSV } = await import('../demo/demoCsv')
         if (!isActive()) return

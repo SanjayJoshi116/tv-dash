@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
-import base from './playwright.config'
+import base, { suiteReporter } from './playwright.config'
 
 // `npm run e2e:pwa`: e2e/pwa.spec.ts against a production build — the service worker only exists
 // there. Separate from playwright.config.ts so ordinary e2e runs never pay for the build.
@@ -8,6 +8,7 @@ const PORT = 4199
 export default defineConfig({
   ...base,
   testMatch: 'pwa.spec.ts',
+  reporter: suiteReporter('pwa'),
   use: { ...base.use, baseURL: `http://localhost:${PORT}` },
   projects: [
     {

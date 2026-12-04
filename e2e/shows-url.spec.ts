@@ -1,4 +1,4 @@
-import { test, expect, content, CSV_GLOB, exactText, pickOption, row, selectById, showCards, type Page, scrollContent, seedSettings, sidebarItem, storedSettings } from './fixtures'
+import { test, expect, content, CSV_GLOB, exactText, pickOption, row, selectById, showCards, scrollContent, seedSettings, sidebarItem, storedSettings } from './fixtures'
 import { csv } from '../src/utils/parseSeriesCsv.fixture'
 
 // 60 shows (Show 01 … Show 60, CSV order) so paging has 5 pages at 12 / 3 at 24; genres cycle
@@ -7,12 +7,10 @@ const pad = (n: number) => String(n).padStart(2, '0')
 const GENRES = ['Drama', 'Comedy', 'Crime']
 const SHOWS_CSV = csv(
   ...Array.from({ length: 60 }, (_, i) =>
-    row({ id: i + 1, name: `Show ${pad(i + 1)}`, genres: GENRES[i % 3], status: (i + 1) % 2 ? 'Ended' : 'Returning Series', poster: '' }),
+    row({ id: i + 1, name: `Show ${pad(i + 1)}`, genres: GENRES[i % 3]!, status: (i + 1) % 2 ? 'Ended' : 'Returning Series', poster: '' }),
   ),
 )
 test.use({ csv: SHOWS_CSV })
-
-const urlParams = (page: Page) => new URL(page.url()).searchParams
 
 test('filters and sort appear in the URL, defaults omitted', async ({ page }) => {
   await page.goto('/shows')
@@ -203,6 +201,8 @@ test('scrolled Shows → Statistics via the nav starts at the top', async ({ pag
 })
 
 test('a search typed right before a reload is still saved (pagehide flush)', async ({ page }) => {
+  // ~21 s in a full parallel run (2026-12-04) against the 30 s limit
+  test.slow()
   await page.clock.install()
   await page.goto('/shows')
   await expect(showCards(page).first()).toBeVisible()

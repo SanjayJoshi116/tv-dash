@@ -64,6 +64,8 @@ The data lives in a small external store (`src/data/tvDataStore.ts`) that starts
 
 ## Getting Started
 
+Requires Node 24 (`.nvmrc`; `nvm use` picks it up).
+
 ```bash
 npm install
 npm run dev
@@ -191,7 +193,7 @@ python series-search.py
 - [Recharts 2.12](https://recharts.org) — charts
 - [PapaParse 5.4](https://www.papaparse.com) — CSV parsing
 - [React Router 7.18](https://reactrouter.com) — routing (data router: route `lazy`, error elements, `useNavigation`)
-- [Vite 5.3](https://vitejs.dev) — build tool
+- [Vite 8](https://vitejs.dev) — build tool (the same Vite Vitest uses)
 - [vite-plugin-pwa 2](https://vite-pwa-org.netlify.app) (Workbox) — manifest + service worker
 
 ## Testing
@@ -252,7 +254,7 @@ npm run test:watch  # watch mode
 npm run bench       # parser / Dashboard / Statistics timings on 1k–50k-row libraries (local only, not in CI)
 ```
 
-**Browser e2e** — [Playwright](https://playwright.dev) suite in `e2e/` (dashboard, show detail, shows page, mobile bottom nav, theme / System / first paint, page titles, crash recovery / `?reset`, reduced motion, rating badge contrast, cross-tab settings sync, route prefetch, navigation progress bar / in-layout page errors / stale-chunk reload, keyboard shortcuts, quick switcher, Custom accent theme, time left, More like this, watch order, library ranks / TMDB link, chart table / expand views, stat tiles, saved views / show all, header refresh / sidebar, saved data copy / stale notice, opening and following your own CSV, personal favorites / ratings / notes) plus a separate `pwa` suite (`npm run e2e:pwa`) that builds the app and runs against `vite preview` with service workers on (manifest, offline reload of every page from the cache, offline notice, `theme-color`). It serves its own synthetic CSV (skipped rows, blank / `N/A` / fractional / huge values, broken posters) via route interception, so it never depends on your data; a separate smoke test checks the real `public/tv_series.csv` when present.
+**Browser e2e** — [Playwright](https://playwright.dev) suite in `e2e/` (dashboard, show detail, shows page, mobile bottom nav, theme / System / first paint, page titles, crash recovery / `?reset`, reduced motion, rating badge contrast, cross-tab settings sync, route prefetch, navigation progress bar / in-layout page errors / stale-chunk reload, keyboard shortcuts, quick switcher, Custom accent theme, time left, More like this, watch order, library ranks / TMDB link, chart table / expand views, stat tiles, saved views / show all, header refresh / sidebar, saved data copy / stale notice, opening and following your own CSV, personal favorites / ratings / notes) plus a separate `pwa` suite (`npm run e2e:pwa`) that builds the app and runs against `vite preview` with service workers on (manifest, offline reload of every page from the cache, offline notice, `theme-color`). It serves its own synthetic CSV (skipped rows, blank / `N/A` / fractional / huge values, broken posters) via route interception, so it never depends on your data; a separate smoke test checks the real `public/tv_series.csv` when present. Specs read lists and boxes through retrying helpers in `e2e/fixtures.ts` (`stableList` / `stableBox`; a lint rule flags one-shot reads), and long tests are marked `test.slow()` with their measured time.
 
 ```bash
 npx playwright install chromium   # once per machine
@@ -288,7 +290,7 @@ npm run test:gen
 
 ## CI
 
-[GitHub Actions](.github/workflows/ci.yml) runs on every push/PR to `main`: `npm run lint` (which also keeps the test-only helpers `createTvDataStore`, `resetBreakpointStores` and `writeLocalSource` out of app code), `npm run test`, `npm run build` (type-check + production bundle), and a separate `e2e` job (`npm run e2e` on Chromium, then `npm run e2e:pwa` on a production build + `vite preview`, then `npm run e2e:subpath` on a `--base=/sub/` build; HTML report uploaded as an artifact on failure).
+[GitHub Actions](.github/workflows/ci.yml) runs on every push/PR to `main`: Node 24 (from `.nvmrc`): `npm run lint` (ESLint on `src`, `e2e/` and the Playwright configs, then a type-check of `e2e/`; also keeps the test-only helpers `createTvDataStore`, `resetBreakpointStores` and `writeLocalSource` out of app code), `npm run test`, `npm run build` (type-check + production bundle), and a separate `e2e` job (`npm run e2e` on Chromium with one retry, then `npm run e2e:pwa` on a production build + `vite preview`, then `npm run e2e:subpath` on a `--base=/sub/` build). Tests that passed only on the retry are listed in the job summary, per suite (`scripts/flaky-summary.mjs`), and each suite's HTML report is uploaded on every run.
 
 ## Project Structure
 

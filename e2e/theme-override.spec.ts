@@ -47,6 +47,8 @@ test('first paint already uses the override', async ({ page }) => {
 })
 
 test("another tab's theme change doesn't replace an active override", async ({ page, newTab }) => {
+  // ~21 s in a full parallel run (2026-12-04) against the 30 s limit
+  test.slow()
   await seedSettings(page, { themeName: 'Default Light' })
   await page.goto('/?theme=Dracula')
   await expect(selectedTheme(page)).toHaveText('Dracula')

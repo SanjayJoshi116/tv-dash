@@ -1,4 +1,4 @@
-import { test, expect, quickSwitcherInput as input, row, type Page } from './fixtures'
+import { test, expect, quickSwitcherInput as input, row, type Page, stableBox } from './fixtures'
 import { csv } from '../src/utils/parseSeriesCsv.fixture'
 
 // Ctrl/⌘ K quick switcher: recent shows, grouped matches, where each result leads.
@@ -105,8 +105,8 @@ test.describe('375px', () => {
     await expect(input(page)).toBeInViewport()
     await input(page).fill('saul')
     await expect(options(page).first()).toBeInViewport()
-    const box = await page.getByRole('dialog').boundingBox()
-    expect(box!.x).toBeGreaterThanOrEqual(0)
-    expect(box!.x + box!.width).toBeLessThanOrEqual(375)
+    const box = await stableBox(page.getByRole('dialog'))
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(375)
   })
 })

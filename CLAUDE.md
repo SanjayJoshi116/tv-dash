@@ -6,7 +6,6 @@ Lean rules only. Details, rationale, past bugs, tests: **`Claude_History.md`** (
 
 - Single-page React app with no backend. Data comes from the static `public/tv_series.csv`, fetched at runtime.
 - **Base path:** the app must work at the domain root or under a sub-path (`--base=/tv-dash/`). Use `BASE_PATH` / `CSV_URL` from `src/constants/paths.ts`. **Never hardcode an absolute app URL** (`'/tv_series.csv'`, `'/index.html'`).
-- **Provider stack + route errors:** `Claude_History.md` § Architecture.
 - **Data store:** `src/data/tvDataStore.ts` (page store: `getAppTvDataStore()`).
 - **Two selectors over one store:** `useTvData()` / `useShow(id)` are for pages; `useTvMeta()` (warnings, `loadedAt`, refreshing, source) is for the shell. A new meta field goes in `META_FIELD`. The only context is `TvDataStoreContext`. Hooks (`src/context/useTvDataContext.ts`) throw outside the provider. Never add a second published copy of store state.
 - **`refetch`** = full reload (skeletons, data cleared on error). **`refresh()`** = background reload: touches nothing until it succeeds, and on failure keeps the data and resolves `false`.
@@ -99,12 +98,12 @@ Writes `public/tv_series.csv`. TMDB calls run in workers only (`run_bg` / `post`
 - Data-layer tests drive `createTvDataStore()` directly (`tvDataStore*.test.ts`). No React wrapper. Wait with `store.whenIdle()`, never a fixed sleep.
 - A hand-rolled `matchMedia` stub calls `resetBreakpointStores()` (`stubMatchMedia` does). Test-only helpers are lint-fenced from app code (`eslint.config.js`); `whenIdle` is only on `TestableTvDataStore`.
 - `App.test.tsx` is slow: run it around root refactors; add no more full-`<App />` renders.
-- E2E: Playwright. Import `test` / `expect` from `e2e/fixtures.ts` (it serves `TEST_CSV` and fails on console errors). Reuse its helpers; use `newTab()` for a second tab. Add cases to `TEST_CSV` instead of new CSV strings.
+- E2E: Playwright, linted + type-checked in `npm run lint`; DOM reads via the `stable*` helpers. Import `test` / `expect` from `e2e/fixtures.ts` (it serves `TEST_CSV` and fails on console errors). Reuse its helpers; use `newTab()` for a second tab. Add cases to `TEST_CSV` instead of new CSV strings.
 
 ## Lock file / versions
 
-- After any `package.json` change, run **`npx -y npm@10 install`** (CI's npm). Check that `grep vitest/node_modules/esbuild package-lock.json` hits.
-- **Version bump:** `package.json` → `npx -y npm@10 install` → `CHANGELOG.md`, `features.txt` header, `BUG_BACKLOG.md`, `IDEAS.md` "Last updated", README if user-facing.
+- Node 24 (`.nvmrc`). After any `package.json` change: **`npx -y npm@11 install`** (CI's npm); `npm ci` must succeed, `npm ls vite` show one version.
+- **Version bump:** `package.json` → `npx -y npm@11 install` → `CHANGELOG.md`, `features.txt` header, `BUG_BACKLOG.md`, `IDEAS.md` "Last updated", README if user-facing.
 
 ## Project docs
 
@@ -117,7 +116,7 @@ Writes `public/tv_series.csv`. TMDB calls run in workers only (`run_bg` / `post`
 ```bash
 npm run dev | build | test | lint | format
 npm run e2e | e2e:pwa | e2e:subpath
-npm run build:pages   # GitHub Pages at /tv-dash/
-npm run test:gen      # series-search.py Tk check
-npm run bench         # timings, not in CI
+npm run build:pages   # Pages, /tv-dash/
+npm run test:gen      # generator Tk check
+npm run bench         # not in CI
 ```

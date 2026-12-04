@@ -8,7 +8,7 @@ import { parseSeriesCsv } from '../src/utils/parseSeriesCsv'
 const pad = (n: number) => String(n).padStart(2, '0')
 const GENRES = ['Drama', 'Comedy', 'Crime']
 const SHOWS = Array.from({ length: 40 }, (_, i) => ({ name: `Show ${pad(i + 1)}`, genre: GENRES[i % 3] }))
-test.use({ csv: csv(...SHOWS.map((s, i) => row({ id: i + 1, name: s.name, genres: s.genre, poster: '' }))) })
+test.use({ csv: csv(...SHOWS.map((s, i) => row({ id: i + 1, name: s.name, genres: s.genre!, poster: '' }))) })
 
 // Clicks an export button and returns the download's file name and text
 async function download(page: Page, buttonId: string): Promise<{ name: string; text: string }> {
@@ -87,9 +87,9 @@ test('Shows: Export CSV with my notes adds the personal columns; the file opens 
   expect(dl.suggestedFilename()).toMatch(/^tv-shows-notes-\d{4}-\d{2}-\d{2}\.csv$/)
   const text = await readFile(await dl.path(), 'utf-8')
   const lines = text.split('\r\n')
-  expect(lines[0].endsWith(',Favorite,My Rating,Dropped,Notes')).toBe(true)
+  expect(lines[0]!.endsWith(',Favorite,My Rating,Dropped,Notes')).toBe(true)
   // Show 01 (id 1, Drama) is first by name: favorite, no rating, not dropped, guarded note
-  expect(lines[1].endsWith(",yes,,,'=SUM(A1)")).toBe(true)
+  expect(lines[1]!.endsWith(",yes,,,'=SUM(A1)")).toBe(true)
 
   // Opened through the Data panel it's the same 14 shows (the extra columns are ignored) — via the
   // file input, not Chromium's File System Access picker

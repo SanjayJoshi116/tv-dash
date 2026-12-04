@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { test, expect, allowProvokedErrors, content, crashModule, header, holdRoute, isMarkedNode, markNode, scrollContent, sidebarItem, spaNavigate } from './fixtures'
+import { test, expect, allowProvokedErrors, content, crashModule, header, holdRoute, isMarkedNode, markNode, scrollContent, sidebarItem, spaNavigate, recordOnMutation, recorded } from './fixtures'
 
 // Data router navigation feedback: the current page stays while the next page's code loads
 // (NavProgress bar), page errors stay in the layout and clear on navigation, Show Detail isn't
@@ -8,21 +8,11 @@ import { test, expect, allowProvokedErrors, content, crashModule, header, holdRo
 const bar = (page: Page) => page.getByRole('progressbar', { name: 'Loading page' })
 
 
-// Records every appear / disappear of the bar (MutationObserver, from before the app loads) — a
+// Records every appear / disappear of the bar (recordOnMutation, from before the app loads) — a
 // single read could miss a StrictMode flicker
-async function traceBar(page: Page) {
-  await page.addInitScript(() => {
-    const log: string[] = []
-    ;(window as unknown as { __barLog: string[] }).__barLog = log
-    let shown = false
-    new MutationObserver(() => {
-      const now = document.querySelector('[role=progressbar][aria-label="Loading page"]') != null
-      if (now !== shown) log.push(now ? 'show' : 'hide')
-      shown = now
-    }).observe(document, { childList: true, subtree: true })
-  })
-}
-const barLog = (page: Page) => page.evaluate(() => (window as unknown as { __barLog: string[] }).__barLog)
+const traceBar = (page: Page) =>
+  recordOnMutation(page, 'bar', () => (document.querySelector('[role=progressbar][aria-label="Loading page"]') != null ? 'show' : 'hide'), { initial: 'hide' })
+const barLog = (page: Page) => recorded<string>(page, 'bar')
 
 test('unloaded page: current page stays with a progress bar until the next one renders', async ({ page }) => {
   await traceBar(page)

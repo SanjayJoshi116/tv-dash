@@ -175,10 +175,52 @@ export const showLinkNamed = (scope: Page | Locator, name: string): Locator =>
 // The quick switcher's search field (Ctrl/⌘ K dialog)
 export const quickSwitcherInput = (page: Page): Locator => page.locator('#quick-switcher-input')
 // The show name part of a card's accessible name
-export const cardName = (label: string | null): string | null => (label == null ? null : label.split(', ')[0])
-// Card names in display order; showCardNames sorted
-export const showCardOrder = (page: Page): Promise<(string | null)[]> =>
-  showCards(page).evaluateAll(els => els.map(e => e.getAttribute('aria-label'))).then(ls => ls.map(cardName))
+export const cardName = (label: string | null): string | null => (label == null ? null : (label.split(', ')[0] ?? null))
+// ── Reads that wait (v0.4.167) ───────────────────────────────────────────────────────────────
+// Raw DOM reads (evaluateAll, allTextContents, boundingBox) run once, so right after a goto or a
+// remount they can see [] / null. These retry (expect.poll) until the value is non-empty (unless
+// allowEmpty) and the same on two consecutive reads. Specs use them instead of the raw reads (lint).
+// `once`: a single read, for a call already inside an expect.poll (which retries it anyway) — lint
+// flags `{ once: true }` anywhere else. A read that never settles fails with the last value read.
+export type StableOptions = { allowEmpty?: boolean; once?: boolean }
+async function stableRead<T>(read: () => Promise<T>, { allowEmpty = false, once = false }: StableOptions = {}): Promise<T> {
+  if (once) return read()
+  let previous: string | undefined
+  let value: T | undefined
+  try {
+    await expect
+      .poll(async () => {
+        value = await read()
+        const key = JSON.stringify(value)
+        const empty = value == null || (Array.isArray(value) && value.length === 0)
+        const stable = (allowEmpty || !empty) && key === previous
+        previous = key
+        return stable
+      })
+      .toBe(true)
+  } catch (err) {
+    const why = allowEmpty ? 'kept changing' : 'stayed empty or kept changing'
+    throw new Error(`stable read never settled (${why}) — last value: ${previous ?? 'none'}`, { cause: err })
+  }
+  return value as T
+}
+// A list read off every matching element (evaluateAll), once it has settled
+export const stableList = <T>(locator: Locator, read: (els: (SVGElement | HTMLElement)[]) => T[], options?: StableOptions): Promise<T[]> =>
+  stableRead(() => locator.evaluateAll(read), options)
+// The elements' text contents / rendered texts (innerText), once settled
+export const stableTexts = (locator: Locator, options?: StableOptions): Promise<string[]> =>
+  stableRead(() => locator.allTextContents(), options)
+export const stableInnerTexts = (locator: Locator, options?: StableOptions): Promise<string[]> =>
+  stableRead(() => locator.allInnerTexts(), options)
+// A bounding box that exists and has stopped moving (null — detached / remounting — never counts)
+type Box = { x: number; y: number; width: number; height: number }
+export const stableBox = (locator: Locator): Promise<Box> => stableRead(() => locator.boundingBox()) as Promise<Box>
+
+// Show names in display order from links' accessible names (cards, Continue Watching rows);
+// showCardOrder / showCardNames (sorted) for the Shows grid
+export const cardOrder = (links: Locator, options?: StableOptions): Promise<(string | null)[]> =>
+  stableList(links, els => els.map(e => e.getAttribute('aria-label')), options).then(ls => ls.map(cardName))
+export const showCardOrder = (page: Page, options?: StableOptions): Promise<(string | null)[]> => cardOrder(showCards(page), options)
 export const showCardNames = async (page: Page): Promise<(string | null)[]> => (await showCardOrder(page)).sort()
 // Dashboard's Continue Watching section (heading + order toggle + rows)
 export const continueSection = (page: Page): Locator =>
@@ -292,6 +334,37 @@ export async function holdRoute(page: Page, url: string): Promise<() => void> {
 }
 export const fallbackIcon = (scope: Locator): Locator => scope.locator('.anticon-video-camera')
 
+// ── DOM-change recorder (v0.4.167) ──────────────────────────────────────────────────────────
+// Records `read()` (run in the page) on every DOM change from before the app loads, keeping a value
+// only when it differs from the last one kept (`initial` = the value assumed before the first
+// change); null / undefined / '' are skipped. For values a single read could miss (a quick parse's
+// progress texts, a remount's first frame, a StrictMode flicker). `read` must be self-contained —
+// it is serialized into the page.
+type Recorded = string | number | boolean
+type RecorderWindow = Window & { __tvdashRecord?: Record<string, Recorded[]> }
+// `attributes`: also on attribute changes (a style / class flip) — off by default, since antd's
+// motion classes change constantly.
+export async function recordOnMutation<T extends Recorded>(
+  page: Page, name: string, read: () => T | null | undefined, { initial, attributes = false }: { initial?: T; attributes?: boolean } = {},
+): Promise<void> {
+  await page.addInitScript(({ name, src, initial, attributes }) => {
+    const store = ((window as RecorderWindow).__tvdashRecord ??= {})
+    const seen: Recorded[] = (store[name] = [])
+    // The spec's read function, rebuilt in the page (no CSP here blocks it)
+    const readFn = new Function(`return (${src})`)() as () => Recorded | null | undefined
+    let last: Recorded | null = initial
+    new MutationObserver(() => {
+      const value = readFn()
+      if (value == null || value === '' || value === last) return
+      last = value
+      seen.push(value)
+    }).observe(document, { childList: true, subtree: true, attributes, characterData: true })
+  }, { name, src: read.toString(), initial: initial ?? null, attributes })
+}
+// Everything recorded under `name` so far
+export const recorded = <T extends Recorded>(page: Page, name: string): Promise<T[]> =>
+  page.evaluate(name => ((window as RecorderWindow).__tvdashRecord?.[name] ?? []) as Recorded[], name) as Promise<T[]>
+
 // A solid-color PNG (w × h) — real image bytes for route-served posters (e.g. the poster tint)
 export function solidPng(r: number, g: number, b: number, w = 24, h = 36): Buffer {
   const crcTable = Array.from({ length: 256 }, (_, n) => {
@@ -301,7 +374,7 @@ export function solidPng(r: number, g: number, b: number, w = 24, h = 36): Buffe
   })
   const crc = (buf: Buffer) => {
     let c = 0xffffffff
-    for (const byte of buf) c = crcTable[(c ^ byte) & 255] ^ (c >>> 8)
+    for (const byte of buf) c = crcTable[(c ^ byte) & 255]! ^ (c >>> 8)
     return (c ^ 0xffffffff) >>> 0
   }
   const chunk = (type: string, data: Buffer) => {

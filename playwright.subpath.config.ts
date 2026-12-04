@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
-import base from './playwright.config'
+import base, { suiteReporter } from './playwright.config'
 
 // `npm run e2e:subpath`: e2e/subpath.spec.ts against a production build with base `/sub/`
 // (as for GitHub Pages at /<repo>/). Separate from playwright.config.ts so ordinary e2e runs never
@@ -10,6 +10,7 @@ export const SUBPATH = '/sub/'
 export default defineConfig({
   ...base,
   testMatch: 'subpath.spec.ts',
+  reporter: suiteReporter('subpath'),
   use: { ...base.use, baseURL: `http://localhost:${PORT}` },
   projects: [
     // Service workers blocked: a controlling SW fetches the CSV itself, past page.route (one test

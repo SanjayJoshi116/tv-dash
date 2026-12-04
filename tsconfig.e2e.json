@@ -1,0 +1,12 @@
+{
+  // Playwright specs + configs (v0.4.166): the app's compiler options plus Node types. Not a referenced
+  // project: the specs import app modules (fixtures, parser, settings), and a composite project would
+  // have to list every one of them. Checked by `tsc -p tsconfig.e2e.json` in `npm run lint` (CI).
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "incremental": true,
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.e2e.tsbuildinfo"
+  },
+  "include": ["e2e", "playwright*.config.ts"]
+}

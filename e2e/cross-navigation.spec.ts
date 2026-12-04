@@ -1,8 +1,8 @@
-import { test, expect, content, showCardNames, showCards, type Page } from './fixtures'
+import { test, expect, content, showCardNames, showCards, type Page, stableList } from './fixtures'
 
 // TEST_CSV: all 6 shows are Drama + Ended; Alpha is also "Sci-Fi & Fantasy" and has the keyword
 // `javascript:alert(1)`; every show has actors "A" / "B" and creator "Someone" on network "Net".
-const chips = (page: Page) => content(page).locator('.ant-card', { has: page.locator('#shows-search') }).locator('.ant-tag').evaluateAll(els => els.map(e => e.textContent?.trim()))
+const chips = (page: Page) => stableList(content(page).locator('.ant-card', { has: page.locator('#shows-search') }).locator('.ant-tag'), els => els.map(e => e.textContent?.trim()))
 const link = (page: Page, name: string) => content(page).getByRole('link', { name, exact: true })
 
 async function openShow(page: Page, id: number, name: string) {

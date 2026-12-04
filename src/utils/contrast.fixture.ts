@@ -3,7 +3,8 @@
 // rgb() / rgba().
 import { contrastRgb, parseHex, type Rgb } from './color'
 
-function channels(color: string): Rgb {
+// A CSS color (#hex / rgb() / rgba()) → its RGB channels (alpha ignored)
+export function channels(color: string): Rgb {
   const hex = color.startsWith('#') ? parseHex(color) : null
   if (hex) return hex
   return (color.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map(Number) as unknown as Rgb

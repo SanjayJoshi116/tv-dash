@@ -1,4 +1,4 @@
-import { test, expect, cardName, content, pickOption, row, scrollContent, seedSettings, selectById, showCardOrder, showCards, showLinkNamed, storedSettings, type Page } from './fixtures'
+import { test, expect, cardName, content, pickOption, row, scrollContent, seedSettings, selectById, showCardOrder, showCards, showLinkNamed, storedSettings, type Page, stableTexts, type StableOptions } from './fixtures'
 import { csv } from '../src/utils/parseSeriesCsv.fixture'
 
 test('show card with unknown year / rating shows "–", no 0.0 or N/A', async ({ page }) => {
@@ -148,7 +148,7 @@ test.describe('more filters', () => {
 
 test.describe('table view', () => {
   const table = (page: Page) => page.locator('#shows-table')
-  const tableNames = (page: Page) => table(page).locator('tbody a').allTextContents()
+  const tableNames = (page: Page, options?: StableOptions) => stableTexts(table(page).locator('tbody a'), options)
   const showTable = async (page: Page) => {
     await page.locator('#shows-view').getByText('Table').click()
     await expect(table(page)).toBeVisible()
@@ -166,6 +166,8 @@ test.describe('table view', () => {
   })
 
   test('the view is saved and restored; an invalid saved view → grid', async ({ page }) => {
+    // ~24 s in a full parallel run (2026-12-04) against the 30 s limit
+    test.slow()
     await page.goto('/shows')
     await showTable(page)
     expect((await storedSettings(page))?.showsView).toBe('table')
@@ -186,7 +188,7 @@ test.describe('table view', () => {
     await header(page, 'Year').click()
     await expect(page).toHaveURL(/sort=firstAirYear&dir=asc$/)
     // Rows follow the deferred filters a beat after the URL
-    await expect.poll(() => tableNames(page)).toEqual(['Finished', 'Alpha', 'Fraction', 'Huge', 'Newbie', 'Unknowny']) // unknown last
+    await expect.poll(() => tableNames(page, { once: true })).toEqual(['Finished', 'Alpha', 'Fraction', 'Huge', 'Newbie', 'Unknowny']) // unknown last
     await expect(selectById(page, 'shows-sort').locator('.ant-select-selection-item')).toHaveText('Year')
     await expect(page.locator('#shows-sort-dir')).toHaveAccessibleName('Sort direction: ascending')
   })
@@ -196,15 +198,15 @@ test.describe('table view', () => {
     await pickOption(page, 'shows-sort', 'Rating')
     await page.locator('#shows-sort-dir').click()
     await expect(page).toHaveURL(/sort=voteAverage&dir=asc$/)
-    await expect.poll(() => showCardOrder(page)).toEqual(['Newbie', 'Fraction', 'Finished', 'Alpha', 'Huge', 'Unknowny'])
+    await expect.poll(() => showCardOrder(page, { once: true })).toEqual(['Newbie', 'Fraction', 'Finished', 'Alpha', 'Huge', 'Unknowny'])
     await showTable(page)
-    await expect.poll(() => tableNames(page)).toEqual(['Newbie', 'Fraction', 'Finished', 'Alpha', 'Huge', 'Unknowny'])
+    await expect.poll(() => tableNames(page, { once: true })).toEqual(['Newbie', 'Fraction', 'Finished', 'Alpha', 'Huge', 'Unknowny'])
   })
 
   test('progress sort: completed first, not started last', async ({ page }) => {
     await page.goto('/shows?sort=progress')
     await showTable(page)
-    await expect.poll(async () => (await tableNames(page))[0]).toBe('Finished')
+    await expect.poll(async () => (await tableNames(page, { once: true }))[0]).toBe('Finished')
     expect((await tableNames(page)).slice(-2)).toEqual(['Unknowny', 'Huge'])
   })
 
@@ -490,7 +492,7 @@ test.describe('close-match search', () => {
     await page.keyboard.type('fracton')
     await expect(notice(page)).toHaveText('No exact matches for “fracton” — showing close matches')
     await expect(page.locator('#shows-result-count')).toHaveText('1 close match')
-    await expect.poll(() => showCardOrder(page)).toEqual(['Fraction'])
+    await expect.poll(() => showCardOrder(page, { once: true })).toEqual(['Fraction'])
     await page.locator('#shows-search').fill('fraction')
     await expect(page.locator('#shows-result-count')).toHaveText('1 of 6 shows')
     await expect(notice(page)).toHaveCount(0)
@@ -576,6 +578,8 @@ test.describe('saved views', () => {
   })
 
   test('a corrupt stored value is ignored; ?reset clears saved views', async ({ page }) => {
+    // ~26 s in a full parallel run (2026-12-04) against the 30 s limit
+    test.slow()
     await seedSettings(page, { filterPresets: 'nope' })
     await page.goto('/shows')
     await expect(content(page)).toContainText('6 of 6 shows')

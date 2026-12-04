@@ -1,6 +1,6 @@
 import { csv } from '../src/utils/parseSeriesCsv.fixture'
 import { contrastRgb, type Rgb } from '../src/utils/color'
-import { test, expect, content, GOOD_POSTER, descriptionValue, fallbackIcon, isMarkedNode, markNode, row, scrollContent, solidPng, spaNavigate, statistic, type Page } from './fixtures'
+import { test, expect, content, GOOD_POSTER, descriptionValue, fallbackIcon, isMarkedNode, markNode, row, scrollContent, solidPng, spaNavigate, statistic, type Page, stableList } from './fixtures'
 
 // The hero poster only — "More like this" thumbnails have their own posters
 const heroImg = (page: Page) => content(page).locator('img:not(#more-like-this img)')
@@ -36,17 +36,21 @@ test.describe('Show Detail unknown values', () => {
 })
 
 test('stat tiles never overflow or clip their value at in-between widths', async ({ page }) => {
+  // ~21 s in a full parallel run (2026-12-04) against the 30 s limit
+  test.slow()
   for (const width of [600, 900, 1100, 1250]) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/shows/5') // Newbie: "20 / 40", "2d 2h" (3000 min)
     await expect(page.getByText('Newbie').first()).toBeVisible()
-    const issues = await content(page).locator('.ant-statistic').evaluateAll(stats => stats.slice(0, 4).flatMap(s => {
+    // The four tiles first: an empty list would "settle" as no issues without measuring anything
+    await expect(content(page).locator('.ant-statistic').nth(3)).toBeVisible()
+    const issues = await stableList(content(page).locator('.ant-statistic'), stats => stats.slice(0, 4).flatMap(s => {
       const card = s.closest('.ant-card')!.getBoundingClientRect()
       const value = s.querySelector('.ant-statistic-content') as HTMLElement
       const over = value.getBoundingClientRect().right > card.right + 0.5
       const clipped = value.scrollWidth > value.clientWidth + 1
       return over || clipped ? [`${value.textContent} (over=${over} clipped=${clipped})`] : []
-    }))
+    }), { allowEmpty: true })
     expect(issues, `width ${width}`).toEqual([])
   }
 })
@@ -205,6 +209,8 @@ const hero = (page: Page) => page.locator('#show-hero')
 // Parses a computed rgb() / rgba() color; alpha composited over `under` when given
 function parseCss(c: string, under?: Rgb): Rgb {
   const [r, g, b, a = 1] = (c.match(/[\d.]+/g) ?? []).map(Number)
+  // An unreadable value (transparent, a keyword) must fail, not read as black
+  if (r == null || g == null || b == null) throw new Error(`parseCss: no rgb() channels in "${c}"`)
   if (!under || a >= 1) return [r, g, b]
   return [under[0] + (r - under[0]) * a, under[1] + (g - under[1]) * a, under[2] + (b - under[2]) * a]
 }

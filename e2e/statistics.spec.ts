@@ -1,6 +1,6 @@
-import { test, expect, content, exactText, pickOption, row, sidebarItem, type Page } from './fixtures'
+import { test, expect, content, exactText, pickOption, row, sidebarItem, type Page, stableBox, stableInnerTexts } from './fixtures'
 import { csv } from '../src/utils/parseSeriesCsv.fixture'
-import { contrast } from '../src/utils/contrast.fixture'
+import { channels, contrast } from '../src/utils/contrast.fixture'
 
 // 5 shows: Drama is the top genre (3), "Net" the top network (3) then "A Very Long Network Name
 // Plus" (2 — 29 chars, truncated on the axis), years 1994–2015 (two in the 1990s), Alpha first in the scatter
@@ -195,7 +195,7 @@ test.describe('chart cards', () => {
         const item = el.querySelector('.recharts-tooltip-item') ?? el
         return { bg: s.backgroundColor, fg: getComputedStyle(item).color }
       })
-      const [r, g, b] = bg.match(/\d+/g)!.map(Number)
+      const [r, g, b] = channels(bg)
       expect(r + g + b).toBeLessThan(3 * 80) // dark, not Recharts' white box
       expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5)
     })
@@ -230,13 +230,13 @@ test.describe('table view and expanded chart', () => {
     await page.goto('/stats')
     const genres = card(page, 'Top Genres')
     await expect(genres.locator('.recharts-legend-item-text').first()).toBeVisible()
-    const pieOrder = await genres.locator('.recharts-legend-item-text').allInnerTexts()
+    const pieOrder = await stableInnerTexts(genres.locator('.recharts-legend-item-text'))
     await page.locator('#chart-genres-table').click()
     await expect(page.locator('#chart-genres-table')).toHaveAttribute('aria-pressed', 'true')
     await expect(genres.locator('.recharts-wrapper')).toHaveCount(0)
     const rows = genres.locator('.ant-table-tbody tr.ant-table-row')
     await expect(rows.first()).toContainText('Drama')
-    const labels = await rows.locator('td:first-child').allInnerTexts()
+    const labels = await stableInnerTexts(rows.locator('td:first-child'))
     expect(labels).toEqual(pieOrder)
     await expect(rows.first().locator('td').nth(1)).toHaveText('3')
     // Other cards unaffected
@@ -271,7 +271,7 @@ test.describe('table view and expanded chart', () => {
   test('expand the scatter: taller, dot opens the show and closes the dialog', async ({ page }) => {
     await page.goto('/stats?tab=ratings')
     const scatter = card(page, 'Rating vs Popularity')
-    const cardHeight = (await scatter.locator('.recharts-wrapper').boundingBox())!.height
+    const cardHeight = (await stableBox(scatter.locator('.recharts-wrapper'))).height
     await page.locator('#chart-ratingPopularity-expand').click()
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()

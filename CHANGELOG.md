@@ -1,5 +1,102 @@
 # Changelog
 
+## [0.4.169] — 2026-12-04
+
+`/simplify` + `/code-review` fixes for 0.4.164–0.4.168. Verified 2026-12-04: lint (incl. the e2e type-check) + `tsc -b` + build green, the three Playwright configs load in CI mode, affected e2e specs 102 / 103 (`shows.spec` "saved views › delete with confirmation" failed once under load, 3 / 3 alone, uses none of the changed helpers), e2e:pwa 5 / 5, e2e:subpath 9 / 9.
+
+### Changed
+
+- The e2e type-check runs in `npm run lint` instead of `build` (incremental; `tsconfig.e2e.json` extends the app config); lint / include use `playwright*.config.ts` globs
+- e2e helpers: no poll inside a poll (`{ once: true }` where an `expect.poll` already retries), `stableInnerTexts`, `cardOrder` for any show-link list, the recorder watches attributes only when asked; the one-shot-read lint rule allows reads inside `expect.poll` and exempts `fixtures.ts`; specs parse colors with the shared `channels()` fixture
+- The dev-only demo check sits inline at its one use (the helper that hid it from the bundler is gone)
+
+### Fixed
+
+- CI: the pwa and sub-path suites reused the main config's reporters, so on a green run the uploaded report and json were the sub-path suite's only, and flaky pwa / sub-path tests were never listed. Each suite now writes its own report (`playwright-report/<suite>/`, `reports/<suite>.json`) and one summary step lists flaky tests per suite
+- e2e: the Show Detail stat-tile overflow check waits for the four tiles (an empty list "settled" as no issues); `parseCss` fails on an unreadable color instead of reading it as black; a `stable*` read that never settles reports its last value; lint flags `{ once: true }` outside `expect.poll`
+
+### Docs
+
+- `Claude_History.md` (CI reporters per suite, e2e helpers, lint rules; header current through 0.4.169); README (CI); `BUG_BACKLOG.md`; `IDEAS.md` (the 18 remaining Outside `src/` changes shifted to 0.4.170–0.4.187, also in their task lists)
+
+## [0.4.168] — 2026-12-04
+
+5 of 23 Outside `src/` changes (`ci-flake-visibility`). 0.4.164–0.4.168 archived under `openspec/changes/archive/2026-12-04-*` (no delta specs). Applied and verified 2026-12-04: lint + typecheck + build + build:pages green, unit 104 files / 1624 tests, `npm ci` (Node 24's npm 11.19) clean, full e2e twice 336 / 337 each (run 1: `personal.spec` "dropping an in-progress show" timed out at 33.5 s → marked slow; run 2: `personal.spec` notes pagehide-flush value missing once, 4 / 4 on repeat — BUG_BACKLOG), e2e:pwa 5 / 5, e2e:subpath 9 / 9.
+
+### Changed
+
+- CI: tests that pass only on the retry are listed in the job summary (`scripts/flaky-summary.mjs` reading a new json report), and the Playwright report is uploaded on every run, not only on failure. 15 long tests are marked slow (`test.slow()`, measured time in a comment): `personal.spec`'s "Statistics compares with TMDB" (~20 s alone) and the 14 that took ≥ 20 s in a full parallel run. No visible change
+
+### Docs
+
+- `Claude_History.md` (E2E: flake visibility, slow-test threshold; header current through 0.4.168); README (CI: Node 24, e2e lint / type-check, flaky summary; e2e helpers); `BUG_BACKLOG.md` (open: notes pagehide-flush flake); `IDEAS.md` (Outside `src/` P2 "Flake visibility" removed)
+
+## [0.4.167] — 2026-12-04
+
+4 of 23 Outside `src/` changes (`e2e-wait-helpers`; covers "e2e list reads that wait" and "e2e DOM-change recorder helper"). Applied and verified 2026-12-04: lint + typecheck + build + build:pages green, unit 104 files / 1624 tests, `npm ci` (Node 24's npm 11.19) clean, full e2e twice 336 / 337 each (run 1: `personal.spec` "dropping an in-progress show" timed out at 33.5 s → marked slow; run 2: `personal.spec` notes pagehide-flush value missing once, 4 / 4 on repeat — BUG_BACKLOG), e2e:pwa 5 / 5, e2e:subpath 9 / 9.
+
+### Changed
+
+- Tests: e2e list and box reads wait for a settled, non-empty value (`stableList` / `stableTexts` / `stableBox` / `showCardOrder` in `e2e/fixtures.ts`), and a lint rule flags one-shot reads; 25 reads in 11 specs migrated. One `recordOnMutation` / `recorded` pair replaces three hand-written `MutationObserver` recorders. No visible change
+
+### Fixed
+
+- Flaky e2e: the skeleton layout-shift check and the My rating order read no longer read the DOM once
+
+### Docs
+
+- `Claude_History.md` (E2E helpers); `BUG_BACKLOG.md`; `IDEAS.md` (Outside `src/` P2 "e2e list reads that wait" and "e2e DOM-change recorder helper" removed)
+
+## [0.4.166] — 2026-12-04
+
+3 of 23 Outside `src/` changes (`e2e-typecheck-lint`). Applied and verified 2026-12-04: lint + typecheck + build + build:pages green, unit 104 files / 1624 tests, `npm ci` (Node 24's npm 11.19) clean, full e2e twice 336 / 337 each (run 1: `personal.spec` "dropping an in-progress show" timed out at 33.5 s → marked slow; run 2: `personal.spec` notes pagehide-flush value missing once, 4 / 4 on repeat — BUG_BACKLOG), e2e:pwa 5 / 5, e2e:subpath 9 / 9.
+
+### Changed
+
+- Tooling: the Playwright specs and configs are type-checked (`tsconfig.e2e.json`, part of `npm run lint`, so CI) and linted (`npm run lint` now covers `e2e/` and `playwright*.config.ts`). 25 type errors found and fixed in 9 specs; `@types/node` and `globals` are direct dev dependencies. No visible change
+
+### Docs
+
+- `CLAUDE.md` Tests (e2e checked like `src`); `Claude_History.md` (E2E: config, why not a `tsc -b` reference); `IDEAS.md` (Outside `src/` P1 "Type-check + lint `e2e/` in CI" removed)
+
+## [0.4.165] — 2026-12-04
+
+2 of 23 Outside `src/` changes (`dedupe-vite`). Applied and verified 2026-12-04: lint + typecheck + build + build:pages green, unit 104 files / 1624 tests, `npm ci` (Node 24's npm 11.19) clean, full e2e twice 336 / 337 each (run 1: `personal.spec` "dropping an in-progress show" timed out at 33.5 s → marked slow; run 2: `personal.spec` notes pagehide-flush value missing once, 4 / 4 on repeat — BUG_BACKLOG), e2e:pwa 5 / 5, e2e:subpath 9 / 9.
+
+### Changed
+
+- Build: Vite 5 → 8 (with `@vitejs/plugin-react` 6), the same Vite Vitest uses — one Vite in `node_modules`, so the class of `npm ci` lock failures from a second Vite / esbuild tree is gone. Production build ~20 s → ~3 s, total gzip 625 → 602 kB; same precache contents. No visible change
+
+### Fixed
+
+- The dev-only demo data (`?data=demo`) was bundled into the production build under Vite 8; it is dev-only again
+
+### Docs
+
+- `CLAUDE.md` lock-file check (`npm ls vite` = one version); `Claude_History.md` (Vite 8, demo-chunk gotcha); README (Vite 8); `IDEAS.md` (Outside `src/` P1 "Dedupe Vite" removed)
+
+## [0.4.164] — 2026-12-04
+
+1 of 23 Outside `src/` changes (`node-24-ci`). Applied and verified 2026-12-04: lint + typecheck + build + build:pages green, unit 104 files / 1624 tests, `npm ci` (Node 24's npm 11.19) clean, full e2e twice 336 / 337 each (run 1: `personal.spec` "dropping an in-progress show" timed out at 33.5 s → marked slow; run 2: `personal.spec` notes pagehide-flush value missing once, 4 / 4 on repeat — BUG_BACKLOG), e2e:pwa 5 / 5, e2e:subpath 9 / 9.
+
+### Changed
+
+- Toolchain: Node 24 (active LTS) in CI and locally — `.nvmrc` (`24`, read by `actions/setup-node`) and `engines: { node: ">=24" }`. The lock file is now written with Node 24's npm 11 (`npx -y npm@11 install`); npm 11 no longer lists Vitest's optional-peer esbuild packages, and its `npm ci` accepts the lock, so the old esbuild grep check is replaced by "`npm ci` succeeds". No visible change
+
+### Docs
+
+- `CLAUDE.md` lock-file rule; `Claude_History.md` (Lock File); README (Node 24); `BUG_BACKLOG.md` (Node 20 EOL fixed); `IDEAS.md` (Outside `src/` P1 "Node 20 is EOL" removed)
+
+## [0.4.163] — 2026-12-04
+
+Docs only — no app or generator code changed.
+
+### OpenSpec proposals
+
+- 23 changes proposed for IDEAS → Outside `src/` (27 ideas; `openspec/changes/`), planned 0.4.164–0.4.186, to be applied in this order: `node-24-ci` (first, so everything runs on a supported Node), `dedupe-vite`, `e2e-typecheck-lint`, `e2e-wait-helpers` (also the DOM-change recorder), `ci-flake-visibility`, `ci-format-dependabot`, `coverage-thresholds`, `bundle-budget`, `lan-dev-opt-in`, `python-project` (Python deps + checks in CI, before the generator features), `generator-cli` (Tk-free core first, so later generator features get a CLI and CI tests), `rewatch-moves-row`, `bulk-refresh`, `saved-marker-search`, `tmdb-bearer-token`, `csv-backups`, `last-watched-column`, `episode-progress`, `generator-ux`, `tracker-import`, `react-19-recharts-3` (late, once the e2e suite is a reliable safety net), `demo-deploy`, `tidy-root` (last — it moves paths every other change edits)
+- Behavior-changing changes carry delta specs: new capabilities `generator-cli`, `csv-generator` (created by `rewatch-moves-row`, extended by `bulk-refresh`, `saved-marker-search`, `tmdb-bearer-token`, `csv-backups`, `generator-ux`, `tracker-import`), `watch-dates`, `episode-progress`, `public-demo`; the other 12 are `skip_specs`
+- Decisions recorded in the designs: Node 24 LTS via `.nvmrc` (lock rule → `npm@11`); Vite follows Vitest's major (revert if `vite-plugin-pwa` can't follow); `Last Watched` and `Partial Season` (`S3:5`) are optional columns appended to the CSV contract; updating a show moves its row to the end unless "Keep position"; bulk refresh never touches watched fields or row order; backups keep 10 copies, gitignored and stripped from the build; React 19 then Recharts 3 on main with a keep-or-revert gate (no branch); the demo deploys synthetic data only
+
 ## [0.4.162] — 2026-12-04
 
 13 of 13 Types changes (`type-level-tests`) — IDEAS → Types is closed. 0.4.160–0.4.162 archived under `openspec/changes/archive/2026-12-04-*` (no delta specs). Applied and verified 2026-12-04: lint + typecheck + build green, unit 104 files / 1624 tests, targeted e2e 114 / 114 (7 specs; 6 load timeouts green on rerun — `personal.spec` "Statistics compares with TMDB" takes ~20 s alone and passes serially, times out at 30 s with 3 parallel copies); each negative check proven by temporarily breaking its guarantee (`tsc -b` failed, then restored).

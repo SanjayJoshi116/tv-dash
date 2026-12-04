@@ -7,6 +7,8 @@ test.skip(!existsSync('public/tv_series.csv'), 'public/tv_series.csv not present
 test.use({ csv: null })
 
 test('real CSV loads cleanly on every page', async ({ page }) => {
+  // ~22 s in a full parallel run (2026-12-04) against the 30 s limit
+  test.slow()
   for (const path of ['/shows', '/stats', '/']) {
     await page.goto(path)
     await expect(content(page)).not.toBeEmpty()

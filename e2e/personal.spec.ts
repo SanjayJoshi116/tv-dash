@@ -1,4 +1,4 @@
-import { test, expect, continueSection, content, pickOption, showCards, showLinkNamed, type Page } from './fixtures'
+import { test, expect, continueSection, content, pickOption, showCards, showLinkNamed, type Page, stableBox, showCardOrder } from './fixtures'
 import { PERSONAL_KEY } from '../src/utils/settings'
 
 // Personal data: favorite / own rating / dropped / notes on Show Detail, marks on Shows, the Mine
@@ -8,12 +8,14 @@ import { PERSONAL_KEY } from '../src/utils/settings'
 const favorite = (page: Page) => page.locator('#personal-favorite')
 
 test('favorite + 4 stars on Show Detail: saved, shown on cards, filterable', async ({ page }) => {
+  // ~27 s in a full parallel run (2026-12-04) against the 30 s limit
+  test.slow()
   await page.goto('/shows/1')
   await favorite(page).click()
   await expect(favorite(page)).toHaveAttribute('aria-pressed', 'true')
   // 4th star, full: its right edge (the left half — a separate element on top — would be 3.5)
   const star = page.locator('#personal-rating li').nth(3)
-  const box = (await star.boundingBox())!
+  const box = await stableBox(star)
   await star.click({ position: { x: box.width - 2, y: box.height / 2 } })
   await expect(page.locator('#personal-rating-compare')).toHaveText('You 8 · TMDB 8.5')
 
@@ -36,6 +38,8 @@ test('favorite + 4 stars on Show Detail: saved, shown on cards, filterable', asy
 })
 
 test('dropping an in-progress show removes it from Continue Watching; the In progress filter still lists it', async ({ page }) => {
+  // ~34 s in a full parallel run (2026-12-04) against the 30 s limit
+  test.slow()
   await page.goto('/')
   await expect(continueSection(page)).toContainText('Alpha')
   await page.goto('/shows/1')
@@ -49,6 +53,8 @@ test('dropping an in-progress show removes it from Continue Watching; the In pro
 })
 
 test('notes typed and left at once are kept; ?reset keeps personal data', async ({ page }) => {
+  // ~27 s in a full parallel run (2026-12-04) against the 30 s limit
+  test.slow()
   await page.goto('/shows/1')
   await page.locator('#personal-notes').fill('Wait for season 3')
   // A full navigation before the save delay: the pending note is flushed on pagehide
@@ -102,19 +108,22 @@ test.describe('your ratings', () => {
   async function rate(page: Page, tvId: number, stars: number) {
     await page.goto(`/shows/${tvId}`)
     const star = page.locator('#personal-rating li').nth(stars - 1)
-    const box = (await star.boundingBox())!
+    const box = await stableBox(star)
     await star.click({ position: { x: box.width - 2, y: box.height / 2 } })
     await expect(page.locator('#personal-rating-compare')).toContainText(`You ${stars * 2}`)
   }
 
   test('sort by My rating (unrated last) + table column; Statistics compares with TMDB', async ({ page }) => {
+    // Measured 2026-12-04: ~20 s alone (3 Show Detail visits + Shows + Statistics) against the 30 s
+    // limit; timed out every time with 3 parallel copies
+    test.slow()
     await rate(page, 3, 2) // Fraction: you 4, TMDB 7.0
     await rate(page, 1, 5) // Alpha: you 10, TMDB 8.5
     await rate(page, 5, 3) // Newbie: you 6, TMDB 6.0
 
     await page.goto('/shows?sort=myRating')
     await expect(showCards(page)).toHaveCount(6)
-    const names = await showCards(page).evaluateAll(els => els.map(e => e.getAttribute('aria-label')?.split(',')[0]))
+    const names = await showCardOrder(page)
     expect(names.slice(0, 3)).toEqual(['Alpha', 'Newbie', 'Fraction'])
     expect(names).toHaveLength(6)
 
@@ -142,6 +151,8 @@ test.describe('favorites on the Dashboard', () => {
   const section = (page: Page) => page.locator('#dashboard-section-favorites')
 
   test('no favorites → no section; two → listed most recent first, View all → ?mine=favorites', async ({ page }) => {
+    // ~24 s in a full parallel run (2026-12-04) against the 30 s limit
+    test.slow()
     await page.goto('/')
     await expect(page.getByText('Highlights')).toBeVisible()
     await expect(section(page)).toHaveCount(0)
@@ -158,6 +169,8 @@ test.describe('favorites on the Dashboard', () => {
   })
 
   test('picker: Favorites only suggests the in-progress favorite; no toggle without favorites', async ({ page }) => {
+    // ~22 s in a full parallel run (2026-12-04) against the 30 s limit
+    test.slow()
     await page.goto('/')
     await page.locator('#open-watch-picker').click()
     await expect(page.locator('#picker-suggestion')).toBeVisible()
@@ -177,6 +190,8 @@ test.describe('favorites on the Dashboard', () => {
 
 test.describe('notes in IndexedDB', () => {
   test('old-format notes are moved: shown, exported, and gone from localStorage', async ({ page }) => {
+    // ~20 s in a full parallel run (2026-12-04) against the 30 s limit
+    test.slow()
     await page.goto('/')
     await page.evaluate(k => localStorage.setItem(k, JSON.stringify({ '1': { favorite: true, notes: 'from 0.4.71', updatedAt: 5 } })), PERSONAL_KEY)
     await page.goto('/shows/1')

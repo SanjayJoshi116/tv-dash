@@ -1,4 +1,4 @@
-import { defineConfig, devices } from '@playwright/test'
+import { defineConfig, devices, type ReporterDescription } from '@playwright/test'
 
 // Browser e2e suite (`npm run e2e`). Tests serve their own CSV via route interception
 // (e2e/fixtures.ts) — only the "real CSV" smoke test reads public/tv_series.csv, and skips
@@ -6,6 +6,15 @@ import { defineConfig, devices } from '@playwright/test'
 // e2e/pwa.spec.ts has its own config (playwright.pwa.config.ts, `npm run e2e:pwa`): it needs a
 // production build, and Playwright starts every webServer of a config on every run.
 const PORT = 5199
+
+// CI reporters for one suite (`e2e`, `pwa`, `subpath`): its own html folder and json file, so the
+// three suites run one after another in a CI job don't overwrite each other's report; the json
+// files feed scripts/flaky-summary.mjs (tests that passed only on the retry → job summary). Not
+// under one html folder — the html reporter empties its folder. Locally: list only.
+export const suiteReporter = (suite: string): ReporterDescription[] | 'list' =>
+  process.env.CI
+    ? [['list'], ['html', { open: 'never', outputFolder: `playwright-report/${suite}` }], ['json', { outputFile: `reports/${suite}.json` }]]
+    : 'list'
 
 export default defineConfig({
   testDir: 'e2e',
@@ -15,7 +24,7 @@ export default defineConfig({
   // A fresh dev server compiles each route on first request; with parallel workers the first
   // Dashboard / Stats loads can take longer than the 5s default
   expect: { timeout: 15_000 },
-  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  reporter: suiteReporter('e2e'),
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: 'retain-on-failure',

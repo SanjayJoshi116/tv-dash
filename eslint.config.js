@@ -3,6 +3,7 @@ import ts from 'typescript-eslint'
 import react from 'eslint-plugin-react'
 import reactHooks from 'eslint-plugin-react-hooks'
 import jsxA11y from 'eslint-plugin-jsx-a11y'
+import globals from 'globals'
 
 const TEST_ONLY_IMPORTS = [
   // Fixtures (v0.4.151): test data and helpers — tvId() / isoDate() mint branded values the app gets
@@ -134,6 +135,30 @@ export default ts.config(
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/**/*.test.{ts,tsx}', 'src/**/*.fixture.{ts,tsx}', 'src/**/*.bench.{ts,tsx}'],
     rules: { '@typescript-eslint/no-non-null-assertion': 'error' },
+  },
+  // Playwright specs + configs (v0.4.166): Node code with browser callbacks (page.evaluate), not
+  // React — Playwright's fixture `use()` isn't a hook, and `!` is allowed as in unit tests
+  {
+    files: ['e2e/**/*.ts', 'playwright*.config.ts'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+    rules: {
+      'react-hooks/rules-of-hooks': 'off',
+      'react-hooks/exhaustive-deps': 'off',
+    },
+  },
+  // v0.4.167: raw DOM reads run once — specs read through fixtures.ts' stable* helpers (fixtures.ts
+  // is where those wrap the raw reads); a read inside expect.poll(…) is retried already
+  {
+    files: ['e2e/**/*.spec.ts'],
+    rules: {
+      'no-restricted-syntax': ['error', {
+        selector: "CallExpression[callee.property.name=/^(evaluateAll|allTextContents|allInnerTexts|boundingBox)$/]:not(CallExpression[callee.property.name='poll'] *)",
+        message: 'One-shot DOM read: use stableList / stableTexts / stableInnerTexts / stableBox (e2e/fixtures.ts), or read inside expect.poll.',
+      }, {
+        selector: "Property[key.name='once'][value.value=true]:not(CallExpression[callee.property.name='poll'] *)",
+        message: '{ once: true } skips settling — only inside an expect.poll, which retries the read.',
+      }],
+    },
   },
   // node_modules is ignored by default, dist/ is not (matters for `eslint .` / editor plugins)
   { ignores: ['dist/'] }
