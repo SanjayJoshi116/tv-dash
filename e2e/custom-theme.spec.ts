@@ -10,6 +10,7 @@ import {
   selectedTheme,
   storedSettings,
   stableList,
+  type StableOptions,
 } from './fixtures'
 import { channels } from '../src/utils/contrast.fixture'
 import { THEMES } from '../src/themes'
@@ -21,8 +22,16 @@ const baseSwitch = (page: Page) => page.locator('#theme-base')
 // Dark base: antd's dark Menu fills the selected item with a colorPrimary-derived shade (the
 // dark algorithm shifts it, so compare against what a known primary renders, not the raw hex)
 const selectedMenuItem = (page: Page) => page.locator('.ant-layout-sider .ant-menu-item-selected')
-const menuBg = (page: Page) =>
-  selectedMenuItem(page).evaluate((el) => getComputedStyle(el).backgroundColor)
+// Settled read: the Menu's background-color transitions, so a single read right after a theme /
+// accent change can catch an in-between shade (CI 2026-12-05: expected 189,31,71 vs final 194,28,64)
+const menuBg = async (page: Page, options?: StableOptions): Promise<string> =>
+  (
+    await stableList(
+      selectedMenuItem(page),
+      (els) => els.map((el) => getComputedStyle(el).backgroundColor),
+      options
+    )
+  )[0] ?? ''
 
 async function seedSettingsReloaded(page: Page, settings: Record<string, unknown>) {
   await seedSettings(page, settings)
@@ -57,7 +66,7 @@ test('an accent applies live and survives a reload', async ({ page }) => {
   // Applied live: the selection turns red
   await expect
     .poll(async () => {
-      const [r, g, b] = channels(await menuBg(page))
+      const [r, g, b] = channels(await menuBg(page, { once: true }))
       return r > 150 && g < 80 && b < 120
     })
     .toBe(true)

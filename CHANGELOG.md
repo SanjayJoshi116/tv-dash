@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.195] — 2026-12-05
+
+E2E fix for CI on 0.4.194 (one test, failed on retry too). Verified 2026-12-05: `tsc -p tsconfig.e2e.json` + eslint + Prettier clean on the spec; `custom-theme.spec` with `--repeat-each=3`, three local runs: 22 / 27 on the first, against a cold dev server (failures not captured; BUG_BACKLOG cold dev server entry), then 27 / 27 twice. Lock diff: version lines only.
+
+### Fixed
+
+- E2E `custom-theme` "an accent applies live and survives a reload": the expected Menu color was read during antd's background-color transition (CI: 189,31,71, then 191,30,68 on retry, vs the final 194,28,64), because the "turned red" poll passes partway through. The spec's `menuBg` now waits for a settled value (`stableList`) and uses a single read (`{ once: true }`) inside the existing poll. Likely also the cause of the 2026-11-27 one-off in BUG_BACKLOG's theme / `custom-theme` entry, part (b)
+
 ## [0.4.194] — 2026-12-05
 
 The public demo's first deploy; `demo-deploy` and `tidy-root` archived. Docs and process only, no app code. Verified 2026-12-05: CI green on `2e147b8` (0.4.193); Pages `workflow_dispatch` on `2e147b8` succeeded; <https://sanjayjoshi116.github.io/tv-dash/> → `/` 200, `/tv_series.csv` 200 (the 11-record demo set, its one malformed record skipped with the banner as designed), `/shows/1` → the app page via `404.html`. The lock diff is version lines only, so lint / test / build were not re-run.
