@@ -3,7 +3,8 @@ import type { TvId } from '../types/series'
 import { useSearchParams } from 'react-router-dom'
 import { Button, Pagination, Segmented, Select, Typography } from 'antd'
 import { AppstoreOutlined, TableOutlined } from '@ant-design/icons'
-import { readyData, useTvData } from '../context/useTvDataContext'
+import { readyData, useSinceVisit, useTvData } from '../context/useTvDataContext'
+import type { SinceVisitMark } from '../components/ShowCard'
 import { usePersonal } from '../context/usePersonal'
 import { useRatingScale } from '../hooks/useRatingScale'
 import { FilterBar, type FilterChangeOptions } from '../components/FilterBar'
@@ -162,6 +163,15 @@ export function ShowsPage() {
   // The list reads marks only (Mine filter, My rating sort, card hearts) — stable while notes
   // change; the notes export reads the full entries at click time
   const { marks, entries, notesLoaded } = usePersonal()
+  // "New since your last visit": the cards of those shows say so (the grid takes a stable Map)
+  const sinceVisit = useSinceVisit()
+  const sinceVisitMarks = useMemo(() => {
+    if (!sinceVisit) return undefined
+    const m = new Map<TvId, SinceVisitMark>()
+    sinceVisit.added.forEach((id) => m.set(id, 'new'))
+    sinceVisit.updated.forEach((id) => m.set(id, 'updated'))
+    return m
+  }, [sinceVisit])
   // `fuzzy`: the search matched nothing exactly, so these are close matches (typo-tolerant)
   const { shows: filtered, fuzzy } = useMemo(
     () => filterAndSortShows(data, deferredFilters, searchIndex, marks),
@@ -320,6 +330,7 @@ export function ShowsPage() {
             <ShowGrid
               data={paged}
               personal={marks}
+              sinceVisit={sinceVisitMarks}
               emptyAction={clearFiltersAction}
               windowed={showAll}
               ratingScale={ratingScale}

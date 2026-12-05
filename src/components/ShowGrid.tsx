@@ -11,13 +11,13 @@ import {
   type ReactNode,
 } from 'react'
 import { Empty } from 'antd'
-import type { TvData } from '../types/series'
+import type { TvData, TvId } from '../types/series'
 import type { RatingScale } from '../constants/colors'
 import { SHOW_GRID_COLUMNS, SPACING, VISUALLY_HIDDEN } from '../constants/layout'
 import { nextIndex } from '../utils/gridNav'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { useGridWindow } from '../hooks/useGridWindow'
-import { ShowCard } from './ShowCard'
+import { ShowCard, type SinceVisitMark } from './ShowCard'
 import type { PersonalData } from '../types/personal'
 import { personalEntry } from '../utils/personal'
 import { useResponsiveColumns } from '../hooks/useBreakpoints'
@@ -32,6 +32,8 @@ interface Props {
   personal?: PersonalData
   // Rating cutoffs in effect (the page's useRatingScale())
   ratingScale: RatingScale
+  // Shows new / changed since the saved copy this visit started from (a stable Map)
+  sinceVisit?: ReadonlyMap<TvId, SinceVisitMark> | undefined
 }
 
 // Below this many cards everything renders even with `windowed`
@@ -51,6 +53,7 @@ export const ShowGrid = memo(function ShowGrid({
   windowed = false,
   personal,
   ratingScale,
+  sinceVisit,
 }: Props) {
   const columnCount = useResponsiveColumns(SHOW_GRID_COLUMNS)
   const gridRef = useRef<HTMLDivElement>(null)
@@ -194,6 +197,7 @@ export const ShowGrid = memo(function ShowGrid({
             preview={preview}
             mine={personal && personalEntry(personal, series.tvId)}
             ratingScale={ratingScale}
+            sinceVisit={sinceVisit?.get(series.tvId)}
           />
         )
       })}

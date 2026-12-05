@@ -30,6 +30,9 @@ export const TIMING = {
   notesSave: 500,
   // Dev only: coalesces a CSV save's file events (temp file + replace) before refreshing
   devCsvReload: 200,
+  // A followed file's change events (FileSystemObserver) coalesce this long before the re-read —
+  // a save is often several writes / a temp file + replace
+  fileObserveDebounce: 500,
   // LoadingState spinner: invisible for loads shorter than this
   loadingDelay: 200,
   // Back to the tab with data at least this old → background refresh

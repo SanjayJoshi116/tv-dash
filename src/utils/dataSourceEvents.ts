@@ -43,6 +43,9 @@ export function announceOpen(api: MessageInstance, res: OpenFileResult): void {
     case 'superseded':
       // Overtaken by the user's newer choice: nothing failed, so nothing to say
       return
+    case 'held':
+      // A re-read waiting for confirmation: the shell's notice asks (never a user's own open)
+      return
     default: {
       const unknown: never = res
       return unknown

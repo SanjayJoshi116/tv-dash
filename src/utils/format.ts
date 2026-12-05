@@ -3,6 +3,7 @@
 // (the UI is English throughout). Never call toLocaleString() / toLocaleDateString() elsewhere.
 // Counts inside labels go through countLabel (v0.4.122) — never `${n} ${n === 1 ? … : …}` inline.
 import type { LoadTiming } from './loadTiming'
+import type { LoadChange } from './reuseRows'
 import type { IsoDate } from '../types/series'
 
 export const LOCALE = 'en-US'
@@ -46,6 +47,24 @@ export const formatCount = (n: number): string => getCountFormat().format(n)
 // agreement ("looks" / "look") stays with the caller
 export const countLabel = (n: number, [one, many]: readonly [string, string]): string =>
   `${formatCount(n)} ${n === 1 ? one : many}`
+
+// What a reload changed: "2 shows added, 1 updated, 1 removed" (the noun on the first part only);
+// "No changes" when nothing did
+export function describeChange(c: LoadChange): string {
+  const parts = (
+    [
+      [c.added.length, 'added'],
+      [c.updated.length, 'updated'],
+      [c.removed.length, 'removed'],
+    ] as const
+  ).filter(([n]) => n > 0)
+  if (parts.length === 0) return 'No changes'
+  return parts
+    .map(([n, verb], i) =>
+      i === 0 ? `${countLabel(n, ['show', 'shows'])} ${verb}` : `${formatCount(n)} ${verb}`
+    )
+    .join(', ')
+}
 
 // "12.3K" — for tight spots (axis ticks); tooltips and tables keep formatCount
 export const formatCompact = (n: number): string => getCompactFormat().format(n)

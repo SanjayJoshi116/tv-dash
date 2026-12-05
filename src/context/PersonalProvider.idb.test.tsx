@@ -11,27 +11,15 @@ import { NOTES_PENDING_KEY, PERSONAL_KEY, readPersonalRaw } from '../utils/setti
 import { personalEntry } from '../utils/personal'
 import { readAllNotes, writeNote } from '../utils/notesStore'
 import { tvId } from '../utils/series.fixture'
+import { FakeChannel } from '../utils/broadcastChannel.fixture'
 
 const { seen, Probe, api } = personalProbe()
 const storedRaw = () => readPersonalRaw() as Record<string, Record<string, unknown>>
 
-// In-process BroadcastChannel: every instance with the same name gets the others' messages
-class FakeChannel {
-  static all = new Set<FakeChannel>()
-  onmessage: ((e: MessageEvent) => void) | null = null
-  constructor(readonly name: string) {
-    FakeChannel.all.add(this)
-  }
-  postMessage(data: unknown) {
-    for (const c of FakeChannel.all)
-      if (c !== this && c.name === this.name) c.onmessage?.({ data } as MessageEvent)
-  }
-  close() {
-    FakeChannel.all.delete(this)
-  }
-}
-
+// In-process BroadcastChannel (shared fixture): every instance with the same name gets the others'
+// messages
 beforeEach(() => {
+  FakeChannel.reset()
   localStorage.clear()
   seen.length = 0
   vi.stubGlobal('indexedDB', new IDBFactory())

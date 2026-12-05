@@ -77,7 +77,7 @@ test('a followed file is re-read on tab return when it changed; URL kept', async
   await setFile(page, THREE)
   await setVisibility(page, 'visible')
   await expect(showLinkNamed(page, 'Local Three')).toBeVisible()
-  await expect(page.getByText('Updated from mine.csv · 3 shows')).toBeVisible()
+  await expect(page.getByText('Updated from mine.csv · 1 show added')).toBeVisible()
   await expect(page).toHaveURL(/\/shows\?sort=name$/)
 })
 
@@ -128,4 +128,55 @@ test('without the picker (other browsers) a file is a copy', async ({ page }) =>
   await expect(showCards(page)).toHaveCount(2)
   await page.locator('#data-source').click()
   await expect(page.locator('#data-source-follow')).toHaveText('Copy — use Open again to update')
+})
+
+// Live follow (FileSystemObserver): stubbed with a fake whose callback the test fires, since the
+// fake handle above isn't a real file the browser could watch
+test('where the browser can watch files, a change shows up without a tab switch', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const callbacks: (() => void)[] = []
+    class FakeObserver {
+      private cb: (records: { type: string }[]) => void
+      constructor(cb: (records: { type: string }[]) => void) {
+        this.cb = cb
+      }
+      async observe() {
+        callbacks.push(() => this.cb([{ type: 'modified' }]))
+      }
+      disconnect() {
+        callbacks.length = 0
+      }
+    }
+    const w = window as unknown as Record<string, unknown>
+    w.FileSystemObserver = FakeObserver
+    w.__observer = { fire: () => callbacks.forEach((c) => c()), count: () => callbacks.length }
+  })
+  await openFollowed(page)
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (window as unknown as { __observer: { count: () => number } }).__observer.count()
+      )
+    )
+    .toBe(1)
+  await setFile(page, THREE)
+  await page.evaluate(() =>
+    (window as unknown as { __observer: { fire: () => void } }).__observer.fire()
+  )
+  await expect(showLinkNamed(page, 'Local Three')).toBeVisible()
+  await expect(page.getByText('Updated from mine.csv · 1 show added')).toBeVisible()
+
+  // Back to the site's data: no longer watched
+  await page.locator('#data-source').click()
+  await page.getByRole('button', { name: "Use the site's data" }).click()
+  await expect(showCards(page)).toHaveCount(6)
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (window as unknown as { __observer: { count: () => number } }).__observer.count()
+      )
+    )
+    .toBe(0)
 })

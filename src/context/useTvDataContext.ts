@@ -2,10 +2,12 @@ import { createContext, useCallback, useContext } from 'react'
 import type { TvSeries, TvData } from '../types/series'
 import type { CsvWarning } from '../utils/parseSeriesCsv'
 import type { TvDataError } from '../utils/dataError'
-import type { LoadTiming } from '../utils/loadTiming'
+import type { LoadOrigin, LoadTiming } from '../utils/loadTiming'
+import type { LoadChange } from '../utils/reuseRows'
 import { findShow } from '../utils/derive'
 import { useStoreSelector, type ExternalStore } from '../hooks/useStoreSelector'
 import { shallowEqual } from '../utils/shallowEqual'
+import type { HoldReason, LibrarySize } from '../utils/shrinkGuard'
 
 // The store context + consumer hooks live in a component-free module so Fast Refresh never
 // recreates the context when TvDataProvider.tsx is edited — a recreated context would leave
@@ -30,11 +32,37 @@ export type LocalRefreshResult =
   | { kind: 'skipped' }
 
 // `superseded`: overtaken by a newer choice (another file, the site's data, the dashboard closing)
-// before it finished — nothing changed and nothing is announced. Switch on `status` (exhaustively).
+// before it finished — nothing changed and nothing is announced. `held`: a followed file's re-read
+// that would shrink the library a lot — kept for the user to confirm (pendingReplace), nothing
+// changed yet. Switch on `status` (exhaustively).
 export type OpenFileResult =
   | { status: 'opened'; name: string; shows: number; remembered: boolean }
   | { status: 'failed'; name: string; reason: string }
   | { status: 'superseded'; name: string }
+  | { status: 'held'; name: string }
+
+// What the last reload of the same source changed (a refresh, a followed file's re-read, the check
+// after an instant start); null after a first load or a source choice (a replacement, not a change)
+export interface LastChange {
+  change: LoadChange
+  origin: LoadOrigin
+  at: number
+}
+
+// A background reload held by the shrink guard (utils/shrinkGuard.ts): the current and the new
+// library's show / skipped-row counts, the rule that held it, and what the new data is (a file name
+// or the site's CSV)
+export interface PendingReplace {
+  name: string
+  current: LibrarySize
+  next: LibrarySize
+  reason: HoldReason
+}
+
+// Another tab chose a source (utils/dataChannel.ts): offered here, never switched to unasked. 'local':
+// it opened `name`, now the remembered file. 'site': it went back to the site's data — `forgotten`
+// names the file this tab shows, which is no longer remembered (offered only to a tab on a file)
+export type SourceOffer = { kind: 'local'; name: string } | { kind: 'site'; forgotten: string }
 
 export interface OpenProgress {
   name: string
@@ -55,6 +83,16 @@ interface TvSourceControls {
   refreshLocal: () => Promise<LocalRefreshResult>
   // Ask for permission again (must run inside a click) and re-read the file
   reconnect: () => Promise<LocalRefreshResult>
+  // A background reload waiting for the user's confirmation (shrink guard); null otherwise
+  pendingReplace: PendingReplace | null
+  // Load the held data anyway / keep the current data (the same new text isn't asked again)
+  acceptPending: () => void
+  rejectPending: () => void
+  // Another tab's source choice, offered here (null otherwise)
+  sourceOffer: SourceOffer | null
+  // Switch to it (the remembered file / the site's data) / keep this tab's data
+  acceptSourceOffer: () => void
+  dismissSourceOffer: () => void
 }
 
 // What the TV data store (data/tvDataStore.ts) publishes: the load state plus shell-level fields
@@ -74,6 +112,11 @@ interface TvDataCommon extends TvSourceControls {
   revalidateFailed: boolean
   // The last published load's fetch / parse durations (null before the first load) — shell only
   loadTiming: LoadTiming | null
+  // What the last reload of the same source changed (refresh / re-read confirmations)
+  lastChange: LastChange | null
+  // What the server's data changed against the saved copy shown at start ("New since your last
+  // visit"); null when nothing changed, the check failed, or another source was chosen
+  sinceVisit: LoadChange | null
 }
 
 // The loading → error → data order as a type: `data` exists only once ready, `error` only on failure
@@ -125,6 +168,14 @@ const selectMeta = (s: TvDataState): TvMetaValue => s.meta
 // keep their identity, so it changes exactly when one of its own fields does
 export function useTvData(): TvDataValue {
   return useStoreSelector(useTvStore('useTvData'), selectData, shallowEqual)
+}
+
+const selectSinceVisit = (s: TvDataState): LoadChange | null => s.meta.sinceVisit
+
+// "New since your last visit" alone — pages mark those shows without re-rendering on every meta
+// change (refreshing, opening…)
+export function useSinceVisit(): LoadChange | null {
+  return useStoreSelector(useTvStore('useSinceVisit'), selectSinceVisit)
 }
 
 export function useTvMeta(): TvMetaValue {

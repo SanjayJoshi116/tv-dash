@@ -30,6 +30,15 @@ const TEST_ONLY_IMPORTS = [
   },
 ]
 
+// The data store's internals (v0.4.202): its source modules and their shared context are for
+// src/data only — the app reads the store through getAppTvDataStore() / the context hooks. Matches
+// `../data/<module>` (from outside src/data), not `./<module>` (inside it)
+const DATA_INTERNAL_IMPORT = {
+  regex: '(^|/)data/(storeContext|localSource|demoSource|bootSources)$',
+  message:
+    'Internal to the TV data store (src/data) — use getAppTvDataStore() / useTvData() / useTvMeta().',
+}
+
 // Typed routes (v0.4.152): navigation goes through useGo (routes/useGo.ts), the one useNavigate caller
 const RAW_NAVIGATE_IMPORT = {
   regex: '^react-router-dom$',
@@ -115,7 +124,14 @@ export default ts.config(
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [...TEST_ONLY_IMPORTS, RAW_SETTINGS_IMPORT, RAW_NAVIGATE_IMPORT] },
+        {
+          patterns: [
+            ...TEST_ONLY_IMPORTS,
+            RAW_SETTINGS_IMPORT,
+            RAW_NAVIGATE_IMPORT,
+            DATA_INTERNAL_IMPORT,
+          ],
+        },
       ],
     },
   },
@@ -123,7 +139,10 @@ export default ts.config(
   {
     files: ['src/routes/useGo.ts'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [...TEST_ONLY_IMPORTS, RAW_SETTINGS_IMPORT] }],
+      'no-restricted-imports': [
+        'error',
+        { patterns: [...TEST_ONLY_IMPORTS, RAW_SETTINGS_IMPORT, DATA_INTERNAL_IMPORT] },
+      ],
     },
   },
   // settingsSchema.ts is the one module on top of the raw settings API; the test-only fence still applies

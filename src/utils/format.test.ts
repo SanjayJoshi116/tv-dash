@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import {
+  describeChange,
   countLabel,
   formatAxisValue,
   formatBytes,
@@ -15,7 +16,7 @@ import {
   relativeTime,
   truncate,
 } from './format'
-import { isoDate } from './series.fixture'
+import { isoDate, tvId } from './series.fixture'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -217,5 +218,21 @@ describe('lazy Intl formatters', () => {
     expect(made).toEqual(['NumberFormat'])
     expect(fresh.formatDate(isoDate('2021-05-03'))).toBe(formatDate(isoDate('2021-05-03')))
     expect(made).toEqual(['NumberFormat', 'DateTimeFormat'])
+  })
+})
+
+describe('describeChange', () => {
+  const ids = (...n: number[]) => n.map(tvId)
+  it('counts each kind, the noun on the first part only', () => {
+    expect(describeChange({ added: ids(1, 2), updated: ids(3), removed: [] })).toBe(
+      '2 shows added, 1 updated'
+    )
+    expect(describeChange({ added: [], updated: [], removed: ids(4) })).toBe('1 show removed')
+    expect(describeChange({ added: ids(1), updated: ids(2), removed: ids(3, 4) })).toBe(
+      '1 show added, 1 updated, 2 removed'
+    )
+  })
+  it('nothing changed → "No changes"', () => {
+    expect(describeChange({ added: [], updated: [], removed: [] })).toBe('No changes')
   })
 })

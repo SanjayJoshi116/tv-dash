@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useOnVisible } from '../hooks/useOnVisible'
-import { showCount } from '../utils/derive'
 import { Badge, Button, Divider, Popover, Space, Typography, message } from 'antd'
 import {
   DatabaseOutlined,
@@ -8,9 +7,14 @@ import {
   CloudServerOutlined,
   LinkOutlined,
 } from '@ant-design/icons'
-import type { DataSource, LocalRefreshResult, OpenFileResult } from '../context/useTvDataContext'
+import type {
+  DataSource,
+  LastChange,
+  LocalRefreshResult,
+  OpenFileResult,
+} from '../context/useTvDataContext'
 import { announceOpen, canFollowFiles, onOpenFileRequest } from '../utils/dataSourceEvents'
-import { formatBytes, relativeTime } from '../utils/format'
+import { describeChange, formatBytes, relativeTime } from '../utils/format'
 import { CSV_FILE } from '../constants/csvFile'
 import { PersonalDataActions } from './PersonalDataActions'
 import { FONT } from '../constants/layout'
@@ -24,6 +28,9 @@ interface Props {
   switchToSiteData: () => void
   refreshLocal: () => Promise<LocalRefreshResult>
   reconnect: () => Promise<LocalRefreshResult>
+  // What the last reload of the same source changed — a followed file's update is announced from
+  // here, whoever started the re-read (tab return, Reconnect, the live file watch)
+  lastChange?: LastChange | null
 }
 
 // Header "Data": what the dashboard is showing (the site's CSV, an opened file, demo data) and the
@@ -36,6 +43,7 @@ export function DataSourceButton({
   switchToSiteData,
   refreshLocal,
   reconnect,
+  lastChange = null,
 }: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState(false)
@@ -77,17 +85,27 @@ export function DataSourceButton({
   // Synchronous start: still inside the caller's user activation
   useEffect(() => onOpenFileRequest(() => void pickRef.current()), [])
 
-  // The outcome of re-reading a followed file: only news is announced
+  // A followed file's update (any re-read: tab return, Reconnect, the live file watch, a held
+  // re-read loaded anyway) — announced once per published change
   const fileName = source.kind === 'local' ? source.name : ''
+  const lastChangeSeen = useRef(lastChange)
+  useEffect(() => {
+    if (lastChange === lastChangeSeen.current) return
+    lastChangeSeen.current = lastChange
+    if (lastChange?.origin === 'local' && fileName)
+      messageApi.success(`Updated from ${fileName} · ${describeChange(lastChange.change)}`)
+  }, [lastChange, fileName, messageApi])
+
+  // The outcome of re-reading a followed file: failures here (an update is announced above)
   const announceRefresh = (r: LocalRefreshResult) => {
     if (r.kind === 'opened') {
       const res = r.result
       switch (res.status) {
         case 'opened':
-          messageApi.success(`Updated from ${res.name} · ${showCount(res.shows)}`)
           break
         case 'failed':
         case 'superseded':
+        case 'held':
           announceOpen(messageApi, res)
           break
         default: {

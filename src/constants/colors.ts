@@ -86,6 +86,12 @@ export const ratingColor = (
 export const completionColor = (v: number, theme: Theme): string =>
   theme.tiers[tier(v, 75, 40)].fill
 
+// A show's mark since the last visit (ShowCard's corner tag): new → success, updated → warning
+export type SinceVisitMark = 'new' | 'updated'
+const SINCE_VISIT_TIER: Record<SinceVisitMark, Tier> = { new: 'success', updated: 'warning' }
+export const sinceVisitColors = (mark: SinceVisitMark, theme: Theme): Theme['tiers'][Tier] =>
+  theme.tiers[SINCE_VISIT_TIER[mark]]
+
 // Style for every KNOWN_STATUSES entry (types/series.ts) — a missing one fails to compile: hex (Progress strokeColor, Status donut/bars) +
 // antd Tag color. Each hex is its tag preset's -6 shade (Ended: neutral grey for 'default'),
 // so a status looks the same as a bar and as a Tag.

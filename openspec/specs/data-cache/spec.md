@@ -39,3 +39,9 @@ If the saved copy can't be read or no longer parses as a valid CSV, the dashboar
 - **WHEN** the saved copy is not a valid CSV
 - **THEN** the dashboard loads the data from the network as on a first visit and the corrupt copy is removed
 
+### Requirement: Tabs share a newly saved copy
+When one tab saves a new copy of the site's data, other tabs showing the site's data SHALL adopt it from the saved copy without downloading the CSV again, with the same rules as a refresh.
+
+#### Scenario: Refresh in one tab
+- **WHEN** tab A refreshes and receives a changed CSV while tab B shows the site's data
+- **THEN** tab B shows the new data without its own download

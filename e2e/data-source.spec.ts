@@ -81,6 +81,46 @@ test('a picked file replaces the shows in place, is named in the panel and survi
   await expect(page.locator('#data-source')).toHaveAttribute('aria-label', 'Data')
 })
 
+test('a file opened in one tab is offered in another; so is going back to the site', async ({
+  page,
+  newTab,
+}) => {
+  test.slow()
+  await page.goto('/shows?sort=name')
+  await expect(showCards(page)).toHaveCount(6)
+  const other = await newTab()
+  await other.goto('/shows?sort=name')
+  await expect(showCards(other)).toHaveCount(6)
+
+  await openViaPanel(page, csvFile(MINE))
+  await expect(showCards(page)).toHaveCount(3)
+  const offer = other.locator('#source-offer-notice')
+  await expect(offer).toContainText('Another tab switched to mine.csv — switch here too?')
+  // Nothing changes there unasked
+  await expect(showCards(other)).toHaveCount(6)
+  await offer.getByRole('button', { name: 'Switch' }).click()
+  await expect(offer).toHaveCount(0)
+  await expect(showCards(other)).toHaveCount(3)
+  await expect(showLinkNamed(other, 'Local Two')).toBeVisible()
+  await expect(other.locator('#data-source')).toHaveAttribute(
+    'aria-label',
+    'Data: local file in use'
+  )
+
+  // Back to the site's data in the first tab (after a reload: the panel opens fresh)
+  await page.reload()
+  await expect(showCards(page)).toHaveCount(3)
+  await page.locator('#data-source').click()
+  await page.locator('#data-source-site').click()
+  await expect(showCards(page)).toHaveCount(6)
+  await expect(offer).toContainText("Another tab switched to the site's data — switch here too?")
+  await expect(offer).toContainText('mine.csv is no longer remembered')
+  await expect(showCards(other)).toHaveCount(3)
+  await offer.getByRole('button', { name: 'Switch' }).click()
+  await expect(showCards(other)).toHaveCount(6)
+  await expect(other.locator('#data-source')).toHaveAttribute('aria-label', 'Data')
+})
+
 test('dropping a CSV on the window opens it; the drop target shows during the drag', async ({
   page,
 }) => {

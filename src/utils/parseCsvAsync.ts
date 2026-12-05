@@ -52,12 +52,20 @@ export interface ParseCsvOptions {
   threshold?: number
   // Whole percent of the text processed (worker parses only: never on the main thread), increasing
   onProgress?: (percent: number) => void
+  // The parse is no longer wanted (a newer open, a source switch, the store shut down): the worker
+  // is terminated at once and the promise rejects with an AbortError
+  signal?: AbortSignal
 }
+
+const aborted = () => new DOMException('The parse was superseded', 'AbortError')
+export const isAbortError = (err: unknown): boolean =>
+  err instanceof DOMException && err.name === 'AbortError'
 
 // parseSeriesCsv with the same result and errors, but off the main thread for big files, so the page
 // stays responsive (the worker parses row by row with the same rules and reports progress). Small
 // files, no Worker support, or a worker that fails to start → main thread, no progress.
-// One short-lived worker per parse (a rare operation): terminated as soon as it answers.
+// One short-lived worker per parse (a rare operation): terminated as soon as it answers, or as soon
+// as `signal` aborts. A main-thread parse checks the signal before and after (it isn't chunked).
 export function parseCsvAsync(
   input: CsvInput,
   {
@@ -65,12 +73,17 @@ export function parseCsvAsync(
     onStrategy,
     onProgress,
     threshold = workerThreshold(deviceEnv()),
+    signal,
   }: ParseCsvOptions = {}
 ): Promise<ParseResult> {
+  if (signal?.aborted) return Promise.reject(aborted())
   const onMainThread = async () => {
     const text = await csvText(input)
+    if (signal?.aborted) throw aborted()
     onStrategy?.(false)
-    return parseSeriesCsv(text)
+    const result = parseSeriesCsv(text)
+    if (signal?.aborted) throw aborted()
+    return result
   }
   if (csvSize(input) < threshold || typeof Worker === 'undefined') {
     return Promise.resolve().then(onMainThread)
@@ -83,23 +96,37 @@ export function parseCsvAsync(
       onMainThread().then(resolve, reject)
       return
     }
+    // Settles once: the worker's answer, its failure fallback, or the abort — whichever comes first
+    let settled = false
+    const finish = (settle: () => void) => {
+      if (settled) return
+      settled = true
+      signal?.removeEventListener('abort', onAbort)
+      settle()
+    }
+    function onAbort() {
+      worker.terminate()
+      finish(() => reject(aborted()))
+    }
+    signal?.addEventListener('abort', onAbort, { once: true })
     worker.onmessage = (e: MessageEvent<ParseWorkerMessage>) => {
       const msg = e.data
+      if (settled) return
       if ('progress' in msg) {
         onProgress?.(msg.progress)
         return
       }
       worker.terminate()
       onStrategy?.(true)
-      if (msg.ok) resolve(msg.result)
-      else reject(new Error(msg.message))
+      finish(() => (msg.ok ? resolve(msg.result) : reject(new Error(msg.message))))
     }
     // The worker script itself failed (load / syntax error) — parse here instead (a Blob is still
     // readable: it's posted by reference — no copy of its bytes here — not transferred)
     worker.onerror = (ev) => {
       ev.preventDefault()
       worker.terminate()
-      onMainThread().then(resolve, reject)
+      // The fallback still honours the signal (checked before and after its parse)
+      finish(() => void onMainThread().then(resolve, reject))
     }
     worker.postMessage(input)
   })

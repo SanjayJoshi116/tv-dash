@@ -1,5 +1,127 @@
 # Changelog
 
+## [0.4.203] — 2026-12-05
+
+`/simplify` + `/code-review` fixes for 0.4.196–0.4.202. **Verified locally** 2026-12-05 together with 0.4.201–0.4.202 (see 0.4.202). `live-follow` (0.4.200), `cross-tab-source` (0.4.201) and `boot-chain-list` (0.4.202) archived under `openspec/changes/archive/2026-12-05-*`; delta specs synced (`local-csv-source`: live follow, other tabs offered the source; `data-cache`: tabs share a newly saved copy). The 6 remaining `src/data/` changes shift one, to 0.4.204–0.4.209.
+
+### Changed — /simplify pass
+
+- "Keep current" on a held site refresh no longer forgets the resource's current text: the next refresh is conditional (a 304 or the same text costs no download / parse) instead of re-downloading and re-parsing the declined text every time
+- A site load still running when the source leaves the site is cancelled where the source changes (`set()`), replacing the `onLoaded` guard; another tab's saved copy that was declined / is waiting for an answer is skipped before it's parsed
+- One shrink-guard check (`holdIfShrinks`) and one timed parse call (`parseTimed`, `Timed<T>`) shared by the store and the local-file module; the store context lost `disposed`, `changeSource`, `currentSize` and `hold`; the meta value is built from `META_FIELD` and the snapshot from a rest spread (no more hand-kept field lists)
+- `fileObserver` debounces with `createDebouncer` (no hand-rolled timer); `NewSinceVisitNotice` is memoized; `reuseRows` finds removed shows without a second Set; `parseCsvAsync`'s worker-failure fallback settles through `finish`; `PendingReplace` uses `LibrarySize`; the unused `change` on an `opened` result is gone; ShowCard's two corner tags share one style
+
+### Fixed — code review
+
+- Accepting another tab's file that fails to parse here can no longer leave this tab following that file: the permission step of the remembered-file load stops once the parse failed (it set the handle after the caller had restored this tab's)
+- Accepting another tab's file during this tab's first site load, when nothing could be shown (the file forgotten meanwhile / not parseable), starts the site's load again instead of leaving the skeleton up
+- "Load it" on a held file re-read while another file is being opened drops the held re-read instead of cancelling the open
+- A Refresh click whose result was held or declined no longer shows "Refreshed · …" on a later, unrelated publish
+- Another tab's saved copy isn't adopted on the error screen or while this tab reads an accepted file (it took that file's "replacement" flag)
+- A refresh answering with the declined text clears the "couldn't check" notice
+- The confirm notice names the rule that held the reload (`pendingReplace.reason`, `holdReason()`): skipped rows are no longer described as a small show loss
+- `sinceVisitColors()` (constants/colors.ts) for the New / Updated tag; the shrink-guard e2e uses `testLibrary(n)` from `e2e/fixtures.ts`; the `useSinceVisit()` page selector is a documented exception
+
+## [0.4.202] — 2026-12-05
+
+`boot-chain-list` (7 of 13 `src/data/` changes). Applied 2026-12-05, **verified locally** (targeted, together with 0.4.201 and 0.4.203's /simplify + code-review fixes): `tsc -b`, the targeted unit tests (18 files, 260 tests: `src/data` incl. the model test, `src/context`, shrink guard, parser, notices, Refresh button, ShowCard, colors), `App.test.tsx` (16), `npm run lint` (incl. e2e tsc), `format:check`, `npm run build` (no demo chunk in `dist/assets`), e2e `data-source` + `data-cache` + `data-source-follow` + `real-csv` (20) and `e2e:subpath` (9) pass; not run: the full `npm run test` (coverage floors) and `npm run analyze`.
+
+### Changed
+
+- Refactor, no behavior change: the TV data store's boot is an ordered list of boot sources (`src/data/bootSources.ts`: `BOOT_SOURCES = [demoBoot, localBoot, siteBoot]`, each `tryBoot(ctx, signal) → published?`); `start()` walks it until one publishes, fails for good or is superseded. The remembered-file boot reads the saved site copy in the same IndexedDB transaction and leaves it on the boot's run for the site boot, as before
+- The local-file source — open, the followed file (re-read, reconnect, the file watch), the remembered file — moved to `src/data/localSource.ts`; the demo boot to `src/data/demoSource.ts` (its literal `import.meta.env.DEV &&` guard kept, so production builds still drop the demo chunk). They reach the store through one internal context (`src/data/storeContext.ts`: published fields, publish / apply, the epoch, `chooseSource`, the local queue, the resource, the shrink guard). `tvDataStore.ts`: about 1,060 → 710 lines (`localSource.ts` 380)
+- Lint: importing the store's internal modules from outside `src/data` is fenced (`eslint.config.js`)
+
+## [0.4.201] — 2026-12-05
+
+`cross-tab-source` (6 of 13 `src/data/` changes). Applied 2026-12-05, **verified locally** with 0.4.202 (see there); archived 2026-12-05.
+
+### Added
+
+- Tabs agree on the data source: opening a file in one tab offers it in every other open tab ("Another tab switched to shows.csv — switch here too?" — **Switch** / **Not now**); nothing changes there unasked. Switching reads the remembered file back from IndexedDB, as if opened in that tab. Going back to the site's data in one tab tells a tab showing a file that the file is no longer remembered, and offers the site's data
+- A refresh in one tab reaches the other tabs on the site's data through the saved copy — no download of their own — with the same rules as a refresh (what changed, the shrink guard). The adopted copy isn't saved again, so it isn't announced back
+- `utils/dataChannel.ts`: the `tvdash-data` `BroadcastChannel` (`local-opened` / `site-chosen` / `site-saved`; no CSV content — kind, file name, timestamps), received messages validated by `isDataMessage`; no-op without `BroadcastChannel`. Posted only once the matching IndexedDB write resolved (`rememberLocalFile` / `deleteLocalSource` / `writeCachedCsv` `true`); a followed file's re-read isn't announced
+- `SourceOfferNotice` (shell); meta `sourceOffer` + `acceptSourceOffer` / `dismissSourceOffer`
+
+### Changed
+
+- The in-process `FakeChannel` (from `PersonalProvider.idb.test.tsx`) is a shared fixture, `utils/broadcastChannel.fixture.ts`; the store tests stub `BroadcastChannel` away unless a test sets up a second tab (Node has a real one)
+
+## [0.4.200] — 2026-12-05
+
+`live-follow` (5 of 13 `src/data/` changes). Applied 2026-12-05, **verified locally** (as of 0.4.200): `npm run test` (109 files, 1691 tests), `npm run lint` (incl. e2e tsc), `format:check`, `npm run build` (tsc -b + vite; bundle budget within limits) and e2e `data-cache`, `data-source`, `data-source-follow` (17) pass. Live-follow check in Chromium (2026-12-05, Playwright's Chromium 159, fresh profile, real `FileSystemObserver`; the on-disk handle taken from a CDP file drop and handed to Open, since the native picker can't be driven): the generator's own save (`CsvStore.update`: backup, temp file, `os.replace`) of the followed file updated the page with no tab switch in ~1.9 s ("Updated from followed.csv · 1 show updated"); a `CsvStore.batch()` of 3 edits gave one re-read and one toast ("3 shows updated"). An OPFS-handle run checked the rest: a burst of saves → one re-read, a shrinking save → held, back to the site's data → the watch stops.
+
+### Added
+
+- Live follow: where the browser can watch files (`FileSystemObserver`, feature-detected — Chromium), a followed file is re-read shortly after it changes on disk (500 ms debounce: a save is often several writes), without switching tabs. Same rules and message as the tab-return re-read, which stays as the fallback. Watching stops on "Use the site's data", another file, lost permission / a moved file, and when the store shuts down
+
+### Changed
+
+- A followed file's update is announced from the store's `lastChange` (whoever started the re-read: tab return, Reconnect, the file watch, a held re-read loaded anyway); the re-read's own result only reports failures
+- `utils/fileObserver.ts` (`observeFile`, `canObserveFiles`; own minimal types), `utils/fileObserver.fixture.ts`, `TIMING.fileObserveDebounce`
+- e2e `data-source-follow`: the update message is now "Updated from mine.csv · 1 show added" (the wording changed in 0.4.197; the expectation is updated here)
+
+## [0.4.199] — 2026-12-05
+
+`cancel-superseded-parse` (4 of 13 `src/data/` changes). Applied 2026-12-05, **verified locally** (as of 0.4.200): `npm run test` (109 files, 1691 tests), `npm run lint` (incl. e2e tsc), `format:check`, `npm run build` (tsc -b + vite; bundle budget within limits) and e2e `data-cache`, `data-source`, `data-source-follow` (17) pass.
+
+### Changed
+
+- A big file's background parse stops when it's overtaken (another file opened, "Use the site's data", the store shut down) instead of running to the end (up to 20 MB): `parseCsvAsync` takes a `signal`, terminates its worker on abort and rejects with an `AbortError` (`isAbortError`). The store passes each open's linked signal, and the epoch's signal for the saved copy / remembered file / demo parses at boot
+- Data store: `apply(…, signal, …)` replaces its `isStale` callback; `startSite(signal, …)` likewise
+
+### Fixed
+
+- (Latent, made reachable by the abort) a superseded boot parse is never taken for a broken saved copy / remembered file: an aborted parse resolves "superseded" instead of throwing, so the copy isn't deleted
+
+## [0.4.198] — 2026-12-05
+
+`shrink-guard` (3 of 13 `src/data/` changes). Applied 2026-12-05, **verified locally** (as of 0.4.200): `npm run test` (109 files, 1691 tests), `npm run lint` (incl. e2e tsc), `format:check`, `npm run build` (tsc -b + vite; bundle budget within limits) and e2e `data-cache`, `data-source`, `data-source-follow` (17) pass.
+
+### Added
+
+- Shrink guard: a refresh, a followed file's re-read or the check after an instant start that would replace the library with one at least 30 % and at least 10 shows smaller (or with 10 or more newly skipped rows) is held. The current data stays, the saved copy isn't overwritten, and a notice asks "The new file has 412 shows instead of 590 — load it anyway?" (**Load it** / **Keep current**). Keep current isn't asked again for the same text / file version this visit. A file you open yourself, the first load and "Use the site's data" are never held
+
+### Changed
+
+- `OpenFileResult` gains `status: 'held'` (a re-read waiting for the answer; nothing announced). Data store meta: `pendingReplace`, `acceptPending()`, `rejectPending()`
+- `utils/shrinkGuard.ts` (`shouldHold`, thresholds as constants)
+
+## [0.4.197] — 2026-12-05
+
+`load-change-diff` (2 of 13 `src/data/` changes). Applied 2026-12-05, **verified locally** (as of 0.4.200): `npm run test` (109 files, 1691 tests), `npm run lint` (incl. e2e tsc), `format:check`, `npm run build` (tsc -b + vite; bundle budget within limits) and e2e `data-cache`, `data-source`, `data-source-follow` (17) pass.
+
+### Added
+
+- **Refresh data** says what changed: "Refreshed · 2 shows added, 1 updated" (or "No changes"); a followed file's update says the same instead of only the show count
+- **New since your last visit**: when the dashboard starts from its saved copy and the server's CSV then brings new or changed shows, a dismissible notice names up to 5 of them (each opens the show) and counts the rest; their cards on Shows are marked **New** / **Updated** for the visit (also in the card's accessible name)
+
+### Changed
+
+- `reuseRows` returns `{ rows, change }` (added / updated / removed TV IDs, null on a first load) — the comparison it already made
+- Data store meta: `lastChange` (what the last reload of the same source changed; null after a first load or a source choice) and `sinceVisit`; `useSinceVisit()` selects the latter alone. A followed file's re-read result carries its `change`; a user's open and "Use the site's data" are replacements, not changes
+- `describeChange()` in `utils/format.ts`
+
+## [0.4.196] — 2026-12-05
+
+`store-race-model-tests` (1 of 13 `src/data/` changes). Applied 2026-12-05, **verified locally** (as of 0.4.200): `npm run test` (109 files, 1691 tests), `npm run lint` (incl. e2e tsc), `format:check`, `npm run build` (tsc -b + vite; bundle budget within limits) and e2e `data-cache`, `data-source`, `data-source-follow` (17) pass. The model test bites (with `apply`'s post-parse abort check removed it fails within 17 runs) and takes ~3 s for 200 runs.
+
+### Added
+
+- Model-based race test for the data store (`src/data/tvDataStore.model.test.ts`): random sequences of boot, opens (valid / broken, with / without a handle), "Use the site's data", refresh, refetch, re-reads, reconnects, site changes and dispose, while the fast-check scheduler decides when every IndexedDB read / write, fetch, parse and file-handle call resolves. Checked on every published change: one status at a time, data and source agree, a superseded file is never published again; once settled: nothing open, `whenIdle()` settled, the last choice is the source, nothing changes after `dispose()`. 200 runs locally, 60 on CI
+- `src/data/tvDataStore.fixture.ts`: the store tests' shared fakes (`withIdb`, `rowsOf`, `errorOf`, moved from `tvDataStore.test.ts` / `.localQueue.test.ts`) and the model test's schedulable world
+
+### Fixed
+
+- A followed file's re-read (tab return) could overtake a file the user was opening: the re-read's open aborted the user's open, which then resolved silently as overtaken while the old file was published again. A re-read now never overtakes an open in flight
+- Opening a file published its rows one change before the source said "local", and "Use the site's data" switched the source one change before dropping the file's rows, so a listener could see data and source disagree. Each is now one change
+- Found by the model test's first run: boot published a remembered file's rows, then asked the handle's permission, and only then said the source was that file. Meanwhile the source still read "site", so "Refresh data" (or the site's answer) could land under the file's name. The rows and their source are now one change, published once the permission answer is in
+- A site load that finishes after another source took over (a refresh started during boot, before the remembered file was published) is now dropped instead of published, or held for the shrink guard's question, under the file's name
+
+### Changed
+
+- Model test: a failed open is not a source choice (it leaves everything as it was), so it no longer counts as superseding the files before it
+
 ## [0.4.195] — 2026-12-05
 
 E2E fix for CI on 0.4.194 (one test, failed on retry too). Verified 2026-12-05: `tsc -p tsconfig.e2e.json` + eslint + Prettier clean on the spec; `custom-theme.spec` with `--repeat-each=3`, three local runs: 22 / 27 on the first, against a cold dev server (failures not captured; BUG_BACKLOG cold dev server entry), then 27 / 27 twice. Lock diff: version lines only.

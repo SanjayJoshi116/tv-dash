@@ -4,7 +4,7 @@ Lean rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md
 
 ## Architecture
 
-- Single-page React app with no backend. Data comes from the static `public/tv_series.csv`, fetched at runtime.
+- Single-page React app with no backend. Data: the static `public/tv_series.csv`, fetched at runtime.
 - **Base path:** the app must work at the domain root or under a sub-path (`--base=/tv-dash/`). Use `BASE_PATH` / `CSV_URL` from `src/constants/paths.ts`. **Never hardcode an absolute app URL** (`'/tv_series.csv'`, `'/index.html'`).
 - **Data store:** `src/data/tvDataStore.ts` (page store: `getAppTvDataStore()`).
 - **Two selectors over one store:** `useTvData()` / `useShow(id)` are for pages; `useTvMeta()` is for the shell; a new meta field goes in `META_FIELD`. The only context is `TvDataStoreContext`. Never add a second published copy of store state.
@@ -30,7 +30,7 @@ Lean rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md
 ## Theme system
 
 - Built-in themes: `THEME_DEFS` (`src/themes.ts`). A new theme is data only and must pass the contract test (`themes.test.ts`).
-- **Every theme-dependent color comes from the `Theme` object.** Never hardcode dark / light hexes. Access it with `useTheme()`. Tier colors come from `ratingTierColors` / `ratingColor` / `completionColor`. Color distance / contrast floors: `colors.test.ts`.
+- **Every theme-dependent color comes from the `Theme` object.** Never hardcode dark / light hexes. Access it with `useTheme()`. Tier colors come from the `constants/colors.ts` helpers (`ratingColor`, `sinceVisitColors`, …). Color distance / contrast floors: `colors.test.ts`.
 - **`src/themes.ts` and `src/utils/settings.ts` may import only `src/types/theme.ts`** (boot script; lint-fenced). Theme types come from `types/theme`.
 - Validate input with `isThemeName` / `parseThemePreference` / `parseCustomTheme`, never `THEMES[x] ?? fallback`.
 - `?theme=` overrides the theme for the visit and is never saved.

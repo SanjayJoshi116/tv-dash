@@ -1,9 +1,15 @@
-import { memo } from 'react'
+import { memo, type CSSProperties } from 'react'
 import { Badge, Card, Popover, Typography } from 'antd'
 import { CheckCircleFilled, HeartFilled } from '@ant-design/icons'
 import type { TvSeries } from '../types/series'
 import type { PersonalEntry } from '../types/personal'
-import { completionColor, STATUSES, type RatingScale } from '../constants/colors'
+import {
+  completionColor,
+  sinceVisitColors,
+  STATUSES,
+  type RatingScale,
+  type SinceVisitMark,
+} from '../constants/colors'
 import { StatusTag } from './StatusTag'
 import { GenreTag } from './GenreTag'
 import { useTheme } from '../ThemeContext'
@@ -31,7 +37,29 @@ interface Props {
   mine?: PersonalEntry | undefined
   // Rating cutoffs in effect (the page's useRatingScale(); a stable object)
   ratingScale: RatingScale
+  // New / changed since the saved copy this visit started from ("New since your last visit")
+  sinceVisit?: SinceVisitMark | undefined
 }
+
+export type { SinceVisitMark }
+const SINCE_VISIT_LABEL: Record<SinceVisitMark, string> = { new: 'New', updated: 'Updated' }
+
+// A small tag in the poster's top-left corner (Returning, New / Updated)
+const cornerTag = (top: number, background: string, color: string): CSSProperties => ({
+  position: 'absolute',
+  top,
+  left: 8,
+  background,
+  color,
+  borderRadius: 4,
+  paddingTop: 2,
+  paddingBottom: 2,
+  paddingInline: 6,
+  fontSize: FONT.caption,
+})
+// The second corner tag sits below the first
+const CORNER_TAG_TOP = 8
+const CORNER_TAG_NEXT_TOP = 34
 
 // Preview body: tagline, overview excerpt, status — CSV text rendered as text only
 function PreviewContent({ series }: { series: TvSeries }) {
@@ -65,6 +93,7 @@ export const ShowCard = memo(function ShowCard({
   preview = false,
   mine,
   ratingScale,
+  sinceVisit,
 }: Props) {
   const theme = useTheme()
   const share = progressShare(series)
@@ -77,7 +106,11 @@ export const ShowCard = memo(function ShowCard({
   const link = (
     <ShowLink
       tvId={series.tvId}
-      ariaLabel={showAccessibleName(series, mine)}
+      ariaLabel={
+        sinceVisit
+          ? `${showAccessibleName(series, mine)}, ${SINCE_VISIT_LABEL[sinceVisit].toLowerCase()} since your last visit`
+          : showAccessibleName(series, mine)
+      }
       tabIndex={tabStop ? 0 : -1}
       gridIndex={gridIndex}
       onFocus={gridIndex != null ? () => onGridFocus?.(gridIndex) : undefined}
@@ -120,18 +153,27 @@ export const ShowCard = memo(function ShowCard({
             )}
             {series.status === 'Returning Series' && (
               <span
-                style={{
-                  position: 'absolute',
-                  top: 8,
-                  left: 8,
-                  background: STATUSES['Returning Series'].hex,
-                  color: STATUSES['Returning Series'].onHex,
-                  borderRadius: 4,
-                  padding: '2px 6px',
-                  fontSize: FONT.caption,
-                }}
+                style={cornerTag(
+                  CORNER_TAG_TOP,
+                  STATUSES['Returning Series'].hex,
+                  STATUSES['Returning Series'].onHex
+                )}
               >
                 {STATUSES['Returning Series'].short}
+              </span>
+            )}
+            {sinceVisit && (
+              <span
+                aria-hidden="true"
+                className="show-card-since-visit"
+                style={cornerTag(
+                  // Below the Returning tag when there is one
+                  series.status === 'Returning Series' ? CORNER_TAG_NEXT_TOP : CORNER_TAG_TOP,
+                  sinceVisitColors(sinceVisit, theme).fill,
+                  sinceVisitColors(sinceVisit, theme).onFill
+                )}
+              >
+                {SINCE_VISIT_LABEL[sinceVisit]}
               </span>
             )}
             {/* Decorative — the link's accessible name carries the progress and the marks */}

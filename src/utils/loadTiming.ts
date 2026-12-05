@@ -40,9 +40,16 @@ export const fetchTimer = () => {
 }
 
 // Run a parse that reports its path (`onStrategy(worker)`), timed: the one place parse timing is taken
+// A parse's result with how long it took and whether the worker did it
+export interface Timed<T> {
+  result: T
+  parseMs: number
+  worker: boolean
+}
+
 export async function timedParse<T>(
   run: (onStrategy: (worker: boolean) => void) => Promise<T>
-): Promise<{ result: T; parseMs: number; worker: boolean }> {
+): Promise<Timed<T>> {
   let worker = false
   const start = now()
   const result = await run((w) => {

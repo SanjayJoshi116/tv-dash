@@ -12,6 +12,9 @@ import { SidebarMenu } from './SidebarMenu'
 import { CsvWarningBanner } from './CsvWarningBanner'
 import { OfflineNotice } from './OfflineNotice'
 import { StaleDataNotice } from './StaleDataNotice'
+import { NewSinceVisitNotice } from './NewSinceVisitNotice'
+import { ReplaceConfirmNotice } from './ReplaceConfirmNotice'
+import { SourceOfferNotice } from './SourceOfferNotice'
 import { DataSourceButton } from './DataSourceButton'
 import { FileDropOverlay } from './FileDropOverlay'
 import { OpenProgressChip } from './OpenProgressChip'
@@ -52,6 +55,14 @@ export function AppLayout() {
     loadedAt,
     loadTiming,
     revalidateFailed,
+    lastChange,
+    sinceVisit,
+    pendingReplace,
+    acceptPending,
+    rejectPending,
+    sourceOffer,
+    acceptSourceOffer,
+    dismissSourceOffer,
     source,
     opening,
     openFile,
@@ -177,6 +188,7 @@ export function AppLayout() {
               switchToSiteData={switchToSiteData}
               refreshLocal={refreshLocal}
               reconnect={reconnect}
+              lastChange={lastChange}
             />
             <RefreshDataButton
               refresh={refresh}
@@ -185,6 +197,7 @@ export function AppLayout() {
               loadTiming={loadTiming}
               disabled={tvData.status !== 'ready'}
               localData={source.kind !== 'site'}
+              lastChange={lastChange}
             />
             <QuickSwitcherButton />
             <ThemeToggle />
@@ -222,6 +235,24 @@ export function AppLayout() {
               refreshing={refreshing}
               refresh={refresh}
             />
+            {sourceOffer && (
+              <SourceOfferNotice
+                offer={sourceOffer}
+                accept={acceptSourceOffer}
+                dismiss={dismissSourceOffer}
+              />
+            )}
+            {pendingReplace && (
+              <ReplaceConfirmNotice
+                pending={pendingReplace}
+                accept={acceptPending}
+                reject={rejectPending}
+              />
+            )}
+            {/* Mounted while there is news: a dismissal lasts until another source clears it */}
+            {sinceVisit && data.length > 0 && (
+              <NewSinceVisitNotice change={sinceVisit} data={data} />
+            )}
             <CsvWarningBanner warnings={warnings} />
             {/* Page loading / errors are the router's: HydrateFallback (first load) and each
                 route's errorElement (App.tsx); later navigations keep this page + NavProgress */}

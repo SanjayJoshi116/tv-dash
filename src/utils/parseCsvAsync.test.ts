@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { parseCsvAsync, WORKER_MIN_CHARS, workerThreshold } from './parseCsvAsync'
+import { isAbortError, parseCsvAsync, WORKER_MIN_CHARS, workerThreshold } from './parseCsvAsync'
 import { parseSeriesCsv } from './parseSeriesCsv'
 import { VALID_CSV } from './parseSeriesCsv.fixture'
 import { bigCsv as big, fakeParseWorker } from './parseWorker.fixture'
@@ -212,5 +212,64 @@ describe('parseCsvAsync threshold', () => {
     expect(blob.size).toBeGreaterThan(text.length)
     expect(await viaWorker(text, blob.size)).toBe(false)
     expect(await viaWorker(blob, blob.size)).toBe(true)
+  })
+})
+
+describe('parseCsvAsync: a superseded parse (signal)', () => {
+  const rejection = (p: Promise<unknown>) =>
+    p.then(
+      () => null,
+      (e: unknown) => e
+    )
+
+  it('already aborted → rejects at once, no worker', async () => {
+    const factory = vi.fn()
+    const err = await rejection(
+      parseCsvAsync(big(), { createWorker: factory, signal: AbortSignal.abort() })
+    )
+    expect(isAbortError(err)).toBe(true)
+    expect(factory).not.toHaveBeenCalled()
+  })
+
+  it('aborted while the worker parses → terminated, rejects, no later progress or result', async () => {
+    const w = fakeParseWorker({ progress: [0, 40, 100], hold: true })
+    vi.stubGlobal('Worker', w.Worker)
+    const controller = new AbortController()
+    const onProgress = vi.fn()
+    const pending = rejection(
+      parseCsvAsync(big(), {
+        createWorker: () => new w.Worker() as unknown as Worker,
+        signal: controller.signal,
+        onProgress,
+      })
+    )
+    controller.abort()
+    const err = await pending
+    expect(isAbortError(err)).toBe(true)
+    expect(w.created[0]?.terminated).toBe(true)
+    // The held answer arriving late changes nothing
+    w.release()
+    await new Promise((r) => setTimeout(r, 10))
+    expect(onProgress).not.toHaveBeenCalled()
+  })
+
+  it('aborted after the answer → the result stands', async () => {
+    const controller = new AbortController()
+    const w = fakeParseWorker()
+    vi.stubGlobal('Worker', w.Worker)
+    const result = await parseCsvAsync(big(), {
+      createWorker: () => new w.Worker() as unknown as Worker,
+      signal: controller.signal,
+    })
+    controller.abort()
+    expect(result.rows.length).toBeGreaterThan(0)
+  })
+
+  it('main thread: an abort during the read rejects instead of returning rows', async () => {
+    const controller = new AbortController()
+    const blob = new Blob([VALID_CSV])
+    const pending = rejection(parseCsvAsync(blob, { signal: controller.signal }))
+    controller.abort()
+    expect(isAbortError(await pending)).toBe(true)
   })
 })

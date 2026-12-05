@@ -8,6 +8,8 @@ import {
   row,
   showCards,
   showLinkNamed,
+  testLibrary,
+  type Page,
 } from './fixtures'
 import { csv } from '../src/utils/parseSeriesCsv.fixture'
 
@@ -79,4 +81,89 @@ test('?reset deletes the saved copy: that load shows the skeleton', async ({ pag
   await expect(showCards(page)).toHaveCount(0)
   release()
   await expect(showCards(page)).toHaveCount(2)
+})
+
+test('the check after the saved copy names what is new since the last visit', async ({ page }) => {
+  let body = TWO
+  await page.route(CSV_GLOB, (r) => r.fulfill({ status: 200, contentType: 'text/csv', body }))
+  await page.goto('/shows?sort=name')
+  await expect(showCards(page)).toHaveCount(2)
+  await expect(page.locator('#since-visit-notice')).toHaveCount(0)
+
+  body = THREE
+  await page.reload()
+  const notice = page.locator('#since-visit-notice')
+  await expect(notice).toContainText('New since your last visit: 1 show added')
+  await expect(notice.getByRole('link', { name: /^Gamma: new since/ })).toBeVisible()
+  // Its card is marked for the visit
+  await expect(showLinkNamed(page, 'Gamma').locator('.show-card-since-visit')).toHaveText('New')
+  await notice.getByRole('button', { name: /close/i }).click()
+  await expect(notice).toHaveCount(0)
+})
+
+test('Refresh says what changed', async ({ page }) => {
+  let body = TWO
+  await page.route(CSV_GLOB, (r) => r.fulfill({ status: 200, contentType: 'text/csv', body }))
+  await page.goto('/shows')
+  await expect(showCards(page)).toHaveCount(2)
+  body = THREE
+  await page.locator('#refresh-data').click()
+  await expect(page.getByText('Refreshed · 1 show added')).toBeVisible()
+  await page.locator('#refresh-data').click()
+  await expect(page.getByText('Refreshed · No changes')).toBeVisible()
+})
+
+test('a refresh in one tab reaches another through the saved copy, without its own download', async ({
+  page,
+  newTab,
+}) => {
+  test.slow()
+  let body = TWO
+  const serve = (tab: Page) =>
+    tab.route(CSV_GLOB, (r) => r.fulfill({ status: 200, contentType: 'text/csv', body }))
+  await serve(page)
+  await page.goto('/shows')
+  await expect(showCards(page)).toHaveCount(2)
+  const other = await newTab()
+  await serve(other)
+  let otherRequests = 0
+  other.on('request', (r) => {
+    if (r.url().endsWith('/tv_series.csv')) otherRequests++
+  })
+  await other.goto('/shows')
+  await expect(showCards(other)).toHaveCount(2)
+  // Its check of the saved copy it started from
+  await expect.poll(() => otherRequests).toBe(1)
+  body = THREE
+  await page.locator('#refresh-data').click()
+  await expect(showCards(page)).toHaveCount(3)
+  await expect(showCards(other)).toHaveCount(3)
+  expect(otherRequests).toBe(1)
+})
+
+test.describe('shrink guard', () => {
+  test('a refresh that loses most shows asks first; Keep current and Load it both work', async ({
+    page,
+  }) => {
+    let body = testLibrary(20)
+    await page.route(CSV_GLOB, (r) => r.fulfill({ status: 200, contentType: 'text/csv', body }))
+    await page.goto('/shows?size=all')
+    await expect(showCards(page)).toHaveCount(20)
+
+    body = testLibrary(5)
+    await page.locator('#refresh-data').click()
+    const notice = page.locator('#replace-confirm-notice')
+    await expect(notice).toContainText('The new file has 5 shows instead of 20 — load it anyway?')
+    await expect(showCards(page)).toHaveCount(20)
+    await notice.getByRole('button', { name: 'Keep current' }).click()
+    await expect(notice).toHaveCount(0)
+    await expect(showCards(page)).toHaveCount(20)
+
+    // A different shrunken text asks again; Load it replaces the data
+    body = testLibrary(4)
+    await page.locator('#refresh-data').click()
+    await expect(notice).toContainText('4 shows instead of 20')
+    await notice.getByRole('button', { name: 'Load it' }).click()
+    await expect(showCards(page)).toHaveCount(4)
+  })
 })

@@ -105,3 +105,44 @@ When opening or re-reading a local file is overtaken before it finishes — the 
 #### Scenario: Switch back right after opening
 - **WHEN** the user opens a file and chooses "Use the site's data" before the file has been saved for the next visit, then reloads
 - **THEN** the site's data is shown after the reload
+
+### Requirement: Superseded parses stop
+When an open is overtaken (another file is opened, the user switches to the site's data, or the app shuts the data store down) while its file is still being parsed in the background, the background parse SHALL stop instead of running to the end, and its progress SHALL no longer be shown. The overtaken open SHALL stay quiet as before.
+
+#### Scenario: Second file opened during a big parse
+- **WHEN** the user opens a 15 MB file and, while it is parsing, opens another file
+- **THEN** the first file's background parse stops, only the second file's progress is shown, and no message is shown for the first
+
+#### Scenario: Switch to the site's data during a parse
+- **WHEN** the user chooses "Use the site's data" while a big file is parsing
+- **THEN** the parse stops and the site's data loads
+
+### Requirement: Followed files update live where the browser allows
+Where the browser can watch a file for changes, a followed local file SHALL be re-read shortly after it changes on disk, without the user switching tabs, with the same rules and confirmation as a re-read on tab return. Where it cannot, re-reading on tab return SHALL remain the behavior. Watching SHALL stop when the user switches source, when following stops (moved file, permission lost) and when the page closes.
+
+#### Scenario: Generator save on a second screen
+- **WHEN** a followed file is saved by the generator while the dashboard stays visible
+- **THEN** the dashboard re-reads it within a couple of seconds and confirms the update
+
+#### Scenario: Browser without file watching
+- **WHEN** the browser cannot watch files
+- **THEN** the file is re-read when the tab becomes visible, as before
+
+#### Scenario: Rapid saves
+- **WHEN** the file changes several times within a second
+- **THEN** it is re-read once after the changes settle
+
+### Requirement: Other tabs are offered the new source
+When the user opens a local file or switches back to the site's data in one tab, every other open tab of the app SHALL offer to switch to the same source, naming it, and SHALL NOT switch without the user's consent. Accepting SHALL load the remembered file (or the site's data) as if chosen in that tab. Messages between tabs SHALL NOT contain CSV content.
+
+#### Scenario: File opened in another tab
+- **WHEN** the user opens `shows.csv` in tab A while tab B shows the site's data
+- **THEN** tab B asks "Another tab switched to shows.csv — switch here too?" and keeps its data until answered
+
+#### Scenario: Accept
+- **WHEN** the user accepts in tab B
+- **THEN** tab B shows the data from `shows.csv`, with the file named as the source
+
+#### Scenario: Back to the site in another tab
+- **WHEN** tab A switches to the site's data while tab B shows `shows.csv`
+- **THEN** tab B says the file is no longer remembered and offers to switch to the site's data

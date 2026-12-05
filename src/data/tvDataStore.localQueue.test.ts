@@ -4,9 +4,9 @@
 // finishes a put too quickly to show a reordering, so here the put is held until the delete has been
 // queued — without the store's write queue the delete would run first and this test fails.
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { IDBFactory } from 'fake-indexeddb'
 import { VALID_CSV, VALID_ROW, csv, withId } from '../utils/parseSeriesCsv.fixture'
 import { fakeResponse } from '../utils/csvFetch.fixture'
+import { withIdb } from './tvDataStore.fixture'
 
 // The held put: released by the test
 const held = vi.hoisted(() => ({ release: null as null | (() => void) }))
@@ -37,7 +37,7 @@ afterEach(() => {
 
 describe('remembered local file write order', () => {
   it('"Use the site\'s data" while the file\'s save is still pending leaves nothing remembered', async () => {
-    vi.stubGlobal('indexedDB', new IDBFactory())
+    withIdb()
     // Every request answers (the switch back loads the site again)
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(fakeResponse(VALID_CSV)))
     const store = createTvDataStore()

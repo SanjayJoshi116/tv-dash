@@ -103,6 +103,11 @@ export function row(r: Row): string {
   ].join(',')
 }
 
+// A plain library of `n` shows (Show 1…n): the shrink guard's cases need more shows than TEST_CSV
+// has to lose 10 of them
+export const testLibrary = (n: number) =>
+  csv(...Array.from({ length: n }, (_, i) => row({ id: i + 1, name: `Show ${i + 1}`, poster: '' })))
+
 // 6 valid shows covering every "unknown value" path and each progress state (not started:
 // Unknowny, Huge; in progress: Alpha, Fraction, Newbie; completed: Finished), plus 3 rows the parser must skip
 export const TEST_CSV = csv(

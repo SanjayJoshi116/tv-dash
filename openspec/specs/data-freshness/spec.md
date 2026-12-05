@@ -50,3 +50,56 @@ A full load of the site's CSV — the first visit without a saved copy, and Retr
 #### Scenario: Refresh gets the app page
 - **WHEN** a background refresh of the CSV is answered with the app's `index.html`
 - **THEN** the shows on screen are unchanged and Refresh data reports that the data couldn't be refreshed
+
+### Requirement: A reload says what changed
+When new data replaces data already on screen (a refresh, a followed file's re-read, the background check after an instant start), the app SHALL know which shows were added, updated and removed, matched by TV ID. A refresh or re-read confirmation SHALL state the counts ("2 shows added, 1 updated"), or that nothing changed. The first load of a visit and a reload with identical text SHALL report no change.
+
+#### Scenario: Refresh with changes
+- **WHEN** the user refreshes and the new CSV has two new shows and one changed row
+- **THEN** the confirmation says "2 shows added, 1 updated"
+
+#### Scenario: Refresh without changes
+- **WHEN** the user refreshes and the CSV is unchanged
+- **THEN** the confirmation says there were no changes
+
+#### Scenario: Followed file re-read
+- **WHEN** a followed local file is re-read after a save that removed one show
+- **THEN** the confirmation says "1 show removed"
+
+### Requirement: New since your last visit
+When the app starts from the saved copy and the background check then brings changed data, the app SHALL show a dismissible notice naming the added and updated shows, each opening the show, and SHALL mark those shows as new / updated on their cards until the page is reloaded. Removed shows SHALL only be counted. No notice SHALL appear when the check finds no change or fails.
+
+#### Scenario: Changes since the saved copy
+- **WHEN** the saved copy loads instantly and the server's CSV has one new show
+- **THEN** a notice says one show is new since the last visit, links to it, and its card shows a "New" badge
+
+#### Scenario: Dismissed
+- **WHEN** the user dismisses the notice
+- **THEN** it does not come back during the visit; the badges stay until reload
+
+#### Scenario: Nothing new
+- **WHEN** the background check confirms the saved copy
+- **THEN** no notice appears
+
+### Requirement: A shrunken library is confirmed before it replaces the data
+When a background reload (a refresh, a followed file's re-read, the check after an instant start from the saved copy) would replace the current data with one that has at least 30 % and at least 10 fewer shows, or at least 10 more skipped records, the app SHALL keep the current data and ask whether to load the new data, stating both show counts. Until the user answers, the saved copy SHALL NOT be overwritten. A file the user opens, the first load of a visit and switching to the site's data SHALL NOT be guarded.
+
+#### Scenario: Broken save
+- **WHEN** a followed file is re-read and now has 200 shows instead of 590
+- **THEN** the 590 shows stay on screen and the app asks "The new file has 200 shows instead of 590 — load it anyway?"
+
+#### Scenario: Load anyway
+- **WHEN** the user chooses to load it
+- **THEN** the new data replaces the current data and, for the site's CSV, becomes the saved copy
+
+#### Scenario: Keep current
+- **WHEN** the user keeps the current data
+- **THEN** nothing changes, and the same new text is not asked about again during the visit
+
+#### Scenario: Opened on purpose
+- **WHEN** the user opens a smaller file from disk
+- **THEN** it loads without asking
+
+#### Scenario: Normal growth
+- **WHEN** a refresh brings 5 fewer shows out of 590
+- **THEN** it loads without asking
