@@ -2,7 +2,7 @@
 
 ## Open
 
-_Last updated 2026-12-05 (v0.4.193)._ Bugs found in ideas passes, OpenSpec proposals, reviews and test runs, not fixed yet; an item with a planned fix points to its `IDEAS.md` entry. Each release's verification (test counts, reruns, flakes seen) is in [CHANGELOG.md](../CHANGELOG.md); the fixes are listed below by version. Contrast ratios are WCAG relative-luminance values against the theme's `contentBg` unless stated.
+_Last updated 2026-12-05 (v0.4.194)._ Bugs found in ideas passes, OpenSpec proposals, reviews and test runs, not fixed yet; an item with a planned fix points to its `IDEAS.md` entry. Each release's verification (test counts, reruns, flakes seen) is in [CHANGELOG.md](../CHANGELOG.md); the fixes are listed below by version. Contrast ratios are WCAG relative-luminance values against the theme's `contentBg` unless stated.
 
 - [ ] e2e `personal.spec` "notes typed and left at once are kept" — once in a full parallel run (2026-12-04, 0.4.168) the note typed right before a full navigation was missing on return (`#personal-notes` empty); 4 / 4 alone and with 4 parallel copies. The pagehide flush to IndexedDB likely loses a race under load; look at `useKeyedDebouncedSave`'s pagehide path / the IndexedDB write before the next page reads. Also in that run: the test takes 35–40 s with 4 copies (now `test.slow()`). Same kind of one-off under load (2026-12-04, 0.4.169 targeted run): `shows.spec` "saved views › delete with confirmation" (~18 s in a full run, 3 / 3 alone) — a candidate for `test.slow()` at the next timing run
 - [ ] `ShortcutsHelp` — Escape pressed within ~300ms of opening the `?` cheat sheet doesn't close it: antd moves focus into the Modal only after its open animation, and Escape is handled there (immediate under reduced motion). Fix: `Modal` `autoFocus` / focus the dialog on open, or close on Escape from `GlobalShortcuts` while open. Found 2026-11-25 writing `e2e/shortcuts.spec.ts` (which waits for focus to move in)
@@ -10,6 +10,10 @@ _Last updated 2026-12-05 (v0.4.193)._ Bugs found in ideas passes, OpenSpec propo
 - [ ] High Contrast — unselected sidebar Menu items ("Dashboard", "Statistics") are nearly invisible (dark text on the black `Sider`); the selected item is fine. Found 2026-11-28 in the `add-shows-table-view` browser check. Add a sidebar Menu text check to the theme contract / `semantic-colors`
 - [ ] Dashboard Continue Watching / Not Started — dropped shows are left out of the cards, but **View all** (`?progress=…`) still lists them, so the list can be longer than the card suggests. No "not dropped" filter exists yet (IDEAS → Open follow-ups). Found 2026-12-02 in the 0.4.77 code review
 - [ ] e2e cold dev server under parallel load (one entry: `cross-navigation` and the `dashboard` CSV warning banner) — `cross-navigation`: four tests (genre tag, Sci-Fi & Fantasy, actor, status) timed out at 30s in one full run on 2026-12-02 (0.4.87 verification), **repeated in the 0.4.95 run** (genre tag only) and as 4 load failures in the 0.4.154–0.4.158 run; the page in the failure snapshot was already correct, all 8 pass when the file runs alone, and a full run with 2 workers passed 321 / 321. `dashboard` banner: all four tests (skipped rows, Copy, Show all, poster allow-list) failed in the first targeted run of the 0.4.124 verification, as the first tests against a cold dev server; 4 / 4 alone and 76 / 76 with `shows` on rerun. Fix: a warm-up request in a Playwright global setup (compiles the pages before the first test); capture the trace if it repeats after that
+
+## Fixed in 0.4.194
+
+- [x] Public demo not deployed after the 0.4.185–0.4.193 push — the Pages run failed at `configure-pages` (repo Pages setting off); Pages turned on (Source: GitHub Actions) and a manual run deployed it. Live at <https://sanjayjoshi116.github.io/tv-dash/>
 
 ## Fixed in 0.4.193
 

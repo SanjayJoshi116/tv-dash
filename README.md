@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/SanjayJoshi116/tv-dash/actions/workflows/ci.yml/badge.svg)](https://github.com/SanjayJoshi116/tv-dash/actions/workflows/ci.yml)
 
-**Live demo:** <https://sanjayjoshi116.github.io/tv-dash/> — a synthetic library (no one's real watch history); open your own `tv_series.csv` from the Data panel to try it with yours (it stays in your browser)..
+**Live demo:** <https://sanjayjoshi116.github.io/tv-dash/> — a synthetic library (no one's real watch history); open your own `tv_series.csv` from the Data panel to try it with yours (it stays in your browser).
 
 A personal TV watch-history dashboard built with React, TypeScript, and Ant Design. It turns a `tv_series.csv` file — built and enriched with [TMDB](https://www.themoviedb.org/documentation/api) metadata (posters, cast, ratings, keywords) — into a filterable show library and a 16-chart analytics view. Fully responsive, from a 320px phone screen up to a capped/centered 1600px desktop layout.
 
@@ -104,7 +104,7 @@ npm run build:pages   # = build with --base=/tv-dash/ + copy dist/index.html →
 npm run build:demo    # = build:pages + the synthetic demo library as dist/tv_series.csv
 ```
 
-The live demo is deployed by `.github/workflows/pages.yml` after CI passes on `main`: `build:demo`, a check that the output holds no personal data (the library is byte-for-byte the demo set; no `backups/`, temp or `.bak` files), then GitHub Pages (one-time setting: Settings → Pages → Source: **GitHub Actions**). The demo set (`src/demo/demoCsv.ts`) includes one malformed row on purpose, so the warning banner shows.
+The live demo is deployed by `.github/workflows/pages.yml` after CI passes on `main`: `build:demo`, a check that the output holds no personal data (the library is byte-for-byte the demo set; no `backups/`, temp or `.bak` files), then GitHub Pages (one-time setting: Settings → Pages → Source: **GitHub Actions**). With Pages off, the run fails at `configure-pages` and nothing deploys; after turning it on, start the first deploy from Actions → Pages → **Run workflow** (or push to `main`). The demo set (`src/demo/demoCsv.ts`) includes one malformed row on purpose, so the warning banner shows.
 
 (Edit the base in `package.json` if your repository isn't called `tv-dash`.) A relative base (`--base=./`) also works when the app is opened at its folder, but deep links need an absolute base. Opening the base without its trailing slash (`/tv-dash`) relies on the host redirecting to `/tv-dash/` — GitHub Pages does; `vite preview` doesn't.
 

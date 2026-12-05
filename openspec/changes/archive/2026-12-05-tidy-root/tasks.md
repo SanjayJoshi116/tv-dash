@@ -11,4 +11,4 @@
 
 - [x] 3.1 `npm run lint`, `npm test`, `npm run build`, `npm run test:gen`, `pytest`
 - [x] 3.2 `Claude_History.md`, `IDEAS.md` (remove Outside `src/` P3 "Tidy the root"), `CHANGELOG.md`, `features.txt` header, `BUG_BACKLOG.md` header, `IDEAS.md` "Last updated", version 0.4.188 (`package.json` → the CLAUDE.md lock-file command) — Outside `src/` still holds `react-19-recharts-3` (postponed)
-- [ ] 3.3 After the push to main: CI green
+- [x] 3.3 After the push to main: CI green

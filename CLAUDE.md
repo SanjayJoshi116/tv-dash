@@ -54,7 +54,7 @@ Lean rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md
 
 ## Components & data flow
 
-- Pages read the contexts; components get data through props. Exceptions are listed in `docs/Claude_History.md`; don't add more casually.
+- Pages read the contexts; components get data through props. Exceptions: `docs/Claude_History.md`; don't add more casually.
 - Data pages use `<DataGate state={useTvData()} fallback={<PageSkeleton/>}>{data => …}</DataGate>`. Memos that need `data` go in an inner content component.
 - Shared state UIs: `LoadingState`, `ErrorState`, `useCopyToClipboard`. Never inline Spin / Alert patterns. Empty / not-found states use antd `Empty` inline.
 - **Every element that opens a show is a `<ShowLink>`.** Clickable non-links spread `activateOnKey(fn)` (`utils/a11y.ts`: `onKeyDown` + `onKeyUp`).
@@ -107,9 +107,9 @@ Lean rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md
 
 ## Project docs
 
-`docs/IDEAS.md` (open ideas only, each in one place), `docs/BUG_BACKLOG.md` (one entry per cause), `CHANGELOG.md` (the only verification log; a batch's results once, in its newest version), `docs/features.txt` (each feature once), `openspec/`, `docs/Claude_History.md` (reference).
+`docs/IDEAS.md` (open ideas only, each in one place), `docs/BUG_BACKLOG.md` (one entry per cause), `CHANGELOG.md` (the only verification log), `docs/features.txt` (each feature once), `openspec/`, `docs/Claude_History.md`.
 
-**Version bump / a change ships:** `package.json` → `npx -y npm@11 install` → `CHANGELOG.md`, `docs/features.txt` header, `docs/BUG_BACKLOG.md` + `docs/IDEAS.md` "Last updated", README if user-facing.
+**Version bump / a change ships:** `package.json` → `npx -y npm@11 install` → `CHANGELOG.md`, `docs/features.txt` header, `docs/BUG_BACKLOG.md` + `docs/IDEAS.md` "Last updated", README if user-facing. Tick post-push tasks (CI green, deploy live) only once checked.
 
 **Keeping the two files apart:** `CLAUDE.md` gets only *rules* (must / never, one-place helper or table); how it works, versions, rationale, tests → `docs/Claude_History.md`, even if a task says "update `CLAUDE.md`". Keep it under 12 KB.
 

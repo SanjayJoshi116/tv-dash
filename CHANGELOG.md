@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.4.194] — 2026-12-05
+
+The public demo's first deploy; `demo-deploy` and `tidy-root` archived. Docs and process only, no app code. Verified 2026-12-05: CI green on `2e147b8` (0.4.193); Pages `workflow_dispatch` on `2e147b8` succeeded; <https://sanjayjoshi116.github.io/tv-dash/> → `/` 200, `/tv_series.csv` 200 (the 11-record demo set, its one malformed record skipped with the banner as designed), `/shows/1` → the app page via `404.html`. The lock diff is version lines only, so lint / test / build were not re-run.
+
+### Fixed
+
+- Public demo not deployed: the Pages run after the 0.4.185–0.4.193 push failed at `configure-pages` because the repo's Pages setting was off. Pages turned on (Source: GitHub Actions) and a manual run deployed it. README says what to do on a first deploy
+
+### Changed
+
+- OpenSpec: `demo-deploy` (0.4.187) and `tidy-root` (0.4.188) archived under `openspec/changes/archive/2026-12-05-*`. New main spec `openspec/specs/public-demo/spec.md` (synthetic data only, 3 scenarios); `tidy-root` had no delta specs. No active changes left
+- Process: post-push tasks ("CI green", "deploy reachable") are ticked only after checking the run / URL (`CLAUDE.md`, `docs/Claude_History.md` → Project Docs). `CLAUDE.md` trimmed to stay under 12 KB
+
 ## [0.4.193] — 2026-12-05
 
 CI fix: the bundle budget was never re-measured after 0.4.189's Recharts 3 upgrade.
