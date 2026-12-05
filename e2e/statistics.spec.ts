@@ -132,8 +132,9 @@ test.describe('drill-down', () => {
   test('Top Networks: a truncated label filters by the full name', async ({ page }) => {
     await page.goto('/stats?tab=people')
     const chart = card(page, 'Top Networks')
-    // Recharts wraps a tick into <tspan>s, so check the shortened text, not one exact string
-    const axis = chart.locator('.recharts-yAxis')
+    // Recharts wraps a tick into <tspan>s, so check the shortened text, not one exact string.
+    // Recharts 3 draws the labels in their own z-index layer, outside the .recharts-yAxis group
+    const axis = chart.locator('.recharts-yAxis-tick-labels')
     await expect(axis).toContainText('Networ…')
     await expect(axis).not.toContainText('Name Plus')
     await chart.locator('.recharts-bar-rectangle').nth(1).click() // Net (3) is the first bar

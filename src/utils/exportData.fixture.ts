@@ -127,6 +127,12 @@ export const arbTvSeries = (tvId: number): fc.Arbitrary<TvSeries> =>
         s.seasons == null
           ? s.seasonsWatched
           : s.seasonsWatched.filter((n) => n <= (s.seasons as number)),
+      // A season in progress beyond a known count is a season-over-count notice too (v0.4.184):
+      // fold it into 1..seasons rather than dropping it, so the in-progress path keeps its coverage
+      partialSeason:
+        s.partialSeason != null && s.seasons != null && s.partialSeason.season > s.seasons
+          ? { ...s.partialSeason, season: ((s.partialSeason.season - 1) % s.seasons) + 1 }
+          : s.partialSeason,
     }))
 
 /** A library: 0–8 shows with distinct TV IDs, in generated order. */

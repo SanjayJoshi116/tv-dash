@@ -71,7 +71,7 @@ export function describeDataError(e: TvDataError): DataErrorCopy {
       return e.status === 404
         ? {
             title: 'Data file not found',
-            description: `${e.webPage ? `The server answered with a web page instead of ${CSV_FILE}.` : `There is no ${CSV_FILE} on the server.`} Add it to the public/ folder or create it with series-search.py.`,
+            description: `${e.webPage ? `The server answered with a web page instead of ${CSV_FILE}.` : `There is no ${CSV_FILE} on the server.`} Add it to the public/ folder or create it with tools/series-search.py.`,
             action: 'open-file',
           }
         : { title: 'Server error', description: `The server answered ${e.message}.` }

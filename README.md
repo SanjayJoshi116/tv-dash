@@ -2,9 +2,9 @@
 
 [![CI](https://github.com/SanjayJoshi116/tv-dash/actions/workflows/ci.yml/badge.svg)](https://github.com/SanjayJoshi116/tv-dash/actions/workflows/ci.yml)
 
-A personal TV watch-history dashboard built with React, TypeScript, and Ant Design. It turns a `tv_series.csv` file — built and enriched with [TMDB](https://www.themoviedb.org/documentation/api) metadata (posters, cast, ratings, keywords) — into a filterable show library and a 14-chart analytics view. Fully responsive, from a 320px phone screen up to a capped/centered 1600px desktop layout.
+**Live demo:** <https://sanjayjoshi116.github.io/tv-dash/> — a synthetic library (no one's real watch history); open your own `tv_series.csv` from the Data panel to try it with yours (it stays in your browser)..
 
-**Live demo:** not currently deployed.
+A personal TV watch-history dashboard built with React, TypeScript, and Ant Design. It turns a `tv_series.csv` file — built and enriched with [TMDB](https://www.themoviedb.org/documentation/api) metadata (posters, cast, ratings, keywords) — into a filterable show library and a 16-chart analytics view. Fully responsive, from a 320px phone screen up to a capped/centered 1600px desktop layout.
 
 ## Screenshots
 
@@ -24,25 +24,28 @@ A personal TV watch-history dashboard built with React, TypeScript, and Ant Desi
 
 ## Highlights
 
-- 14 Recharts analytics grouped into 4 tabs (Overview / Watch Time / Ratings / People & Networks), all `useMemo`-ized
+- 16 Recharts charts grouped into 4 tabs (Overview / Watch Time / Ratings / People & Networks), all `useMemo`-ized
 - 7 themes + System + Custom, zero hardcoded dark/light colors, chart colors and rating/completion tier colors (per theme) checked for WCAG AA contrast, tier colors apart in lightness (readable without color vision) and never clashing with status / genre colors; theme choice syncs live across open tabs
 - Fully responsive: icon-rail collapsible sidebar on desktop, fixed auto-hiding bottom nav bar on phone, 2–8 column poster grid, capped/centered content column
-- Debounced search + memoized filter pipeline, route chunks prefetched at idle (not under Data Saver / 2G) and on hover/focus intent
+- Fast on big libraries: memoized filter pipeline, background parsing, prefetched pages (details under Performance)
 - Installable PWA: works offline after one visit (cached CSV, offline notice), offers new versions with a Reload prompt
-- Standalone TMDB-powered CSV generator (`series-search.py`: a window, or `add` / `list` on the command line) with incremental updates
+- Standalone TMDB-powered CSV generator (`tools/series-search.py`: a window or a command line) with incremental updates, Refresh All and history import
 
 ## Features
 
 - **Dashboard** — 5-card stat row (icon badge + value-driven colors), a Milestones row (highest badge + progress to the next on five tracks: shows, hours, completed, episodes, genres explored), 3-card Highlights row (Most Watched/Top Rated/Newest Release), Continue Watching (with an "Airing" tag on returning shows, time left per show, Most watched / Least time left order), Recently Watched, Top Genres/Watch Status/Ratings sidebar tabs (genre / status bars link to the filtered Shows list), Explore More CTA row, empty state for a fresh CSV, an Insights card (top genre's share of watch time, completion gap between genres, finished vs unstarted ratings, top decade — also on Statistics, scoped), and a "What should I watch?" picker (one not-started / in-progress show, weighted toward higher ratings; Continue / Start new and mood-genre chips, Pick again never repeats). **Customize** hides / reorders any section (saved; Reset to default)
-- **Analytics** — 12 stat tiles (info buttons on ambiguous metrics; Top Genre / Network, Completed, Not Started and Most-Watched Show link to the matching shows) and 14 charts across 4 tabs: genre distribution, status breakdown, language breakdown, age rating distribution, rating histogram, shows by year, top networks, top 10 by watch time, watch time by decade/year, rating vs popularity scatter, completion by genre, seasons watched depth, top actors/creators. The chart group is in the URL (`/stats?tab=ratings` — reload / Back / shareable); click a bar, slice or point to open the matching Shows list (or the show itself). A scope row (genres with All / Any, status, progress, first-air years) narrows every tile and chart to a subset — "Statistics for 26 of 159 shows" — kept in the URL only (`/stats?genre=Crime`), and drill-down keeps it. Every chart card has **View as table** (exact values; on drillable charts each label is a link — keyboard-reachable drill-down) and **Expand** (a large dialog with the same tooltip / drill-down); empty charts say so instead of showing blank axes; tooltips follow the theme
+- **Analytics** — 12 stat tiles (info buttons on ambiguous metrics; Top Genre / Network, Completed, Not Started and Most-Watched Show link to the matching shows) and 16 charts across 4 tabs: genre distribution, status breakdown, language breakdown, age rating distribution, rating histogram, shows by year, top networks, top 10 by watch time, watch time by decade/year, rating vs popularity scatter, your rating vs TMDB and where you disagree most, completion by genre, seasons watched depth, top actors/creators. The chart group is in the URL (`/stats?tab=ratings` — reload / Back / shareable); click a bar, slice or point to open the matching Shows list (or the show itself). A scope row (genres with All / Any, status, progress, first-air years) narrows every tile and chart to a subset — "Statistics for 26 of 159 shows" — kept in the URL only (`/stats?genre=Crime`), and drill-down keeps it. Every chart card has **View as table** (exact values; on drillable charts each label is a link — keyboard-reachable drill-down) and **Expand** (a large dialog with the same tooltip / drill-down); empty charts say so instead of showing blank axes; tooltips follow the theme
 - **Filter & search** — search by title, actor, keyword, genre, creator, or network (a typo that matches nothing — "breking bad" — lists close matches instead, under a "No exact matches" notice, and the search suggestions offer "Did you mean Breaking Bad?" — never when an actor or creator matches; click it, or reach it with ↓ / ↑ and press Enter, to open the show); filter by genre (match all or any), status (several at once) and watch progress (Not started / In progress / Completed — Dashboard's "View all" links open these); a "More filters" panel adds rating and first-air-year ranges, language and network; "Clear filters" on an empty result; sort by recently watched, rating, popularity, year, watch time, progress, episodes watched or name — ascending or descending (unknown values always last); a Grid / Table toggle (saved) switches to a dense sortable table — poster, name, year, rating, progress, watch time, status, genres — whose column headers set the same sort; filters persist across sessions (debounced) and live in the URL (`/shows?genre=Drama&sort=voteAverage` — shareable, bookmarkable, Back undoes a filter, Back from a show returns to the same page and scroll position); result-count row with removable filter chips and a one-click reset
 - **Poster grid** — responsive card grid (2–8 columns) with TMDB poster images, rating badges, color-coded genre tags (every TMDB TV genre), and pagination
 - **Saved views & show all** — save the current Shows filters + sort as a named view (chips to re-apply / delete); page size **All** lists the whole library on one page (only nearby cards are rendered). On phones the filters live in a bottom drawer behind a "Filters (n)" button
 - **Export** — Shows: **Export CSV** downloads every show matching the current filters and sort (all pages) with the same columns as `tv_series.csv`, so it opens in a spreadsheet and works as the data file again (formula-like cells are guarded with a leading `'`). Statistics: **Export JSON** downloads the scope, summary numbers and every chart's data. Files are named `tv-shows-YYYY-MM-DD.csv` / `tv-stats-YYYY-MM-DD.json`
-- **Responsive layout** — icon-rail collapsible sidebar on desktop (collapse trigger at the bottom of the sidebar itself; labels as tooltips on hover / focus when collapsed); on phone, the sidebar is replaced entirely by a fixed bottom nav bar that auto-hides on scroll (tap the current page to scroll to the top; on a filtered list it goes back to the plain page); a header **Refresh data** button reloads the CSV in place (handy while `series-search.py` adds rows) — and coming back to the tab after 30 s or more does the same by itself; an unchanged file costs no download (304). With `npm run dev`, saving `public/tv_series.csv` updates the open dashboard within a second and the theme selector previews every theme; capped/centered content column; prefetched route chunks
+- **Responsive layout** — icon-rail collapsible sidebar on desktop (collapse trigger at the bottom of the sidebar itself; labels as tooltips on hover / focus when collapsed); on phone, the sidebar is replaced entirely by a fixed bottom nav bar that auto-hides on scroll (tap the current page to scroll to the top; on a filtered list it goes back to the plain page); capped/centered content column
 - **Show detail** — full page per show, its hero tinted with the poster's main color (contrast-safe): previous / next show in watch order with a "#n of N" badge, rating / watch-time / popularity rank in your library (+ a "Top 10%" highlight), "Open on TMDB", expandable overview, vote count, formatted air dates, cast, networks, creators, keywords, watch history with icon-annotated season tracker, time left (remaining episodes × runtime) and next unwatched season, "More like this" suggestions from your own library (shared genres / keywords / creators / networks), graceful fallback for missing/broken poster images, and a proper empty state for an invalid show ID; "Show more" appears only when the overview is actually truncated
-- **7 themes + System + Custom** — Default Dark, Default Light, Dracula, High Contrast (extra-strong contrast for low vision / bright rooms), OLED Black (true black for OLED phones), Nord, Solarized Light, System (follows the OS light/dark setting live; the default on first visit), or Custom: pick any accent color on a dark or light base and the chart palette is derived from it, every chart color kept readable (≥ 3:1) on the background; persists across sessions. Each theme also sets the card look (Dracula's shadows are purple-tinted, Nord's blue-grey). **Rating colors** (header → Customize) can be fixed (good ≥ 8, poor < 6) or relative to your library (top quarter of your rated shows good, bottom tenth poor). Scrollbars and native controls match the theme, and the page paints in the right theme colors before the app loads (no flash)
+- **7 themes + System + Custom** — Default Dark, Default Light, Dracula, High Contrast (extra-strong contrast for low vision / bright rooms), OLED Black (true black for OLED phones), Nord, Solarized Light, System (follows the OS light/dark setting live; the default on first visit), or Custom: pick any accent color on a dark or light base and the chart palette is derived from it, every chart color kept readable (≥ 3:1) on the background; persists across sessions. Each theme also sets the card look (Dracula's shadows are purple-tinted, Nord's blue-grey). **Rating colors** (header → Customize) can be fixed (good ≥ 8, poor < 6) or relative to your library (top quarter of your rated shows good, bottom tenth poor). The theme selector previews every option (background + chart colors). Scrollbars and native controls match the theme, and the page paints in the right theme colors before the app loads (no flash)
 - **Accessibility** — labeled form fields (`aria-label`/`id` on all filters), keyboard-operable cards and list items across the Dashboard (`role="button"`, Enter/Space handlers), the Shows grid as one Tab stop with arrow-key / Home / End navigation, every show card / row a real link (open in a new tab, copy link) with a descriptive name ("Breaking Bad, 2008, rated 8.9, 62 of 62 episodes watched"), hover tooltips on the collapsed sidebar; color is never the only signal — status tags and common genre tags carry an icon and a one-line explanation on hover / focus, and good / medium / poor rating colors differ in lightness, not just hue (red-green color blindness, grayscale); keyboard shortcuts (Ctrl/⌘ K quick switcher — jump to any show, actor or creator, with "Did you mean …?" on a typo, also from the header Search button; `g d` / `g s` / `g t` switch pages, `/` jumps to Shows search, `t` next theme, `[` / `]` previous / next show in watch order on Show Detail, `?` lists them — off while typing in a field); respects the OS reduce-motion setting (no chart / UI animations, bottom nav hides without sliding)
+- **Your take** — on any show: mark it a favorite, give your own rating (½–5 stars, shown as 1–10 next to TMDB's), mark it dropped, and keep notes. Stored in this browser only (marks in localStorage, notes in IndexedDB), never in the CSV; favorites and dropped shows are marked on the Shows grid / table, **Mine** in More filters lists favorites / rated by me / dropped, dropped shows leave Continue Watching, Not Started and the picker, favorites get their own Dashboard section and count double in the picker (with a Favorites only toggle), Shows sorts by **My rating**, Statistics compares your ratings with TMDB's (and lists where you disagree most — equal ratings left out), and the Shows export can include your notes. The Data panel exports / imports them (JSON, the newer edit of each show wins) — browser storage can be cleared, so keep an export. `?reset` doesn't touch them.
+- **Use your own CSV** — the header **Data** button opens a `.csv` from your disk (or drop one anywhere on the window). It's read in the browser only — nothing is uploaded — parsed with the same rules and warnings, and remembered for your next visit until you choose **Use the site's data**. In Chrome / Edge the file is followed: come back to the tab after editing it and the dashboard updates (after a reload, one click on **Reconnect** in the Data panel). Files of 500 KB and more (about 125 KB on slower devices — 4 or fewer CPU cores or 4 GB of memory or less) are parsed in a background worker so the page stays responsive, with a "Reading <name>… N%" chip while they load (announced once to screen readers, kept clear of the phone bottom nav). Opening a second file before the first finished simply uses the newer one. When the site has no `tv_series.csv`, the error screen offers the same. On the dev server, `?data=demo` shows a built-in demo library for that visit.
+- **Fresh data** — the header **Refresh data** button reloads the CSV in place (handy while `tools/series-search.py` adds rows), and coming back to the tab after 30 s or more does the same by itself; an unchanged file costs no download (304). With `npm run dev`, saving `public/tv_series.csv` updates the open dashboard within a second
 - **Resilient routing** — per-route browser tab titles (show name on Show Detail, also in the header); 404 page for unknown URLs ("Did you mean Statistics?" for a typo'd path, plus a Shows search; a readable show URL like `/shows/breaking-bad` suggests the closest show names); a page crash or failed page-code load shows an error inside the layout (navigation keeps working) and clears on the next navigation; moving to a page that isn't loaded yet keeps the current one on screen with a thin progress bar instead of a blank spinner; every navigation starts at the top of the page; trailing-slash URLs resolve to the right nav item
 
 ## Architecture & Data Flow
@@ -98,7 +101,10 @@ Routes, the CSV (`/tv-dash/tv_series.csv` — put `tv_series.csv` in `dist/` nex
 
 ```bash
 npm run build:pages   # = build with --base=/tv-dash/ + copy dist/index.html → dist/404.html
+npm run build:demo    # = build:pages + the synthetic demo library as dist/tv_series.csv
 ```
+
+The live demo is deployed by `.github/workflows/pages.yml` after CI passes on `main`: `build:demo`, a check that the output holds no personal data (the library is byte-for-byte the demo set; no `backups/`, temp or `.bak` files), then GitHub Pages (one-time setting: Settings → Pages → Source: **GitHub Actions**). The demo set (`src/demo/demoCsv.ts`) includes one malformed row on purpose, so the warning banner shows.
 
 (Edit the base in `package.json` if your repository isn't called `tv-dash`.) A relative base (`--base=./`) also works when the app is opened at its folder, but deep links need an absolute base. Opening the base without its trailing slash (`/tv-dash`) relies on the host redirecting to `/tv-dash/` — GitHub Pages does; `vite preview` doesn't.
 
@@ -109,8 +115,6 @@ The production build is an installable Progressive Web App (`vite-plugin-pwa`); 
 - **Install:** Chrome / Edge show an install icon in the address bar; on Android / iOS use "Add to Home Screen". It opens in its own window, with the title bar in the active theme's color.
 - **Offline:** after one visit, the app opens and every page works without a network. `tv_series.csv` is fetched network-first (8s timeout) and falls back to the last copy, with an "Offline — showing saved data" notice while the browser is offline. Posters aren't cached — offline cards show the placeholder.
 - **Updates:** when a new build is deployed, an open app shows **New version available — Reload** instead of swapping code under you (an installed window checks hourly and whenever it comes back into view). Reloading in one tab updates the others too — they say so and wait for their own Reload.
-- **Your take** — on any show: mark it a favorite, give your own rating (½–5 stars, shown as 1–10 next to TMDB's), mark it dropped, and keep notes. Stored in this browser only (marks in localStorage, notes in IndexedDB), never in the CSV; favorites and dropped shows are marked on the Shows grid / table, **Mine** in More filters lists favorites / rated by me / dropped, dropped shows leave Continue Watching, Not Started and the picker, favorites get their own Dashboard section and count double in the picker (with a Favorites only toggle), Shows sorts by **My rating**, Statistics compares your ratings with TMDB's (and lists where you disagree most — equal ratings left out), and the Shows export can include your notes. The Data panel exports / imports them (JSON, the newer edit of each show wins) — browser storage can be cleared, so keep an export. `?reset` doesn't touch them.
-- **Use your own CSV** — the header **Data** button opens a `.csv` from your disk (or drop one anywhere on the window). It's read in the browser only — nothing is uploaded — parsed with the same rules and warnings, and remembered for your next visit until you choose **Use the site's data**. In Chrome / Edge the file is followed: come back to the tab after editing it and the dashboard updates (after a reload, one click on **Reconnect** in the Data panel). Files of 500 KB and more (about 125 KB on slower devices — 4 or fewer CPU cores or 4 GB of memory or less) are parsed in a background worker so the page stays responsive, with a "Reading <name>… N%" chip while they load (announced once to screen readers, kept clear of the phone bottom nav). Opening a second file before the first finished simply uses the newer one. When the site has no `tv_series.csv`, the error screen offers the same. On the dev server, `?data=demo` shows a built-in demo library for that visit.
 - **Privacy:** your CSV is kept in the browser — the last loaded copy in IndexedDB (so the next visit opens instantly, then checks for a newer file) and, in the installed app, the service worker's Cache Storage (same device / profile as the saved settings). `?reset` deletes the IndexedDB copy; clear site data to remove the service worker's copy too.
 
 ## Data
@@ -155,12 +159,13 @@ Required columns: `TV ID`, `Name`, `Vote Average`, `Genres`, `Status` — a file
 
 ## Generating the CSV
 
-`series-search.py` is a Tkinter desktop app (plus a command line, below) that builds and maintains `tv_series.csv` by querying the [TMDB API](https://www.themoviedb.org/documentation/api). It updates incrementally — re-adding a show with newly watched seasons updates its existing row instead of recreating the whole file. Network calls run in background threads, so the window stays responsive, and the TMDB credential is stripped from any error message. Writes are safe: the current file is first copied to `public/backups/` (the newest 10 are kept; gitignored and never part of the built site, like a temp file left by an interrupted save — **Undo Last Save** restores the file from before the last save, and pressing it again brings back what was replaced; other files dropped into `backups/` are ignored), a rewrite goes through a temp file (never a half-written CSV), a file re-saved by Excel (UTF-8 BOM) still works, and any save error is shown in a dialog.
+`tools/series-search.py` is a Tkinter desktop app (plus a command line, below) that builds and maintains `tv_series.csv` by querying the [TMDB API](https://www.themoviedb.org/documentation/api). It updates incrementally (see Notes below). Network calls run in background threads, so the window stays responsive, and the TMDB credential is stripped from any error message. Writes are safe: the current file is first copied to `public/backups/` (the newest 10 are kept; gitignored and never part of the built site, like a temp file left by an interrupted save — **Undo Last Save** restores the file from before the last save, and pressing it again brings back what was replaced; other files dropped into `backups/` are ignored), a rewrite goes through a temp file (never a half-written CSV), a file re-saved by Excel (UTF-8 BOM) still works, and any save error is shown in a dialog.
 
 **Requirements:** Python 3.13 (`.python-version`, with Tk) and `requests` — declared in `requirements.txt`:
 
 ```bash
 pip install -r requirements.txt
+pip install Pillow                    # optional: poster thumbnails in the search preview
 pip install -r requirements-dev.txt   # optional: + pinned ruff, mypy, pytest
 ```
 
@@ -174,41 +179,46 @@ export TMDB_READ_TOKEN=your_v4_read_access_token   # Windows: set TMDB_READ_TOKE
 **Run:**
 
 ```bash
-python series-search.py
+python tools/series-search.py
 ```
 
 **Command line** (no window — same rows as the window writes; `--help` for all options):
 
 ```bash
-python series-search.py add "Severance" --seasons 1-2   # search, add / update the show
-python series-search.py add --id 95396 --seasons 3      # by TMDB ID (no search); --keep-position: don't move the row
-python series-search.py add "The Office" --pick 2       # the title matched several: use the 2nd listed
-python series-search.py list --missing-posters          # name, TMDB ID, seasons watched (also --returning)
-python series-search.py refresh                         # = Refresh All: re-fetch every show's TMDB details
-python series-search.py undo                            # = Undo Last Save (run again to redo)
+python tools/series-search.py add "Severance" --seasons 1-2   # search, add / update the show
+python tools/series-search.py add --id 95396 --seasons 3      # by TMDB ID (no search); --keep-position: don't move the row
+python tools/series-search.py add "The Office" --pick 2       # the title matched several: use the 2nd listed
+python tools/series-search.py list --missing-posters          # name, TMDB ID, seasons watched (also --returning)
+python tools/series-search.py refresh                         # = Refresh All: re-fetch every show's TMDB details
+python tools/series-search.py undo                            # = Undo Last Save (run again to redo)
+python tools/series-search.py import NetflixViewingHistory.csv --from netflix   # also trakt (history JSON), tvtime (CSV)
 ```
 
 A title matching several shows writes nothing: the candidates (name, year, TMDB ID) are printed and the exit status is 2 — rerun with `--pick N` or `--id`. `--seasons` takes `1-3,5`; without it a new show is saved with nothing watched yet. Exit status 1 when anything failed (a season that couldn't be fetched is skipped, as in the window). `list` needs no TMDB credential.
 
+**Import** (window: **Import History…**, or `import` above) reads another tracker's viewing history — a Netflix `NetflixViewingHistory.csv` (Account → a profile → Viewing activity → Download all; the full data download's `ViewingActivity.csv` holds every profile and is refused), a Trakt history JSON, or a TV Time CSV (show name, season, episode and date columns; its exact export format is assumed) — groups the episodes per show and matches each on TMDB. Titles that aren't certain (several results, no exact name) are listed for review: pick a candidate or skip. Nothing is written before you confirm (`--dry-run` only lists; `--yes` writes the certain matches and skips the rest). Shows are written oldest watched first, so the newest ends last; a show already saved gets the seasons merged (when you watched it later than the imported history, its Last Watched date and place stay); the latest, partly watched season becomes the season in progress. The whole import is one backup — **Undo Last Save** takes it all back.
+
 **How it works:**
 
 1. Search a TV series by name — results pulled from TMDB
-2. Select a show from the results table — the **Saved** column marks shows already in the CSV with the seasons you've watched (`✓ S1–S3, S5`)
+2. Select a show from the results table — the preview beside it shows its poster (with Pillow installed) and overview; the **Saved** column marks shows already in the CSV with the seasons you've watched (`✓ S1–S3, S5`)
 3. Pick which seasons you watched in the season panel — and, for a season you're partway through, pick it under **In progress** with the episodes watched (saved as `Partial Season`, counted exactly in episodes and runtime watched; ticking that season as watched later clears it)
 4. Click **Save to CSV** — appends a new row (or updates an existing one) in `public/tv_series.csv`
 5. Now and then click **Refresh All** — re-fetches every saved show's TMDB details (status, total episodes, rating, last air date…) so "New eps" and completion stay current. Only TMDB columns change, never what you watched or the row order; the CSV is written once at the end (Cancel writes nothing; nothing at all when only popularity / vote counts moved) and a summary lists what changed and which shows failed
 
+The whole flow works from the keyboard: **Enter** searches, **↓** moves into the results (**↑ / ↓** pick), **Enter** opens the season panel, **Space** ticks the focused season (**Tab** moves), **Enter** saves, **Escape** closes the panel. The window is dark or light following the OS setting, in the dashboard's Default Dark / Default Light colors (`TVDASH_GEN_THEME=dark` or `light` overrides it).
+
 **Notes:**
 - Re-adding a show with new seasons updates the existing row rather than duplicating it, and moves it to the end of the file (it was just watched, so it shows under Recently Watched). Tick **Keep position** in the season panel (`--keep-position` on the command line) to update it where it is, e.g. for a metadata-only fix.
-- Last row = most recently watched — row order is watch order. Each save that adds seasons or changes the season in progress also stamps `Last Watched` with the day's date (a show added with nothing watched gets none) (a CSV from before that column gets it on the next save, empty for older rows).
+- Row order is watch order (see the note under Data). Each save that adds seasons or changes the season in progress also stamps `Last Watched` with the day's date (a show added with nothing watched gets none) (a CSV from before that column gets it on the next save, empty for older rows).
 - Writes straight to `public/tv_series.csv` next to the script, whatever folder you run it from — no copy step.
 - Unknown values are written as blank (older rows may contain `N/A`; the dashboard treats both as unknown).
 
 ## Stack
 
-- [React 18.3](https://react.dev) + [TypeScript 5.4](https://www.typescriptlang.org)
+- [React 19](https://react.dev) + [TypeScript 5.4](https://www.typescriptlang.org)
 - [Ant Design 5.25+](https://ant.design) — UI components and theming
-- [Recharts 2.12](https://recharts.org) — charts
+- [Recharts 3](https://recharts.org) — charts
 - [PapaParse 5.4](https://www.papaparse.com) — CSV parsing
 - [React Router 7.18](https://reactrouter.com) — routing (data router: route `lazy`, error elements, `useNavigation`)
 - [Vite 8](https://vitejs.dev) — build tool (the same Vite Vitest uses)
@@ -216,7 +226,7 @@ A title matching several shows writes nothing: the candidates (name, year, TMDB 
 
 ## Testing
 
-[Vitest](https://vitest.dev) + [Testing Library](https://testing-library.com). Tests run in a node environment by default; DOM tests opt into jsdom with a `// @vitest-environment jsdom` first line (see `useBreakpoints.test.ts`). 103 suites, 1610 tests:
+[Vitest](https://vitest.dev) + [Testing Library](https://testing-library.com). Tests run in a node environment by default; DOM tests opt into jsdom with a `// @vitest-environment jsdom` first line (see `useBreakpoints.test.ts`). 104 suites, about 1,640 tests:
 
 - `src/data/tvDataStore.test.ts` — the data store driven directly (`createTvDataStore()`, `start()` / `dispose()`, no React): status + error kinds (incl. a web page instead of the CSV), automatic retries, superseded response, timeout, background `refresh()` (keeps data on failure, one fetch for concurrent calls, 304 / validators), instant start from the saved copy, local files, load timing, big-file progress, source epochs (a choice supersedes older loads), meta-only confirmations of the saved copy, a remembered Blob, the lifecycle (no boot after `dispose()`), the meta object's identity; waits for the store's background work use the test-only `whenIdle()` (on `TestableTvDataStore`, what `createTvDataStore()` returns), and a later `loadedAt` is set with `vi.setSystemTime`, never a sleep; `tvDataStore.localQueue.test.ts` — remembered-file write order; `tvDataStore.demo.test.ts` — the dev demo source. Fakes: `csvFetch.fixture.ts` (`fakeResponse`, `deferred`, `stubFetch`), `parseWorker.fixture.ts` (`bigCsv`, `fakeParseWorker`)
 - `src/utils/csvResource.test.ts` / `src/utils/csvFetch.test.ts` / `src/utils/retry.test.ts` — the generic CSV fetch lifecycle, request layer, retry / timeout helpers
@@ -251,7 +261,7 @@ A title matching several shows writes nothing: the candidates (name, year, TMDB 
 - `src/components/DataGate.test.tsx` — the shared loading → error → data gate every data page renders through
 - `src/utils/serviceWorker.test.ts` — activating a waiting service worker before the crash screen's Reload
 - `src/hooks/usePrefersReducedMotion.test.ts` / `src/hooks/useShortcutsSuspended.test.ts` — live reduce-motion preference; shortcut suspension while a dialog is open
-- `src/components/charts/chartTable.test.tsx` — the chart table (14 unique ids in page order, every tab used, empty states, each chart's table rows / drill targets match its chart)
+- `src/components/charts/chartTable.test.tsx` — the chart table (16 unique ids in page order, every tab used, empty states, each chart's table rows / drill targets match its chart)
 - `src/utils/statsNav.test.ts` — chart drill-down URLs (shows / lists, scope kept)
 - `src/utils/posterUrl.test.ts` / `src/utils/suggestions.test.ts` / `src/utils/platform.test.ts` — TMDB poster renditions + `srcset`; quick-switcher / search suggestions (accents, ranking, recent shows, "Did you mean" — also rendered in `src/components/QuickSwitcher.test.tsx` and `FilterBar.test.tsx`); `Ctrl` vs `⌘` shortcut labels
 - `src/utils/chunkReload.test.ts` / `src/utils/hash.test.ts` / `src/utils/format.test.ts` / `src/utils/filterPresets.test.ts` — stale-chunk detection + one-reload guard; warning-set fingerprint; display formatters (pinned en-US numbers and strict UTC dates, durations, compact axis values, "Loaded … ago"; `Intl` formatters created on first use); saved Shows views (validation, limit, replace by name)
@@ -282,7 +292,7 @@ npm run e2e:pwa                   # PWA suite: builds, then runs against vite pr
 npm run e2e:subpath               # sub-path suite: builds with --base=/sub/, then vite preview on :5299
 ```
 
-**CSV generator** — `scripts/test_series_search.py` imports the generator window (`tvdash_gen/gui.py`) and drives its real Tk window with TMDB faked and a temp CSV (your CSV and API key are never used) — including checks that the window stays responsive while a request is slow. Needs a display, so it's local-only. `npm run test:gen` finds `python` / `py` / `python3` itself (`scripts/run-python.mjs`). The core (`new_row`, `us_certification`, `first_runtime`, `redact`, `saved_seasons`, `parse_seasons`, `save_seasons`, `CsvStore`) and the command line (`add`, `list`, with a fake TMDB session) are also tested without Tk in `tests/` (pytest), and CI's `python` job runs those with ruff and mypy.
+**CSV generator** — `tools/test_series_search.py` imports the generator window (`tools/tvdash_gen/gui.py`) and drives its real Tk window with TMDB faked and a temp CSV (your CSV and API key are never used) — including checks that the window stays responsive while a request is slow. Needs a display, so it's local-only. `npm run test:gen` finds `python` / `py` / `python3` itself (`scripts/run-python.mjs`). The core (`new_row`, `us_certification`, `first_runtime`, `redact`, `saved_seasons`, `parse_seasons`, `save_seasons`, `CsvStore`) and the command line (`add`, `list`, with a fake TMDB session) are also tested without Tk in `tools/tests/` (pytest), and CI's `python` job runs those with ruff and mypy.
 
 ```bash
 npm run test:gen
@@ -310,7 +320,7 @@ ruff check && ruff format --check && mypy && pytest
 
 ## CI
 
-[GitHub Actions](.github/workflows/ci.yml) runs on every push/PR to `main`: Node 24 (from `.nvmrc`): `npm run lint` (ESLint on `src`, `e2e/` and the Playwright configs, then a type-check of `e2e/`; also keeps the test-only helpers `createTvDataStore`, `resetBreakpointStores` and `writeLocalSource` out of app code), `npm run format:check` (Prettier on `src` + `e2e`), `npm run test:coverage` (unit tests with v8 coverage, HTML report uploaded), `npm run build` (type-check + production bundle), a bundle budget (`scripts/bundle-budget.mjs`: each chunk's gzip size against `bundle-budget.json`), a `python` job (`ruff check`, `ruff format --check`, `mypy`, `pytest` for the generator, `series-search.py` + `tvdash_gen/`), and a separate `e2e` job (`npm run e2e` on Chromium with one retry, then `npm run e2e:pwa` on a production build + `vite preview`, then `npm run e2e:subpath` on a `--base=/sub/` build). Tests that passed only on the retry are listed in the job summary, per suite (`scripts/flaky-summary.mjs`), and each suite's HTML report is uploaded on every run.
+[GitHub Actions](.github/workflows/ci.yml) runs on every push/PR to `main`: Node 24 (from `.nvmrc`): `npm run lint` (ESLint on `src`, `e2e/` and the Playwright configs, then a type-check of `e2e/`; also keeps the test-only helpers `createTvDataStore`, `resetBreakpointStores` and `writeLocalSource` out of app code), `npm run format:check` (Prettier on `src` + `e2e`), `npm run test:coverage` (unit tests with v8 coverage, HTML report uploaded), `npm run build` (type-check + production bundle), a bundle budget (`scripts/bundle-budget.mjs`: each chunk's gzip size against `bundle-budget.json`), a `python` job (`ruff check`, `ruff format --check`, `mypy`, `pytest` for the generator, `tools/series-search.py` + `tools/tvdash_gen/`), and a separate `e2e` job (`npm run e2e` on Chromium with one retry, then `npm run e2e:pwa` on a production build + `vite preview`, then `npm run e2e:subpath` on a `--base=/sub/` build). Tests that passed only on the retry are listed in the job summary, per suite (`scripts/flaky-summary.mjs`), and each suite's HTML report is uploaded on every run.
 
 ## Project Structure
 
@@ -426,7 +436,7 @@ src/
 │   ├── BottomNav.tsx          # Mobile bottom nav (hides on scroll-down)
 │   ├── charts/                # Chart table (CHARTS, chartCount), chartRows, ChartCard, ChartActions,
 │   │                          #   ChartTableView, ExpandedChart, AnimatedPie, tooltipProps
-│   ├── ChartsSection.tsx      # 14 Recharts charts in 4 tabs (rendered from the chart table)
+│   ├── ChartsSection.tsx      # 16 Recharts charts in 4 tabs (rendered from the chart table)
 │   ├── CsvWarningBanner.tsx   # Skipped CSV rows: Show all, Copy, remembered dismissal
 │   ├── DataGate.tsx           # Loading (page skeleton) → error (cause-specific) → data prelude for every data page
 │   ├── DataSourceButton.tsx   # Header Data panel: current source, open a CSV, back to the site's data
@@ -474,16 +484,21 @@ public/
 ├── pwa-*.png, apple-touch-icon.png # Generated app icons (192 / 512 / maskable)
 └── tv_series.csv              # Your data (gitignored)
 
-series-search.py               # TMDB → tv_series.csv generator entry: the window, or a command (add / list)
-tvdash_gen/                    # Generator code: core.py (TMDB, CSV, rows — no Tk), gui.py (window), cli.py; deps in requirements*.txt, ruff / mypy / pytest config in pyproject.toml
-tests/                         # pytest for the generator core + CLI (fake TMDB, no Tk)
+tools/                         # The CSV generator (deps in requirements*.txt, ruff / mypy / pytest config in pyproject.toml)
+├── series-search.py           # Entry: the window, or a command (add / list / refresh / undo / import)
+├── tvdash_gen/                # core.py (TMDB, CSV, rows — no Tk), gui.py (window), cli.py, importer.py, theme.py
+├── tests/                     # pytest for core, CLI and import (fake TMDB, synthetic exports, no Tk)
+└── test_series_search.py      # Tk-driven window check (npm run test:gen)
+
+docs/                          # IDEAS.md, BUG_BACKLOG.md, features.txt, Claude_History.md, screenshots/
+
 scripts/
-├── test_series_search.py      # Tk-driven generator check (npm run test:gen)
 ├── run-python.mjs             # Finds python / py / python3 for test:gen
 ├── analyze.mjs                # npm run analyze (bundle treemap)
 ├── bundle-budget.mjs          # CI: chunk gzip sizes vs bundle-budget.json
 ├── flaky-summary.mjs          # CI: e2e tests that passed only on retry
-└── copy-404.mjs               # build:pages deep-link fallback
+├── copy-404.mjs               # build:pages deep-link fallback
+└── write-demo-csv.mjs         # build:demo: the demo library as dist/tv_series.csv
 ```
 
 ## Scripts
@@ -501,7 +516,8 @@ scripts/
 | `npm run e2e:pwa` | Run the PWA / offline e2e suite (builds first) |
 | `npm run e2e:subpath` | Run the sub-path deploy e2e suite (builds with `--base=/sub/` first) |
 | `npm run build:pages` | Build for GitHub Pages at `/tv-dash/`, with `404.html` deep-link fallback |
-| `npm run test:gen` | Check `series-search.py` (Tk, local only) |
+| `npm run build:demo` | `build:pages` + the synthetic demo library as `dist/tv_series.csv` (the live demo) |
+| `npm run test:gen` | Check `tools/series-search.py` (Tk, local only) |
 | `npm run lint` | ESLint |
 | `npm run analyze` | Production build + bundle treemap (`reports/bundle-stats.html`) |
 | `npm run format` | Prettier (`src`, `e2e`, `scripts`, root configs); `format:check` is the CI check |
@@ -511,17 +527,18 @@ scripts/
 | File | Holds |
 |------|-------|
 | [CLAUDE.md](CLAUDE.md) | Lean working rules for AI agents / contributors (conventions, must-nevers, commands) |
-| [Claude_History.md](Claude_History.md) | The detailed reference behind those rules: per-subsystem notes, version history, rationale, past bugs, full test inventory |
-| [CHANGELOG.md](CHANGELOG.md) / [features.txt](features.txt) | Release notes / user-facing feature list |
-| [IDEAS.md](IDEAS.md) / [BUG_BACKLOG.md](BUG_BACKLOG.md) | Open ideas / known bugs |
+| [docs/Claude_History.md](docs/Claude_History.md) | The detailed reference behind those rules: per-subsystem notes, version history, rationale, past bugs, full test inventory |
+| [CHANGELOG.md](CHANGELOG.md) / [docs/features.txt](docs/features.txt) | Release notes / user-facing feature list |
+| [docs/IDEAS.md](docs/IDEAS.md) / [docs/BUG_BACKLOG.md](docs/BUG_BACKLOG.md) | Open ideas / known bugs |
 | `openspec/` | Behavior specs + change proposals |
 
 ## Future Improvements
 
-Ideas, not commitments — the full ranked list (P1 / P2 / P3 per module) is in [IDEAS.md](IDEAS.md), known bugs in [BUG_BACKLOG.md](BUG_BACKLOG.md). Highlights:
+Ideas, not commitments — the full ranked list (P1 / P2 / P3 per module) is in [docs/IDEAS.md](docs/IDEAS.md), known bugs in [docs/BUG_BACKLOG.md](docs/BUG_BACKLOG.md). Highlights:
 
-- Watch-history timestamps (a `Last Watched` column — row order is currently the only signal for "recently watched")
-- Generator: "Refresh all" for stale TMDB metadata, and re-watched shows moved to the end of the CSV
+- New episodes since you last watched, and the season in progress on Continue Watching (Dashboard)
+- A clean public demo and a seeded, realistic demo library
+- Personal data that survives a cleared browser (persistent storage, a backup nudge, auto-backup to a file)
 
 ## License
 

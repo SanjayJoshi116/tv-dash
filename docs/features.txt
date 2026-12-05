@@ -1,5 +1,5 @@
 TV Dashboard — Feature List
-Version 0.4.184
+Version 0.4.192
 
 ═══════════════════════════════════════
 DASHBOARD PAGE
@@ -56,7 +56,6 @@ DASHBOARD PAGE
   "View all" opens Shows filtered to Not started;
   "All caught up" fallback card when every show has been started
 - Explore More CTA row: links to Shows and Statistics pages
-- All poster thumbnails fall back to placeholder on empty OR broken/404 URL
 - Every clickable card keyboard-operable (role="button", Enter/Space —
   like a native button: holding Enter fires once, Space fires on release)
 - Avg Rating card neutral-colored when no shows are rated
@@ -119,10 +118,11 @@ SHOWS PAGE
   narrowed range hides shows with an unknown value), language (by name) and
   network multi-selects, genre match All genres / Any genre
 - Empty result → "Clear filters" button (keeps the sort order)
-- Filter bar in a themed Card (shadow + radius); result-count row
+- Filter bar in a Card; result-count row
   ("X of Y shows") with closable filter chips and a Reset filters link
 - All filters + sort persist across sessions via localStorage; last change
-  flushed on navigate-away; saved genres/statuses no longer in the CSV are dropped
+  flushed on navigate-away; saved genres/statuses no longer in the CSV are
+  dropped. Page and page size are in the URL only
 - Page size 12 / 24 / 48 / 96 or All (size=all: every match on one page;
   only the cards near the screen are rendered, so 500 shows scroll
   smoothly; arrow keys / Ctrl+End reach every card)
@@ -145,9 +145,7 @@ SHOWS PAGE
 - Back / Forward returns to the scroll position of that page (e.g. page 3 →
   a show → Back lands where you were); other navigation starts at the top
 - Show cards: poster image, rating badge, an "Airing" badge on returning
-  shows (dark text on green, ≥ 4.5:1), genre tags,
-  rounded corners (radius 10) for visual consistency with other pages;
-  poster falls back to placeholder on empty OR broken/404 URL
+  shows (dark text on green, ≥ 4.5:1), genre tags
 
 ═══════════════════════════════════════
 SHOW DETAIL PAGE
@@ -204,15 +202,12 @@ SHOW DETAIL PAGE
   follows the show); text stays readable (the tint weakens or is left
   out), none for a missing / broken poster or in High Contrast, no fade
   under reduced motion
-- Poster fallback: styled VideoCameraOutlined placeholder; also triggers
-  on a broken/404 poster URL via <img onError>, not just an empty one
 - "Show not found": for a readable URL (/shows/breaking-bad) up to 3
   shows with the closest names (dashes, case, accents ignored), each
   opening that show, plus a search pre-filled with the words; an unknown
   number says so and offers Browse all shows
 - Back button falls back to /shows instead of browser history when
   there's no prior entry (direct link / page refresh)
-- All 8 cards on the page: shadow + rounded corners (matches other pages)
 
 ═══════════════════════════════════════
 STATISTICS PAGE
@@ -234,11 +229,11 @@ Stats Bar (12 cards, 6 across on very wide screens, 5 on desktop):
 - Info buttons explain Completion Rate (episode-weighted), Avg Rating,
   Hours Watched, Avg Episode Runtime and Top Genre (hover or focus)
 - Values count up briefly on first display (not with reduced motion)
-- Icon badge + colored top border + shadow (matches Dashboard stat cards)
+- Icon badge + colored top border, like the Dashboard stat cards
 - Hover text shows the formatted value (precision + unit); Hours Watched
   matches the Dashboard figure
 
-14 Charts, grouped into 4 tabs (was one flat always-visible list):
+16 Charts, grouped into 4 tabs:
 - Scope row: genres (All / Any), status, progress and first-air-year range
   narrow every tile and chart to a subset ("Statistics for 26 of 159
   shows" + Clear scope). In the URL only (/stats?genre=Crime — shareable,
@@ -287,8 +282,7 @@ People & Networks tab:
 
 Tab labels shorten below the sm breakpoint ("Watch Time" → "Time",
 "People & Networks" → "People") to avoid clipping against antd's
-tab-overflow trigger on narrow screens. All chart cards: shadow +
-rounded corners (matches other pages).
+tab-overflow trigger on narrow screens.
 Chart tooltips (and the hover band behind bars) use the theme's colors
 — no white box on dark themes; text ≥ 4.5:1 in every theme, also on the
 Dashboard's Ratings chart. A chart with nothing to plot (e.g. no age
@@ -371,8 +365,9 @@ THEMES
   star, so they no longer match the Comedy gold or the Canceled red)
 - Status tags: an icon per status (airing, ended, canceled, in production,
   planned, pilot) and a one-line explanation on hover / keyboard focus
-- Card corner radius and shadow come from the theme (Dracula purple-tinted,
-  Nord blue-grey shadows; Custom uses its base's)
+- Card corner radius and shadow come from the theme, the same on every
+  page's cards (Dracula purple-tinted, Nord blue-grey shadows; Custom uses
+  its base's)
 - Browser / installed-app title bar color follows the active theme
   (theme-color), already correct on first paint
 - Rating colors (header → Customize, every theme): Fixed (good ≥ 8,
@@ -402,10 +397,18 @@ INSTALL & OFFLINE (PWA, production build)
   service worker
 
 ═══════════════════════════════════════
-CSV GENERATOR (series-search.py)
+CSV GENERATOR (tools/series-search.py)
 ═══════════════════════════════════════
 - Tkinter desktop app, queries TMDB API
 - Search by show name, paginated results table with sortable columns
+- Preview of the selected result: poster thumbnail (from image.tmdb.org
+  only, no credential sent; needs the optional Pillow) and overview
+- Dark or light look following the OS setting, in the dashboard's
+  Default Dark / Default Light colors (TVDASH_GEN_THEME=dark|light
+  overrides)
+- Keyboard-only flow: Enter searches, Down moves into the results,
+  Up / Down pick, Enter opens the season panel; there Tab moves, Space
+  ticks the focused season, Enter confirms, Escape closes
 - Saved column in the results: shows already in the CSV are marked with
   the seasons watched ("✓ S1–S3, S5"), updated right after a save
 - Season selection panel (new seasons only, shows already-saved seasons);
@@ -413,7 +416,9 @@ CSV GENERATOR (series-search.py)
   (Partial Season, S3:5/8) — counted exactly in episodes / runtime
   watched, shown again next time, cleared once that season is ticked
 - Saves: metadata, cast (top 5), keywords, age rating, poster URL,
-  seasons watched, episodes watched, total runtime
+  seasons watched, episodes watched, total runtime; Total Episodes is
+  TMDB's total or the sum of the show's seasons (specials left out),
+  whichever is larger, so it always holds the episodes counted as watched
 - Re-adding a show updates existing row (no duplicates) and moves it to
   the end of the CSV, so it shows under Recently Watched; "Keep position"
   in the season panel (CLI: --keep-position) leaves it where it is
@@ -453,6 +458,18 @@ CSV GENERATOR (series-search.py)
   lists them (name, year, TMDB ID) and saves nothing until `--pick N`;
   `list` prints name, TMDB ID and seasons watched, `--missing-posters` /
   `--returning` filter it; `refresh` = Refresh All; `undo` = Undo Last Save
+- Import viewing history (window: Import History…; CLI: `import FILE
+  --from netflix|trakt|tvtime`, `--dry-run`, `--yes`): Netflix
+  viewing history CSV (NetflixViewingHistory.csv — US or day-first dates;
+  the all-profiles ViewingActivity.csv is refused with a pointer to it),
+  Trakt history JSON or a TV Time CSV; episodes are
+  grouped per show, matched on TMDB (certain: one result, one exact name
+  + year, or Trakt's TMDB ID), the rest listed for review (pick or skip);
+  nothing is written before confirming. Shows are written oldest watched
+  first (newest last), already saved ones merged; the most recent,
+  partly seen season becomes the season in progress; Last Watched = the
+  imported date (a saved show watched later keeps its date and place). One backup for the whole import, so Undo Last Save
+  takes all of it back
 
 ═══════════════════════════════════════
 HEADER
@@ -533,9 +550,6 @@ Mobile (viewport < lg breakpoint):
   (Dashboard/Shows/Statistics), active route highlighted; tapping the
   current page's button scrolls back to the top (no navigation) — on a
   filtered list it goes to the plain page instead, like the sidebar
-- Respects the OS reduce-motion setting (live): no chart entry animations,
-  pie legends shown at once (no fade), no Ant Design motion, bottom nav
-  hides/shows instantly instead of sliding
 - Bottom nav auto-hides on scroll-down (slides off via translateY,
   0.25s transition), reappears on scroll-up or near the top of page;
   always shown after navigating or on entering mobile width (resize /
@@ -564,7 +578,8 @@ TECHNICAL
 - The dev server listens on localhost only — your CSV isn't served to the
   network; npm run dev:lan (and preview:lan for a production build) opt in
   for testing on a phone
-- Static SPA — no backend, no build-time data
+- Static SPA — no backend, no build-time data: tv_series.csv is fetched at
+  runtime and parsed with PapaParse
 - Supported browsers: Chrome / Edge 110+, Firefox 115+, Safari 16+ (ES2023
   array methods, no polyfills)
 - Type-safe data and routes: the library is read-only, show IDs and dates
@@ -576,18 +591,21 @@ TECHNICAL
   /tv-dash/): `npm run build -- --base=/tv-dash/` — routes, the CSV, the
   PWA manifest and service worker follow the base; `npm run build:pages`
   also writes 404.html so deep links work on GitHub Pages
-- CSV fetched at runtime via fetch() + PapaParse
+- Live demo on GitHub Pages (https://sanjayjoshi116.github.io/tv-dash/): `npm run build:demo`
+  (= build:pages + the synthetic demo library as dist/tv_series.csv),
+  deployed by .github/workflows/pages.yml after CI passes on main; the
+  workflow checks the output holds only the demo library (no backups,
+  temp or .bak files). Visitors can open their own CSV from the Data panel
 - 100% React inline styles (no CSS files in src/)
 - All Ant Design styling via ConfigProvider tokens
 - All localStorage via settings.ts (tvdash-settings key); every saved setting
   is read through one typed table of validators (settingsSchema.ts); the
   stored settings carry a version, so a later rename migrates saved values
   instead of resetting them
-- Filters, sort, theme persist across sessions (page / page size are URL-only)
 - settings.ts tolerates corrupt JSON / blocked storage (never throws)
 - Unknown values (blank / 0 / N/A year, rating, seasons, language, age
-  rating) show '–' or are hidden — never "0", "★ 0.0" or an "N/A" tag;
-  unrated / unknown-year shows sort last in Rating ↓ / Year ↓
+  rating) show '–' or are hidden — never "0", "★ 0.0" or an "N/A" tag,
+  and sort last in either direction
 - Seasons Watched counts unique seasons only ("1,1,2" = 2)
 - Season count must be a whole number up to 1000 and episode runtime
   positive — otherwise treated as unknown ('–')
@@ -620,7 +638,10 @@ TECHNICAL
 - Posters load only from TMDB (https://image.tmdb.org, what
   series-search.py writes). Any other poster address in the CSV is never
   requested: the show gets the placeholder and a notice in the banner
-  ("poster URL not allowed, placeholder shown")
+  ("poster URL not allowed, placeholder shown"); a blank or N/A cell is
+  just no poster (no notice)
+- Every poster (Dashboard, Shows, Show Detail, picker) falls back to a
+  placeholder on an empty, disallowed or broken / 404 URL
 - Data load errors: offline → "You're offline" and the data loads by
   itself when the connection returns; otherwise Retry + Copy details,
   and the message names the cause: data file not found (with how to add
@@ -632,8 +653,9 @@ TECHNICAL
   browser-cached old copy is never used unchecked
 - A brief network hiccup or server error (5xx) while loading is retried
   automatically (after ~1s and ~3s) before the error screen appears
-- Changes saved after a short delay (Shows filters, Custom theme accent,
-  notes) are kept even when the tab is closed or reloaded right away
+- Changes saved after a short delay (Shows filters and search — 300 ms,
+  Custom theme accent, notes) are kept even when the tab is closed or
+  reloaded right away
 - Load timing for developers: fetch / parse durations and time to first
   data / first chart as browser performance measures (tvdash:…); the dev
   server's Refresh data tooltip shows the last load's durations
@@ -644,24 +666,23 @@ TECHNICAL
 - Empty tv_series.csv shows the Dashboard empty state, not a parse error
 - CSV parsing is a pure module (parseSeriesCsv) separate from the fetch
   hook; a superseded or post-unmount request never updates state
-- A failed reload clears data, so pages never show stale rows next to
-  an error
+- A failed Retry / full reload clears data, so pages never show stale rows
+  next to an error (Refresh data keeps it — see Header)
 - Data context throws if used outside its provider (no silent endless
   spinner); context lives in a component-free module so dev hot-reload
   never breaks an open page
 - React.memo on ShowCard, ShowGrid, StatsBar, ChartsSection
 - useDeferredValue for search input (non-blocking filter)
-- Search filter persistence debounced 300ms (was synchronous per keystroke)
 - Route chunks idle-prefetched after mount — skipped under Data Saver or
   a 2G connection; hovering/focusing a nav item (touch-start on the mobile
   bar) or a show card / Dashboard show row loads that page's code first,
   each chunk at most once
-- Recharts ResponsiveContainer debounce (TIMING.chartResizeDebounce, 200 ms) on all 14 charts
-- Every UI transition / delay named in one file (constants/motion.ts:
-  MOTION transitions off under reduced motion, TIMING debounces / delays)
-- cardShadow(isDark) shared helper in constants/layout.ts — one shadow
-  formula used by Dashboard, FilterBar, ChartsSection, StatsBar, and
-  Show Detail cards instead of 5x duplicated inline style objects
+- Recharts ResponsiveContainer debounce (TIMING.chartResizeDebounce, 200 ms) on every chart
+- Respects the OS reduce-motion setting (live): no chart entry animations,
+  pie legends shown at once (no fade), no count-up, no Ant Design motion,
+  bottom nav hides / shows instantly. Every transition / delay is named in
+  constants/motion.ts (MOTION off under reduced motion, TIMING debounces /
+  delays)
 - Catch-all 404 route (NotFoundPage): "Did you mean Statistics?" for a
   typo'd page path (/stat, /show), a Shows search field; URL text is only
   ever shown as plain text. Trailing-slash and mixed-case URLs
@@ -672,7 +693,8 @@ TECHNICAL
   TV Dashboard" on Show Detail, "Page not found · TV Dashboard") — same
   title as the header, which shows the series name on Show Detail
   ("Show Detail" while loading, "Show not found" for an unknown ID)
-- Every navigation starts at the top of the page (Content scroll reset)
+- Every navigation starts at the top of the page; Back / Forward returns
+  to where you were (see Shows)
 - RootErrorBoundary around the whole app: a crash in the shell (providers,
   router, layout) shows a plain recovery screen (works without the theme /
   antd, follows OS light/dark) with the error message, Reload and Reset
@@ -687,5 +709,3 @@ TECHNICAL
   on screen with a thin progress bar at the top of the content area (after
   150ms, so fast navigations don't flash it; static under reduced motion);
   only the very first load shows the spinner
-- Dev server binds 0.0.0.0 (vite.config server.host: true) — reachable
-  from other devices on the same network, not just localhost

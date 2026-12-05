@@ -3,9 +3,9 @@ import path from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
-import { SYSTEM_THEME, THEMES, resolveThemeName } from './src/themes'
-import { BOOT_THEME_COLOR, themeBootScript } from './src/themeBootScript'
-import { CSV_FILE } from './src/constants/csvFile'
+import { SYSTEM_THEME, THEMES, resolveThemeName } from './src/themes.ts'
+import { BOOT_THEME_COLOR, themeBootScript } from './src/themeBootScript.ts'
+import { CSV_FILE } from './src/constants/csvFile.ts'
 
 // Inline <head> script (src/themeBootScript.ts) + the theme-color meta it updates, emitted right
 // before it (System-dark headerBg as the no-JS value — no theme color is hand-typed in

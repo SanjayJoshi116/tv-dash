@@ -9,8 +9,9 @@ import os
 import re
 import shutil
 import tempfile
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any, Literal, TextIO
@@ -20,8 +21,10 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 BASE_URL = "https://api.themoviedb.org/3"
-# The file the dashboard fetches — resolved from the repo, not the working directory
-CSV_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "public", "tv_series.csv")
+# The file the dashboard fetches — resolved from the repo (tools/tvdash_gen/core.py → <repo>), not the
+# working directory
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+CSV_PATH = os.path.join(REPO_ROOT, "public", "tv_series.csv")
 
 # CSV contract with the dashboard (src/utils/parseSeriesCsv.ts) — column order of new files
 FIELDNAMES = [
@@ -162,6 +165,20 @@ class TmdbClient:
             self._details[key] = result
         return result
 
+    def poster(self, poster_path: str, size: str = "w92") -> bytes:
+        """A poster image (JPEG) from TMDB's image host — the window's search preview. The path comes
+        from TMDB details (`/abc.jpg`); anything that would leave image.tmdb.org is refused. No
+        credential is sent: the host doesn't need one (the token header is dropped for this call)."""
+        url = f"{POSTER_PREFIX}t/p/{size}{poster_path}"
+        if not re.fullmatch(r"/[A-Za-z0-9._-]+", poster_path) or not is_allowed_poster_url(url):
+            raise TmdbError(f"Not a TMDB poster path: {poster_path!r}")
+        try:
+            response = self.session.get(url, headers={"Authorization": None}, timeout=10)
+            response.raise_for_status()
+            return bytes(response.content)
+        except requests.exceptions.RequestException as e:
+            raise TmdbError(redact(str(e), self.credential.secret)) from None
+
     def season_episodes(self, tv_id: int | str, season_number: int) -> list[Json]:
         return self.get(f"/tv/{tv_id}/season/{season_number}").get("episodes", [])
 
@@ -209,10 +226,26 @@ def air_year(item: Json) -> str:
     return (item.get("first_air_date") or "").split("-")[0]
 
 
+def candidate_label(item: Json) -> str:
+    """A search result as the window and the CLI list it: 'Name (2010) — TMDB ID 123'."""
+    return f"{item.get('name') or '—'} ({air_year(item) or '—'}) — TMDB ID {item.get('id')}"
+
+
 # Unknown values are written as '' (not 'N/A') — the dashboard reads blank as unknown
 def field(details: Json, key: str) -> Any:
     value = details.get(key)
     return "" if value is None else value
+
+
+def total_episodes(details: Json) -> Any:
+    """The show's episode count: TMDB's number_of_episodes, raised to the sum of its real seasons'
+    episode counts (specials left out) when that is larger. TMDB's show-level total can lag a new
+    season or simply be wrong (a 1 for a six-episode miniseries), while Episodes Watched counts the
+    seasons' episodes — so the total must hold them, or the dashboard flags the row as inconsistent."""
+    shown = details.get("number_of_episodes")
+    listed = sum(season_episode_count(details, sn) or 0 for sn in tmdb_seasons(details))
+    best = max(shown if isinstance(shown, int) else 0, listed)
+    return best or field(details, "number_of_episodes")
 
 
 def new_row(tv_id: int | str, details: Json) -> Row:
@@ -230,7 +263,7 @@ def new_row(tv_id: int | str, details: Json) -> Row:
         "Creators": names(details.get("created_by", [])),
         "Networks": names(details.get("networks", [])),
         "Status": field(details, "status"),
-        "Total Episodes": field(details, "number_of_episodes"),
+        "Total Episodes": total_episodes(details),
         "Last Episode Air Date": field(details, "last_air_date"),
         "Popularity": field(details, "popularity"),
         "Vote Count": field(details, "vote_count"),
@@ -619,6 +652,23 @@ class CsvStore:
         self.path = path
         self.keep = keep
         self.backup_dir = os.path.join(os.path.dirname(path) or ".", "backups")
+        self._batch = False  # inside batch(): writes share one backup
+        self._batch_backed_up = False  # that backup is made (lazily, before the batch's first write)
+
+    @contextmanager
+    def batch(self) -> Iterator[None]:
+        """Several writes as one undo step (an import): one backup before the first write inside, none
+        per write — and none at all when nothing is written (an Undo then still restores the last real
+        save). A failed backup raises BackupError at that first write, before anything is written.
+        Nested batches join the outer one."""
+        if self._batch:
+            yield
+            return
+        self._batch, self._batch_backed_up = True, False
+        try:
+            yield
+        finally:
+            self._batch = self._batch_backed_up = False  # writes after the batch back up again
 
     # --- backups ----------------------------------------------------------------------------
 
@@ -756,10 +806,13 @@ class CsvStore:
     def _write_atomically(self, write: Callable[[TextIO], None]) -> None:
         """Every write: a temp file in the same directory, then swap it in — a failure mid-write (disk,
         a bad row, the file locked by Excel) leaves the original CSV untouched instead of truncated.
-        The current file is backed up first; if that fails nothing is written (BackupError)."""
+        The current file is backed up first (once per batch(), at its first write); if that fails nothing is
+        written (BackupError)."""
         directory = os.path.dirname(self.path) or "."
         os.makedirs(directory, exist_ok=True)
-        self.backup()
+        if not self._batch_backed_up:
+            self.backup()
+            self._batch_backed_up = self._batch  # inside a batch: the one backup is made
         fd, tmp_path = tempfile.mkstemp(dir=directory, prefix=".tv_series-", suffix=".csv.tmp")
         try:
             with os.fdopen(fd, mode="w", newline="", encoding="utf-8") as file:

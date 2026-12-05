@@ -1,6 +1,6 @@
 """Shared pytest fixtures: the generator core (no Tk window, no side effects), a fake TMDB
 (`fake_tmdb.py`) and a temp CSV.
-`pythonpath = ["."]` (pyproject.toml) puts the repo root on sys.path, so `tvdash_gen` imports by name."""
+`pythonpath = ["tools"]` (pyproject.toml) puts tools/ on sys.path, so `tvdash_gen` imports by name."""
 
 from typing import Any
 

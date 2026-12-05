@@ -1,10 +1,11 @@
-"""Command-line interface of the generator: `add`, `list`, `refresh` and `undo`, no Tk.
+"""Command-line interface of the generator: `add`, `list`, `refresh`, `undo` and `import`, no Tk.
 
-    python series-search.py add "Severance" --seasons 1-2
-    python series-search.py add --id 95396 --seasons 3
-    python series-search.py list --returning
-    python series-search.py refresh
-    python series-search.py undo
+    python tools/series-search.py add "Severance" --seasons 1-2
+    python tools/series-search.py add --id 95396 --seasons 3
+    python tools/series-search.py list --returning
+    python tools/series-search.py refresh
+    python tools/series-search.py undo
+    python tools/series-search.py import NetflixViewingHistory.csv --from netflix
 
 Synchronous: TMDB calls block (season fetches still run in parallel through `fetch_seasons`).
 Writes go through the same `save_seasons` / `CsvStore` as the window, so a row added here is the
@@ -22,8 +23,8 @@ from .core import (
     Json,
     TmdbClient,
     TmdbError,
-    air_year,
     apply_refresh,
+    candidate_label,
     fetch_all_details,
     fetch_seasons,
     is_allowed_poster_url,
@@ -33,7 +34,18 @@ from .core import (
     refresh_summary,
     refreshable_ids,
     save_seasons,
+    season_ranges,
     tmdb_seasons,
+)
+from .importer import (
+    FORMATS,
+    Planned,
+    group_shows,
+    import_summary,
+    match_shows,
+    parse_export,
+    prepare_import,
+    write_import,
 )
 
 # Exit statuses: 0 done, 1 failed (TMDB, CSV, bad input), 2 usage (argparse) or an ambiguous title
@@ -68,6 +80,12 @@ def build_parser() -> argparse.ArgumentParser:
         "refresh", help="re-fetch every saved show's TMDB details (status, episodes, rating…); watched columns and order kept"
     )
     commands.add_parser("undo", help="restore the CSV from before the last save (run again to redo)")
+
+    imp = commands.add_parser("import", help="add the shows of another tracker's viewing-history export, in watch order")
+    imp.add_argument("file", help="the export file (NetflixViewingHistory.csv, Trakt history JSON, TV Time CSV)")
+    imp.add_argument("--from", dest="fmt", required=True, choices=FORMATS, help="the export's format")
+    imp.add_argument("--dry-run", action="store_true", help="match and list the shows, write nothing")
+    imp.add_argument("--yes", action="store_true", help="no questions: write the certain matches, skip the ones that need review")
     return parser
 
 
@@ -79,11 +97,14 @@ def main(
     environ: Mapping[str, str] | None = None,
     out: TextIO | None = None,
     err: TextIO | None = None,
+    inp: TextIO | None = None,
 ) -> int:
-    """Run one command → exit status. Tests pass a client (fake session), store (temp CSV) and streams."""
+    """Run one command → exit status. Tests pass a client (fake session), store (temp CSV) and streams
+    (`inp`: the answers to `import`'s review questions)."""
     args = build_parser().parse_args(list(argv))
     out = out or sys.stdout
     err = err or sys.stderr
+    inp = inp or sys.stdin
     store = store or CsvStore()
     try:
         if args.command == "list":
@@ -94,6 +115,8 @@ def main(
             client = TmdbClient(read_credential(os.environ if environ is None else environ))
         if args.command == "refresh":
             return cmd_refresh(client, store, out, err)
+        if args.command == "import":
+            return cmd_import(args, client, store, out, err, inp)
         return cmd_add(args, client, store, out, err)
     except TmdbError as e:  # already redacted
         print(f"TMDB request failed: {e}", file=err)
@@ -114,7 +137,7 @@ def run() -> None:
 
 
 def candidate_line(index: int, item: Json) -> str:
-    return f"  {index}. {item.get('name') or '—'} ({air_year(item) or '—'}) — TMDB ID {item.get('id')}"
+    return f"  {index}. {candidate_label(item)}"
 
 
 def resolve_show(args: argparse.Namespace, client: TmdbClient, err: TextIO) -> int | str:
@@ -233,3 +256,79 @@ def cmd_undo(store: CsvStore, out: TextIO, err: TextIO) -> int:
         return EXIT_FAILED
     print(f"Restored {os.path.basename(restored)} (the CSV before the last save). Run undo again to redo.", file=out)
     return EXIT_OK
+
+
+# --- import ---------------------------------------------------------------------------------
+
+PROBLEMS_SHOWN = 5  # unparsed lines listed (then "and N more")
+
+
+def ask(question: str, out: TextIO, inp: TextIO) -> str:
+    """One answer line ('' at end of input — a closed stdin skips / declines)."""
+    print(question, end=" ", file=out, flush=True)
+    return inp.readline().strip()
+
+
+def review(planned: Planned, out: TextIO, inp: TextIO) -> None:
+    """Pick a candidate, give a TMDB ID, or skip (the default)."""
+    if planned.status == "unmatched":
+        print(f"\n{planned.label}: no TMDB match.", file=out)
+    else:
+        print(f"\n{planned.label} matches several shows:", file=out)
+        for i, item in enumerate(planned.candidates, 1):
+            print(candidate_line(i, item), file=out)
+    choices = f"1-{len(planned.candidates)}, " if planned.candidates else ""
+    answer = ask(f"Pick {choices}a TMDB ID as id:N, or Enter to skip:", out, inp).lower()
+    if answer.startswith("id:") and answer[3:].strip().isdigit():
+        planned.choose(answer[3:].strip())
+    elif answer.isdigit() and 1 <= int(answer) <= len(planned.candidates):
+        planned.choose(planned.candidates[int(answer) - 1]["id"])
+    else:
+        planned.skip()
+
+
+def cmd_import(args: argparse.Namespace, client: TmdbClient, store: CsvStore, out: TextIO, err: TextIO, inp: TextIO) -> int:
+    try:
+        with open(args.file, encoding="utf-8-sig") as file:
+            text = file.read()
+        parsed = parse_export(args.fmt, text)
+    except (OSError, UnicodeDecodeError, ValueError) as e:
+        print(f"Could not read {args.file}: {e}", file=err)
+        return EXIT_FAILED
+    if parsed.problems:
+        print(f"{len(parsed.problems)} line(s) skipped:", file=err)
+        for problem in parsed.problems[:PROBLEMS_SHOWN]:
+            print(f"  {problem}", file=err)
+        if len(parsed.problems) > PROBLEMS_SHOWN:
+            print(f"  and {len(parsed.problems) - PROBLEMS_SHOWN} more", file=err)
+    shows = group_shows(parsed.events)
+    if not shows:
+        print("No TV episodes found in the export. Nothing was written.", file=err)
+        return EXIT_FAILED
+
+    plan = match_shows(client, shows)
+    certain = [p for p in plan if p.status == "certain"]
+    print(f"{len(shows)} show(s) in the export, oldest watched first; {len(certain)} matched:", file=out)
+    for p in certain:
+        name = (p.candidates[0].get("name") if p.candidates else None) or p.show.title
+        print(f"  {p.label} → {name} (TMDB ID {p.tv_id}), {season_ranges(p.show.seasons)}", file=out)
+    pending = [p for p in plan if p.status != "certain"]
+    if pending and (args.dry_run or args.yes):
+        print(f"{len(pending)} need(s) review and will be skipped: " + ", ".join(p.label for p in pending), file=out)
+    elif pending:
+        for p in pending:
+            review(p, out, inp)
+    if args.dry_run:
+        print("Dry run: nothing was written.", file=out)
+        return EXIT_OK
+    chosen = [p for p in plan if p.tv_id is not None]
+    if not chosen:
+        print("No shows to import. Nothing was written.", file=out)
+        return EXIT_OK
+    if not args.yes and ask(f"Write {len(chosen)} show(s) to tv_series.csv? [y/N]", out, inp).lower() not in ("y", "yes"):
+        print("Nothing was written.", file=out)
+        return EXIT_OK
+
+    result = write_import(store, prepare_import(client, plan), plan)
+    print(import_summary(result), file=out)
+    return EXIT_FAILED if result.failed else EXIT_OK

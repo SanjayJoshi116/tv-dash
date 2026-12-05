@@ -1,0 +1,67 @@
+# Public demo (demo-deploy, v0.4.187): GitHub Pages at /tv-dash/, built from the synthetic demo
+# library — never the owner's tv_series.csv (gitignored, so CI has none; write-demo-csv.mjs
+# overwrites dist/tv_series.csv anyway). Runs only after CI passed on a push to main.
+# One-time repo setting: Settings → Pages → Source: GitHub Actions.
+name: Pages
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The commit CI tested (workflow_run otherwise checks out the default branch's latest)
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # build:pages (base /tv-dash/, 404.html fallback) + the demo library as dist/tv_series.csv
+      - name: Build the demo
+        run: npm run build:demo
+
+      - name: No personal data in the output
+        run: |
+          test ! -e dist/backups
+          test -z "$(find dist -maxdepth 1 \( -name '*.bak' -o -name '.tv_series-*.csv.tmp' \))"
+          # dist/tv_series.csv = the demo set byte for byte: checked by write-demo-csv.mjs inside build:demo
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

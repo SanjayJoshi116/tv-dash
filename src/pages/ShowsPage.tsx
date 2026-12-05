@@ -124,14 +124,16 @@ export function ShowsPage() {
 
   // Search typing replaces the history entry (FilterBar passes replace); every other change pushes,
   // so Back undoes it. Any filter change goes back to page 1; page / size are never saved.
-  // Typing is flushSync: React Router navigates in a transition by default, and the controlled
-  // search input would snap back to the URL's previous value between keystrokes (losing letters).
+  // Every change is flushSync: React Router navigates in a transition by default, and the next
+  // change is built from the rendered filters — typing would snap the controlled search input back
+  // between keystrokes (losing letters), and two quick changes (sort, then direction) would build
+  // the second from the filters before the first, dropping it (React 19, v0.4.189).
   const handleFiltersChange = useCallback(
     (f: Filters, { replace = false }: FilterChangeOptions = {}) => {
       setSeed(null)
       setSearchParams((prev) => withShowParams(prev, filtersToParams(f, 1, pageSize)), {
         replace,
-        flushSync: replace,
+        flushSync: true,
       })
       filtersSave.schedule(f)
     },

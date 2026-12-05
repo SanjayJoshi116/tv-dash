@@ -1,12 +1,13 @@
 """Pure-function tests for series-search.py — no Tk, no network (CI's `python` job).
-The widget-driven scenarios stay in scripts/test_series_search.py (`npm run test:gen`, local)."""
+The widget-driven scenarios stay in tools/test_series_search.py (`npm run test:gen`, local)."""
 
 import csv
 import os
 from datetime import date
 from typing import Any
 
-from fake_tmdb import show
+import pytest
+from fake_tmdb import POSTER_BYTES, eps, show
 
 from tvdash_gen import core
 
@@ -340,10 +341,6 @@ def test_is_allowed_poster_url() -> None:
 # --- save_seasons ----------------------------------------------------------------------------
 
 
-def eps(n: int) -> list[dict[str, Any]]:
-    return [{"runtime": 45}] * n
-
-
 def test_save_seasons_new_then_more_then_same(store: core.CsvStore) -> None:
     first = core.save_seasons(store, 42, DETAILS, {1: eps(10), 2: eps(8)})
     assert (first.kind, first.seasons, first.episodes, first.runtime_min) == ("added", [1, 2], 18, 810)
@@ -375,6 +372,29 @@ def test_tmdb_fields_are_every_column_but_id_and_watched() -> None:
     assert set(core.TMDB_FIELDS) == set(core.FIELDNAMES) - {"TV ID"} - set(core.WATCHED_FIELDS)
     assert set(core.TMDB_FIELDS) == set(core.new_row(1, DETAILS)) - {"TV ID"}
     assert list(core.TMDB_FIELDS) == [c for c in core.FIELDNAMES if c in core.TMDB_FIELDS]  # file order
+
+
+def test_total_episodes_holds_every_season() -> None:
+    def seasons(*counts: int | None) -> list[dict[str, int | None]]:
+        specials: dict[str, int | None] = {"season_number": 0, "episode_count": 9}  # never counted
+        return [specials] + [{"season_number": i, "episode_count": c} for i, c in enumerate(counts, start=1)]
+
+    assert core.total_episodes({"number_of_episodes": 30}) == 30  # no season list: TMDB's total
+    assert core.total_episodes({"number_of_episodes": 13, "seasons": seasons(13, 12)}) == 25  # lags season 2
+    assert core.total_episodes({"number_of_episodes": 1, "seasons": seasons(6)}) == 6  # a wrong show total
+    assert core.total_episodes({"number_of_episodes": 26, "seasons": seasons(13, 12)}) == 26  # larger: kept
+    assert core.total_episodes({"seasons": seasons(10, None)}) == 10  # no show total, unaired season
+    assert core.total_episodes({"number_of_episodes": None, "seasons": []}) == ""  # unknown stays blank
+
+
+def test_refresh_raises_a_lagging_total_to_the_seasons(store: core.CsvStore) -> None:
+    lagging = {**DETAILS, "number_of_episodes": 13, "seasons": [{"season_number": 1, "episode_count": 13}]}
+    core.save_seasons(store, 7, lagging, {1: eps(13)})
+    fixed = {**lagging, "seasons": [{"season_number": 1, "episode_count": 13}, {"season_number": 2, "episode_count": 12}]}
+    result = core.apply_refresh(store, {"7": fixed}, {})
+    row = store.get(7)
+    assert row is not None and row["Total Episodes"] == "25"
+    assert result.new_episodes == [("Example", 13, 25)]
 
 
 def test_refreshable_ids() -> None:
@@ -604,3 +624,27 @@ def test_undo_ignores_hand_made_files_in_backups(store: core.CsvStore) -> None:
     assert store.backups() and all("old" not in b for b in store.backups())
     store.undo()
     assert [r["TV ID"] for r in store.load()[1]] == ["1"]
+
+
+# --- poster (window preview) ------------------------------------------------------------------
+
+
+def test_poster_from_the_image_host_without_credential(tmdb: Any) -> None:
+    client = core.TmdbClient(core.Credential("token", "SECRET-TOKEN"), session=tmdb)
+    assert client.poster("/abc.jpg") == POSTER_BYTES
+    url, headers = tmdb.image_calls[-1]
+    assert url == "https://image.tmdb.org/t/p/w92/abc.jpg" and headers == {"Authorization": None}
+
+
+def test_poster_refuses_a_path_off_the_image_host(client: core.TmdbClient, tmdb: Any) -> None:
+    for bad in ("abc.jpg", "/../x.jpg/..", "//evil.example/x.jpg", "/a b.jpg", ""):
+        with pytest.raises(core.TmdbError):
+            client.poster(bad)
+    assert tmdb.image_calls == []
+
+
+def test_csv_path_is_the_repos_public_file() -> None:
+    """The generator lives in tools/ (0.4.188): the CSV is still <repo>/public/tv_series.csv."""
+    repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # tools/tests/ → repo
+    assert core.REPO_ROOT == repo and core.CSV_PATH == os.path.join(repo, "public", "tv_series.csv")
+    assert os.path.isfile(os.path.join(core.REPO_ROOT, "package.json"))

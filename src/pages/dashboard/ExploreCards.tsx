@@ -1,3 +1,4 @@
+import type { JSX } from 'react'
 import { Button, Card, Col, Row, Typography } from 'antd'
 import { BarChartOutlined, UnorderedListOutlined } from '@ant-design/icons'
 import type { Theme } from '../../types/theme'

@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import type { Theme } from '../../types/theme'
 import { FONT } from '../../constants/layout'
 
@@ -11,6 +11,17 @@ export interface ChartTooltipProps {
   itemStyle: CSSProperties
   cursor: { fill: string; opacity: number }
 }
+
+// A Tooltip `formatter` over numbers: Recharts 3 types the value / name as optional unions
+// (number | string | array, string | number) — charts here only ever plot numbers per named series
+export type NumberTooltipFormatter = (
+  value: number,
+  name: string
+) => ReactNode | [ReactNode, string]
+export const numberTooltip =
+  (format: NumberTooltipFormatter) =>
+  (value: unknown, name: unknown): ReactNode | [ReactNode, string] =>
+    format(Number(value ?? 0), String(name ?? ''))
 
 export function tooltipProps(theme: Theme): ChartTooltipProps {
   return {

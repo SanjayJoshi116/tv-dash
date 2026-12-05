@@ -1,5 +1,154 @@
 # Changelog
 
+## [0.4.192] — 2026-12-05
+
+`/simplify` + `/code-review` fixes for 0.4.185–0.4.191 (the history importer, the generator, the demo check). Verified 2026-12-05: ruff + `ruff format` + mypy clean, pytest 84 / 84, `test:gen` 66 / 66, `tsc -b`, parser + export tests at `FC_RUNS=2000` (85), `build:demo`; then the full unit suite 104 files / 1642 tests, `npm run lint` + `format:check` green (after the fix below), e2e `dashboard.spec` 27 / 27 (the CSV warning banner).
+
+### Fixed
+
+- Import: same-day ties followed the file's order, but Netflix and Trakt list the newest first — a season started the same day another ended was saved as fully watched, and shows watched on one day were written in reverse order. Every parser now returns events oldest first (Netflix / Trakt reversed, Trakt sorted by its full timestamp), and a show's place is its most recent event
+- Import: older history over a saved show replaced its newer Last Watched and moved the row to the end (as if just watched). A saved later date now stays, and so does the row's place
+- Import: day-first Netflix dates (a UK / EU account, `05/01/23` = 5 January) were read month-first or not at all — detected per file (a first number above 12); Trakt's UTC timestamps count on the local date
+- Import: the docs named Netflix's full data download (`ViewingActivity.csv`: every profile, `Start Time`, no `Date`), whose dates were all lost. The supported file is `NetflixViewingHistory.csv` (Account → a profile → Viewing activity → Download all); the full download is refused with a pointer to it (CLI help, README, features)
+- Generator: an import (any `CsvStore.batch()`) that wrote nothing still made a backup, so the first Undo Last Save seemed to do nothing — the batch backs up at its first write
+- Generator window: the Saved column keyed rows by the raw TV ID cell, so a hand-edited `' 1399'` showed as not saved — keyed by `row_id` (pre-existing)
+- `CLAUDE.md` back under 12 KB (the stale "no timestamp" note on row order corrected)
+- Verification: `src/themes.ts` failed `format:check` (and would have failed CI) — 0.4.189's `.ts` import extension pushed its import past the print width; reformatted, no code change
+
+### Changed (cleanup)
+
+- Generator: one `candidate_label()` for the window's import review and the CLI; `Planned.picked`; the CLI import list shows seasons as `S1–S3`; `total_episodes` reuses `tmdb_seasons` / `season_episode_count`; `prepare_import` fetches two shows at a time (results in order); `FORMATS` derived from `Format`; the window's preview resets through `_clear_preview`
+- Generator tests: `eps` and the CLI runner shared from `tools/tests/fake_tmdb.py`; `pytest.raises`
+- Parser: the poster cell goes through `optStr` at parse time (`N/A` = unknown), like every optional column
+- `exportData.fixture.ts`: a season in progress beyond the count is folded into range instead of dropped (keeps the in-progress path covered)
+- Demo deploy: `write-demo-csv.mjs` compares the whole written file — the one check; the inline `node -e` re-import in `pages.yml` removed
+
+### Tests
+
+- pytest: same-day ties (latest season, show order), day-first Netflix dates + the full download refused, Trakt local date, older history keeps the saved date and place, a batch without writes makes no backup
+
+## [0.4.191] — 2026-12-05
+
+Docs only: redundant entries removed across the project docs (no app or generator change).
+
+### Changed
+
+- `docs/IDEAS.md`: overlapping ideas across sections resolved — each lives in the module that owns it, related ones point to it (streaming the site CSV → `src/workers/`, quick switcher links, demo screenshots + visual regression, first run with sample data, a cleared note: undo vs history, pasted themes, "new since your last visit" vs new episodes); the empty Outside `src/` P3 marked
+- `docs/BUG_BACKLOG.md`: one entry per cause (the cold-dev-server e2e failures merged, the `theme` / `custom-theme` one-offs merged); the `public/` → `dist/` item closed as already fixed by 0.4.181–0.4.187; the header's verification log trimmed to a pointer to this file
+- `docs/features.txt`: each feature once (poster fallback, card look, saved filters, reduced motion, runtime CSV); stale lines removed (the dev server binding 0.0.0.0, the `cardShadow(isDark)` helper); 16 charts, not 14
+- `docs/Claude_History.md`: the header's version log trimmed; a grab-bag paragraph whose items all had their own sections removed; three paragraphs moved out of the generator section to Architecture / Project Docs; the superseded npm 10 lock-file steps condensed; the generator / tests / store explanations moved here from `CLAUDE.md`
+- `CLAUDE.md`: duplicated rules merged (CSV row skipping — the two sentences contradicted each other — link targets, the version-bump doc list); explanations moved to `docs/Claude_History.md`, the generator section reduced to its rules; 13.2 → about 12 KB
+- `README.md`: the stale "Live demo: not currently deployed" line removed; 16 charts, not 14; Future Improvements listed shipped work and now names open ideas; Your take / Use your own CSV moved from the PWA section to Features, a Fresh data bullet; test counts and the pytest path updated; repeated generator notes and the `?theme=` tip said once
+- `CHANGELOG.md`: a batch verified together keeps its results once, in its newest version (0.4.183, 0.4.162, 0.4.146); the other versions point to it
+- `.gitignore`: `.env.local` / `.env.*.local` dropped (covered by `*.local`), Python caches grouped, the `reports/` comment names both writers
+
+## [0.4.190] — 2026-12-05
+
+Fixes for two "rows look inconsistent" notices from a real library.
+
+### Fixed
+
+- Dashboard: a poster cell of `N/A` (written by older generator versions) is an unknown poster, like a blank cell, instead of an "unsafe-poster" notice ("poster URL not allowed, placeholder shown"). Every other column already read `N/A` as unknown
+- Generator: **Total Episodes** is TMDB's `number_of_episodes` raised to the sum of the show's real seasons' episode counts (specials left out) when that is larger (`core.total_episodes`). TMDB's show-level total can lag a new season or be wrong, while Episodes Watched counts the seasons' episodes — the dashboard then flagged "episodes watched exceed total episodes". Applies to new rows, season saves (`REFRESHED_ON_UPDATE`) and Refresh All
+
+### Tests
+
+- Parser: `N/A` / `n/a` / padded `N/A` posters are null without a warning
+- pytest: `total_episodes` (no season list, a lagging total, a wrong total, a larger show total kept, unaired season, unknown stays blank); Refresh All raises a lagging total and reports it as new episodes
+
+## [0.4.189] — 2026-12-05
+
+23 of 23 Outside `src/` changes (`react-19-recharts-3`). Applied and verified 2026-12-05 (lint, unit, build, e2e, `e2e:pwa`, `e2e:subpath`; Statistics charts unchanged). Outside `src/` is done.
+
+### Changed
+
+- **React 19** (`react` / `react-dom` / types 19.3) and **Recharts 3** (3.11). antd 5 stays, with its official compat patch `@ant-design/v5-patch-for-react-19` (imported first in `main.tsx`; without it antd logs a "[antd: compatible]" console error). React Router 7 needed no change
+- Shows: every filter change navigates with `flushSync` (was: typing only). Under React 19 two quick changes (sort, then direction) built the second from the filters before the first and dropped it
+- Charts, same look as before: Tooltip formatters go through `numberTooltip()` (Recharts 3 types value / name as unions); pie legends keep slice order (`itemSorter={null}`; Recharts 3 sorts by name); 0–10 rating axes keep the ticks 0 / 3 / 6 / 10; drillable bar / area charts read the clicked index as a number or a string (Recharts 3 gives `"3"`) and handle mouse moves unthrottled (`drillable()`), so a tap on a phone drills at once; pie labels take `PieLabelRenderProps`
+- `useGridWindow`: `RefObject<HTMLElement | null>` (React 19 ref types)
+- Vite's native config loader: `vite.config.ts` and its imports (`themes.ts`, `themeBootScript.ts`, `constants/csvFile.ts`) spell out `.ts` (`tsconfig.node.json` `allowImportingTsExtensions`; the themes / settings import fence accepts the extension)
+
+### Tests
+
+- e2e `statistics`: the axis-label check reads `.recharts-yAxis-tick-labels` (Recharts 3 draws tick labels in their own layer)
+
+### Docs
+
+- README (stack), `docs/features.txt`, `docs/Claude_History.md`, `docs/IDEAS.md` (React 19 / Recharts 3 removed; Outside `src/` empty), `docs/BUG_BACKLOG.md` header. `CLAUDE.md` unchanged: React 19 StrictMode still double-runs effects, so the `set-state-in-effect` rule stands
+
+## [0.4.188] — 2026-12-04
+
+22 of 23 Outside `src/` changes (`tidy-root`). Applied 2026-12-04; verified locally 2026-12-05 (lint, unit, build, `test:gen`, pytest); CI after the push. Only `react-19-recharts-3` (0.4.189) is left in Outside `src/`.
+
+### Changed
+
+- Project docs moved to `docs/`: `docs/IDEAS.md`, `docs/BUG_BACKLOG.md`, `docs/features.txt`, `docs/Claude_History.md` (next to `docs/screenshots/`). `README.md`, `CHANGELOG.md`, `CLAUDE.md` and `LICENSE` stay at the root (GitHub / Claude Code look there)
+- The generator moved to `tools/`: run it as `python tools/series-search.py` (window) or `python tools/series-search.py add …` (CLI); code in `tools/tvdash_gen/`, pytest in `tools/tests/`, the Tk check in `tools/test_series_search.py` (`npm run test:gen`). It still writes `<repo>/public/tv_series.csv` (`core.REPO_ROOT`, tested)
+- Config follows: `pyproject.toml` (ruff `include` / `src`, mypy `files`, pytest `testpaths` / `pythonpath`), `package.json` `test:gen`, the CSV contract test (`tools/tvdash_gen/core.py`), CI comments; `pyproject.toml`, `requirements*.txt` and `.python-version` stay at the root
+- Every reference updated (CLAUDE.md, README incl. the file tree, open OpenSpec specs and changes, code comments, the "no data file" error text now says `tools/series-search.py`); archived OpenSpec changes and older CHANGELOG entries keep the paths of their time
+
+### Docs
+
+- README, `CLAUDE.md`, `docs/features.txt`, `docs/Claude_History.md`, `docs/IDEAS.md` (Tidy the root removed), `docs/BUG_BACKLOG.md` header
+
+## [0.4.187] — 2026-12-04
+
+21 of 23 Outside `src/` changes (`demo-deploy`). Applied 2026-12-04; verified 2026-12-05 (`build:demo`, `e2e:subpath` against it); the first Pages run comes with the push to main. `react-19-recharts-3` is postponed: its before / after gate needs test runs, so `tidy-root` comes first.
+
+### Added
+
+- Live demo on GitHub Pages (`https://sanjayjoshi116.github.io/tv-dash/`): `.github/workflows/pages.yml` runs after CI passes on a push to `main` (or by hand), builds `npm run build:demo` from the tested commit, checks the output holds no personal data (`dist/tv_series.csv` byte-for-byte the demo library; no `backups/`, `.bak` or save temp files), then deploys with `deploy-pages` (`pages: write` / `id-token: write` only in the deploy job). One-time setting: Settings → Pages → Source: GitHub Actions
+- `npm run build:demo` = `build:pages` + `scripts/write-demo-csv.mjs`: writes the dev demo set (`src/demo/demoCsv.ts`, loaded with Vite's `runnerImport` — no extra TS tooling) as `dist/tv_series.csv`, overwriting whatever the build copied
+- README: live demo link, `build:demo`, the deploy
+
+### Docs
+
+- README, `CLAUDE.md` (commands), `features.txt`, `Claude_History.md`, `IDEAS.md` (Public demo deploy removed; React 19 / Recharts 3 now after Tidy the root), `BUG_BACKLOG.md` header
+
+## [0.4.186] — 2026-12-04
+
+20 of 23 Outside `src/` changes (`tracker-import`). Applied 2026-12-04; verified 2026-12-05 (pytest, ruff, mypy, `test:gen`).
+
+### Added
+
+- Generator: **import viewing history** from another tracker — window **Import History…** (format detected from the file) and CLI `import FILE --from netflix|trakt|tvtime` (`--dry-run`, `--yes`). Netflix ViewingActivity CSV (`Show: Season N: Episode`, Limited Series = season 1), Trakt history JSON (its TMDB IDs used directly), TV Time CSV (assumed format: show / season / episode / date columns found by header name). A line that doesn't parse is reported, never fatal
+- Matching on TMDB: certain = the export's TMDB ID, a single result, or one exact-name result (with the export's year when it has one); anything else is listed for review (pick a candidate, or skip; the CLI asks, the window has a match box under the list). Nothing is written before the review is confirmed
+- Writing: shows oldest watched first (the newest ends last, like row order); a saved show is merged through `save_seasons` (no second row); every season with an imported episode is watched, except the most recent one when fewer of its episodes were seen than it has — that one becomes the season in progress; Last Watched = the show's last imported date. The whole import is one backup (`CsvStore.batch()`), so Undo Last Save takes it all back
+- Tests: `tests/test_import.py` on synthetic exports (`tests/fixtures/imports/`): the three parsers, format detection, grouping, matching, season planning, the batch write + undo, CLI dry run / `--yes` / review answers; `test:gen` R (window import with a reviewed pick)
+
+### Fixed (verification, 2026-12-05)
+
+- `test:gen` R crashed on an undefined `NL` (ruff F821 / mypy): now `"\n"`
+- `core.py` import order (`contextlib` after `concurrent.futures`; ruff I001)
+
+### Docs
+
+- README (import), `CLAUDE.md` (`CsvStore.batch()`), `features.txt`, `Claude_History.md`, `IDEAS.md` (Import from other trackers removed), `BUG_BACKLOG.md` header
+
+## [0.4.185] — 2026-12-04
+
+19 of 23 Outside `src/` changes (`generator-ux`). Applied 2026-12-04; verified 2026-12-05 (pytest, ruff, mypy, `test:gen`).
+
+### Added
+
+- Generator window: a **preview** beside the search results — the selected show's poster thumbnail (TMDB `w92`, from `image.tmdb.org` only, no credential sent; decoded with the optional Pillow — without it the preview shows the overview only) and overview. A newer selection replaces a preview still loading
+- Generator window: **dark or light look** following the OS setting (Windows / macOS; a GTK theme named *dark* elsewhere), in the dashboard's Default Dark / Default Light colors; `TVDASH_GEN_THEME=dark|light` overrides it
+- Generator window: **keyboard-only flow** — Enter searches, ↓ moves into the results, ↑ / ↓ pick, Enter opens the season panel (focus on the first selectable season), Space ticks it, Tab moves, Enter confirms, Escape closes
+- Tests: `test:gen` O (keyboard flow, search to save), P (preview: overview, poster without the key off the main thread, newest selection wins), Q (palette); pytest `TmdbClient.poster` (image host only, no Authorization header, bad paths refused)
+
+### Fixed (verification, 2026-12-05)
+
+- mypy: `App.tree` typed `ttk.Treeview | None` (the preview's `tree.selection()` failed on the `None`-typed attribute)
+- `test:gen` O read the season panel's focus before Tk mapped it (a `focus_set` on a new Toplevel applies only once it is mapped): it now waits for focus to land
+
+### Design note
+
+- `TmdbClient.poster()` lives in core (every HTTP call goes through the client), so core is not untouched as the proposal said. Pillow is an optional extra (`pyproject.toml` `preview`), not a dependency: CI doesn't install it (mypy override for `PIL`)
+
+### Docs
+
+- README (Pillow, preview, keyboard, look), `features.txt`, `Claude_History.md`, `IDEAS.md` (Generator UX removed; remaining changes shift one, to 0.4.186–0.4.189), `BUG_BACKLOG.md` header, `requirements.txt` comment
+
 ## [0.4.184] — 2026-12-04
 
 `/simplify` + `/code-review` fixes for 0.4.176–0.4.183. Verified 2026-12-04: pytest 64 / 64, ruff + `ruff format` + mypy clean, `test:gen` 55 / 55, lint + `format:check` green, unit (derive, parser, banner, warning list) 186 / 186, build green (`public/tv_series.csv.bak` no longer in `dist`), e2e `show-detail` + `time-left` + `export` + `dashboard` 60 / 60 (1 `export` load timeout, green alone).
@@ -28,7 +177,7 @@
 
 ## [0.4.183] — 2026-12-04
 
-18 of 23 Outside `src/` changes (`episode-progress`). Applied and verified 2026-12-04 with 0.4.181–0.4.183: pytest 59 / 59, ruff + mypy clean, `test:gen` 55 / 55, lint + `format:check` green, unit 104 files / 1638 tests (1 `tvDataStore.test.ts` retry-timing failure under the parallel run, 86 / 86 alone; `src/data` untouched), build + bundle budget green (a probe file in `public/backups/` did not reach `dist`), targeted e2e 62 / 62 — show-detail, dashboard, data-source, export, real-csv, one worker — and e2e:pwa 5 / 5.
+18 of 23 Outside `src/` changes (`episode-progress`). Applied and verified 2026-12-04 with 0.4.181–0.4.183: pytest 59 / 59, ruff + mypy clean, `test:gen` 55 / 55, lint + `format:check` green, unit 104 files / 1638 tests (1 `tvDataStore.test.ts` retry-timing failure under the parallel run, 86 / 86 alone; `src/data` untouched), build + bundle budget green (a probe file in `public/backups/` did not reach `dist`), targeted e2e 62 / 62 — show-detail, dashboard, data-source, export, real-csv, one worker — and e2e:pwa 5 / 5. 0.4.181–0.4.183 archived under `openspec/changes/archive/2026-12-04-*`; delta specs synced (`csv-generator` + Backups before every save; new `watch-dates`, `episode-progress`). Verification fix: `ruff format` reflowed two generator lines (a blank line, one call).
 
 ### Added
 
@@ -50,7 +199,7 @@
 
 ## [0.4.182] — 2026-12-04
 
-17 of 23 Outside `src/` changes (`last-watched-column`). Applied and verified 2026-12-04 with 0.4.181–0.4.183: pytest 59 / 59, ruff + mypy clean, `test:gen` 55 / 55, lint + `format:check` green, unit 104 files / 1638 tests (1 `tvDataStore.test.ts` retry-timing failure under the parallel run, 86 / 86 alone; `src/data` untouched), build + bundle budget green (a probe file in `public/backups/` did not reach `dist`), targeted e2e 62 / 62 — show-detail, dashboard, data-source, export, real-csv, one worker — and e2e:pwa 5 / 5.
+17 of 23 Outside `src/` changes (`last-watched-column`). Applied and verified 2026-12-04 together with 0.4.181–0.4.183 (results, archive and fixes under 0.4.183).
 
 ### Added
 
@@ -64,7 +213,7 @@
 
 ## [0.4.181] — 2026-12-04
 
-16 of 23 Outside `src/` changes (`csv-backups`). Applied and verified 2026-12-04 with 0.4.181–0.4.183: pytest 59 / 59, ruff + mypy clean, `test:gen` 55 / 55, lint + `format:check` green, unit 104 files / 1638 tests (1 `tvDataStore.test.ts` retry-timing failure under the parallel run, 86 / 86 alone; `src/data` untouched), build + bundle budget green (a probe file in `public/backups/` did not reach `dist`), targeted e2e 62 / 62 — show-detail, dashboard, data-source, export, real-csv, one worker — and e2e:pwa 5 / 5. 0.4.181–0.4.183 archived under `openspec/changes/archive/2026-12-04-*`; delta specs synced (`csv-generator` + Backups before every save; new `watch-dates`, `episode-progress`). Verification fix: `ruff format` reflowed two generator lines (a blank line, one call).
+16 of 23 Outside `src/` changes (`csv-backups`). Applied and verified 2026-12-04 together with 0.4.181–0.4.183 (results, archive and fixes under 0.4.183).
 
 ### Added
 
@@ -380,7 +529,7 @@ Docs only — no app or generator code changed.
 
 ## [0.4.160] — 2026-12-04
 
-11 of 13 Types changes (`bucket-type`). Applied and verified 2026-12-04: lint + typecheck + build green, unit 104 files / 1624 tests, targeted e2e 114 / 114 (7 specs; 6 load timeouts green on rerun — `personal.spec` "Statistics compares with TMDB" takes ~20 s alone and passes serially, times out at 30 s with 3 parallel copies).
+11 of 13 Types changes (`bucket-type`). Applied and verified 2026-12-04 together with 0.4.160–0.4.162 (results under 0.4.162).
 
 ### Changed
 
@@ -566,7 +715,7 @@ Last of 13 Constants changes (`motion-constants`). 0.4.144–0.4.146 archived un
 
 ## [0.4.145] — 2026-12-03
 
-Twelfth of 13 Constants changes (`relative-rating-tiers`). Applied and verified 2026-12-03 (typecheck, lint, unit 100 files / 1591 tests, build; targeted e2e 210 / 210 (14 specs incl. the new `rating-tiers.spec`)). Open changes: 2 (this one included).
+Twelfth of 13 Constants changes (`relative-rating-tiers`). Applied and verified 2026-12-03 together with 0.4.144–0.4.146 (results under 0.4.146). Open changes: 2 (this one included).
 
 ### Added
 
@@ -578,7 +727,7 @@ Twelfth of 13 Constants changes (`relative-rating-tiers`). Applied and verified 
 
 ## [0.4.144] — 2026-12-03
 
-Eleventh of 13 Constants changes (`genre-icons`). Applied and verified 2026-12-03 (typecheck, lint, unit 100 files / 1591 tests, build; targeted e2e 210 / 210 (14 specs incl. the new `rating-tiers.spec`)). Open changes: 3 (this one included).
+Eleventh of 13 Constants changes (`genre-icons`). Applied and verified 2026-12-03 together with 0.4.144–0.4.146 (results under 0.4.146). Open changes: 3 (this one included).
 
 ### Added
 

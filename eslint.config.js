@@ -153,7 +153,8 @@ export default ts.config(
         {
           patterns: [
             {
-              regex: '^(?!\\.\\.?/types/theme$)',
+              // `.ts` allowed: vite.config.ts's import graph spells it out (native config loader)
+              regex: '^(?!\\.\\.?/types/theme(\\.ts)?$)',
               message: 'themes.ts / settings.ts may import only types/theme.ts (boot script).',
             },
           ],

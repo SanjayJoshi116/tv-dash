@@ -1,3 +1,6 @@
+// antd 5 on React 19 (v0.4.189): its official compat patch, before any antd code renders (wave
+// effect + static methods; without it antd logs a "[antd: compatible]" console error)
+import '@ant-design/v5-patch-for-react-19'
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.tsx'

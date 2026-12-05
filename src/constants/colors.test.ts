@@ -157,7 +157,7 @@ describe('genre colors', () => {
 })
 
 // Palettes that meet on one screen must stay apart (Show Detail: status tag + genre tags + rating
-// badge + completion; cards / tables: status + genres + rating). Rules table: Claude_History.md.
+// badge + completion; cards / tables: status + genres + rating). Rules table: docs/Claude_History.md.
 describe('palette collisions', () => {
   const MIN_DELTA_E = 15
   // The statuses that actually occur in libraries; In Production / Planned / Pilot are rare and may

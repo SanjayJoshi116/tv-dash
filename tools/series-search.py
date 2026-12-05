@@ -1,12 +1,12 @@
 """TMDB -> public/tv_series.csv generator: the window, or a command when one is given.
 
-    TMDB_READ_TOKEN=... python series-search.py                                # the search window (Tk)
-    TMDB_READ_TOKEN=... python series-search.py add "Severance" --seasons 1-2  # command line
+    TMDB_READ_TOKEN=... python tools/series-search.py                                # the search window (Tk)
+    TMDB_READ_TOKEN=... python tools/series-search.py add "Severance" --seasons 1-2  # command line
     (or TMDB_API_KEY=... — a v3 key; the v4 read token wins when both are set)
-    python series-search.py list --missing-posters
-    python series-search.py --help
+    python tools/series-search.py list --missing-posters
+    python tools/series-search.py --help
 
-The code lives in tvdash_gen/: `core` (TMDB client, CSV store, rows — no Tk), `gui` (the window),
+The code lives in tools/tvdash_gen/: `core` (TMDB client, CSV store, rows — no Tk), `gui` (the window),
 `cli` (the commands). This file only dispatches, so the command line never imports Tk.
 """
 

@@ -27,7 +27,7 @@ The generic loading indicator SHALL only become visible if loading is still in p
 
 ### Requirement: Data errors name their cause
 When loading the data fails while the browser is online, the error message SHALL name the cause and give a matching hint:
-- the CSV was not found (HTTP 404, or the server answered with a web page instead of the CSV — a body starting with `<!doctype html` or `<html`, ignoring leading whitespace, a byte-order mark and letter case): say the data file wasn't found and how to provide it (add `tv_series.csv` to `public/` or run `series-search.py`), and offer "Open a CSV file…";
+- the CSV was not found (HTTP 404, or the server answered with a web page instead of the CSV — a body starting with `<!doctype html` or `<html`, ignoring leading whitespace, a byte-order mark and letter case): say the data file wasn't found and how to provide it (add `tv_series.csv` to `public/` or run `tools/series-search.py`), and offer "Open a CSV file…";
 - another HTTP error: say the server returned an error, with the status code and its standard description when the server sends none (never a trailing colon);
 - no answer within the load timeout: say the server didn't respond within 10 seconds and suggest checking the connection;
 - the request could not be made: say the server couldn't be reached;
@@ -36,7 +36,7 @@ When loading the data fails while the browser is online, the error message SHALL
 
 #### Scenario: Missing CSV
 - **WHEN** the CSV request returns 404 with an empty status text
-- **THEN** the error says the data file wasn't found, mentions `public/` and `series-search.py`, and no text ends in "HTTP 404:"
+- **THEN** the error says the data file wasn't found, mentions `public/` and `tools/series-search.py`, and no text ends in "HTTP 404:"
 
 #### Scenario: Host answers with the app page
 - **WHEN** the CSV request returns 200 with the app's `index.html`

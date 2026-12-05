@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The CSV generator (`series-search.py`) searches TMDB and writes the library CSV the dashboard reads; this capability covers how it adds, updates and maintains rows.
+The CSV generator (`tools/series-search.py`) searches TMDB and writes the library CSV the dashboard reads; this capability covers how it adds, updates and maintains rows.
 ## Requirements
 ### Requirement: Updating a show moves it to the end
 When the generator saves changes to a show already in the CSV, it SHALL move that row to the end of the file, so the library's row order keeps reflecting watch order. When the user chooses to keep the position, the row SHALL be updated where it is. Other rows SHALL keep their relative order.
@@ -66,3 +66,44 @@ Before replacing the CSV, the generator SHALL keep a timestamped copy of the cur
 #### Scenario: Not published
 - **WHEN** the dashboard is built for production
 - **THEN** no backup file is part of the build output
+
+
+
+### Requirement: Search result preview
+The generator SHALL show the poster and overview of the selected search result. Posters SHALL only be loaded from the TMDB image host; a missing poster SHALL show a placeholder.
+
+#### Scenario: Selecting a result
+- **WHEN** the user selects a search result with a poster
+- **THEN** its poster thumbnail and overview are shown next to the results
+
+### Requirement: Keyboard-only flow
+The generator SHALL be usable from search to save with the keyboard: Enter runs the search, arrow keys move between results, Enter opens or saves the selected show, and Space toggles the focused season.
+
+#### Scenario: Save without the mouse
+- **WHEN** the user types a title, presses Enter, ↓, Enter, Space on season 1 and Enter
+- **THEN** the show is saved with season 1 watched
+
+
+
+### Requirement: Import viewing history from another tracker
+The generator SHALL import a Trakt, TV Time or Netflix viewing-history export, match each show to TMDB, and add the shows in the order they were watched (oldest first). Shows it cannot match with certainty SHALL be listed for review, and nothing SHALL be written until the user confirms. Shows already saved SHALL have the imported seasons merged instead of being added twice.
+
+#### Scenario: Clear matches
+- **WHEN** the user imports a Netflix history where every title has one TMDB match
+- **THEN** after confirming, each show is added with its watched seasons, in watch order
+
+#### Scenario: Ambiguous title
+- **WHEN** a title matches several TMDB shows
+- **THEN** the review lists the candidates and the show is only added after the user picks one
+
+#### Scenario: Already saved
+- **WHEN** an imported show is already in the CSV
+- **THEN** its watched seasons are merged and no second row is created
+
+#### Scenario: Older history over a show watched since
+- **WHEN** an imported show is already in the CSV with a later Last Watched date than the import's
+- **THEN** its seasons are merged, and its Last Watched date and its place in the file stay as they were
+
+#### Scenario: Same-day watches in a newest-first export
+- **WHEN** a Netflix or Trakt export lists two episodes of different seasons, or two shows, on the same day
+- **THEN** the one listed first (watched later) counts as the most recent: it is the season in progress, and that show is written after the other

@@ -1,7 +1,7 @@
 import zlib from 'node:zlib'
 import { test as base, expect, type Locator, type Page } from '@playwright/test'
 // Synthetic CSV for the e2e suite — `csv()` adds the header shared with the unit tests
-// (generator FIELDNAMES order, tvdash_gen/core.py), so the column contract lives in one TS place
+// (generator FIELDNAMES order, tools/tvdash_gen/core.py), so the column contract lives in one TS place
 import { csv } from '../src/utils/parseSeriesCsv.fixture'
 import { SETTINGS_KEY } from '../src/utils/settings'
 import { CSV_FILE } from '../src/constants/csvFile'

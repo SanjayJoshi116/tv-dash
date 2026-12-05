@@ -25,7 +25,7 @@ const gridTopIn = (grid: HTMLElement, container: HTMLElement) =>
 // scroll restoration on Back — is the full list's from the first render.
 export function useGridWindow(
   enabled: boolean,
-  gridRef: RefObject<HTMLElement>,
+  gridRef: RefObject<HTMLElement | null>,
   count: number,
   columns: number,
   gap: number

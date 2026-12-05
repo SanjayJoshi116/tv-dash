@@ -1,4 +1,4 @@
-# The CSV generator (series-search.py → tvdash_gen/), run by path — not an installable package.
+# The CSV generator (tools/series-search.py → tools/tvdash_gen/), run by path — not an installable package.
 # Dependencies: requirements.txt (run) / requirements-dev.txt (+ pinned checks) — bumped by
 # hand; this file holds tool config only.
 #   ruff check . && ruff format --check . && mypy && pytest
@@ -8,21 +8,31 @@ version = "0.0.0"  # the app's version lives in package.json
 description = "TMDB → public/tv_series.csv generator for the TV Dashboard"
 requires-python = ">=3.13,<3.14"
 
+[project.optional-dependencies]
+# Poster thumbnails in the window's search preview (TMDB posters are JPEG; Tk can't decode it alone).
+# Without it the preview shows the overview only. Not in CI (the window isn't run there).
+preview = ["Pillow>=10"]
+
 [tool.ruff]
 line-length = 130  # target version: from requires-python
-include = ["series-search.py", "tvdash_gen/**/*.py", "scripts/**/*.py", "tests/**/*.py"]
+include = ["tools/**/*.py"]
+src = ["tools"]  # tvdash_gen is first-party (import sorting)
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP"]
 
 [tool.mypy]
 python_version = "3.13"
-files = ["series-search.py", "tvdash_gen", "scripts", "tests"]
-# Tk widgets / the App class (tvdash_gen/gui.py) stay in normal mode (Tk stubs are loose); core + cli are typed
+files = ["tools"]
+# Tk widgets / the App class (tools/tvdash_gen/gui.py) stay in normal mode (Tk stubs are loose); core + cli are typed
 check_untyped_defs = true
 warn_unused_ignores = true
 warn_redundant_casts = true
 
+[[tool.mypy.overrides]]
+module = ["PIL", "PIL.*"]  # optional (preview extra): typed where installed, Any in CI
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
-testpaths = ["tests"]
-pythonpath = ["."]  # tvdash_gen imports by name
+testpaths = ["tools/tests"]
+pythonpath = ["tools"]  # tvdash_gen imports by name

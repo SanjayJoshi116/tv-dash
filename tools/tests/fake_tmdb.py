@@ -1,15 +1,33 @@
 """A fake TMDB for the generator tests: stands in for requests.Session (TmdbClient's `session`)."""
 
+import io
+import struct
+import zlib
 from typing import Any
 
 import requests
 
 KEY = "dummy-test-key"
+IMAGE_HOST = "https://image.tmdb.org/"
+
+
+def _png_1x1() -> bytes:
+    """A valid 1x1 PNG: what the fake image host serves (Pillow decodes it like the real JPEG)."""
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    header = struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0)  # 1x1, 8-bit RGB
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(bytes(4))) + chunk(b"IEND", b"")
+
+
+POSTER_BYTES = _png_1x1()
 
 
 class FakeResponse:
     def __init__(self, url: str, data: Any, status: int = 200) -> None:
         self.url, self.data, self.status = url, data, status
+        self.content = data if isinstance(data, bytes) else b""  # an image body
 
     def raise_for_status(self) -> None:
         if self.status >= 400:  # real requests puts the full URL (incl. api_key) in this message
@@ -53,12 +71,23 @@ class FakeTmdb:
         self.fail: set[str] = set()
         self.calls: list[tuple[str, dict[str, Any]]] = []
         self.headers: dict[str, str] = {}
+        self.image_calls: list[tuple[str, dict[str, Any]]] = []  # (url, per-request headers)
 
     def add(self, details: dict[str, Any]) -> dict[str, Any]:
         self.shows[details["id"]] = details
         return details
 
-    def get(self, url: str, params: dict[str, Any] | None = None, timeout: float | None = None, **_: Any) -> FakeResponse:
+    def get(
+        self,
+        url: str,
+        params: dict[str, Any] | None = None,
+        timeout: float | None = None,
+        headers: dict[str, Any] | None = None,
+        **_: Any,
+    ) -> FakeResponse:
+        if url.startswith(IMAGE_HOST):  # posters: no API path, no credential
+            self.image_calls.append((url, dict(headers or {})))
+            return FakeResponse(url, None, 500) if url in self.fail else FakeResponse(url, POSTER_BYTES)
         params = dict(params or {})
         path = url.split("/3", 1)[1]
         self.calls.append((path, params))
@@ -81,3 +110,20 @@ class FakeTmdb:
         if count is None:
             return FakeResponse(full, None, 404)
         return FakeResponse(full, {"episodes": [{"runtime": 45}] * count})
+
+
+# --- shared test helpers (one copy for test_core / test_cli / test_import) ---------------------
+
+
+def eps(n: int) -> list[dict[str, Any]]:
+    """n fetched episodes of 45 minutes each (save_seasons' `episodes` values)."""
+    return [{"runtime": 45}] * n
+
+
+def run_cli(argv: list[str], client: Any, store: Any, answers: str = "") -> tuple[int, str, str]:
+    """cli.main with captured streams and `answers` as stdin → (exit status, stdout, stderr)."""
+    from tvdash_gen import cli
+
+    out, err = io.StringIO(), io.StringIO()
+    status = cli.main(argv, client=client, store=store, out=out, err=err, inp=io.StringIO(answers))
+    return status, out.getvalue(), err.getvalue()

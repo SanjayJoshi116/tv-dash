@@ -11,7 +11,7 @@ import { statusHex } from '../../constants/colors'
 import { statusIcon } from '../../components/StatusTag'
 import { showsLink } from '../../utils/showsLink'
 import { FilterLink } from '../../components/FilterLink'
-import { tooltipProps } from '../../components/charts/tooltipProps'
+import { numberTooltip, tooltipProps } from '../../components/charts/tooltipProps'
 import { useFirstChartMark } from '../../hooks/useFirstChartMark'
 import { countLabel } from '../../utils/format'
 import { TIMING } from '../../constants/motion'
@@ -41,7 +41,7 @@ function RatingsChart({
         <YAxis tick={{ fill: theme.chartText, fontSize: FONT.caption }} allowDecimals={false} />
         <Tooltip
           {...tooltipProps(theme)}
-          formatter={(v: number) => [countLabel(v, ['show', 'shows']), 'Count']}
+          formatter={numberTooltip((v) => [countLabel(v, ['show', 'shows']), 'Count'])}
         />
         <Bar
           isAnimationActive={!reducedMotion}

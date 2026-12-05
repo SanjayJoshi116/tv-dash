@@ -20,8 +20,7 @@ vite.config.d.ts
 vite.config.*.timestamp-*
 .vite/
 .env
-.env.local
-.env.*.local
+# also covers .env.local / .env.*.local
 *.local
 .DS_Store
 Thumbs.db
@@ -31,12 +30,16 @@ Thumbs.db
 .claude/plans/
 .claude/sessions/
 .claude/memory/
+# Python (generator: tools/)
 __pycache__/
 *.pyc
 *.pyo
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
 scratch_*.png
 .claude/settings.local.json
-# personal agent notes (CLAUDE.md / Claude_History.md are shared)
+# personal agent notes (CLAUDE.md / docs/Claude_History.md are shared)
 CLAUDE.local.md
 
 # vite-plugin-pwa dev output (devOptions) — never committed
@@ -45,10 +48,7 @@ dev-dist/
 # Playwright
 test-results/
 playwright-report/
-# CI's Playwright json report (scripts/flaky-summary.mjs)
+# CI's Playwright json report (scripts/flaky-summary.mjs) and npm run analyze's bundle treemap
 reports/
 blob-report/
 playwright/.cache/
-.mypy_cache/
-.ruff_cache/
-.pytest_cache/

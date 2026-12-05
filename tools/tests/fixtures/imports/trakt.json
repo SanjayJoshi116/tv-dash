@@ -1,0 +1,25 @@
+[
+  {
+    "watched_at": "2023-03-01T21:04:00.000Z",
+    "type": "episode",
+    "show": { "title": "Gamma Files", "year": 2019, "ids": { "tmdb": 301 } },
+    "episode": { "season": 1, "number": 2 }
+  },
+  {
+    "watched_at": "2023-02-01T20:00:00.000Z",
+    "type": "movie",
+    "movie": { "title": "Some Film" }
+  },
+  {
+    "watched_at": "2023-01-15T20:00:00.000Z",
+    "type": "episode",
+    "show": { "title": "Gamma Files", "year": 2019, "ids": { "tmdb": 301 } },
+    "episode": { "season": 1, "number": 1 }
+  },
+  {
+    "watched_at": "2023-01-10T20:00:00.000Z",
+    "type": "episode",
+    "show": { "title": "Delta Nights", "year": 2015, "ids": { "tmdb": 302 } },
+    "episode": { "season": 0, "number": 1 }
+  }
+]

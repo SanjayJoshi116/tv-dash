@@ -1,18 +1,13 @@
-"""CLI tests (tvdash_gen/cli.py): a fake TMDB session and a temp CSV — no Tk, no network."""
+"""CLI tests (tools/tvdash_gen/cli.py): a fake TMDB session and a temp CSV — no Tk, no network."""
 
 import io
 from typing import Any
 
 import pytest
 from fake_tmdb import KEY, FakeTmdb, show
+from fake_tmdb import run_cli as run
 
 from tvdash_gen import cli, core
-
-
-def run(argv: list[str], client: core.TmdbClient, store: core.CsvStore) -> tuple[int, str, str]:
-    out, err = io.StringIO(), io.StringIO()
-    status = cli.main(argv, client=client, store=store, out=out, err=err)
-    return status, out.getvalue(), err.getvalue()
 
 
 def rows(store: core.CsvStore) -> list[dict[str, Any]]:

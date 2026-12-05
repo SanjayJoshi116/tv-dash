@@ -1,4 +1,4 @@
-# Checks for series-search.py (CI `python` job): pip install -r requirements-dev.txt
+# Checks for tools/series-search.py (CI `python` job): pip install -r requirements-dev.txt
 # Exact pins so a new tool release can't turn CI red on its own; raise them by hand.
 -r requirements.txt
 ruff==0.17.3

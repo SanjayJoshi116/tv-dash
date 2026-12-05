@@ -17,9 +17,9 @@ import {
   THEME_OPTIONS,
   THEME_PARAM,
   resolveThemeName,
-} from './themes'
-import { CUSTOM_THEME } from './types/theme'
-import { RESET_PARAM, SETTINGS_KEY } from './utils/settings'
+} from './themes.ts'
+import { CUSTOM_THEME } from './types/theme.ts'
+import { RESET_PARAM, SETTINGS_KEY } from './utils/settings.ts'
 
 const json = JSON.stringify
 

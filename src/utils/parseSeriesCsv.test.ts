@@ -14,10 +14,10 @@ import {
 import { makeSeries } from './series.fixture'
 import { VALID_CSV, VALID_ROW, csv, withId } from './parseSeriesCsv.fixture'
 
-/** `FIELDNAMES = [ … ]` from the generator core (tvdash_gen/core.py); [] when the block is missing (the length guard fails). */
+/** `FIELDNAMES = [ … ]` from the generator core (tools/tvdash_gen/core.py); [] when the block is missing (the length guard fails). */
 function readGeneratorFieldnames(): string[] {
   const py = readFileSync(
-    fileURLToPath(new URL('../../tvdash_gen/core.py', import.meta.url)),
+    fileURLToPath(new URL('../../tools/tvdash_gen/core.py', import.meta.url)),
     'utf8'
   )
   const body = /^FIELDNAMES = \[([\s\S]*?)^\]/m.exec(py)?.[1] ?? ''
@@ -327,6 +327,14 @@ describe('poster URL allow-list (v0.4.113)', () => {
     expect(warnings).toEqual([])
   })
 
+  it("an 'N/A' poster (older generator rows) is unknown too, without a warning", () => {
+    for (const cell of ['N/A', 'n/a', ' N/A ']) {
+      const { rows, warnings } = parseSeriesCsv(csv(withPoster(cell)))
+      expect(rows[0]!.posterUrl, cell).toBeNull()
+      expect(warnings, cell).toEqual([])
+    }
+  })
+
   it('a foreign / http / data: poster becomes null with an unsafe-poster notice that does not echo the URL', () => {
     for (const url of [
       'https://tracker.example/pixel.gif',
@@ -497,15 +505,15 @@ describe('forgiving headers', () => {
 })
 
 describe('CSV_COLUMNS', () => {
-  // the generator's FIELDNAMES (tvdash_gen/core.py), in order — the generator writes the file, the app reads it,
+  // the generator's FIELDNAMES (tools/tvdash_gen/core.py), in order — the generator writes the file, the app reads it,
   // the export writes it back: all three must agree. Read from the .py itself (regex, no Python
   // run), so a column added there but not here fails CI.
   const FIELDNAMES = readGeneratorFieldnames()
 
-  it('reads FIELDNAMES from tvdash_gen/core.py', () => {
+  it('reads FIELDNAMES from tools/tvdash_gen/core.py', () => {
     expect(
       FIELDNAMES.length,
-      'FIELDNAMES not found in tvdash_gen/core.py — check the regex in readGeneratorFieldnames()'
+      'FIELDNAMES not found in tools/tvdash_gen/core.py — check the regex in readGeneratorFieldnames()'
     ).toBeGreaterThan(20)
   })
 

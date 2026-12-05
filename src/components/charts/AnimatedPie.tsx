@@ -1,9 +1,17 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
+import {
+  Cell,
+  Legend,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  type PieLabelRenderProps,
+} from 'recharts'
 import { BUCKET_KEYS, type Bucket } from '../../types/series'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { DRILL_HINT } from './chartHints'
-import type { ChartTooltipProps } from './tooltipProps'
+import { numberTooltip, type ChartTooltipProps } from './tooltipProps'
 import { countLabel } from '../../utils/format'
 import { MOTION, TIMING } from '../../constants/motion'
 
@@ -11,7 +19,7 @@ import { MOTION, TIMING } from '../../constants/motion'
 // not in ChartsSection, so it resets whenever the tab pane remounts (destroyOnHidden) —
 // otherwise the legend would be fully visible while the pie replays its entry animation.
 // Reduced motion: no animation → onAnimationEnd never fires, so the legend must not wait for it.
-export type PieLabel = false | ((p: { name: string; percent: number }) => string)
+export type PieLabel = false | ((p: PieLabelRenderProps) => string)
 interface Props {
   data: Bucket<string>[]
   colors: string[]
@@ -61,7 +69,7 @@ export function AnimatedPie({
           nameKey={BUCKET_KEYS.key}
           cx="50%"
           cy="50%"
-          innerRadius={innerRadius}
+          {...(innerRadius != null ? { innerRadius } : {})}
           outerRadius={outerRadius}
           label={label}
           labelLine={false}
@@ -71,17 +79,19 @@ export function AnimatedPie({
           cursor="pointer"
         >
           {data.map((_, i) => (
-            <Cell key={i} fill={colors[i]} />
+            <Cell key={i} {...(colors[i] != null ? { fill: colors[i] } : {})} />
           ))}
         </Pie>
         <Tooltip
           {...tooltip}
-          formatter={(v: number, name: string) => [
+          formatter={numberTooltip((v, name) => [
             `${countLabel(v, ['show', 'shows'])} · ${DRILL_HINT}`,
             name,
-          ]}
+          ])}
         />
         <Legend
+          // Slice order, like Recharts 2 (Recharts 3 sorts by name by default)
+          itemSorter={null}
           {...(reducedMotion
             ? {}
             : { wrapperStyle: { opacity: animDone ? 1 : 0, transition: MOTION.pieLegendFade } })}

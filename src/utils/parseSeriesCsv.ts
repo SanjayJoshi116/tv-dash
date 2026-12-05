@@ -20,7 +20,7 @@ export type ColumnKind =
   | 'partial' // the season in progress, `S3:5` or `S3:5/8` → PartialSeason; anything else → null (v0.4.183)
 
 // The one column table: header ↔ field ↔ kind, in the file's column order. It must match
-// the generator's FIELDNAMES (tvdash_gen/core.py; it writes the file) — parseSeriesCsv.test.ts pins it.
+// the generator's FIELDNAMES (tools/tvdash_gen/core.py; it writes the file) — parseSeriesCsv.test.ts pins it.
 // Parsing reads headers from here and toSeriesCsv (exportData.ts) writes them, so a rename
 // happens in one place. `aliases` (v0.4.111) = other names a hand-made / spreadsheet file may use
 // for the column; only `header` is ever written.
@@ -225,7 +225,7 @@ const PARSE: Record<ColumnKind, (val: string | undefined) => unknown> = {
 }
 
 // `S<season>:<episodes>` or `S<season>:<episodes>/<season's episode count>` (the generator's
-// PartialSeason, tvdash_gen/core.py — same rule): season ≥ 1, episodes ≥ 1 and, with a count, fewer
+// PartialSeason, tools/tvdash_gen/core.py — same rule): season ≥ 1, episodes ≥ 1 and, with a count, fewer
 // than it (all of them = a watched season). A count of 0 = unknown. Anything else → null
 const PARTIAL_SEASON = /^S(\d+):(\d+)(?:\/(\d+))?$/i
 export function parsePartialSeason(val: string | undefined): PartialSeason | null {
@@ -248,17 +248,18 @@ export function parsePartialSeason(val: string | undefined): PartialSeason | nul
 export const formatPartialSeason = (p: PartialSeason): string =>
   `S${p.season}:${p.episodes}${p.total != null ? `/${p.total}` : ''}`
 
-// The poster cell (unguarded, trimmed) when non-blank and allowed by isAllowedPosterUrl, else null
+// The poster cell (unguarded, trimmed) when known (optStr: not blank / 'N/A') and allowed by
+// isAllowedPosterUrl, else null
 function posterText(val: string | undefined): string | null {
-  const s = (unguardCell(val) ?? '').trim()
-  return s !== '' && isAllowedPosterUrl(s) ? s : null
+  const s = optStr(unguardCell(val))
+  return s != null && isAllowedPosterUrl(s) ? s : null
 }
 
 // The notices whose field *was* changed to null (unknown) from a non-blank cell — called only when
 // the parsed field is already null, so a valid row pays nothing extra:
-// a poster off the allow-list (→ `unsafe-poster`; the URL is attacker text and is not echoed)
-const posterDropped = (raw: RawRow): boolean =>
-  (unguardCell(raw[HEADER.posterUrl]) ?? '').trim() !== ''
+// a poster off the allow-list (→ `unsafe-poster`; the URL is attacker text and is not echoed).
+// Blank / 'N/A' is an unknown poster, not a dropped one (older generator rows wrote 'N/A')
+const posterDropped = (raw: RawRow): boolean => optStr(unguardCell(raw[HEADER.posterUrl])) != null
 // an unreadable cell (its text as the detail), one reason per column so a row gets at most one notice
 // per reason: First Air Date (→ `bad-date`; shown as '–' before v0.4.150 too), Last Watched
 // (→ `bad-last-watched`), Partial Season (→ `bad-partial-season`). Blank / 'N/A' / a missing column

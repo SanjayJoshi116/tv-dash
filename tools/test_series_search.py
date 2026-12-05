@@ -1,12 +1,12 @@
-"""End-to-end check of the generator window (tvdash_gen/gui.py), driven through its real Tk widgets with TMDB faked.
+"""End-to-end check of the generator window (tools/tvdash_gen/gui.py), driven through its real Tk widgets with TMDB faked.
 
-    npm run test:gen        (= python -I scripts/test_series_search.py)
+    npm run test:gen        (= python -I tools/test_series_search.py)
 
 Imports `App` (tvdash_gen.gui) / `TmdbClient` / `CsvStore` (tvdash_gen.core) and builds them with fakes passed
 in (a fake HTTP session, a dialog recorder, a temp CSV) — no global monkeypatching. The real CSV
 and any real TMDB credential is never touched, and no network request is made. Needs a display (a Tk
 window opens briefly); Linux CI would need xvfb-run. Exit code 1 if any check fails. The pure functions
-are also covered without Tk by tests/test_core.py (pytest, CI).
+are also covered without Tk by tools/tests/test_core.py (pytest, CI).
 
 The scenario runs as a generator stepped from inside `mainloop` (the app's worker results arrive
 through its polled queue): `yield None` = one tick, `yield <callable>` = wait (8s) until it's true.
@@ -23,11 +23,11 @@ import traceback
 from datetime import date
 from typing import Any
 
-REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLS = os.path.dirname(os.path.abspath(__file__))  # <repo>/tools
 
-sys.path.insert(0, REPO)  # `python -I` leaves the repo off sys.path
-sys.path.insert(0, os.path.join(REPO, "tests"))  # the shared fake TMDB pieces
-from fake_tmdb import KEY, FakeResponse, show  # noqa: E402
+sys.path.insert(0, TOOLS)  # `python -I` leaves the script's folder off sys.path: tvdash_gen
+sys.path.insert(0, os.path.join(TOOLS, "tests"))  # the shared fake TMDB pieces
+from fake_tmdb import IMAGE_HOST, KEY, POSTER_BYTES, FakeResponse, show  # noqa: E402
 
 from tvdash_gen import core, gui  # noqa: E402  (import only — no window until App is built)
 
@@ -76,6 +76,9 @@ class FakeSession:
 
 
 def fake_get(url, params):
+    if url.startswith(IMAGE_HOST):  # a poster for the preview (no API path, no key)
+        calls.append(("image", {"url": url, **params}, threading.current_thread() is threading.main_thread()))
+        return FakeResponse(url, POSTER_BYTES)
     full = f"{url}?api_key={params.get('api_key')}"  # like requests' error text: full URL incl. key
     path = url.split("/3", 1)[1]
     calls.append((path, params, threading.current_thread() is threading.main_thread()))
@@ -98,7 +101,7 @@ def fake_get(url, params):
     tid = int(parts[1])
     if len(parts) == 2:
         wait_gate(f"details:{page_of(tid)}")
-        return FakeResponse(full, show(tid, f"Show {tid}", {1: 10, 2: 8, 3: 6}))
+        return FakeResponse(full, show(tid, f"Show {tid}", {1: 10, 2: 8, 3: 6}, overview=f"About show {tid}."))
     sn = int(parts[3])
     wait_gate("season")
     if (tid, sn) in fail_seasons:
@@ -634,6 +637,100 @@ def scenario():
         (r["Seasons Watched"], r["Episodes Watched"], r["Total Runtime Watched (min)"], r["Partial Season"])
         == ("1,2,3", "24", "1080", ""),
         r,
+    )
+
+    # O: keyboard only, search to save — Enter, Down, Enter, Space on season 1, Enter (generator-ux)
+    app.entry.delete(0, tk.END)
+    app.entry.insert(0, "keys")
+    app.entry.focus_force()
+    yield None
+    app.entry.event_generate("<Return>")
+    yield lambda: not app.loading and app.tree is not None and len(rows()) == 3
+    app.entry.event_generate("<Down>")
+    yield None
+    tree = table()
+    first = tree.get_children()[0]
+    check("O Down: the first result is selected", tree.selection() == (first,) and cell(0, 0) == "1010", tree.selection())
+
+    # P: the selected result's preview — overview, and the poster from the image host only
+    yield lambda: app.preview_overview.cget("text") == "About show 1010."
+    images = [c for c in calls if c[0] == "image"]
+    check(
+        "P preview: overview and name of the selected result",
+        app.preview_name.cget("text") == "Show 1010",
+        app.preview_name.cget("text"),
+    )
+    if gui.Image is not None:
+        check("P poster shown (Pillow)", app.preview_poster.cget("image") != "", app.preview_poster.cget("text"))
+    else:
+        check("P no Pillow: overview only", app.preview_poster.cget("text") == "Install Pillow for posters")
+    check(
+        "P poster fetched from image.tmdb.org, without the key, off the main thread",
+        not gui.Image
+        or (images and all("api_key" not in c[1] and c[1]["url"].startswith(IMAGE_HOST) and not c[2] for c in images)),
+        images,
+    )
+    select_row(1012)
+    select_row(1011)  # quickly: only the last selection is shown
+    yield lambda: app.preview_overview.cget("text") == "About show 1011."
+    yield None
+    check("P a newer selection wins", app.preview_name.cget("text") == "Show 1011", app.preview_name.cget("text"))
+    tree.selection_set(first)
+    tree.focus(first)
+    yield None
+
+    tree.event_generate("<Return>")
+    # Tk applies focus_set on a new Toplevel only once it is mapped: wait for focus to leave the popup itself
+    yield lambda: (p := season_popup()) is not None and p.focus_lastfor() is not p
+    pop = season_popup()
+    focused = pop.focus_lastfor()
+    check(
+        "O Enter opens the season panel, focus on the first season",
+        isinstance(focused, tk.Checkbutton) and focused.cget("text").startswith("Season 1 "),
+        focused,
+    )
+    focused.event_generate("<space>")
+    yield None
+    focused.event_generate("<Return>")
+    yield lambda: season_popup() is None and app.saving == 0 and row(1010)
+    check("O saved with season 1 watched", row(1010)[0]["Seasons Watched"] == "1", row(1010))
+
+    # Q: the window follows the palette it was given (dark / light from the OS)
+    check("Q palette applied", root.cget("bg") == app.palette.bg, (root.cget("bg"), app.palette.name))
+
+    # R: import a viewing history (tracker-import) — certain match, a reviewed one, one backup
+    export = os.path.join(TMP, "ViewingActivity.csv")
+    with open(export, "w", encoding="utf-8") as f:
+        f.write("\n".join(["Title,Date", '"Mystery: Season 1: Two",2/2/23', '"Show p1-0: Season 2: Start",1/2/23']) + "\n")
+    app.ask_file = lambda: export
+    backups_before = len(app.store.backups())
+    app.import_button.invoke()
+    yield lambda: season_popup() is not None and hasattr(season_popup(), "import_tree")
+    pop = season_popup()
+    plan = pop.import_plan
+    check(
+        "R review lists both shows, oldest first: one certain, one to review",
+        [(p.label, p.status, p.tv_id) for p in plan] == [("Show p1-0", "certain", "1010"), ("Mystery", "review", None)],
+        [(p.label, p.status, p.tv_id) for p in plan],
+    )
+    tree = pop.import_tree
+    tree.selection_set(tree.get_children()[1])
+    yield None
+    labels = list(pop.import_choice.cget("values"))
+    pop.import_choice.set(labels[1])  # the second candidate (1011)
+    pop.import_choice.event_generate("<<ComboboxSelected>>")
+    yield None
+    check("R picked: Import 2 shows", pop.import_button.cget("text") == "Import 2 show(s)", pop.import_button.cget("text"))
+    dialogs.clear()
+    pop.import_button.invoke()
+    yield lambda: app.importing is None and any(d[1] == "Import Complete" for d in dialogs)
+    check(
+        "R imported: 1010 merged (season 2 in progress, 1 of 8), 1011 added last, one backup",
+        row(1011)
+        and ids()[-1] == "1011"
+        and row(1010)[0]["Partial Season"] == "S2:1/8"
+        and len(app.store.backups()) == min(backups_before + 1, core.BACKUPS_KEPT),
+        (ids()[-3:], row(1010), len(app.store.backups())),
     )
 
     # Idle: the result queue stops being polled once no work is in flight

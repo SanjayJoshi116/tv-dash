@@ -33,7 +33,7 @@ A background refresh (automatic or Refresh data) SHALL send the validators the s
 In the development server, while the site's CSV is the data source, saving the CSV file SHALL refresh the open dashboard in the background within about a second, without a full page reload and keeping the URL. Production builds SHALL NOT contain this behavior.
 
 #### Scenario: Generator saves a row
-- **WHEN** the dev server is running and `series-search.py` saves a new row
+- **WHEN** the dev server is running and `tools/series-search.py` saves a new row
 - **THEN** the open dashboard shows the new show without a page reload
 
 #### Scenario: Local file in use

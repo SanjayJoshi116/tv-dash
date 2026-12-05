@@ -15,6 +15,7 @@ import {
   Tooltip,
   XAxis,
   YAxis,
+  type PieLabelRenderProps,
 } from 'recharts'
 import {
   countLabel,
@@ -34,7 +35,7 @@ import { statusIcon } from '../StatusTag'
 import { listLabel, pointer, showLabel } from './chartHints'
 import type { ChartId } from './chartCount'
 import type { ChartRows } from './chartRows'
-import type { ChartTooltipProps } from './tooltipProps'
+import { numberTooltip, type ChartTooltipProps } from './tooltipProps'
 import type { PersonalRatingRows } from '../../utils/personalStats'
 import { ShowLink } from '../ShowLink'
 import { FONT } from '../../constants/layout'
@@ -102,13 +103,16 @@ export interface ChartDef {
 }
 
 // Recharts chart-level onClick → the clicked category's index (bar / area charts: the whole
-// category band is the target, not only the — possibly tiny — bar)
-type ChartClickState = { activeTooltipIndex?: number } | null
+// category band is the target, not only the — possibly tiny — bar). Recharts 3 gives the index as
+// a string ("3"), Recharts 2 gave a number: both read as a number here
+type ChartClickState = { activeTooltipIndex?: number | string | null | undefined } | null
 
 // Axis labels are truncated at the tick only (rows keep full names for drill-down)
 const TICK_NAME = (v: string) => truncate(String(v))
 const TICK_NAME_18 = (v: string) => truncate(String(v), 18)
 const MARGIN = { top: 5, right: 10, bottom: 5, left: 0 }
+// A 0–10 rating axis: the ticks Recharts 2 drew, kept explicit (Recharts 3 adds a 9 next to the 10)
+const RATING_TICKS = [0, 3, 6, 10]
 const HALF = { xs: 24, md: 12 }
 const FULL = { xs: 24, md: 24 }
 
@@ -123,11 +127,21 @@ const noValues = (rows: readonly Bucket<unknown>[]) => rows.every((r) => !(r.val
 const drillRow =
   <T,>(ctx: ChartContext, rows: readonly T[], toTarget: (row: T) => DrillTarget | null) =>
   (state: ChartClickState) => {
-    const i = state?.activeTooltipIndex
-    const row = i != null && i >= 0 ? rows[i] : undefined
+    const raw = state?.activeTooltipIndex
+    const i = raw == null || raw === '' ? NaN : Number(raw)
+    const row = Number.isInteger(i) && i >= 0 ? rows[i] : undefined
     const target = row !== undefined ? toTarget(row) : null
     if (target) ctx.onDrill(target)
   }
+
+// Props of a chart whose category band drills: the click handler, a pointer, and mouse moves
+// handled at once. Recharts 3 throttles them to an animation frame by default, so a click right
+// after the pointer arrives — a tap on a phone, which has no hover — found no active category yet
+const drillable = <T,>(
+  ctx: ChartContext,
+  rows: readonly T[],
+  toTarget: (row: T) => DrillTarget | null
+) => ({ onClick: drillRow(ctx, rows, toTarget), style: pointer, throttledEvents: [] })
 
 // Horizontal "N shows per name" bar chart — Languages, Networks, Actors, Creators. `toTarget`
 // null = not drillable: Actors / Creators have no exact filter (a search for the name would also
@@ -151,7 +165,7 @@ function countBarChart<T extends Bucket<string>>(
         data={items}
         layout="vertical"
         margin={MARGIN}
-        {...(toTarget ? { onClick: drillRow(ctx, items, toTarget), style: pointer } : {})}
+        {...(toTarget ? drillable(ctx, items, toTarget) : {})}
       >
         <CartesianGrid strokeDasharray="3 3" stroke={ctx.theme.chartGrid} />
         <XAxis type="number" tick={tick} allowDecimals={false} tickFormatter={formatAxisValue} />
@@ -164,7 +178,7 @@ function countBarChart<T extends Bucket<string>>(
         />
         <Tooltip
           {...ctx.tooltip}
-          formatter={showsTip}
+          formatter={numberTooltip(showsTip)}
           {...(toTarget ? { labelFormatter: listLabel } : {})}
         />
         <Bar
@@ -204,11 +218,7 @@ function columnBarChart<T extends Bucket<string | number>>(
       debounce={TIMING.chartResizeDebounce}
       aria-label={o.ariaLabel}
     >
-      <BarChart
-        data={rows}
-        margin={MARGIN}
-        {...(o.target ? { onClick: drillRow(ctx, rows, o.target), style: pointer } : {})}
-      >
+      <BarChart data={rows} margin={MARGIN} {...(o.target ? drillable(ctx, rows, o.target) : {})}>
         <CartesianGrid strokeDasharray="3 3" stroke={ctx.theme.chartGrid} />
         <XAxis
           dataKey={BUCKET_KEYS.key}
@@ -217,12 +227,12 @@ function columnBarChart<T extends Bucket<string | number>>(
         />
         <YAxis
           tick={tick}
-          allowDecimals={o.yTick ? undefined : false}
+          {...(o.yTick ? {} : { allowDecimals: false })}
           tickFormatter={o.yTick ?? formatAxisValue}
         />
         <Tooltip
           {...ctx.tooltip}
-          formatter={o.formatter}
+          formatter={numberTooltip(o.formatter)}
           {...(o.target ? { labelFormatter: listLabel } : {})}
         />
         <Bar
@@ -239,9 +249,10 @@ function columnBarChart<T extends Bucket<string | number>>(
 // Value axes: compact from 10,000 ("12.3K"); tooltips / tables keep the full number
 const hoursTick = (v: number) => `${formatAxisValue(v)}h`
 
-const genrePieLabel = ({ name, percent }: { name: string; percent: number }) =>
-  `${name} ${(percent * 100).toFixed(0)}%`
-const statusPieLabel = ({ percent }: { percent: number }) => `${(percent * 100).toFixed(0)}%`
+const pct = (percent: unknown) => `${(Number(percent ?? 0) * 100).toFixed(0)}%`
+const genrePieLabel = ({ name, percent }: PieLabelRenderProps) =>
+  `${String(name ?? '')} ${pct(percent)}`
+const statusPieLabel = ({ percent }: PieLabelRenderProps) => pct(percent)
 
 // Per-row drill targets — shared by each chart's click handler and its table links
 type Row<K extends keyof ChartRows> = ChartRows[K][number]
@@ -460,8 +471,7 @@ export const CHARTS: readonly ChartDef[] = [
                 data={rows}
                 layout="vertical"
                 margin={MARGIN}
-                onClick={drillRow(ctx, rows, showTarget)}
-                style={pointer}
+                {...drillable(ctx, rows, showTarget)}
               >
                 <CartesianGrid strokeDasharray="3 3" stroke={ctx.theme.chartGrid} />
                 <XAxis type="number" tick={tick} tickFormatter={formatDurationAxis} />
@@ -474,7 +484,7 @@ export const CHARTS: readonly ChartDef[] = [
                 />
                 <Tooltip
                   {...ctx.tooltip}
-                  formatter={(v: number) => [formatDuration(v), 'Watch time']}
+                  formatter={numberTooltip((v) => [formatDuration(v), 'Watch time'])}
                   labelFormatter={showLabel}
                 />
                 <Bar
@@ -537,8 +547,7 @@ export const CHARTS: readonly ChartDef[] = [
             <AreaChart
               data={rows}
               margin={{ top: 10, right: 20, bottom: 5, left: 0 }}
-              onClick={drillRow(ctx, rows, decadeTarget)}
-              style={pointer}
+              {...drillable(ctx, rows, decadeTarget)}
             >
               <defs>
                 <linearGradient id="decadeGradient" x1="0" y1="0" x2="0" y2="1">
@@ -552,7 +561,7 @@ export const CHARTS: readonly ChartDef[] = [
               <Tooltip
                 {...ctx.tooltip}
                 cursor={{ stroke: ctx.theme.chartGrid }}
-                formatter={hoursLabel}
+                formatter={numberTooltip(hoursLabel)}
                 labelFormatter={listLabel}
               />
               <Area
@@ -563,7 +572,9 @@ export const CHARTS: readonly ChartDef[] = [
                 strokeWidth={2}
                 fill="url(#decadeGradient)"
                 dot={{ fill, r: 4 }}
-                activeDot={{ r: 6 }}
+                // Click-through: Recharts 3 draws the hovered point above the others; the click
+                // must land on the point beneath and reach the chart's onClick (the band drills)
+                activeDot={{ r: 6, pointerEvents: 'none' }}
               />
             </AreaChart>
           </ResponsiveContainer>
@@ -650,6 +661,7 @@ export const CHARTS: readonly ChartDef[] = [
                 dataKey="x"
                 name="Rating"
                 domain={[0, 10]}
+                ticks={RATING_TICKS}
                 tick={tick}
                 label={{
                   value: 'Rating',
@@ -720,6 +732,7 @@ export const CHARTS: readonly ChartDef[] = [
                 dataKey="x"
                 name="TMDB"
                 domain={[0, 10]}
+                ticks={RATING_TICKS}
                 tick={tick}
                 label={{
                   value: 'TMDB rating',
@@ -729,7 +742,14 @@ export const CHARTS: readonly ChartDef[] = [
                   fontSize: FONT.caption,
                 }}
               />
-              <YAxis type="number" dataKey="y" name="You" domain={[0, 10]} tick={tick} />
+              <YAxis
+                type="number"
+                dataKey="y"
+                name="You"
+                domain={[0, 10]}
+                ticks={RATING_TICKS}
+                tick={tick}
+              />
               <ReferenceLine
                 segment={[
                   { x: 0, y: 0 },
@@ -833,8 +853,7 @@ export const CHARTS: readonly ChartDef[] = [
               data={rows}
               layout="vertical"
               margin={{ top: 5, right: 20, bottom: 5, left: 0 }}
-              onClick={drillRow(ctx, rows, genreTarget)}
-              style={pointer}
+              {...drillable(ctx, rows, genreTarget)}
             >
               <CartesianGrid strokeDasharray="3 3" stroke={ctx.theme.chartGrid} />
               <XAxis type="number" domain={[0, 100]} tick={tick} tickFormatter={(v) => `${v}%`} />
@@ -847,7 +866,7 @@ export const CHARTS: readonly ChartDef[] = [
               />
               <Tooltip
                 {...ctx.tooltip}
-                formatter={(v: number) => [`${v}%`, 'Completion']}
+                formatter={numberTooltip((v) => [`${v}%`, 'Completion'])}
                 labelFormatter={listLabel}
               />
               <Bar

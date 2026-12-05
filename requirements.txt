@@ -1,2 +1,3 @@
-# series-search.py runtime (pip install -r requirements.txt).
+# tools/series-search.py runtime (pip install -r requirements.txt).
 requests>=2.32
+# Optional, poster thumbnails in the window's preview: pip install Pillow (pyproject.toml `preview` extra)

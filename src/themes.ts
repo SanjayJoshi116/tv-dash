@@ -1,7 +1,13 @@
 // Imports only the import-free src/types/theme.ts (pure data + pure functions otherwise):
 // vite.config.ts imports this module to generate the index.html boot script, and
 // tsconfig.node.json type-checks it. Theme types and the name list live in types/theme.ts.
-import { CUSTOM_THEME, THEME_NAMES, type Theme, type ThemeDef, type ThemeName } from './types/theme'
+import {
+  CUSTOM_THEME,
+  THEME_NAMES,
+  type Theme,
+  type ThemeDef,
+  type ThemeName,
+} from './types/theme.ts'
 
 const THEME_DEFS = {
   'Default Dark': {
