@@ -766,7 +766,7 @@ export function ShowDetailPage() {
   }
 
   return (
-    <DataGate state={tvData} fallback={<ShowDetailSkeleton />}>
+    <DataGate state={tvData} fallback={<ShowDetailSkeleton />} whole>
       {renderShow}
     </DataGate>
   )

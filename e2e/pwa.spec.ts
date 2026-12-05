@@ -48,6 +48,13 @@ test('exposes a valid manifest and registers a service worker', async ({ page, c
   const sizes = manifest.icons.map((i: { sizes: string }) => i.sizes)
   expect(sizes).toEqual(expect.arrayContaining(['192x192', '512x512']))
   expect(manifest.icons.some((i: { purpose?: string }) => i.purpose === 'maskable')).toBe(true)
+  // "Open with" a CSV in the installed app: the handler opens the app with ?launch=file
+  expect(manifest.file_handlers).toEqual([
+    { action: './?launch=file', accept: { 'text/csv': ['.csv'] } },
+  ])
+  expect(new URL(manifest.file_handlers[0].action, new URL(href!, page.url())).href).toBe(
+    new URL('/?launch=file', page.url()).href
+  )
   for (const icon of manifest.icons)
     expect((await page.request.get(icon.src)).ok(), icon.src).toBe(true)
 

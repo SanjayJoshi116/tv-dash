@@ -1,8 +1,93 @@
 # Changelog
 
+## [0.4.209] — 2026-12-05
+
+`/simplify` + `/code-review` fixes for 0.4.204–0.4.208. **Verified locally** 2026-12-05 together with 0.4.204–0.4.208:
+
+- Before the fixes: lint, `tsc -b`, `format:check` clean; the full unit suite 1,849 / 1,849 (120 files, incl. the model test and `App.test.tsx`); targeted e2e `data-source`, `data-cache`, `data-source-follow`, `export`, `real-csv` + the specs the shared code reaches (`dashboard`, `shows`, `statistics`, `show-detail`, `skeletons`, `not-found`, `shell`, `recovery`, `settings-sync`): 186 / 187, the one failure `shows` "saved views › delete with confirmation" (the known load flake, BUG_BACKLOG; 3 / 3 alone); `npm run build` + bundle budget green (`index` 374.3 kB gzip of 379.8 after `multiple-libraries` was dropped — 379.9 with it).
+- After the fixes: lint, `tsc -b`, `format:check` clean; unit tests of the touched files 383 / 383 (cleanups) and 291 / 291 (review fixes, 14 files); e2e `data-source` 11 / 11, then `data-source` + `shows-url` 29 / 30 — `shows-url` "a single-status link from an earlier version still works" timed out once under parallel load and passed alone (BUG_BACKLOG). Build and bundle budget not re-run after the last fixes (CI runs them).
+- The manual check of 0.4.205 (installed app, "Open with" a CSV) was skipped by decision: the installed app isn't used. The store side is covered by unit tests (fake launch queue), the manifest entry by `e2e/pwa.spec.ts`; the OS hand-off itself is untested. `open-from-os-clipboard` archived with the other four 0.4.204–0.4.208 changes
+
+### Fixed
+
+- "Use the site's data" forgets the file at once. 0.4.206 deleted it only when the Undo offer closed (or on `pagehide`, which can't finish an IndexedDB write), so a reload within the 6 s offer brought the file back. Undo now opens the file again from a copy kept in memory until the offer closes (remembered and followed again, as from Recent); other tabs hear about the switch at once
+- Progressive first paint (0.4.208): while only a big file's first rows are in, Shows keeps the URL's filters and page as they are (they were dropped / clamped against the first rows, and stayed lost), Export is disabled and the counts say "N so far · loading more…" (they showed the first rows as the whole library), and the tab title no longer says "Show not found" for a show further down
+- A big site load cancelled by accepting another tab's file that then couldn't be shown left its partial rows up with the skeletons for good; the site load now restarts. Another tab's saved site copy is no longer taken over a remembered file's partial rows at boot
+- A CSV opened from the OS (installed app) that can't be read or used now says why ("Couldn't use <name>: …"); it was dropped silently
+- Cells copied from a spreadsheet can be pasted on the Data panel: tab-separated text is read as CSV (it always failed with "missing required columns")
+- Pasting into antd Select's search box with the Data panel open no longer opens the text as a CSV (one text-field check, the shortcuts' `isTypingTarget`)
+- A file handle the Recent list can't store no longer shows up as an uncaught error (the retry without it worked already)
+- Found verifying 0.4.204–0.4.208: a Refresh during a remembered file's boot loaded the site's CSV and marked it fresh while still loading (0.4.206; the model test found it); "Copy diagnostics" rendered a second toast holder, a duplicate React key that failed most e2e tests
+
+### Changed
+
+- Partial rows are one batch, the first 5 000, not a batch every 5 000 rows: the spec asks only for a first paint, and each batch re-rendered and re-indexed the list and was copied again on the main thread
+- `copyWithToast(api, text)` (`hooks/useCopyToClipboard.ts`) for a component that already has a message holder; the Data button has `aria-expanded`; meta field `launchFailed`
+- Smaller: one `firstLoadRunning()` check in the store, the diagnostics' "Last load" line uses `formatLoadTiming`, `SourceEvent` derived from `SOURCE_EVENTS`, e2e `NOT_A_LIBRARY_CSV` fixture instead of inline CSV strings
+
+## [0.4.208] — 2026-12-05
+
+`progressive-first-paint` (12 of 13 `src/data/` changes). Applied 2026-12-05. **Verified locally** 2026-12-05 with 0.4.209 (see 0.4.209).
+
+**Gate (measured 2026-12-05, `npx vitest bench --run src/utils/parseSeriesCsv.bench.ts`, Node 24.20, 8 cores, at 0.4.207):** a main-thread parse of 1 000 rows (0.19M chars) took 51 ms (mean), 10 000 rows (1.96M) took 443 ms and 50 000 rows (9.89M) took 2 211 ms (min 2 051, max 2 380). The worker runs the same parser, plus the hand-off. That is over the 1 000 ms gate, so the change went ahead.
+
+### Added
+
+- Progressive first paint: when a big CSV is parsed in the background worker and nothing is on screen yet (the first load of a visit: the site's file, the saved copy, the remembered file), the first rows are published every 5 000 rows (`partial`). Shows lists them under a "Loading more…" hint. Dashboard, Statistics and Show Detail keep their skeleton until the full data arrives (`DataGate whole`). A show not among the first rows is "loading", not "not found"
+- The full data replaces the partial rows as a first load: no "what changed" and no "New since your last visit" against them. Warnings, the shrink guard and the diff use only the full result. Refresh does nothing while rows are partial
+
+### Changed
+
+- `parseSeriesCsv(text, onProgress, onPartial)` (`PARTIAL_ROWS` = 5 000; only once the header has every required column). The worker takes `{ input, partial: true }` and posts `{ partial: rows }` batches. `parseCsvAsync({ onPartial })` passes on the rows so far (worker parses only). `createCsvResource` passes `onPartial` for a full load only, while it isn't stale
+- A parse that fails after partial rows showed clears them: the site's load → the error screen, as for any failed load; the saved copy / remembered file → back to loading for the next boot step
+
+## [0.4.207] — 2026-12-05
+
+`store-diagnostics` (11 of 13 `src/data/` changes). Applied 2026-12-05. **Verified locally** 2026-12-05 with 0.4.209 (see 0.4.209).
+
+### Added
+
+- Data panel → **Copy diagnostics**: the app version, browser, data source (kind, phase, a file's extension only), the last load's timing and the store's last 50 loading steps (action, outcome, duration, sizes) as plain text — never show data, titles, TV IDs or file names; failures by stage, never by message
+- `?debug=store` (and the dev server) logs each loading step to the browser console (`console.debug`), for that visit only
+- `src/data/storeLog.ts` (ring buffer + the one redacting formatter); the app version as `__APP_VERSION__` (Vite `define` from `package.json`)
+
+## [0.4.206] — 2026-12-05
+
+`recent-local-files` (10 of 13 `src/data/` changes). Applied 2026-12-05. **Verified locally** 2026-12-05 with 0.4.209 (see 0.4.209).
+
+### Added
+
+- Undo for "Use the site's data": a toast offers Undo for 6 s (hovering keeps it); the remembered file is forgotten — and the other tabs told — only once it closes without Undo (or the page goes away). Undo brings the file back as the source, followed again if it was. Opening another file before it closes keeps that file remembered
+- Data panel → **Recent**: the last 5 local files opened (name, size, when; "followed" when a handle was kept), newest first, at most 40 MB together; one click reopens one — from disk and followed when read access is granted again, else its stored copy (waiting for Reconnect when a handle is known). Stored in IndexedDB `tvdash` (new `recent` store, DB v4), fed only by `rememberLocalFile`, so a reset clears it
+
+## [0.4.205] — 2026-12-05
+
+`open-from-os-clipboard` (9 of 13 `src/data/` changes). Applied 2026-12-05. **Verified locally** 2026-12-05 with 0.4.209 (see 0.4.209). The manual check (installed app, "Open with" a CSV) was skipped by decision (see 0.4.209).
+
+### Added
+
+- Paste CSV text: with the Data panel open, pasting CSV text (or a copied CSV file) opens it as "Pasted CSV" — the same parser, size limit, warnings and remembering as an opened file; never followed (no file behind it). A paste into a text field stays the field's
+- Drop CSV text: text dragged in from another app (e.g. a spreadsheet selection) opens the same way as a dropped file; text dragged within the page and drops on text fields are left alone
+- Open with the installed app: the manifest declares a `.csv` file handler (`file_handlers`, action `./?launch=file`, under the base path); a launch at start opens that file — followed — instead of the remembered one (`src/data/launchSource.ts`, a boot source between the demo set and the remembered file; it waits up to 3 s for the browser's `launchQueue`); a launch into an open window opens the file there. `?launch=file` is removed from the URL before React renders
+
+### Changed
+
+- `waitUnlessAborted` moved from `csvResource.ts` to `utils/retry.ts` (shared with the launch wait)
+
+## [0.4.204] — 2026-12-05
+
+`source-phases` (8 of 13 `src/data/` changes). Applied 2026-12-05. **Verified locally** 2026-12-05 with 0.4.209 (see 0.4.209).
+
+### Changed
+
+- Refactor, no behavior change: the data source carries one phase per kind — site `booting` / `cached-checking` / `stale` / `fresh` / `failed`, local file `ready` / `following` / `needs-permission`, demo `ready` — so combinations that mean nothing (a local file "out of date") can't be written; every phase change goes through one `transition(source, event)` table (`src/data/sourcePhase.ts`, tested phase × event)
+- The store's internal `fromCache` flag and the published `revalidateFailed` / `source.follow` are gone: the "may be out of date" notice reads the site's `stale` phase, the Data panel the local file's phase
+- The saved-copy start and a full load end `loading` in the same change as their rows (no snapshot where the phase and the status disagree); the store's model test now checks the site phase against the status on every step
+- Type tests: a local file in a site phase (or a site in a local one, or a source without a phase) doesn't compile
+
 ## [0.4.203] — 2026-12-05
 
-`/simplify` + `/code-review` fixes for 0.4.196–0.4.202. **Verified locally** 2026-12-05 together with 0.4.201–0.4.202 (see 0.4.202). `live-follow` (0.4.200), `cross-tab-source` (0.4.201) and `boot-chain-list` (0.4.202) archived under `openspec/changes/archive/2026-12-05-*`; delta specs synced (`local-csv-source`: live follow, other tabs offered the source; `data-cache`: tabs share a newly saved copy). The 6 remaining `src/data/` changes shift one, to 0.4.204–0.4.209.
+`/simplify` + `/code-review` fixes for 0.4.196–0.4.202. **Verified locally** 2026-12-05 together with 0.4.201–0.4.202 (see 0.4.202). `live-follow` (0.4.200), `cross-tab-source` (0.4.201) and `boot-chain-list` (0.4.202) archived under `openspec/changes/archive/2026-12-05-*`; delta specs synced (`local-csv-source`: live follow, other tabs offered the source; `data-cache`: tabs share a newly saved copy). The 6 remaining `src/data/` changes shift one, to 0.4.204–0.4.209 (the last, `multiple-libraries`, was later dropped, so they end at 0.4.208).
 
 ### Changed — /simplify pass
 

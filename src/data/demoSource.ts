@@ -14,7 +14,7 @@ export const demoBoot: BootSource = {
       const imported = fetchTimer()
       const { DEMO_CSV } = await import('../demo/demoCsv')
       if (signal.aborted) return true
-      ctx.set({ source: { kind: 'demo' } })
+      ctx.set({ source: { kind: 'demo', phase: 'ready' } })
       try {
         if (await ctx.apply(DEMO_CSV, 'demo', Date.now(), signal, imported()))
           ctx.set({ loading: false })

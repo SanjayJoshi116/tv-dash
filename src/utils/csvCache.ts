@@ -7,11 +7,13 @@ import type { CsvInput } from './csvInput'
 // hanging IndexedDB (private modes, storage pressure) never breaks loading. Never throws.
 
 // v2 adds the `source` store (a local CSV the user opened); v3 the `csvMeta` store (the saved copy's
-// confirmation record, so a confirmation doesn't rewrite the whole text)
-const DB_VERSION = 3
+// confirmation record, so a confirmation doesn't rewrite the whole text); v4 the `recent` store (the
+// last local files opened — the Data panel's Recent list)
+const DB_VERSION = 4
 const CSV_STORE = 'csv'
 const META_STORE = 'csvMeta'
 const SOURCE_STORE = 'source'
+const RECENT_STORE = 'recent'
 const LOCAL_KEY = 'local'
 
 export interface CachedCsv {
@@ -39,7 +41,7 @@ export interface CsvConfirmation {
 const DB: IdbSpec = {
   name: CSV_DB_NAME,
   version: DB_VERSION,
-  stores: [CSV_STORE, SOURCE_STORE, META_STORE],
+  stores: [CSV_STORE, SOURCE_STORE, META_STORE, RECENT_STORE],
 }
 
 // One request in its own transaction (utils/idb.ts); null when unavailable or nothing stored
@@ -223,10 +225,18 @@ export async function rememberLocalFile(
     openedAt: meta.openedAt,
     lastModified: file.lastModified,
   }
+  // Each remembered record also goes to the Recent list (the same content; its handle if it kept one)
   const write = async (content: { blob: Blob } | { text: string }): Promise<boolean> => {
     if (signal?.aborted) return false
-    if (handle && (await writeLocalSource({ ...base, ...content, handle }))) return true
-    return !signal?.aborted && (await writeLocalSource({ ...base, ...content }))
+    const plain = { ...base, ...content }
+    for (const entry of handle ? [{ ...plain, handle }, plain] : [plain]) {
+      if (await writeLocalSource(entry)) {
+        await addRecentFile(entry)
+        return true
+      }
+      if (signal?.aborted) return false
+    }
+    return false
   }
   if (await write({ blob: file })) return true
   if (signal?.aborted) return false
@@ -270,4 +280,95 @@ export async function readBoot(key: string): Promise<BootRead> {
   if (res) return { local: remembered, site: saved ? saved() : null, localUnreadable: false }
   if (!opened || sourceRead) return { local: remembered, site: null, localUnreadable: false }
   return { local: null, site: await readCachedCsv(key), localUnreadable: true }
+}
+
+// The last local files opened (newest first): the Data panel's Recent list. A second record of what
+// rememberLocalFile stored — fed only from it, never a separate way to remember a file. Capped by
+// count and total size (the oldest go first); a file of the same name replaces its older entry.
+// Lives in the `tvdash` database, so a reset clears it (it isn't personal data).
+export const RECENT_MAX = 5
+export const RECENT_MAX_BYTES = 40 * 1024 * 1024
+
+type RecentRecord = LocalSource & { id: number }
+
+// What the panel lists. `followable`: a handle was kept (reopened, it can be followed again)
+export interface RecentFile {
+  id: number
+  name: string
+  size: number
+  openedAt: number
+  followable: boolean
+}
+
+const isRecentRecord = (v: unknown): v is RecentRecord =>
+  isLocalSource(v) && finiteNumber((v as { id?: unknown }).id)
+
+const recentList = (value: unknown): RecentRecord[] =>
+  Array.isArray(value) ? value.filter(isRecentRecord) : []
+
+// Newest first, at most RECENT_MAX entries and RECENT_MAX_BYTES together (the newest is always kept)
+function capRecent(list: readonly RecentRecord[]): RecentRecord[] {
+  const kept: RecentRecord[] = []
+  let bytes = 0
+  for (const entry of list) {
+    if (kept.length >= RECENT_MAX || (kept.length > 0 && bytes + entry.size > RECENT_MAX_BYTES))
+      break
+    kept.push(entry)
+    bytes += entry.size
+  }
+  return kept
+}
+
+// Read, update and write the list in one transaction (two tabs adding at once can't lose an entry)
+async function putRecent(entry: RecentRecord): Promise<boolean> {
+  const res = await runTx(DB, RECENT_STORE, 'readwrite', (tx) => {
+    const store = tx.objectStore(RECENT_STORE)
+    const req = store.get(LOCAL_KEY)
+    req.onsuccess = () => {
+      const others = recentList(req.result).filter((r) => r.name !== entry.name)
+      // A value that can't be stored (a handle that can't be cloned) throws here: abort the
+      // transaction (the caller retries without the handle) instead of an uncaught error
+      try {
+        store.put(capRecent([entry, ...others]), LOCAL_KEY)
+      } catch {
+        tx.abort()
+      }
+    }
+  })
+  return res !== null
+}
+
+// Add a remembered file to the list (its handle if it can be stored, else without one)
+async function addRecentFile(entry: LocalSource): Promise<void> {
+  const record = { ...entry, id: entry.openedAt }
+  if (await putRecent(record)) return
+  if (record.handle === undefined) return
+  const { id, name, size, openedAt, lastModified } = record
+  const content = record.blob !== undefined ? { blob: record.blob } : { text: record.text }
+  await putRecent({
+    id,
+    name,
+    size,
+    openedAt,
+    ...(lastModified !== undefined && { lastModified }),
+    ...content,
+  })
+}
+
+export async function readRecentFiles(): Promise<RecentFile[]> {
+  const value = await run<unknown>(RECENT_STORE, 'readonly', (store) => store.get(LOCAL_KEY))
+  return recentList(value).map(({ id, name, size, openedAt, handle }) => ({
+    id,
+    name,
+    size,
+    openedAt,
+    followable: handle !== undefined,
+  }))
+}
+
+// One entry of the list, as the parser's input (+ its handle), or null when it's gone
+export async function readRecentFile(id: number): Promise<RememberedFile | null> {
+  const value = await run<unknown>(RECENT_STORE, 'readonly', (store) => store.get(LOCAL_KEY))
+  const entry = recentList(value).find((r) => r.id === id)
+  return entry ? toRemembered(entry) : null
 }

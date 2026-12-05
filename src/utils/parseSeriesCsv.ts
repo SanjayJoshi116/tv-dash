@@ -408,10 +408,14 @@ export function summarizeWarnings(
  *
  * One driver (v0.4.94): Papa's step mode, row by row, optionally reporting how much of the text has
  * been consumed (`onProgress(fraction)`, 0–1, never decreasing — the worker's progress indication).
+ * `onPartial(rows)` (v0.4.208, progressive first paint): called once, with the first PARTIAL_ROWS
+ * kept rows — only when the header has every required column and the file has more rows than that;
+ * never the warnings (they come with the result, which has every row).
  */
 export function parseSeriesCsv(
   text: string,
-  onProgress?: (fraction: number) => void
+  onProgress?: (fraction: number) => void,
+  onPartial?: (rows: TvSeries[]) => void
 ): { rows: TvData; warnings: CsvWarning[] } {
   const input = stripBom(text)
   const acc = createAccumulator()
@@ -441,6 +445,7 @@ export function parseSeriesCsv(
         }
         fields = results.meta.fields ?? fields
         acc.row(results.data, index++, bad)
+        if (onPartial) acc.partial(fields, onPartial)
         if (input.length > 0) onProgress?.(Math.min(1, results.meta.cursor / input.length))
       } catch (err) {
         // A fatal error stops the parse; it's rethrown below
@@ -453,6 +458,9 @@ export function parseSeriesCsv(
   onProgress?.(1)
   return acc.finish(fields)
 }
+
+// How many kept rows the one onPartial call carries (progressive first paint, v0.4.208)
+export const PARTIAL_ROWS = 5_000
 
 // Fixed delimiter: auto-detect fails on an empty file ("UndetectableDelimiter"), which would show a
 // parse error instead of the Dashboard's empty state
@@ -473,7 +481,17 @@ function createAccumulator() {
   // Duplicate IDs → duplicate React keys, an unreachable second /shows/:id, double-counted stats
   const seenIds = new Set<number>()
   let total = 0
+  // onPartial had its rows (it's called once: a first paint, not a stream)
+  let sent = false
   return {
+    // Past the first PARTIAL_ROWS kept rows: hand those over, once (a header missing a required
+    // column: never — the parse will fail)
+    partial(cols: string[], onPartial: (rows: TvSeries[]) => void) {
+      if (sent || rows.length <= PARTIAL_ROWS) return
+      sent = true
+      if (REQUIRED_COLUMNS.some((c) => !cols.includes(c))) return
+      onPartial(rows.slice(0, PARTIAL_ROWS))
+    },
     // Only FieldMismatch is safely row-local. A bad quote makes Papa swallow every following line
     // into one field, and its `row` is off by one (counts the header) — so skipping "that row" would
     // keep the corrupted one and silently lose the rest of the file.

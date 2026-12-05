@@ -2,7 +2,8 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { isAbortError, parseCsvAsync, WORKER_MIN_CHARS, workerThreshold } from './parseCsvAsync'
 import { parseSeriesCsv } from './parseSeriesCsv'
 import { VALID_CSV } from './parseSeriesCsv.fixture'
-import { bigCsv as big, fakeParseWorker } from './parseWorker.fixture'
+import { bigCsv as big, fakeParseWorker, rowsCsv } from './parseWorker.fixture'
+import { PARTIAL_ROWS } from './parseSeriesCsv'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -271,5 +272,36 @@ describe('parseCsvAsync: a superseded parse (signal)', () => {
     const pending = rejection(parseCsvAsync(blob, { signal: controller.signal }))
     controller.abort()
     expect(isAbortError(await pending)).toBe(true)
+  })
+})
+
+describe('parseCsvAsync: partial rows (v0.4.208)', () => {
+  it('asked for: the worker gets { input, partial }, the first rows arrive once, then the result', async () => {
+    const w = fakeParseWorker({ progress: [] })
+    // (The path check needs a Worker global)
+    vi.stubGlobal('Worker', w.Worker)
+    const worker = new w.Worker()
+    const text = rowsCsv(PARTIAL_ROWS * 2 + 3)
+    const seen: number[] = []
+    const result = await parseCsvAsync(text, {
+      createWorker: () => worker as unknown as Worker,
+      onPartial: (rows) => seen.push(rows.length),
+    })
+    expect(worker.received).toEqual({ input: text, partial: true })
+    expect(seen).toEqual([PARTIAL_ROWS])
+    expect(result.rows).toHaveLength(PARTIAL_ROWS * 2 + 3)
+  })
+
+  it('not asked for: the input is posted alone; the main thread never reports partial rows', async () => {
+    const w = fakeParseWorker({ progress: [] })
+    // (The path check needs a Worker global)
+    vi.stubGlobal('Worker', w.Worker)
+    const worker = new w.Worker()
+    const text = big()
+    await parseCsvAsync(text, { createWorker: () => worker as unknown as Worker })
+    expect(worker.received).toBe(text)
+    const onPartial = vi.fn()
+    await parseCsvAsync(rowsCsv(PARTIAL_ROWS + 1), { threshold: Infinity, onPartial })
+    expect(onPartial).not.toHaveBeenCalled()
   })
 })

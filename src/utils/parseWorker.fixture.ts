@@ -1,6 +1,7 @@
 import { csvText } from './csvInput'
 import { parseSeriesCsv } from './parseSeriesCsv'
 import { WORKER_MIN_CHARS } from './parseCsvAsync'
+import type { ParseWorkerRequest } from '../workers/parseCsv.worker'
 import { VALID_ROW, csv, withId } from './parseSeriesCsv.fixture'
 
 // A CSV past the worker threshold (WORKER_MIN_CHARS): many valid rows with distinct TV IDs
@@ -40,9 +41,10 @@ export function rowsCsv(n: number): string {
 }
 
 // An in-process stand-in for src/workers/parseCsv.worker.ts — same message protocol: progress
-// messages, then the result (or the parser's error). `hold`: the result waits for release() (one per
-// worker, in creation order) and the progress arrives on a timer; otherwise everything answers in a
-// microtask. Stub it with vi.stubGlobal('Worker', w.Worker) or pass `() => new w.Worker()`.
+// (and, when asked for, partial) messages, then the result (or the parser's error). `hold`: the
+// result waits for release() (one per worker, in creation order; with partial rows sent, a first
+// release() sends them and a second the result) and the progress arrives on a timer; otherwise
+// everything answers in a microtask. Stub it with vi.stubGlobal('Worker', w.Worker) or pass `() => new w.Worker()`.
 export function fakeParseWorker({
   progress = [0, 40, 100],
   hold = false,
@@ -60,17 +62,32 @@ export function fakeParseWorker({
     private emit(data: unknown) {
       this.onmessage?.({ data } as MessageEvent)
     }
-    // What the last postMessage carried (a string, or a Blob read by the worker)
+    // What the last postMessage carried (a string, or a Blob read by the worker — or, with partial
+    // rows asked for, `{ input, partial: true }`)
     received: unknown = undefined
-    private async answer(input: string | Blob) {
+    private async answer(request: ParseWorkerRequest) {
+      const partial = typeof request === 'object' && 'partial' in request
+      const input = partial ? request.input : request
+      let reply: unknown
+      let sentPartial = false
       try {
         const text = await csvText(input)
-        this.emit({ ok: true, result: parseSeriesCsv(text) })
+        const onPartial = partial
+          ? (rows: unknown[]) => {
+              sentPartial = true
+              this.emit({ partial: rows })
+            }
+          : undefined
+        reply = { ok: true, result: parseSeriesCsv(text, undefined, onPartial) }
       } catch (err) {
-        this.emit({ ok: false, message: (err as Error).message })
+        reply = { ok: false, message: (err as Error).message }
       }
+      // Held, with partial rows sent: the result waits for one more release() — the partial state
+      // can be looked at in between
+      if (hold && sentPartial) held.unshift(() => this.emit(reply))
+      else this.emit(reply)
     }
-    postMessage(input: string | Blob) {
+    postMessage(input: ParseWorkerRequest) {
       this.received = input
       if (hold) {
         setTimeout(() => progress.forEach((p) => this.emit({ progress: p })), 0)

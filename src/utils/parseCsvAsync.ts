@@ -1,6 +1,7 @@
 import { parseSeriesCsv } from './parseSeriesCsv'
 import { csvSize, csvText, type CsvInput } from './csvInput'
-import type { ParseWorkerMessage } from '../workers/parseCsv.worker'
+import type { ParseWorkerMessage, ParseWorkerRequest } from '../workers/parseCsv.worker'
+import type { TvData } from '../types/series'
 
 export type ParseResult = ReturnType<typeof parseSeriesCsv>
 
@@ -55,6 +56,9 @@ export interface ParseCsvOptions {
   // The parse is no longer wanted (a newer open, a source switch, the store shut down): the worker
   // is terminated at once and the promise rejects with an AbortError
   signal?: AbortSignal
+  // Progressive first paint (v0.4.208): the first PARTIAL_ROWS rows of a bigger file, once, while
+  // the rest is parsed — worker parses only; never the warnings (the result has them, and every row)
+  onPartial?: (rows: TvData) => void
 }
 
 const aborted = () => new DOMException('The parse was superseded', 'AbortError')
@@ -74,6 +78,7 @@ export function parseCsvAsync(
     onProgress,
     threshold = workerThreshold(deviceEnv()),
     signal,
+    onPartial,
   }: ParseCsvOptions = {}
 ): Promise<ParseResult> {
   if (signal?.aborted) return Promise.reject(aborted())
@@ -116,6 +121,10 @@ export function parseCsvAsync(
         onProgress?.(msg.progress)
         return
       }
+      if ('partial' in msg) {
+        onPartial?.(msg.partial)
+        return
+      }
       worker.terminate()
       onStrategy?.(true)
       finish(() => (msg.ok ? resolve(msg.result) : reject(new Error(msg.message))))
@@ -128,6 +137,7 @@ export function parseCsvAsync(
       // The fallback still honours the signal (checked before and after its parse)
       finish(() => void onMainThread().then(resolve, reject))
     }
-    worker.postMessage(input)
+    const request: ParseWorkerRequest = onPartial ? { input, partial: true } : input
+    worker.postMessage(request)
   })
 }

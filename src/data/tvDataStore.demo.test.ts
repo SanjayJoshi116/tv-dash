@@ -25,6 +25,6 @@ it('a demo set that fails to parse shows a parse error (no unhandled rejection, 
     kind: 'parse',
     message: expect.stringContaining('missing required columns'),
   })
-  expect(state.source).toEqual({ kind: 'demo' })
+  expect(state.source).toEqual({ kind: 'demo', phase: 'ready' })
   expect(fetchFn).not.toHaveBeenCalled()
 })

@@ -146,3 +146,62 @@ When the user opens a local file or switches back to the site's data in one tab,
 #### Scenario: Back to the site in another tab
 - **WHEN** tab A switches to the site's data while tab B shows `shows.csv`
 - **THEN** tab B says the file is no longer remembered and offers to switch to the site's data
+
+### Requirement: Switching to the site's data can be undone
+After the user switches from a local file to the site's data, the file SHALL stop being remembered at once, and the app SHALL offer Undo for a few seconds. Undo SHALL open the local file again as the source (remembered again, and followed again if it was).
+
+#### Scenario: Undo
+- **WHEN** the user chooses "Use the site's data" and then Undo
+- **THEN** the local file's data and source are back, as before the switch
+
+#### Scenario: No undo
+- **WHEN** the user chooses "Use the site's data" and reloads (whether or not the offer is still open)
+- **THEN** the app starts with the site's data
+
+### Requirement: Recent local files
+The data panel SHALL list up to five recently opened local files with their name, size and when they were opened, and SHALL open one again in one click, followed when the browser kept access to it. The list SHALL be cleared by resetting the app's settings.
+
+#### Scenario: Reopen a recent file
+- **WHEN** the user picks a file from the Recent list
+- **THEN** its data loads and it becomes the source
+
+#### Scenario: Reset
+- **WHEN** the user resets the app's settings
+- **THEN** the Recent list is empty
+
+### Requirement: Big libraries paint before the parse ends
+For a library large enough that parsing takes noticeably long, the app SHALL show the first shows before the whole file is parsed, marked as still loading, and SHALL replace them with the full data when the parse ends. Statistics and totals SHALL only be shown for the full data. A parse that fails after partial data was shown SHALL follow the same error rules as a failed load.
+
+#### Scenario: Very large CSV
+- **WHEN** the app loads a CSV with tens of thousands of shows
+- **THEN** the Shows page lists the first shows with a "Loading more…" hint before the parse ends, and the full list once it ends
+
+#### Scenario: Totals wait
+- **WHEN** partial data is shown
+- **THEN** library totals and statistics show their loading state until the full data is in, export waits for the full data, and the list's filters and page in the address are kept as they are
+
+### Requirement: Paste CSV text
+The user SHALL be able to load CSV text from the clipboard (paste on the data panel, or dropping text onto the app). Pasted text SHALL follow the same parsing, size limit and failure rules as an opened file, SHALL be named "Pasted CSV" as the source, SHALL be remembered like an opened file, and SHALL NOT be followed for changes.
+
+#### Scenario: Paste a valid CSV
+- **WHEN** the user pastes the text of a valid library CSV on the data panel
+- **THEN** the library shows that data and the source is named "Pasted CSV"
+
+#### Scenario: Paste cells copied from a spreadsheet
+- **WHEN** the user pastes a library copied from a spreadsheet (tab-separated cells)
+- **THEN** it loads as if it had been pasted as CSV
+
+#### Scenario: Paste something else
+- **WHEN** the user pastes text that is not a library CSV
+- **THEN** the current data stays and the app says why the text couldn't be used
+
+### Requirement: Open a CSV from the operating system
+When the app is installed, it SHALL be offered by the operating system as a program to open `.csv` files with. A file opened this way SHALL load as if opened in the app and SHALL be followed for changes; if the app was not running, it SHALL start with that file instead of the remembered one.
+
+#### Scenario: Open with the installed app
+- **WHEN** the user chooses "Open with → TV Dashboard" on a CSV file
+- **THEN** the app opens showing that file's data, named as the source and followed
+
+#### Scenario: A file it can't use
+- **WHEN** the file opened this way can't be read or isn't a library CSV
+- **THEN** the app keeps (or starts with) its usual data and says why the file couldn't be used

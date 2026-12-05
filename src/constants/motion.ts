@@ -33,6 +33,12 @@ export const TIMING = {
   // A followed file's change events (FileSystemObserver) coalesce this long before the re-read —
   // a save is often several writes / a temp file + replace
   fileObserveDebounce: 500,
+  // Boot of the installed app opened with a CSV ("Open with"): how long it waits for the browser to
+  // hand over the file before loading the remembered one instead
+  launchWait: 3000,
+  // "Use the site's data": how long its Undo offer shows (hovering it keeps it open); the remembered
+  // file is forgotten once it closes
+  undoSwitch: 6000,
   // LoadingState spinner: invisible for loads shorter than this
   loadingDelay: 200,
   // Back to the tab with data at least this old → background refresh

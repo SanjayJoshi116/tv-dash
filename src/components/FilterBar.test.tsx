@@ -48,6 +48,27 @@ it('the result count is a polite live region', () => {
   expect(region.textContent).toBe('0 of 2 shows')
 })
 
+it('partial data (a big file still loading): no total, export off', () => {
+  stubMatchMedia(true)
+  render(
+    <FilterBar
+      data={data}
+      filters={filters}
+      onChange={vi.fn()}
+      resultCount={2}
+      onExport={() => {}}
+      partial
+    />
+  )
+  expect(document.getElementById('shows-result-count')!.textContent).toBe(
+    '2 so far · loading more…'
+  )
+  expect(screen.getByRole('button', { name: /Export 2 shows as CSV/ })).toHaveProperty(
+    'disabled',
+    true
+  )
+})
+
 it('phones: search + "Filters (n)" button (search not counted), controls in a drawer', () => {
   stubMatchMedia(false) // no breakpoint matches → below sm
   bar()

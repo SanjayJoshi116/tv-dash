@@ -408,7 +408,7 @@ describe('web page instead of the CSV (SPA host fallback)', () => {
     await writeCachedCsv(CSV_URL, { text: VALID_CSV, savedAt: 1, etag: null, lastModified: null })
     stubFetch(fakeResponse(PAGE))
     const { result } = startStore()
-    await vi.waitFor(() => expect(result.current.revalidateFailed).toBe(true))
+    await vi.waitFor(() => expect(result.current.source).toMatchObject({ phase: 'stale' }))
     expect(result.current.status).toBe('ready')
   })
 })
@@ -672,7 +672,10 @@ describe('instant start from the saved copy', () => {
     const { result } = startStore()
     await vi.waitFor(() => expect(result.current.status).toBe('ready'))
     expect(rowsOf(result.current)).toHaveLength(1)
-    expect(result.current).toMatchObject({ revalidateFailed: false, loadedAt: SAVED_AT })
+    expect(result.current).toMatchObject({
+      loadedAt: SAVED_AT,
+      source: { kind: 'site', phase: 'cached-checking' },
+    })
     await act(async () => {
       slow.resolve(fakeResponse(csv(VALID_ROW, withId('2'))))
     })
@@ -700,13 +703,13 @@ describe('instant start from the saved copy', () => {
     await save(VALID_CSV)
     stubFetch(fakeResponse('boom', { status: 500 }), fakeResponse(VALID_CSV))
     const { result } = startStore()
-    await vi.waitFor(() => expect(result.current.revalidateFailed).toBe(true))
+    await vi.waitFor(() => expect(result.current.source).toMatchObject({ phase: 'stale' }))
     expect(result.current.status).toBe('ready')
     expect(rowsOf(result.current)).toHaveLength(1)
     await act(async () => {
       expect(await result.current.refresh()).toBe(true)
     })
-    expect(result.current.revalidateFailed).toBe(false)
+    expect(result.current.source).not.toMatchObject({ phase: 'stale' })
   })
 
   it('a saved copy that no longer parses is ignored: the normal load runs', async () => {
@@ -860,16 +863,26 @@ describe('local CSV source', () => {
     withIdb()
     await writeCachedCsv(CSV_URL, { text: VALID_CSV, savedAt: 1, etag: null, lastModified: null })
     await writeLocalSource({ name: 'big.csv', size: 3, openedAt: 1, text: 'abc' })
-    // Boot's first get is the remembered file's — as Chrome fails a value too large to read back
-    vi.spyOn(FakeObjectStore.prototype, 'get').mockImplementationOnce(() => {
-      throw new DOMException('Failed to read large IndexedDB value', 'UnknownError')
+    // Boot's first get of the remembered file fails — as Chrome fails a value too large to read
+    // back (the Recent list's read at start, another store, is left alone)
+    const realGet = FakeObjectStore.prototype.get
+    let thrown = false
+    vi.spyOn(FakeObjectStore.prototype, 'get').mockImplementation(function (
+      this: InstanceType<typeof FakeObjectStore>,
+      key: IDBValidKey | IDBKeyRange
+    ) {
+      if (!thrown && this.name === 'source') {
+        thrown = true
+        throw new DOMException('Failed to read large IndexedDB value', 'UnknownError')
+      }
+      return realGet.call(this, key)
     })
     const slow = deferred<FakeResponse>()
     stubFetch(slow.promise)
     const { result } = startStore()
     await vi.waitFor(() => expect(result.current.status).toBe('ready'))
     expect(result.current.loadedAt).toBe(1)
-    expect(result.current.source).toEqual({ kind: 'site' })
+    expect(result.current.source).toMatchObject({ kind: 'site' })
     await vi.waitFor(async () => expect(await readLocalSource()).toBeNull())
   })
 
@@ -884,7 +897,7 @@ describe('local CSV source', () => {
       name: 'mine.csv',
       size: TWO.length,
       openedAt: 42,
-      follow: 'none',
+      phase: 'ready',
     })
     expect(result.current.loadedAt).toBe(42)
     expect(fetchFn).not.toHaveBeenCalled()
@@ -895,7 +908,7 @@ describe('local CSV source', () => {
     await writeLocalSource({ name: 'bad.csv', size: 5, openedAt: 1, text: 'ID,Title\n1,A' })
     stubFetch(fakeResponse(VALID_CSV))
     const result = await renderLoaded()
-    expect(result.current.source).toEqual({ kind: 'site' })
+    expect(result.current.source).toMatchObject({ kind: 'site' })
     expect(rowsOf(result.current)).toHaveLength(1)
     await vi.waitFor(async () => expect(await readLocalSource()).toBeNull())
   })
@@ -926,7 +939,7 @@ describe('local CSV source', () => {
       reason: 'it is larger than 20 MB',
     })
     expect(rowsOf(result.current)).toBe(before)
-    expect(result.current.source).toEqual({ kind: 'site' })
+    expect(result.current.source).toMatchObject({ kind: 'site' })
   })
 
   it('a file opened from the error screen shows its data', async () => {
@@ -948,8 +961,11 @@ describe('local CSV source', () => {
       await result.current.openFile(file(TWO))
     })
     act(() => result.current.switchToSiteData())
-    await vi.waitFor(() => expect(result.current.source).toEqual({ kind: 'site' }))
+    await vi.waitFor(() => expect(result.current.source).toMatchObject({ kind: 'site' }))
     await vi.waitFor(() => expect(rowsOf(result.current)).toHaveLength(1))
+    // Forgotten once the Undo offer closes
+    act(() => result.current.confirmForget())
+    await idle()
     expect(await readLocalSource()).toBeNull()
   })
 
@@ -1002,7 +1018,9 @@ describe('local CSV source', () => {
     })
     expect(res).toMatchObject({ status: 'superseded', name: 'slow.csv' })
     await vi.waitFor(() => expect(rowsOf(result.current)).toHaveLength(1))
-    expect(result.current.source).toEqual({ kind: 'site' })
+    expect(result.current.source).toMatchObject({ kind: 'site' })
+    act(() => result.current.confirmForget())
+    await idle()
     expect(await readLocalSource()).toBeNull()
   })
 
@@ -1048,7 +1066,10 @@ describe('local CSV source', () => {
     await vi.waitFor(() => expect(result.current.source).toMatchObject({ kind: 'local' }), {
       interval: 1,
     })
-    act(() => result.current.switchToSiteData())
+    act(() => {
+      result.current.switchToSiteData()
+      result.current.confirmForget()
+    })
     await act(async () => {
       await pending
     })
@@ -1069,7 +1090,7 @@ describe('local CSV source', () => {
     await act(idle)
     expect(result.current.source).toMatchObject({ kind: 'local' })
     expect(rowsOf(result.current)).toHaveLength(2)
-    expect(result.current.revalidateFailed).toBe(false)
+    expect(result.current.source).not.toMatchObject({ phase: 'stale' })
     expect(fetchFn).not.toHaveBeenCalled()
   })
 })
@@ -1146,7 +1167,7 @@ describe('followed local file (File System Access handle)', () => {
 
   it('opening with a handle follows the file', async () => {
     const { result } = await openFollowed()
-    expect(result.current.source).toMatchObject({ kind: 'local', follow: 'active' })
+    expect(result.current.source).toMatchObject({ kind: 'local', phase: 'following' })
   })
 
   it('unchanged modification time → nothing re-read; changed → new data', async () => {
@@ -1171,7 +1192,7 @@ describe('followed local file (File System Access handle)', () => {
     await act(async () => {
       await result.current.refreshLocal()
     })
-    expect(result.current.source).toMatchObject({ follow: 'needs-permission' })
+    expect(result.current.source).toMatchObject({ phase: 'needs-permission' })
     h.state.request = 'denied'
     let r: Awaited<ReturnType<typeof result.current.reconnect>> | undefined
     await act(async () => {
@@ -1185,7 +1206,7 @@ describe('followed local file (File System Access handle)', () => {
     await act(async () => {
       r = await result.current.reconnect()
     })
-    expect(result.current.source).toMatchObject({ follow: 'active' })
+    expect(result.current.source).toMatchObject({ phase: 'following' })
     expect(rowsOf(result.current)).toHaveLength(3)
   })
 
@@ -1197,7 +1218,7 @@ describe('followed local file (File System Access handle)', () => {
       r = await result.current.refreshLocal()
     })
     expect(r).toEqual({ kind: 'unavailable', reason: 'it was moved or deleted' })
-    expect(result.current.source).toMatchObject({ follow: 'none' })
+    expect(result.current.source).toMatchObject({ phase: 'ready' })
     expect(rowsOf(result.current)).toHaveLength(2)
   })
 
@@ -1220,7 +1241,7 @@ describe('followed local file (File System Access handle)', () => {
       r = await pending
     })
     expect(r).toEqual({ kind: 'skipped' })
-    expect(result.current.source).toEqual({ kind: 'site' })
+    expect(result.current.source).toMatchObject({ kind: 'site' })
   })
 
   it('a changed file still being read when the user switches back is skipped, not reported as a failure', async () => {
@@ -1256,7 +1277,7 @@ describe('followed local file (File System Access handle)', () => {
       r = await pending
     })
     expect(r).toEqual({ kind: 'skipped' })
-    expect(result.current.source).toEqual({ kind: 'site' })
+    expect(result.current.source).toMatchObject({ kind: 'site' })
   })
 
   it('a re-read waiting on permission is not skipped when reconnect() only changes `follow`', async () => {
@@ -1275,7 +1296,7 @@ describe('followed local file (File System Access handle)', () => {
     expect(await result.current.reconnect()).toEqual({ kind: 'unchanged' })
     grant('granted')
     expect(await pending).toEqual({ kind: 'unchanged' })
-    expect(result.current.source).toMatchObject({ kind: 'local', follow: 'active' })
+    expect(result.current.source).toMatchObject({ kind: 'local', phase: 'following' })
   })
 
   // Found by the model test's analysis (0.4.196): the re-read's open used to abort the user's
@@ -1329,7 +1350,7 @@ describe('followed local file (File System Access handle)', () => {
         text: () => Promise.resolve(TWO),
       } as unknown as File)
     })
-    expect(result.current.source).toMatchObject({ follow: 'none' })
+    expect(result.current.source).toMatchObject({ phase: 'ready' })
     let r: Awaited<ReturnType<typeof result.current.refreshLocal>> | undefined
     await act(async () => {
       r = await result.current.refreshLocal()
@@ -1569,24 +1590,19 @@ describe('a site load that finishes under another source', () => {
     // The remembered file goes to the held (fake) worker, so boot waits on it
     const w = fakeParseWorker({ progress: [], hold: true })
     vi.stubGlobal('Worker', w.Worker)
-    const slow = deferred<FakeResponse>()
-    const fetchFn = stubFetch(slow.promise)
+    const fetchFn = stubFetch(fakeResponse(VALID_CSV))
     const { result } = startStore()
     await vi.waitFor(() => expect(w.created).toHaveLength(1))
-    expect(result.current.source).toEqual({ kind: 'site' })
-    const refreshed = result.current.refresh()
-    await vi.waitFor(() => expect(fetchFn).toHaveBeenCalledOnce())
-    // Boot publishes the remembered file first, then the site's answer arrives
+    expect(result.current.source).toMatchObject({ kind: 'site' })
+    // Nothing loaded yet: no refresh (a site text published now would be "fresh" while loading,
+    // and could replace the file — the model test's counterexample)
+    expect(await result.current.refresh()).toBe(false)
+    expect(fetchFn).not.toHaveBeenCalled()
     w.release()
     await vi.waitFor(() => expect(result.current.source).toMatchObject({ kind: 'local' }))
-    const rows = rowsOf(result.current)
-    slow.resolve(fakeResponse(VALID_CSV))
-    await refreshed
     await idle()
     expect(result.current.source).toMatchObject({ kind: 'local', name: 'mine.csv' })
-    expect(rowsOf(result.current)).toBe(rows)
-    // Nor is it held for the shrink guard's question (1 show vs the file's many): "Load it" would put
-    // the site's rows under the file's name
+    expect(fetchFn).not.toHaveBeenCalled()
     expect(result.current.pendingReplace).toBeNull()
   })
 })
@@ -2016,7 +2032,7 @@ describe('live follow (FileSystemObserver)', () => {
     const { fake, result, file } = await setup()
     file.permission = 'prompt'
     await act(() => result.current.refreshLocal())
-    expect(result.current.source).toMatchObject({ follow: 'needs-permission' })
+    expect(result.current.source).toMatchObject({ phase: 'needs-permission' })
     expect(fake.observed()).toEqual([])
   })
 
@@ -2052,7 +2068,7 @@ describe('live follow (FileSystemObserver)', () => {
     await act(async () => {
       await result.current.openFile(await handle.getFile(), handle)
     })
-    expect(result.current.source).toMatchObject({ follow: 'active' })
+    expect(result.current.source).toMatchObject({ phase: 'following' })
   })
 })
 
@@ -2090,12 +2106,12 @@ describe('tabs agree on the source (BroadcastChannel)', () => {
     const before = rowsOf(b.current)
     await act(() => a.current.openFile(file('mine.csv', TWO)))
     expect(b.current.sourceOffer).toEqual({ kind: 'local', name: 'mine.csv' })
-    expect(b.current.source).toEqual({ kind: 'site' })
+    expect(b.current.source).toMatchObject({ kind: 'site' })
     expect(rowsOf(b.current)).toBe(before)
     act(() => b.current.acceptSourceOffer())
     await idle()
     expect(b.current.sourceOffer).toBeNull()
-    expect(b.current.source).toMatchObject({ kind: 'local', name: 'mine.csv', follow: 'none' })
+    expect(b.current.source).toMatchObject({ kind: 'local', name: 'mine.csv', phase: 'ready' })
     expect(rowsOf(b.current)).toHaveLength(2)
     // A source choice: no "what changed" for it
     expect(b.current.lastChange).toBeNull()
@@ -2108,12 +2124,13 @@ describe('tabs agree on the source (BroadcastChannel)', () => {
     await idle()
     act(() => a.current.switchToSiteData())
     await idle()
+    // Announced at once (the file is forgotten at once; tab A's Undo would open it again)
     expect(b.current.sourceOffer).toEqual({ kind: 'site', forgotten: 'mine.csv' })
     expect(rowsOf(b.current)).toHaveLength(2)
     act(() => b.current.acceptSourceOffer())
     await vi.waitFor(() => expect(b.current.status).toBe('ready'))
     await idle()
-    expect(b.current.source).toEqual({ kind: 'site' })
+    expect(b.current.source).toMatchObject({ kind: 'site' })
     expect(rowsOf(b.current)).toHaveLength(1)
     expect(b.current.sourceOffer).toBeNull()
     // Each tab checked its saved copy with the server; nothing else was fetched
@@ -2139,7 +2156,7 @@ describe('tabs agree on the source (BroadcastChannel)', () => {
     act(() => b.current.acceptSourceOffer())
     await vi.waitFor(() => expect(b.current.status).toBe('ready'))
     await idle()
-    expect(b.current.source).toEqual({ kind: 'site' })
+    expect(b.current.source).toMatchObject({ kind: 'site' })
     expect(rowsOf(b.current)).toHaveLength(1)
   })
 
@@ -2148,7 +2165,7 @@ describe('tabs agree on the source (BroadcastChannel)', () => {
     await act(() => a.current.openFile(file('mine.csv', TWO)))
     act(() => b.current.dismissSourceOffer())
     expect(b.current.sourceOffer).toBeNull()
-    expect(b.current.source).toEqual({ kind: 'site' })
+    expect(b.current.source).toMatchObject({ kind: 'site' })
     await act(() => a.current.openFile(file('other.csv', THREE)))
     expect(b.current.sourceOffer).toEqual({ kind: 'local', name: 'other.csv' })
     await act(() => b.current.openFile(file('mine.csv', TWO)))
@@ -2211,5 +2228,171 @@ describe('tabs agree on the source (BroadcastChannel)', () => {
     await act(() => a.result.current.openFile(file('mine.csv', TWO)))
     await idle()
     expect(b.result.current.sourceOffer).toBeNull()
+  })
+})
+
+describe('a CSV opened from the OS (installed app, launchQueue)', () => {
+  const launchHandle = (name: string, text: string) =>
+    ({
+      kind: 'file',
+      name,
+      getFile: async () => new NodeFile([text], name, { type: 'text/csv' }) as unknown as File,
+      queryPermission: async () => 'granted' as PermissionState,
+    }) as unknown as FileSystemFileHandle
+  // The browser's queue: the consumer the store sets, called by the test as the browser would
+  function fakeLaunchQueue() {
+    let consumer: ((params: { files: FileSystemHandle[] }) => void) | null = null
+    vi.stubGlobal('launchQueue', {
+      setConsumer: (c: typeof consumer) => {
+        consumer = c
+      },
+    })
+    return {
+      launch: (handle: FileSystemFileHandle) => consumer?.({ files: [handle] }),
+    }
+  }
+  afterEach(() => {
+    window.history.replaceState(null, '', '/')
+  })
+
+  it('a launch at start opens that file (followed) instead of the remembered one; the query goes', async () => {
+    withIdb()
+    const TWO = csv(VALID_ROW, withId('2'))
+    await writeLocalSource({ name: 'remembered.csv', size: 1, openedAt: 1, text: VALID_CSV })
+    const fetchFn = stubFetch()
+    window.history.replaceState(null, '', '/shows?launch=file&sort=name')
+    const queue = fakeLaunchQueue()
+    const { result } = startStore()
+    // The query is consumed at once (the router never sees it); other parameters stay
+    expect(window.location.search).toBe('?sort=name')
+    queue.launch(launchHandle('launched.csv', TWO))
+    await vi.waitFor(() => expect(result.current.status).toBe('ready'))
+    await idle()
+    expect(result.current.source).toMatchObject({
+      kind: 'local',
+      name: 'launched.csv',
+      phase: 'following',
+    })
+    expect(rowsOf(result.current)).toHaveLength(2)
+    expect(fetchFn).not.toHaveBeenCalled()
+  })
+
+  it('without the launch query, a queued launch waits for boot to finish, then opens', async () => {
+    withIdb()
+    stubFetch(fakeResponse(VALID_CSV))
+    const queue = fakeLaunchQueue()
+    const result = await renderLoaded()
+    expect(result.current.source).toMatchObject({ kind: 'site' })
+    queue.launch(launchHandle('later.csv', csv(VALID_ROW, withId('2'), withId('3'))))
+    await vi.waitFor(() =>
+      expect(result.current.source).toMatchObject({ kind: 'local', name: 'later.csv' })
+    )
+    expect(rowsOf(result.current)).toHaveLength(3)
+  })
+
+  it("a launched file that can't be used keeps the data and says why (launchFailed)", async () => {
+    withIdb()
+    stubFetch(fakeResponse(VALID_CSV))
+    const queue = fakeLaunchQueue()
+    const result = await renderLoaded()
+    queue.launch(launchHandle('broken.csv', 'ID,Title\n1,Show A'))
+    await vi.waitFor(() =>
+      expect(result.current.launchFailed).toMatchObject({
+        name: 'broken.csv',
+        reason: expect.stringMatching(/missing required columns/),
+      })
+    )
+    expect(result.current.source).toMatchObject({ kind: 'site' })
+    expect(rowsOf(result.current)).toHaveLength(1)
+  })
+})
+
+describe(`undo "Use the site's data"; the Recent list`, () => {
+  const TWO = csv(VALID_ROW, withId('2'))
+  const THREE = csv(VALID_ROW, withId('2'), withId('3'))
+  const fileOf = (name: string, text: string) =>
+    new NodeFile([text], name, { type: 'text/csv', lastModified: 1 }) as unknown as File
+
+  it('Undo opens the forgotten file again from its kept copy; it is remembered again', async () => {
+    withIdb()
+    // The kept copy comes back as Node's Blob: rebuilt with Node's File (see the Recent test)
+    vi.stubGlobal('File', NodeFile)
+    stubFetch(fakeResponse(VALID_CSV), fakeResponse(VALID_CSV), fakeResponse(VALID_CSV))
+    const result = await renderLoaded()
+    await act(() => result.current.openFile(fileOf('mine.csv', TWO)))
+    await idle()
+    act(() => result.current.switchToSiteData())
+    await vi.waitFor(() => expect(rowsOf(result.current)).toHaveLength(1))
+    act(() => result.current.undoSwitch())
+    await vi.waitFor(() =>
+      expect(result.current.source).toMatchObject({ kind: 'local', name: 'mine.csv' })
+    )
+    expect(rowsOf(result.current)).toHaveLength(2)
+    await idle()
+    expect(await readLocalSource()).toMatchObject({ name: 'mine.csv' })
+  })
+
+  it("the file is forgotten at once: a reload right after starts on the site's data", async () => {
+    withIdb()
+    stubFetch(fakeResponse(VALID_CSV), fakeResponse(VALID_CSV), fakeResponse(VALID_CSV))
+    const result = await renderLoaded()
+    await act(() => result.current.openFile(fileOf('mine.csv', TWO)))
+    act(() => result.current.switchToSiteData())
+    await idle()
+    expect(await readLocalSource()).toBeNull()
+    // Another store over the same IndexedDB = the page reloaded
+    const reloaded = startStore().result
+    await vi.waitFor(() => expect(rowsOf(reloaded.current)).toHaveLength(1))
+    expect(reloaded.current.source).toMatchObject({ kind: 'site' })
+  })
+
+  it('once the Undo offer closed, Undo does nothing', async () => {
+    withIdb()
+    stubFetch(fakeResponse(VALID_CSV), fakeResponse(VALID_CSV))
+    const result = await renderLoaded()
+    await act(() => result.current.openFile(fileOf('mine.csv', TWO)))
+    act(() => result.current.switchToSiteData())
+    act(() => result.current.confirmForget())
+    act(() => result.current.undoSwitch())
+    await idle()
+    expect(result.current.source).toMatchObject({ kind: 'site' })
+  })
+
+  it('another file opened right after is remembered (the forget runs first)', async () => {
+    withIdb()
+    stubFetch(fakeResponse(VALID_CSV), fakeResponse(VALID_CSV))
+    const result = await renderLoaded()
+    await act(() => result.current.openFile(fileOf('mine.csv', TWO)))
+    act(() => result.current.switchToSiteData())
+    await act(() => result.current.openFile(fileOf('other.csv', THREE)))
+    await idle()
+    expect(await readLocalSource()).toMatchObject({ name: 'other.csv' })
+  })
+
+  it('Recent lists the files opened (newest first) and reopens one from its stored copy', async () => {
+    withIdb()
+    // The stored copy comes back as Node's Blob: rebuild it with Node's File (jsdom's own File
+    // would read a foreign Blob as "[object Blob]"; a browser has one kind)
+    vi.stubGlobal('File', NodeFile)
+    stubFetch(fakeResponse(VALID_CSV))
+    const result = await renderLoaded()
+    await act(() => result.current.openFile(fileOf('a.csv', TWO)))
+    await act(() => result.current.openFile(fileOf('b.csv', THREE)))
+    await idle()
+    expect(result.current.recentFiles.map((f) => f.name)).toEqual(['b.csv', 'a.csv'])
+    const a = result.current.recentFiles[1]
+    let r: OpenFileResult | undefined
+    await act(async () => {
+      r = await result.current.openRecent(a?.id ?? -1)
+    })
+    expect(r).toMatchObject({ status: 'opened', name: 'a.csv', shows: 2 })
+    expect(result.current.source).toMatchObject({ kind: 'local', name: 'a.csv', phase: 'ready' })
+    await idle()
+    expect(result.current.recentFiles.map((f) => f.name)).toEqual(['a.csv', 'b.csv'])
+    // An entry that's gone says so
+    await act(async () => {
+      r = await result.current.openRecent(-1)
+    })
+    expect(r).toMatchObject({ status: 'failed' })
   })
 })

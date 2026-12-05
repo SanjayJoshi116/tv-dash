@@ -4,6 +4,8 @@ import {
   allowProvokedErrors,
   content,
   CSV_GLOB,
+  TEST_CSV,
+  NOT_A_LIBRARY_CSV,
   disableFilePicker,
   row,
   showCards,
@@ -73,7 +75,8 @@ test('a picked file replaces the shows in place, is named in the panel and survi
   await expect(page.locator('#data-source-current')).toContainText('mine.csv')
   await expect(page.locator('#data-source-open')).toHaveText('Open again')
 
-  // Back to the site's data, also after a reload
+  // Back to the site's data, also after a reload right away (the file is forgotten at once; the
+  // Undo offer keeps a copy in memory only)
   await page.locator('#data-source-site').click()
   await expect(showCards(page)).toHaveCount(6)
   await page.reload()
@@ -138,12 +141,95 @@ test('dropping a CSV on the window opens it; the drop target shows during the dr
   await expect(showCards(page)).toHaveCount(3)
 })
 
+test('Undo after "Use the site\'s data" brings the file back; Recent reopens an earlier file', async ({
+  page,
+}) => {
+  test.slow()
+  await page.goto('/shows?sort=name')
+  await expect(showCards(page)).toHaveCount(6)
+  await openViaPanel(page, csvFile(MINE))
+  await expect(showCards(page)).toHaveCount(3)
+
+  await page.locator('#data-source').click()
+  await page.locator('#data-source-site').click()
+  await expect(showCards(page)).toHaveCount(6)
+  await page.locator('#data-source-undo').click()
+  await expect(showCards(page)).toHaveCount(3)
+  await expect(page.locator('#data-source')).toHaveAttribute(
+    'aria-label',
+    'Data: local file in use'
+  )
+
+  // Another file, then mine.csv again from Recent (its stored copy)
+  await openViaPanel(page, csvFile(TEST_CSV, 'other.csv'))
+  await expect(page.getByText('Loaded other.csv · 6 shows')).toBeVisible()
+  await page.locator('#data-source').click()
+  await page.getByRole('button', { name: 'Open mine.csv again' }).click()
+  await expect(showCards(page)).toHaveCount(3)
+  await expect(page.getByText('Loaded mine.csv · 3 shows')).toBeVisible()
+})
+
+// CSV text from the clipboard (a spreadsheet's copy): a paste event, as the browser sends it
+// The Data panel is open: its paste listener is attached (the button reflects that state)
+const panelOpen = (page: Page) =>
+  expect(page.locator('#data-source')).toHaveAttribute('aria-expanded', 'true')
+
+const pasteText = (page: Page, text: string) =>
+  page.evaluate((t) => {
+    const data = new DataTransfer()
+    data.setData('text/plain', t)
+    document.body.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })
+    )
+  }, text)
+
+test('CSV text pasted on the Data panel opens as "Pasted CSV"; other text says why', async ({
+  page,
+}) => {
+  await page.goto('/shows?sort=name')
+  await expect(showCards(page)).toHaveCount(6)
+  await page.locator('#data-source').click()
+  // The panel's paste listener is attached once it is open
+  await panelOpen(page)
+  await pasteText(page, NOT_A_LIBRARY_CSV)
+  await expect(page.getByText(/Couldn't use Pasted CSV: .*missing required columns/)).toBeVisible()
+  await expect(showCards(page)).toHaveCount(6)
+  // The error toast is wide enough to cover the Data button, and the mouse (still there from the
+  // click) holds it open by hovering: move away and let it close
+  await page.mouse.move(0, 0)
+  await expect(page.getByText(/Couldn't use Pasted CSV/)).toBeHidden()
+  await page.locator('#data-source').click()
+  await panelOpen(page)
+  await pasteText(page, MINE)
+  await expect(showCards(page)).toHaveCount(3)
+  await expect(page.getByText('Loaded Pasted CSV · 3 shows')).toBeVisible()
+  await page.locator('#data-source').click()
+  await expect(page.locator('#data-source-current')).toContainText('Pasted CSV')
+  // No file on disk behind it: never followed
+  await expect(page.locator('#data-source-follow')).toHaveText('Copy — use Open again to update')
+})
+
+test('CSV text dragged in from another app opens like a dropped file', async ({ page }) => {
+  await page.goto('/shows')
+  await expect(showCards(page)).toHaveCount(6)
+  const dt = await page.evaluateHandle((text) => {
+    const transfer = new DataTransfer()
+    transfer.setData('text/plain', text)
+    return transfer
+  }, MINE)
+  await page.dispatchEvent('body', 'dragenter', { dataTransfer: dt })
+  await expect(page.locator('#file-drop-overlay')).toBeVisible()
+  await page.dispatchEvent('body', 'drop', { dataTransfer: dt })
+  await expect(showCards(page)).toHaveCount(3)
+  await expect(page.getByText('Loaded Pasted CSV · 3 shows')).toBeVisible()
+})
+
 test('an unusable file keeps the current shows and says why', async ({ page }) => {
   // Sending the 21 MB file through Playwright takes most of the default 30s
   test.slow()
   await page.goto('/shows')
   await expect(showCards(page)).toHaveCount(6)
-  await openViaPanel(page, csvFile('ID,Title\n1,Show A\n', 'broken.csv'))
+  await openViaPanel(page, csvFile(NOT_A_LIBRARY_CSV, 'broken.csv'))
   await expect(page.getByText(/Couldn't use broken\.csv: .*missing required columns/)).toBeVisible()
   await expect(showCards(page)).toHaveCount(6)
 

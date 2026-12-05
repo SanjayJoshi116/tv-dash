@@ -119,6 +119,9 @@ type FakedCsvCache = Pick<
   | 'deleteCachedCsv'
   | 'deleteLocalSource'
   | 'rememberLocalFile'
+  | 'readLocalSource'
+  | 'readRecentFiles'
+  | 'readRecentFile'
 >
 
 // vi.mock('../utils/csvCache', ...) for the model test
@@ -156,6 +159,10 @@ export const fakeCsvCache: FakedCsvCache = {
       }
       return true
     }),
+  // (No model command reaches these: the Recent list stays empty)
+  readLocalSource: () => sched('readLocalSource', () => current().remembered),
+  readRecentFiles: () => Promise.resolve([]),
+  readRecentFile: () => Promise.resolve(null),
 }
 
 // vi.mock('../utils/parseCsvAsync', ...) for the model test: the real parser, released by the

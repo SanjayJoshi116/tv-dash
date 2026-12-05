@@ -105,6 +105,17 @@ function checkStep(s: TvDataState, prev: TvDataState | null, m: Model): string |
   if ('data' in s !== (s.status === 'ready')) return `data exposed while ${s.status}`
   if ('error' in s !== (s.status === 'error')) return `error exposed while ${s.status}`
   if (s.source.kind === 'demo') return 'demo source without ?data=demo'
+  // The site's phase agrees with the status (source-phases): data shown → a loaded phase, the error
+  // screen → failed, loading → booting
+  if (s.source.kind === 'site') {
+    const { phase } = s.source
+    const want: Record<typeof s.status, readonly string[]> = {
+      ready: ['cached-checking', 'stale', 'fresh'],
+      error: ['failed'],
+      loading: ['booting'],
+    }
+    if (!want[s.status].includes(phase)) return `site phase ${phase} while ${s.status}`
+  }
   if (s.status === 'ready') {
     const want = sourceName(s)
     const bad = s.data.find((row) => originOf(row.tvId) !== want)
@@ -196,6 +207,8 @@ async function runModel(init: Init, steps: Step[], s: fc.Scheduler) {
           m.choices.push({ kind: 'site' })
         }
         snap.switchToSiteData()
+        // (the Undo offer closes at once)
+        snap.confirmForget()
         return
       case 'refresh':
         m.inflight.push(snap.refresh())

@@ -108,6 +108,9 @@ export function row(r: Row): string {
 export const testLibrary = (n: number) =>
   csv(...Array.from({ length: n }, (_, i) => row({ id: i + 1, name: `Show ${i + 1}`, poster: '' })))
 
+// Not a library: a header without the required columns (and a row, so it isn't an empty file)
+export const NOT_A_LIBRARY_CSV = 'ID,Title\n1,Show A\n'
+
 // 6 valid shows covering every "unknown value" path and each progress state (not started:
 // Unknowny, Huge; in progress: Alpha, Fraction, Newbie; completed: Finished), plus 3 rows the parser must skip
 export const TEST_CSV = csv(

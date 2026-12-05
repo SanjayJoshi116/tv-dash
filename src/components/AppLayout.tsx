@@ -54,8 +54,8 @@ export function AppLayout() {
     refreshing,
     loadedAt,
     loadTiming,
-    revalidateFailed,
     lastChange,
+    launchFailed,
     sinceVisit,
     pendingReplace,
     acceptPending,
@@ -67,11 +67,18 @@ export function AppLayout() {
     opening,
     openFile,
     switchToSiteData,
+    confirmForget,
+    undoSwitch,
+    recentFiles,
+    openRecent,
     refreshLocal,
     reconnect,
+    diagnostics,
   } = useTvMeta()
   const data = readyData(tvData)
-  const loading = tvData.status === 'loading'
+  // A big file's first rows only (progressive first paint): a show not among them may still come
+  const loading =
+    tvData.status === 'loading' || (tvData.status === 'ready' && tvData.partial === true)
   const location = useLocation()
   const go = useGo()
   const screens = Grid.useBreakpoint()
@@ -186,9 +193,15 @@ export function AppLayout() {
               opening={opening}
               openFile={openFile}
               switchToSiteData={switchToSiteData}
+              confirmForget={confirmForget}
+              undoSwitch={undoSwitch}
+              recentFiles={recentFiles}
+              openRecent={openRecent}
               refreshLocal={refreshLocal}
               reconnect={reconnect}
               lastChange={lastChange}
+              launchFailed={launchFailed}
+              diagnostics={diagnostics}
             />
             <RefreshDataButton
               refresh={refresh}
@@ -230,7 +243,7 @@ export function AppLayout() {
             {/* Keyed by the saved time, so its "saved … ago" is computed fresh for each copy */}
             <StaleDataNotice
               key={loadedAt ?? 0}
-              revalidateFailed={revalidateFailed}
+              revalidateFailed={source.kind === 'site' && source.phase === 'stale'}
               savedAt={loadedAt}
               refreshing={refreshing}
               refresh={refresh}

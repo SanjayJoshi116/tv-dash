@@ -4,10 +4,11 @@
 // the store's context (storeContext.ts). Internal to src/data (lint-fenced).
 import type { ParseResult } from '../utils/parseCsvAsync'
 import { CSV_URL } from '../constants/paths'
-import type { LocalFollow, LocalRefreshResult, OpenFileResult } from '../context/useTvDataContext'
+import type { LocalPhase, LocalRefreshResult, OpenFileResult } from '../context/useTvDataContext'
 import {
   deleteLocalSource,
   readBoot,
+  readRecentFile,
   rememberLocalFile,
   type RememberedFile,
 } from '../utils/csvCache'
@@ -19,6 +20,7 @@ import { observeFile } from '../utils/fileObserver'
 import { TIMING } from '../constants/motion'
 import { parseTimed, type Fields, type PublishTiming, type StoreContext } from './storeContext'
 import type { BootSource } from './bootSources'
+import { isFollowing, transition, type SourceEvent } from './sourcePhase'
 
 // A local file bigger than this is refused before it's read
 export const MAX_LOCAL_CSV_BYTES = 20 * 1024 * 1024
@@ -36,6 +38,10 @@ export interface LocalSource {
     timing: PublishTiming,
     background: boolean
   ) => Promise<OpenFileResult>
+  // Open an entry of the Recent list (inside a click: a kept handle asks for permission again)
+  openRecent: (id: number) => Promise<OpenFileResult>
+  // A stored copy of a file, opened as the user's own choice (Undo of "Use the site's data")
+  openStored: (entry: RememberedFile) => Promise<OpenFileResult>
   // Parse + publish the remembered file (boot, or another tab's file accepted here)
   loadRemembered: (
     local: RememberedFile,
@@ -70,12 +76,9 @@ export function createLocalSource(ctx: StoreContext): LocalSource {
   let observed: FileSystemFileHandle | null = null
   let stopObserving: (() => void) | null = null
 
-  // The followed file's state changes; the source (and its epoch) stays the same
-  const setFollow = (follow: LocalFollow) => {
-    const current = ctx.fields().source
-    if (current.kind === 'local' && current.follow !== follow)
-      ctx.set({ source: { ...current, follow } })
-  }
+  // The followed file's state changes (its phase); the source (and its epoch) stays the same
+  const followEvent = (event: SourceEvent) =>
+    ctx.set({ source: transition(ctx.fields().source, event) })
 
   // Watch the followed file while it is the source (re-read on change, debounced — the same path as
   // a tab return); stop for any other source / follow state. A re-read publishes a new source object
@@ -83,7 +86,7 @@ export function createLocalSource(ctx: StoreContext): LocalSource {
   const syncObserver = () => {
     const src = ctx.fields().source
     // (set() never runs after dispose, so this never restarts a watch)
-    const want = src.kind === 'local' && src.follow === 'active' ? handle : null
+    const want = isFollowing(src) ? handle : null
     if (want === observed) return
     stopObserving?.()
     stopObserving = null
@@ -106,12 +109,12 @@ export function createLocalSource(ctx: StoreContext): LocalSource {
     // handle — this step must not set it after that
     let abandoned = false
     const source = (async (): Promise<Partial<Fields>> => {
-      let follow: LocalFollow = 'none'
+      let phase: LocalPhase = 'ready'
       if (local.handle) {
         const state = await local.handle
           .queryPermission?.({ mode: 'read' })
           .catch(() => 'prompt' as const)
-        follow = state === 'granted' || state === undefined ? 'active' : 'needs-permission'
+        phase = state === 'granted' || state === undefined ? 'following' : 'needs-permission'
       }
       // Superseded meanwhile: `handle` is the new choice's now (apply then drops the rows); or the
       // parse failed (nothing is published)
@@ -122,10 +125,10 @@ export function createLocalSource(ctx: StoreContext): LocalSource {
       return {
         source: {
           kind: 'local',
+          phase,
           name: local.name,
           size: local.size,
           openedAt: local.openedAt,
-          follow,
         },
         error: null,
         loading: false,
@@ -145,10 +148,13 @@ export function createLocalSource(ctx: StoreContext): LocalSource {
   // current data and source untouched.
   // `background`: a followed file's re-read (refreshLocal) — it never overtakes an open in flight
   // (the user's newer choice wins; the re-read is moot once that file replaces this one)
+  // `needsPermission`: a handle we may not read yet (a Recent entry whose permission wasn't granted
+  // again) — published as `needs-permission` (Reconnect), from the stored copy
   const openFileAs = async (
     file: File,
     fileHandle: FileSystemFileHandle | undefined,
-    background: boolean
+    background: boolean,
+    needsPermission = false
   ): Promise<OpenFileResult> => {
     const fail = (reason: string): OpenFileResult => ({ status: 'failed', name: file.name, reason })
     const overtaken = (): OpenFileResult => ({ status: 'superseded', name: file.name })
@@ -194,7 +200,7 @@ export function createLocalSource(ctx: StoreContext): LocalSource {
         )
       )
         return { status: 'held', name: file.name }
-      return await commitOpen(file, fileHandle, parsed, timing, background)
+      return await commitOpen(file, fileHandle, parsed, timing, background, needsPermission)
     } catch (err) {
       return fail(errorMessage(err))
     } finally {
@@ -213,7 +219,8 @@ export function createLocalSource(ctx: StoreContext): LocalSource {
     fileHandle: FileSystemFileHandle | undefined,
     parsed: ParseResult,
     timing: PublishTiming,
-    background: boolean
+    background: boolean,
+    needsPermission = false
   ): Promise<OpenFileResult> => {
     // A source choice: supersedes any boot / load / refresh of the site's CSV, so a late answer
     // can't replace the file
@@ -233,10 +240,10 @@ export function createLocalSource(ctx: StoreContext): LocalSource {
       ...(!background && { sourceOffer: null }),
       source: {
         kind: 'local',
+        phase: !fileHandle ? 'ready' : needsPermission ? 'needs-permission' : 'following',
         name: file.name,
         size: file.size,
         openedAt,
-        follow: fileHandle ? 'active' : 'none',
       },
     })
     // Skipped once another source was chosen (its own write / delete is queued after this one)
@@ -251,6 +258,8 @@ export function createLocalSource(ctx: StoreContext): LocalSource {
     // announced: it's no new choice (two tabs following different files would offer back and forth)
     if (remembered && !background)
       ctx.announce({ v: 1, type: 'local-opened', name: file.name, openedAt })
+    // (rememberLocalFile also put it at the top of the Recent list)
+    if (remembered) ctx.recentChanged()
     return {
       status: 'opened',
       name: file.name,
@@ -264,16 +273,15 @@ export function createLocalSource(ctx: StoreContext): LocalSource {
   const refreshLocal = async (): Promise<LocalRefreshResult> => {
     const src = ctx.fields().source
     const h = handle
-    if (!ctx.running() || src.kind !== 'local' || src.follow !== 'active' || !h)
-      return { kind: 'skipped' }
+    if (!ctx.running() || !isFollowing(src) || !h) return { kind: 'skipped' }
     // The user may switch source (or open another file) while we wait — then this check is moot.
-    // (A `follow` change of the same file — e.g. reconnect() — is not a source choice.)
+    // (A phase change of the same file — e.g. reconnect() — is not a source choice.)
     const signal = ctx.epochSignal()
     const superseded = () => signal.aborted
     const state = await h.queryPermission?.({ mode: 'read' }).catch(() => 'prompt' as const)
     if (superseded()) return { kind: 'skipped' }
     if (state !== undefined && state !== 'granted') {
-      setFollow('needs-permission')
+      followEvent('permission-needed')
       return { kind: 'skipped' }
     }
     let file: File
@@ -282,7 +290,7 @@ export function createLocalSource(ctx: StoreContext): LocalSource {
     } catch {
       if (superseded()) return { kind: 'skipped' }
       // Moved / deleted / renamed: keep the copy, stop following
-      setFollow('none')
+      followEvent('follow-lost')
       return { kind: 'unavailable', reason: 'it was moved or deleted' }
     }
     if (superseded()) return { kind: 'skipped' }
@@ -299,6 +307,35 @@ export function createLocalSource(ctx: StoreContext): LocalSource {
     return result.status === 'superseded' ? { kind: 'skipped' } : { kind: 'opened', result }
   }
 
+  // A stored copy (a Recent entry, or the file "Use the site's data" just left — its Undo), opened as
+  // the user's own choice. With a kept handle the file on disk is read (and followed) once read access
+  // is granted again; refused → the stored copy, waiting for Reconnect; the file moved / deleted →
+  // the stored copy, not followed
+  const openStored = async (entry: RememberedFile): Promise<OpenFileResult> => {
+    const stored = () =>
+      new File([entry.content], entry.name, {
+        type: 'text/csv',
+        lastModified: entry.lastModified ?? entry.openedAt,
+      })
+    const h = entry.handle
+    if (!h) return openFileAs(stored(), undefined, false)
+    const state = await h.requestPermission?.({ mode: 'read' }).catch(() => 'denied' as const)
+    if (state !== undefined && state !== 'granted') return openFileAs(stored(), h, false, true)
+    let file: File
+    try {
+      file = await h.getFile()
+    } catch {
+      return openFileAs(stored(), undefined, false)
+    }
+    return openFileAs(file, h, false)
+  }
+
+  const openRecent = async (id: number): Promise<OpenFileResult> => {
+    const entry = await readRecentFile(id)
+    if (!entry) return { status: 'failed', name: 'that file', reason: 'it is no longer in Recent' }
+    return openStored(entry)
+  }
+
   const reconnect = async (): Promise<LocalRefreshResult> => {
     const src = ctx.fields().source
     const h = handle
@@ -308,7 +345,7 @@ export function createLocalSource(ctx: StoreContext): LocalSource {
     if (signal.aborted) return { kind: 'skipped' }
     if (state !== undefined && state !== 'granted')
       return { kind: 'unavailable', reason: 'permission was not granted' }
-    setFollow('active')
+    followEvent('reconnected')
     return refreshLocal()
   }
 
@@ -317,6 +354,8 @@ export function createLocalSource(ctx: StoreContext): LocalSource {
     refreshLocal,
     reconnect,
     commitOpen,
+    openRecent,
+    openStored,
     loadRemembered,
     clearHandle: () => {
       handle = null

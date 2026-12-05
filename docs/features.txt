@@ -1,5 +1,5 @@
 TV Dashboard — Feature List
-Version 0.4.203
+Version 0.4.209
 
 ═══════════════════════════════════════
 DASHBOARD PAGE
@@ -499,8 +499,29 @@ HEADER
   ≤ 4 GB memory) are parsed in a background worker, with a
   "Reading <name>… N%" chip while they load (screen readers hear the file
   name once; on phones it sits above the bottom bar)
+- Very big libraries at startup: Shows lists the first rows ("Loading
+  more…") while the rest is parsed — its count, Export and the URL's
+  filters / page wait for the full list; Dashboard, Statistics and show
+  pages wait for the full data
 - Chrome / Edge: an opened file is followed — back to the tab re-reads it
   when it changed; after a reload, "Reconnect to <name>" (one click)
+- CSV text works like a file: paste it while the Data panel is open
+  (cells copied from a spreadsheet too: tab-separated text is read as
+  CSV), or drag it in from a spreadsheet — it opens as "Pasted CSV"
+  (remembered, not followed)
+- Installed app (Chrome / Edge): offered for "Open with" on .csv files —
+  it starts with that file (followed) instead of the remembered one; a
+  file it can't use is named with the reason
+- "Use the site's data" forgets the file at once (a reload right after
+  starts on the site's data) and offers Undo for a few seconds, which
+  opens it again
+- Data panel → Recent: the last 5 files opened (name, size, when;
+  "followed" when the browser kept access) — one click opens one again;
+  cleared by a reset
+- Data panel → Copy diagnostics: app version, browser, data source and
+  the last 50 loading steps (outcome, duration, sizes) for a bug report —
+  no show data, titles, TV IDs or file names; ?debug=store also logs the
+  steps to the browser console
 - Dev server: ?data=demo shows a built-in demo library for that visit
 - Data panel: export / import / delete your notes (JSON; on import the
   newer edit of each show wins). Dropped shows leave Continue Watching,

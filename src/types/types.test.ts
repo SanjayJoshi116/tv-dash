@@ -3,6 +3,7 @@ import type { Bucket, IsoDate, KnownStatus, TvData, TvId, TvSeries } from './ser
 import type { NumericSortKey, SortKey } from './filters'
 import type { PersonalEntry } from './personal'
 import type { ThemeName } from './theme'
+import type { DataSource } from '../context/useTvDataContext'
 import type { AppTo, ShowPath } from '../routes/paths'
 import { showPath } from '../routes/paths'
 import { STATUSES } from '../constants/colors'
@@ -116,6 +117,39 @@ describe('personal data', () => {
     void ok
     void undef
     void falsy
+  })
+})
+
+describe('data source phases', () => {
+  it('each source kind has only its own phases', () => {
+    const site: DataSource = { kind: 'site', phase: 'stale' }
+    const local: DataSource = {
+      kind: 'local',
+      phase: 'following',
+      name: 'a.csv',
+      size: 1,
+      openedAt: 1,
+    }
+    // @ts-expect-error a local file is never "out of date" (only the site's saved copy is)
+    const staleLocal: DataSource = {
+      kind: 'local',
+      phase: 'stale',
+      name: 'a.csv',
+      size: 1,
+      openedAt: 1,
+    }
+    // @ts-expect-error the site's CSV is never followed
+    const followedSite: DataSource = { kind: 'site', phase: 'following' }
+    // @ts-expect-error the demo set has one phase
+    const bootingDemo: DataSource = { kind: 'demo', phase: 'booting' }
+    // @ts-expect-error every source has a phase
+    const noPhase: DataSource = { kind: 'site' }
+    void site
+    void local
+    void staleLocal
+    void followedSite
+    void bootingDemo
+    void noPhase
   })
 })
 

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { MessageInstance } from 'antd/es/message/interface'
-import { announceOpen } from './dataSourceEvents'
+import { PASTED_CSV_NAME, announceOpen, csvFromTransfer, tsvToCsv } from './dataSourceEvents'
 
 function fakeApi() {
   return { success: vi.fn(), warning: vi.fn(), error: vi.fn() }
@@ -34,5 +34,47 @@ describe('announceOpen', () => {
     expect(api.warning).toHaveBeenCalledWith(
       "Loaded mine.csv · 1 show — it couldn't be saved for your next visit"
     )
+  })
+})
+
+describe("tsvToCsv (a spreadsheet's copy)", () => {
+  it('tab-separated text becomes CSV, quoting cells that need it', () => {
+    expect(tsvToCsv('TV ID\tName\tGenres\n1\tAlpha\tDrama, Crime')).toBe(
+      'TV ID,Name,Genres\r\n1,Alpha,"Drama, Crime"'
+    )
+  })
+
+  it('CSV (a comma in the first line) or text without a tab is left as it is', () => {
+    const csvText = 'TV ID,Name\n1\todd,A'
+    expect(tsvToCsv(csvText)).toBe(csvText)
+    expect(tsvToCsv('just words')).toBe('just words')
+  })
+})
+
+describe('csvFromTransfer (paste / drop)', () => {
+  const transfer = (files: File[], text = '') =>
+    ({
+      files,
+      getData: (type: string) => (type === 'text/plain' ? text : ''),
+    }) as unknown as DataTransfer
+
+  it('CSV text becomes a file named "Pasted CSV" with that text', async () => {
+    const text = 'TV ID,Name\n1,A'
+    const file = csvFromTransfer(transfer([], text))
+    expect(file?.name).toBe(PASTED_CSV_NAME)
+    expect(file?.type).toBe('text/csv')
+    expect(await file?.text()).toBe(text)
+  })
+
+  it('a copied / dropped CSV file wins over text; any file if none looks like a CSV', () => {
+    const csvFile = new File(['x'], 'shows.csv')
+    const other = new File(['x'], 'notes.txt', { type: 'text/plain' })
+    expect(csvFromTransfer(transfer([other, csvFile], 'text'))).toBe(csvFile)
+    expect(csvFromTransfer(transfer([other]))).toBe(other)
+  })
+
+  it('nothing (or only blank text) → null', () => {
+    expect(csvFromTransfer(null)).toBeNull()
+    expect(csvFromTransfer(transfer([], '   \n'))).toBeNull()
   })
 })

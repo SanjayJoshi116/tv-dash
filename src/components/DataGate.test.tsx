@@ -136,3 +136,28 @@ it('online error → Copy details writes title + description + cause', async () 
   )
   expect(await screen.findByText('Copied')).toBeTruthy()
 })
+
+it('partial data: lists get it with a "Loading more…" hint; a `whole` page shows its fallback', () => {
+  const partial: DataGateState = { status: 'ready', data: [show], partial: true, refetch: noop }
+  const { unmount } = render(<DataGate state={partial}>{names}</DataGate>)
+  expect(screen.getByText('Alpha')).toBeTruthy()
+  expect(screen.getByRole('status').textContent).toBe('Loading more…')
+  unmount()
+  render(
+    <DataGate state={partial} fallback={<p>skeleton</p>} whole>
+      {names}
+    </DataGate>
+  )
+  expect(screen.getByText('skeleton')).toBeTruthy()
+  expect(screen.queryByText('Alpha')).toBeNull()
+})
+
+it('full data shows no hint, also on a `whole` page', () => {
+  render(
+    <DataGate state={ready([show])} whole>
+      {names}
+    </DataGate>
+  )
+  expect(screen.getByText('Alpha')).toBeTruthy()
+  expect(screen.queryByText('Loading more…')).toBeNull()
+})

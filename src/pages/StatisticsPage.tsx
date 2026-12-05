@@ -48,7 +48,7 @@ const TAB_PARAM = 'tab'
 export function StatisticsPage() {
   const tvData = useTvData()
   return (
-    <DataGate state={tvData} fallback={<StatisticsSkeleton />}>
+    <DataGate state={tvData} fallback={<StatisticsSkeleton />} whole>
       {(data) => <StatisticsContent data={data} />}
     </DataGate>
   )

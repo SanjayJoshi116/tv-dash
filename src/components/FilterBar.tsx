@@ -71,7 +71,7 @@ interface Props {
   resultCount: number
   // The results are close matches (the search matched nothing exactly) — the count says so
   closeMatches?: boolean
-  // Downloads every matching show (all pages) as CSV; disabled at 0 results
+  // Downloads every matching show (all pages) as CSV; disabled at 0 results and while partial
   // withNotes: add the user's own marks (personal data) as extra columns
   onExport: (withNotes: boolean) => void
   // Whether there are personal entries to export (else "with my notes" is disabled)
@@ -83,6 +83,8 @@ interface Props {
   // Opens a show (the "Did you mean <name>?" suggestion chosen with the keyboard; a click follows
   // its link). Without it, no "Did you mean" is offered
   onOpenShow?: ((tvId: TvId) => void) | undefined
+  // Only a big file's first rows are in (progressive first paint): no library total, no export yet
+  partial?: boolean
 }
 
 export function FilterBar({
@@ -96,6 +98,7 @@ export function FilterBar({
   notesLoaded = true,
   actions,
   onOpenShow,
+  partial = false,
 }: Props) {
   const genreOptions = useMemo(
     () => uniqueGenres(data).map((g) => ({ label: g, value: g })),
@@ -440,9 +443,13 @@ export function FilterBar({
     />
   )
 
-  const countText = closeMatches
-    ? countLabel(resultCount, ['close match', 'close matches'])
-    : `${formatCount(resultCount)} of ${countLabel(data.length, ['show', 'shows'])}`
+  const countText = partial
+    ? `${formatCount(resultCount)} so far · loading more…`
+    : closeMatches
+      ? countLabel(resultCount, ['close match', 'close matches'])
+      : `${formatCount(resultCount)} of ${countLabel(data.length, ['show', 'shows'])}`
+  // Nothing to export, or not the whole library yet
+  const exportOff = resultCount === 0 || partial
   const resultShows = countLabel(resultCount, ['show', 'shows'])
   // Polite live region: the new count is announced after a filter change (from the deferred
   // result, so once typing settles), focus stays where it is
@@ -460,7 +467,7 @@ export function FilterBar({
         id="shows-export"
         size="small"
         icon={<DownloadOutlined />}
-        disabled={resultCount === 0}
+        disabled={exportOff}
         aria-label={`Export ${resultShows} as CSV`}
         onClick={() => onExport(false)}
       >
@@ -468,7 +475,7 @@ export function FilterBar({
       </Button>
       <Dropdown
         trigger={['click']}
-        disabled={resultCount === 0}
+        disabled={exportOff}
         menu={{
           items: [
             {
@@ -488,7 +495,7 @@ export function FilterBar({
           id="shows-export-more"
           size="small"
           icon={<DownOutlined />}
-          disabled={resultCount === 0}
+          disabled={exportOff}
           aria-label="More export options"
         />
       </Dropdown>

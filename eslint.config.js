@@ -34,7 +34,8 @@ const TEST_ONLY_IMPORTS = [
 // src/data only — the app reads the store through getAppTvDataStore() / the context hooks. Matches
 // `../data/<module>` (from outside src/data), not `./<module>` (inside it)
 const DATA_INTERNAL_IMPORT = {
-  regex: '(^|/)data/(storeContext|localSource|demoSource|bootSources)$',
+  regex:
+    '(^|/)data/(storeContext|localSource|demoSource|bootSources|sourcePhase|launchSource|storeLog)$',
   message:
     'Internal to the TV data store (src/data) — use getAppTvDataStore() / useTvData() / useTvMeta().',
 }

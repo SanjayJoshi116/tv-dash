@@ -73,7 +73,7 @@ const { Text } = Typography
 export function DashboardPage() {
   const tvData = useTvData()
   return (
-    <DataGate state={tvData} fallback={<DashboardSkeleton />}>
+    <DataGate state={tvData} fallback={<DashboardSkeleton />} whole>
       {(data) => <DashboardContent data={data} refetch={tvData.refetch} />}
     </DataGate>
   )

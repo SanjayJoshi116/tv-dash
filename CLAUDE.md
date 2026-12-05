@@ -1,15 +1,15 @@
 # CLAUDE.md — TV Dashboard
 
-Lean rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md`** (check it before touching an unfamiliar subsystem). Behavior contracts: `openspec/specs/<capability>/spec.md`.
+Lean rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md`** (read it before an unfamiliar subsystem). Behavior contracts: `openspec/specs/<capability>/spec.md`.
 
 ## Architecture
 
-- Single-page React app with no backend. Data: the static `public/tv_series.csv`, fetched at runtime.
+- React SPA, no backend. Data: the static `public/tv_series.csv`, fetched at runtime.
 - **Base path:** the app must work at the domain root or under a sub-path (`--base=/tv-dash/`). Use `BASE_PATH` / `CSV_URL` from `src/constants/paths.ts`. **Never hardcode an absolute app URL** (`'/tv_series.csv'`, `'/index.html'`).
 - **Data store:** `src/data/tvDataStore.ts` (page store: `getAppTvDataStore()`).
 - **Two selectors over one store:** `useTvData()` / `useShow(id)` are for pages; `useTvMeta()` is for the shell; a new meta field goes in `META_FIELD`. The only context is `TvDataStoreContext`. Never add a second published copy of store state.
-- **`refetch`** = full reload (skeletons, data cleared on error). **`refresh()`** = background reload: touches nothing until it succeeds, and on failure keeps the data and resolves `false`.
-- **Lookups:** use `getTvIndex(data)` / `findShow` (WeakMap per data array). Data is `TvData` (read-only rows + array, `types/series.ts`); never cast it mutable. A `TvId` comes only from the parser or `parseTvId`.
+- **`refetch`** = full reload (skeletons, data cleared on error). **`refresh()`** = background reload: touches nothing until it succeeds; a failure keeps the data and resolves `false`.
+- **Lookups:** use `getTvIndex(data)` / `findShow` (WeakMap per data array). Data is `TvData` (read-only, `types/series.ts`); never cast it mutable. A `TvId` comes only from the parser or `parseTvId`.
 - **Errors:** `TvDataError` is classified by stage, never by message text. All copy comes from `describeDataError`.
 - **Staleness in the store:** one idiom, the epoch `AbortController`. Capture `epoch.signal` at the start of every async step and check `aborted` after each await. Source choices go through `chooseSource()`. Never add a new counter or identity check (lifecycle: `running()`). Switch `OpenFileResult` on `status` exhaustively.
 
@@ -30,7 +30,7 @@ Lean rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md
 ## Theme system
 
 - Built-in themes: `THEME_DEFS` (`src/themes.ts`). A new theme is data only and must pass the contract test (`themes.test.ts`).
-- **Every theme-dependent color comes from the `Theme` object.** Never hardcode dark / light hexes. Access it with `useTheme()`. Tier colors come from the `constants/colors.ts` helpers (`ratingColor`, `sinceVisitColors`, …). Color distance / contrast floors: `colors.test.ts`.
+- **Every theme-dependent color comes from the `Theme` object.** Never hardcode dark / light hexes; read it with `useTheme()`. Tier colors come from the `constants/colors.ts` helpers (`ratingColor`, `sinceVisitColors`, …). Color distance / contrast floors: `colors.test.ts`.
 - **`src/themes.ts` and `src/utils/settings.ts` may import only `src/types/theme.ts`** (boot script; lint-fenced). Theme types come from `types/theme`.
 - Validate input with `isThemeName` / `parseThemePreference` / `parseCustomTheme`, never `THEMES[x] ?? fallback`.
 - `?theme=` overrides the theme for the visit and is never saved.
@@ -46,7 +46,7 @@ Lean rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md
 
 ## Persistence
 
-- All localStorage goes through `src/utils/settings.ts` (key `SETTINGS_KEY`). App code reads / writes settings with `readSetting` / `writeSetting` (`settingsSchema.ts`, lint-fenced); a new setting = a `SETTINGS_SCHEMA` row; renaming / reshaping one = a `MIGRATIONS` step (`settings.ts`). Never use `localStorage.clear()`.
+- All localStorage goes through `src/utils/settings.ts` (key `SETTINGS_KEY`). App code uses `readSetting` / `writeSetting` (`settingsSchema.ts`, lint-fenced); a new setting = a `SETTINGS_SCHEMA` row; renaming / reshaping one = a `MIGRATIONS` step (`settings.ts`). Never use `localStorage.clear()`.
 - A new storage key must be added to `resetSettings()`. **Exception:** personal data (`tvdash-personal` + IndexedDB `tvdash-notes`) survives a reset.
 - Cross-tab sync: `subscribeSetting(key, …)` (raw `subscribeSettings` is lint-fenced). Shows filters are intentionally not live.
 - Delayed saves: `useDebouncedSave` / `useKeyedDebouncedSave` only. They flush on unmount **and** `pagehide`. Never hand-roll `setTimeout`.
@@ -54,9 +54,9 @@ Lean rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md
 
 ## Components & data flow
 
-- Pages read the contexts; components get data through props. Exceptions: `docs/Claude_History.md`; don't add more casually.
-- Data pages use `<DataGate state={useTvData()} fallback={<PageSkeleton/>}>{data => …}</DataGate>`. Memos that need `data` go in an inner content component.
-- Shared state UIs: `LoadingState`, `ErrorState`, `useCopyToClipboard`. Never inline Spin / Alert patterns. Empty / not-found states use antd `Empty` inline.
+- Pages read the contexts; components get data through props. Exceptions: `docs/Claude_History.md` (don't add more).
+- Data pages use `<DataGate state={useTvData()} fallback={<PageSkeleton/>}>{data => …}</DataGate>`. Memos that need `data` go in an inner content component. Pages needing every row pass `whole`; on partial rows: no totals, export or URL sanitizing.
+- Shared state UIs: `LoadingState`, `ErrorState`, `useCopyToClipboard` (own holder: `copyWithToast(api, …)`). Never inline Spin / Alert patterns. Empty / not-found states use antd `Empty` inline.
 - **Every element that opens a show is a `<ShowLink>`.** Clickable non-links spread `activateOnKey(fn)` (`utils/a11y.ts`: `onKeyDown` + `onKeyUp`).
 - **A new page = one `PAGES` row** (`src/routes/pages.ts`). Page titles come only from `pageTitleFor`.
 - A new Dashboard section = a row in `pages/dashboard/sections.ts` + a renderer file; a list cap is its row's `limit` (`sectionLimit`). A new chart = an id + a `CHARTS` row + rows in `chartRows.ts`.
@@ -73,23 +73,23 @@ Lean rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md
 
 - Shows view state lives in the URL (codec in `showFilters.ts`). Search typing replaces history entries; other changes push. Statistics scope + tab are URL only.
 - `Content` (`#app-content`) scrolls, not the window: `useScrollRestoration`, no `ScrollRestoration`.
-- Keys: `useHotkeys` only (never a raw `keydown` listener). The list is `SHORTCUTS` / `PAGE_SHORTCUTS`. A modal with focusable content calls `useSuspendShortcuts(open)`.
+- Keys: `useHotkeys` only (never a raw `keydown` listener). The list is `SHORTCUTS` / `PAGE_SHORTCUTS`. A modal with focusable content calls `useSuspendShortcuts(open)`. "Is it a text field": `isTypingTarget` only.
 - Navigate with `useGo()` (targets typed `AppTo`; raw `useNavigate` and hand-built `/shows/…` are lint-fenced). Show-detail matching: `useMatch('/shows/:id')`. Path compares: `normalizePath`.
 
 ## Motion, a11y, lint
 
 - Every animation reads `usePrefersReducedMotion()`: Recharts `isAnimationActive={!reducedMotion}`, CSS via `transition(MOTION.x, reducedMotion)`; never wait for an animation event under reduced motion. Durations / delays: `constants/motion.ts`. `ResponsiveContainer` gets `debounce={TIMING.chartResizeDebounce}`.
 - Every `Input` / `Select` / `Slider` / `Segmented` needs an `id` (and `name` where it applies).
-- `react-hooks/set-state-in-effect`: don't use the render-time-adjustment pattern by reflex (it breaks under StrictMode). Suppress the rule with a comment instead.
+- `react-hooks/set-state-in-effect`: no render-time-adjustment pattern by reflex (breaks under StrictMode); suppress the rule with a comment.
 - Indexed reads may be `undefined`: handle it; no `!` in app code (tests: `!` / `at()`).
-- `react-hooks/refs`: never create ref-reading objects during render. Create them lazily behind a `useState` facade.
+- `react-hooks/refs`: ref-reading objects are created lazily behind a `useState` facade, never during render.
 
 ## CSV generator (`tools/tvdash_gen/`)
 
 - `core.py` never imports Tk; window and CLI save only through `save_seasons` / `CsvStore`: backup first (a failed backup aborts the save), then temp file + `os.replace`; several writes as one undo step go in `CsvStore.batch()`. Rows match by `row_id`.
 - Window TMDB calls run in workers only (`run_bg` / `post`).
 - TMDB credential only via `read_credential` (environment): never hardcoded or printed; errors go through `redact`.
-- `ruff check`, `ruff format --check`, `mypy` and `pytest` must pass (CI). Details: `docs/Claude_History.md` → CSV Generator.
+- `ruff check`, `ruff format --check`, `mypy` and `pytest` must pass (CI).
 
 ## Tests
 
@@ -116,9 +116,7 @@ Lean rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md
 ## Commands
 
 ```bash
-npm run dev | dev:lan | preview:lan | build | test | test:coverage | lint | format | format:check
-npm run analyze       # → reports/
-npm run e2e | e2e:pwa | e2e:subpath
-npm run build:pages | build:demo
+npm run dev | dev:lan | preview:lan | build | build:pages | build:demo | analyze   # → reports/
+npm run test | test:coverage | lint | format | format:check | e2e | e2e:pwa | e2e:subpath
 npm run test:gen | bench   # local only
 ```

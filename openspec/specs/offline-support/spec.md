@@ -55,3 +55,10 @@ The page's theme color (used for browser and installed-app chrome) SHALL match t
 #### Scenario: Theme switch
 - **WHEN** the user switches from Default Dark to Default Light
 - **THEN** the page's theme color changes to Default Light's header background
+
+### Requirement: Installed app handles CSV files
+The installable app's manifest SHALL declare it as a handler for CSV files, at the app's base path.
+
+#### Scenario: Manifest entry
+- **WHEN** the manifest is served (at the domain root or a sub-path)
+- **THEN** it declares a file handler for `.csv` / `text/csv` whose action is inside the app's base path

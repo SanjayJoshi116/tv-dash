@@ -8,6 +8,7 @@ import { findShow } from '../utils/derive'
 import { useStoreSelector, type ExternalStore } from '../hooks/useStoreSelector'
 import { shallowEqual } from '../utils/shallowEqual'
 import type { HoldReason, LibrarySize } from '../utils/shrinkGuard'
+import type { RecentFile } from '../utils/csvCache'
 
 // The store context + consumer hooks live in a component-free module so Fast Refresh never
 // recreates the context when TvDataProvider.tsx is edited — a recreated context would leave
@@ -15,14 +16,20 @@ import type { HoldReason, LibrarySize } from '../utils/shrinkGuard'
 // over the one store (no second published copy to keep in sync).
 
 // Where the data comes from: the site's CSV, a file the user opened (remembered), or the dev demo set
-// A local file is `follow: 'active'` when the browser lets us re-read it from disk (File System
-// Access API), 'needs-permission' after a reload until the user reconnects, 'none' for a copy
-// (other browsers, dropped files)
-export type LocalFollow = 'none' | 'active' | 'needs-permission'
+// — each with its own phase, so a combination that means nothing (a local file "out of date") can't be
+// written. Phases change only through `transition()` (src/data/sourcePhase.ts).
+// Site: `booting` — loading, nothing shown yet (also a Retry); `cached-checking` — the saved copy from
+// a previous visit is shown, not yet confirmed by the server; `stale` — that check failed (the "may be
+// out of date" notice); `fresh` — the server's data; `failed` — the full load failed (the error screen).
+export type SitePhase = 'booting' | 'cached-checking' | 'stale' | 'fresh' | 'failed'
+// Local: `following` — the browser lets us re-read it from disk (File System Access API);
+// `needs-permission` — after a reload, until the user reconnects; `ready` — a copy (other browsers,
+// dropped files, a followed file that was moved)
+export type LocalPhase = 'ready' | 'following' | 'needs-permission'
 export type DataSource =
-  | { kind: 'site' }
-  | { kind: 'local'; name: string; size: number; openedAt: number; follow: LocalFollow }
-  | { kind: 'demo' }
+  | { kind: 'site'; phase: SitePhase }
+  | { kind: 'local'; phase: LocalPhase; name: string; size: number; openedAt: number }
+  | { kind: 'demo'; phase: 'ready' }
 
 // Re-reading a followed file: nothing new, the open result, or why it couldn't be read
 export type LocalRefreshResult =
@@ -78,7 +85,15 @@ interface TvSourceControls {
   openProgress: OpenProgress | null
   // `handle`: the file on disk (File System Access API) — the source is then followed
   openFile: (file: File, handle?: FileSystemFileHandle) => Promise<OpenFileResult>
+  // Back to the site's data: the remembered file is forgotten at once. undoSwitch opens it again from
+  // a copy kept in memory until the Undo offer closes (confirmForget drops the copy)
   switchToSiteData: () => void
+  confirmForget: () => void
+  undoSwitch: () => void
+  // The last local files opened (Data panel → Recent), newest first; reopen one by its id (inside a
+  // click: a kept handle asks for permission again)
+  recentFiles: RecentFile[]
+  openRecent: (id: number) => Promise<OpenFileResult>
   // Re-read a followed local file if it changed on disk (tab return)
   refreshLocal: () => Promise<LocalRefreshResult>
   // Ask for permission again (must run inside a click) and re-read the file
@@ -93,6 +108,9 @@ interface TvSourceControls {
   // Switch to it (the remembered file / the site's data) / keep this tab's data
   acceptSourceOffer: () => void
   dismissSourceOffer: () => void
+  // The Data panel's "Copy diagnostics": version, browser, source and the last loading steps as plain
+  // text — no show data, titles, TV IDs or file names (src/data/storeLog.ts)
+  diagnostics: () => string
 }
 
 // What the TV data store (data/tvDataStore.ts) publishes: the load state plus shell-level fields
@@ -107,9 +125,6 @@ interface TvDataCommon extends TvSourceControls {
   // When the current data was loaded (ms since epoch); null before the first success. For the
   // saved copy shown at boot: when it was saved.
   loadedAt: number | null
-  // The data shown is the saved copy from a previous visit and the server check after that instant
-  // start failed (StaleDataNotice)
-  revalidateFailed: boolean
   // The last published load's fetch / parse durations (null before the first load) — shell only
   loadTiming: LoadTiming | null
   // What the last reload of the same source changed (refresh / re-read confirmations)
@@ -117,13 +132,23 @@ interface TvDataCommon extends TvSourceControls {
   // What the server's data changed against the saved copy shown at start ("New since your last
   // visit"); null when nothing changed, the check failed, or another source was chosen
   sinceVisit: LoadChange | null
+  // A file opened from the OS (file handler) that couldn't be used: announced once (a new object per
+  // failure); the data shown stays as it was
+  launchFailed: LaunchFailure | null
 }
 
-// The loading → error → data order as a type: `data` exists only once ready, `error` only on failure
+export interface LaunchFailure {
+  name: string
+  reason: string
+}
+
+// The loading → error → data order as a type: `data` exists only once ready, `error` only on failure.
+// `partial`: the first rows of a big file still being parsed (progressive first paint) — lists may
+// show them, totals / statistics wait for the full data (DataGate `whole`)
 type LoadState =
   | { status: 'loading' }
   | { status: 'error'; error: TvDataError }
-  | { status: 'ready'; data: TvData }
+  | { status: 'ready'; data: TvData; partial?: true }
 
 // `meta`: the meta value as one object, replaced only when one of its fields changes (useTvMeta)
 export type TvDataState = TvDataCommon & LoadState & { meta: TvMetaValue }
@@ -156,7 +181,12 @@ function selectData(s: TvDataState): TvDataValue {
     case 'error':
       return { status: 'error', error: s.error, refetch: s.refetch }
     default:
-      return { status: 'ready', data: s.data, refetch: s.refetch }
+      return {
+        status: 'ready',
+        data: s.data,
+        refetch: s.refetch,
+        ...(s.partial && { partial: true as const }),
+      }
   }
 }
 
@@ -194,7 +224,12 @@ function lookupShow(state: LoadState, id: string | undefined): ShowLookup {
       ? { status: 'error', error: state.error }
       : { status: 'loading' }
   const show = findShow(state.data, id)
-  return show ? { status: 'found', show } : { status: 'not-found' }
+  // Not among the first rows of a file still being parsed: maybe among the rest
+  return show
+    ? { status: 'found', show }
+    : state.partial
+      ? { status: 'loading' }
+      : { status: 'not-found' }
 }
 
 // Same status and the same show object (rows equal to the previous data keep their objects)

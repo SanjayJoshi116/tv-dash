@@ -10,6 +10,7 @@ import type { TvDataError } from '../utils/dataError'
 import type {
   DataSource,
   LastChange,
+  LaunchFailure,
   OpenProgress,
   PendingReplace,
   SourceOffer,
@@ -19,13 +20,18 @@ import type { CsvLoaded, CsvResource } from '../utils/csvResource'
 import type { LoadChange } from '../utils/reuseRows'
 import type { LibrarySize } from '../utils/shrinkGuard'
 import type { DataMessage } from '../utils/dataChannel'
+import type { RecentFile } from '../utils/csvCache'
 
-export const SITE: DataSource = { kind: 'site' }
+// The site's CSV chosen as the source: loading until its saved copy or the server answers
+export const SITE: DataSource = { kind: 'site', phase: 'booting' }
 
 // The published fields (everything in TvDataState that isn't an action)
 export interface Fields {
   data: TvData
   loading: boolean
+  // `data` is the first rows of a big file still being parsed (progressive first paint, v0.4.208):
+  // published while nothing was on screen, replaced by the full data; no warnings / totals yet
+  partial: boolean
   error: TvDataError | null
   // Skipped-row warnings from the last successful parse — surfaced as a banner by AppLayout
   warnings: CsvWarning[]
@@ -35,9 +41,8 @@ export interface Fields {
   refreshing: boolean
   // The last published load's fetch / parse durations (load-timing; dev tooltip)
   loadTiming: LoadTiming | null
-  // The background check after an instant start from the saved copy failed (StaleDataNotice)
-  revalidateFailed: boolean
-  // Where the data comes from; refresh / Retry / auto-refresh only apply to the site's CSV
+  // Where the data comes from, and its phase (sourcePhase.ts: changed only through transition());
+  // refresh / Retry / auto-refresh only apply to the site's CSV
   source: DataSource
   // A local file is being read / parsed
   opening: boolean
@@ -45,12 +50,16 @@ export interface Fields {
   openProgress: OpenProgress | null
   // What the last reload of the same source changed (null after a first load / a source choice)
   lastChange: LastChange | null
+  // The last file opened from the OS that couldn't be used (announced once by the Data button)
+  launchFailed: LaunchFailure | null
   // The server's changes against the saved copy shown at start ("New since your last visit")
   sinceVisit: LoadChange | null
   // A background reload held by the shrink guard, waiting for the user's answer
   pendingReplace: PendingReplace | null
   // Another tab's source choice, offered here (never switched to unasked)
   sourceOffer: SourceOffer | null
+  // The last local files opened (the Data panel's Recent list)
+  recentFiles: RecentFile[]
 }
 
 // How long a load's text and parse took, and its size (characters for a text, bytes for a file) —
@@ -129,4 +138,6 @@ export interface StoreContext {
   held: () => Held | null
   // The next publish replaces the data with another source's (no "what changed" for it)
   markReplacement: (replacement: boolean) => void
+  // A file was remembered: read the Recent list again
+  recentChanged: () => void
 }

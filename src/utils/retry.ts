@@ -72,3 +72,19 @@ export function anySignal(a: AbortSignal, b: AbortSignal): LinkedSignal {
   }
   return { signal: child.signal, dispose: detach }
 }
+
+// Resolves true after `ms`, or false as soon as `signal` aborts (the wait is cancelled with it)
+export function waitUnlessAborted(ms: number, signal: AbortSignal): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (signal.aborted) return resolve(false)
+    const onAbort = () => {
+      clearTimeout(id)
+      resolve(false)
+    }
+    const id = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort)
+      resolve(true)
+    }, ms)
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
+}

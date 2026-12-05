@@ -7,7 +7,11 @@ import {
   readBoot,
   readCachedCsv,
   readLocalSource,
+  readRecentFile,
+  readRecentFiles,
   rememberLocalFile,
+  RECENT_MAX,
+  RECENT_MAX_BYTES,
   writeCachedCsv,
   writeLocalSource,
   type CachedCsv,
@@ -28,7 +32,7 @@ const asRead = (e: CachedCsv) => ({ ...e, textSavedAt: e.savedAt })
 const asRemembered = ({ text, blob, ...rest }: LocalSource) => ({ ...rest, content: blob ?? text })
 
 // Raw records, straight from IndexedDB (no merging / validation), through the same plumbing
-const RAW_DB = { name: CSV_DB_NAME, version: 3, stores: ['csv', 'source', 'csvMeta'] }
+const RAW_DB = { name: CSV_DB_NAME, version: 4, stores: ['csv', 'source', 'csvMeta', 'recent'] }
 const rawRecord = async (store: string, key: string): Promise<unknown> =>
   (await runTx(RAW_DB, store, 'readonly', (tx) => tx.objectStore(store).get(key)))?.result ??
   undefined
@@ -354,10 +358,13 @@ describe('rememberLocalFile (the fallbacks)', () => {
     } as unknown as File
     const put = vi.spyOn(FakeObjectStore.prototype, 'put')
     expect(await rememberLocalFile(notCloneable, { openedAt: 5 }, { handle: badHandle })).toBe(true)
-    const shapes = put.mock.calls.map(([v]) => {
-      const e = v as Record<string, unknown>
-      return `${'blob' in e ? 'blob' : 'text'}${'handle' in e ? '+handle' : ''}`
-    })
+    // (the Recent list's puts are arrays: not the remembered record)
+    const shapes = put.mock.calls
+      .filter(([v]) => !Array.isArray(v))
+      .map(([v]) => {
+        const e = v as Record<string, unknown>
+        return `${'blob' in e ? 'blob' : 'text'}${'handle' in e ? '+handle' : ''}`
+      })
     expect(shapes).toEqual(['blob+handle', 'blob', 'text+handle', 'text'])
   })
 
@@ -371,5 +378,68 @@ describe('rememberLocalFile (the fallbacks)', () => {
   it('nothing can be stored → false', async () => {
     vi.stubGlobal('indexedDB', undefined)
     expect(await rememberLocalFile(file(), { openedAt: 5 })).toBe(false)
+  })
+})
+
+describe('Recent list (fed by rememberLocalFile)', () => {
+  const fileOf = (name: string, text = 'TV ID,Name', lastModified = 1) =>
+    new File([text], name, { type: 'text/csv', lastModified })
+
+  it('every remembered file is listed, newest first; the same name replaces its entry', async () => {
+    await rememberLocalFile(fileOf('a.csv'), { openedAt: 1 })
+    await rememberLocalFile(fileOf('b.csv'), { openedAt: 2 })
+    await rememberLocalFile(fileOf('a.csv', 'TV ID,Name,X'), { openedAt: 3 })
+    expect(await readRecentFiles()).toEqual([
+      { id: 3, name: 'a.csv', size: 12, openedAt: 3, followable: false },
+      { id: 2, name: 'b.csv', size: 10, openedAt: 2, followable: false },
+    ])
+    const back = await readRecentFile(3)
+    expect(back).toMatchObject({ name: 'a.csv', lastModified: 1 })
+    expect(await (back?.content as Blob).text()).toBe('TV ID,Name,X')
+    expect(await readRecentFile(99)).toBeNull()
+  })
+
+  it(`keeps at most ${RECENT_MAX} entries`, async () => {
+    for (let i = 1; i <= RECENT_MAX + 2; i++)
+      await rememberLocalFile(fileOf(`f${i}.csv`), { openedAt: i })
+    const list = await readRecentFiles()
+    expect(list.map((f) => f.name)).toEqual(
+      Array.from({ length: RECENT_MAX }, (_, i) => `f${RECENT_MAX + 2 - i}.csv`)
+    )
+  })
+
+  it('drops the oldest entries past the size cap (the newest always stays)', async () => {
+    // Size is what the record says: two files that together pass the cap
+    const big = (name: string) =>
+      ({
+        name,
+        size: RECENT_MAX_BYTES - 1,
+        lastModified: 1,
+        type: 'text/csv',
+        text: () => Promise.resolve('x'),
+      }) as unknown as File
+    await rememberLocalFile(big('old.csv'), { openedAt: 1 })
+    await rememberLocalFile(big('new.csv'), { openedAt: 2 })
+    expect((await readRecentFiles()).map((f) => f.name)).toEqual(['new.csv'])
+  })
+
+  it("a handle that can't be stored: listed without it (not followable)", async () => {
+    const badHandle = {
+      kind: 'file',
+      name: 'a.csv',
+      getFile: () => Promise.resolve(fileOf('a.csv')),
+    } as unknown as FileSystemFileHandle
+    await rememberLocalFile(fileOf('a.csv'), { openedAt: 1 }, { handle: badHandle })
+    expect(await readRecentFiles()).toEqual([
+      { id: 1, name: 'a.csv', size: 10, openedAt: 1, followable: false },
+    ])
+  })
+
+  it('forgetting the remembered file keeps the list; a reset clears it', async () => {
+    await rememberLocalFile(fileOf('a.csv'), { openedAt: 1 })
+    await deleteLocalSource()
+    expect(await readRecentFiles()).toHaveLength(1)
+    resetSettings()
+    expect(await readRecentFiles()).toEqual([])
   })
 })

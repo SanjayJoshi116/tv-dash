@@ -7,17 +7,22 @@ import type { StoreContext } from './storeContext'
 import type { LocalSource } from './localSource'
 import { demoBoot } from './demoSource'
 import { localBoot } from './localSource'
+import { launchBoot, type LaunchInbox } from './launchSource'
 
 // What one boot's sources share: the remembered-file boot reads the saved site copy in the same
 // IndexedDB transaction (readBoot) and leaves it here for the site boot, with the timer of that read
+// `launched`: the page was opened by the manifest's file handler (launchSource.ts)
 export interface BootRun {
   site?: Promise<SavedCsv | null>
   read?: () => FetchTiming
+  launched?: boolean
 }
 
 export interface BootContext extends StoreContext {
   run: BootRun
   local: LocalSource
+  // This page's OS launches (null without the File Handling API)
+  launches: LaunchInbox | null
   // The site's CSV: the saved copy first, else the full load (tvDataStore.ts)
   startSite: (
     signal: AbortSignal,
@@ -44,5 +49,5 @@ export const siteBoot: BootSource = {
   },
 }
 
-// Dev demo set (`?data=demo`) → the remembered local file → the site's CSV
-export const BOOT_SOURCES: readonly BootSource[] = [demoBoot, localBoot, siteBoot]
+// Dev demo set (`?data=demo`) → a file opened from the OS → the remembered local file → the site's CSV
+export const BOOT_SOURCES: readonly BootSource[] = [demoBoot, launchBoot, localBoot, siteBoot]

@@ -4,6 +4,7 @@ import {
   content,
   CSV_GLOB,
   exactText,
+  NOT_A_LIBRARY_CSV,
   pickOption,
   row,
   selectById,
@@ -171,7 +172,7 @@ test.describe('failed CSV load', () => {
 
   test('an unreadable CSV names the missing columns', async ({ page }) => {
     await page.route(CSV_GLOB, (route) =>
-      route.fulfill({ status: 200, contentType: 'text/csv', body: 'ID,Title\n1,Show A\n' })
+      route.fulfill({ status: 200, contentType: 'text/csv', body: NOT_A_LIBRARY_CSV })
     )
     await page.goto('/shows')
     await expect(content(page)).toContainText("The data file couldn't be read")

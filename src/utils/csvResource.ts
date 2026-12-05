@@ -6,7 +6,7 @@
 import { FETCH_TIMEOUT_MS, HttpError, type TvDataError } from './dataError'
 import { conditionalHeaders, fetchText, type Validators } from './csvFetch'
 import { errorMessage } from './errorMessage'
-import { RETRY_DELAYS_MS, isTransient, timeoutSignal } from './retry'
+import { RETRY_DELAYS_MS, isTransient, timeoutSignal, waitUnlessAborted } from './retry'
 import { fetchTimer, timedParse, type FetchTiming } from './loadTiming'
 
 // A successful load or refresh. `parsed: null` = the text is the current one (a 304, or a 200 with
@@ -22,10 +22,17 @@ export interface CsvLoaded<T> {
   worker: boolean
 }
 
-export interface CsvResourceOptions<T> {
+export interface CsvResourceOptions<T, P = never> {
   url: string
-  // Throws for a file that can't be read; `onStrategy(worker)` says which path parsed (timing)
-  parse: (text: string, onStrategy: (worker: boolean) => void) => Promise<T>
+  // Throws for a file that can't be read; `onStrategy(worker)` says which path parsed (timing);
+  // `onPartial` (given for a full load only) takes what is parsed so far
+  parse: (
+    text: string,
+    onStrategy: (worker: boolean) => void,
+    onPartial?: (partial: P) => void
+  ) => Promise<T>
+  // A full load's parse so far (progressive first paint), while the load isn't stale
+  onPartial?: (partial: P) => void
   timeoutMs?: number
   retryDelays?: readonly number[]
   // Called synchronously once a load / refresh is known not to be stale
@@ -56,22 +63,6 @@ export interface CsvResource {
 // Thrown by the parse stage, so a failure is classified by where it happened, not by its text
 class ParseStageError extends Error {}
 
-// Resolves true after `ms`, or false as soon as `signal` aborts (the wait is cancelled with it)
-function waitUnlessAborted(ms: number, signal: AbortSignal): Promise<boolean> {
-  return new Promise((resolve) => {
-    if (signal.aborted) return resolve(false)
-    const onAbort = () => {
-      clearTimeout(id)
-      resolve(false)
-    }
-    const id = setTimeout(() => {
-      signal.removeEventListener('abort', onAbort)
-      resolve(true)
-    }, ms)
-    signal.addEventListener('abort', onAbort, { once: true })
-  })
-}
-
 function classify(err: unknown, timedOut: boolean, timeoutMs: number): TvDataError {
   if (timedOut) return { kind: 'timeout', message: `No response within ${timeoutMs / 1000}s` }
   if (err instanceof HttpError)
@@ -85,7 +76,7 @@ function classify(err: unknown, timedOut: boolean, timeoutMs: number): TvDataErr
   return { kind: 'network', message: errorMessage(err) }
 }
 
-export function createCsvResource<T>(options: CsvResourceOptions<T>): CsvResource {
+export function createCsvResource<T, P = never>(options: CsvResourceOptions<T, P>): CsvResource {
   const timeoutMs = options.timeoutMs ?? FETCH_TIMEOUT_MS
   const retryDelays = options.retryDelays ?? RETRY_DELAYS_MS
   let disposed = false
@@ -128,7 +119,18 @@ export function createCsvResource<T>(options: CsvResourceOptions<T>): CsvResourc
           result: parsed,
           parseMs,
           worker,
-        } = await timedParse((onStrategy) => options.parse(text, onStrategy)))
+        } = await timedParse((onStrategy) =>
+          options.parse(
+            text,
+            onStrategy,
+            // Only a full load paints early (a refresh never shows partial data over the current)
+            via === 'load' && options.onPartial
+              ? (partial) => {
+                  if (!isStale()) options.onPartial?.(partial)
+                }
+              : undefined
+          )
+        ))
       } catch (err) {
         throw new ParseStageError(errorMessage(err))
       }

@@ -16,12 +16,15 @@ import {
   deleteLocalSource,
   readCachedCsv,
   readLocalSource,
+  readRecentFiles,
   writeCachedCsv,
+  type RememberedFile,
   type SavedCsv,
 } from '../utils/csvCache'
 import {
   fetchTimer,
   markDataShown,
+  now,
   recordLoad,
   type FetchTiming,
   type LoadOrigin,
@@ -31,7 +34,10 @@ import {
 import type { Validators } from '../utils/csvFetch'
 import { createCsvResource, type CsvLoaded } from '../utils/csvResource'
 import { holdReason } from '../utils/shrinkGuard'
+import { showsSavedCopy, transition } from './sourcePhase'
+import { consumeLaunchParam, listenForLaunches } from './launchSource'
 import { CSV_FILE } from '../constants/csvFile'
+import type { TvData } from '../types/series'
 import { isEmptyChange, noChange, reuseRows, type LoadChange } from '../utils/reuseRows'
 import { openDataChannel, type DataChannel, type DataMessage } from '../utils/dataChannel'
 import {
@@ -45,6 +51,8 @@ import {
 } from './storeContext'
 import { createLocalSource, type LocalSource } from './localSource'
 import { BOOT_SOURCES, type BootContext } from './bootSources'
+import { createStoreLog, debugStoreFlag, formatDiagnostics, type StoreLogInput } from './storeLog'
+import type { LocalRefreshResult, OpenFileResult } from '../context/useTvDataContext'
 
 // A local file bigger than this is refused before it's read
 export { MAX_LOCAL_CSV_BYTES } from './localSource'
@@ -76,14 +84,15 @@ const META_FIELD: Record<keyof Fields & keyof TvMetaValue, true> = {
   warnings: true,
   refreshing: true,
   loadedAt: true,
-  revalidateFailed: true,
   loadTiming: true,
   source: true,
   opening: true,
   lastChange: true,
+  launchFailed: true,
   sinceVisit: true,
   pendingReplace: true,
   sourceOffer: true,
+  recentFiles: true,
 }
 type MetaField = keyof typeof META_FIELD
 const META_LIST = Object.keys(META_FIELD) as MetaField[]
@@ -93,28 +102,50 @@ export function createTvDataStore(): TestableTvDataStore {
   let fields: Fields = {
     data: [],
     loading: true,
+    partial: false,
     error: null,
     warnings: [],
     loadedAt: null,
     refreshing: false,
     loadTiming: null,
-    revalidateFailed: false,
     source: SITE,
     opening: false,
     openProgress: null,
     lastChange: null,
+    launchFailed: null,
     sinceVisit: null,
     pendingReplace: null,
     sourceOffer: null,
+    recentFiles: [],
   }
   const listeners = new Set<() => void>()
+  // The transition log (storeLog.ts): the last 50 steps, for "Copy diagnostics"; echoed to the
+  // console in development (not under Vitest) or with ?debug=store
+  const storeLog = createStoreLog({
+    echo: (import.meta.env.DEV && import.meta.env.MODE !== 'test') || debugStoreFlag(),
+  })
+  const logStep = (entry: StoreLogInput) => storeLog.log(entry, fields.source)
+  // An action's result, logged with its duration once it settles (a throw is logged and rethrown)
+  const timedStep = async <T>(
+    action: string,
+    run: () => Promise<T>,
+    outcome: (result: T) => string | null
+  ): Promise<T> => {
+    const start = now()
+    try {
+      const result = await run()
+      const word = outcome(result)
+      if (word !== null) logStep({ action, outcome: word, ms: now() - start })
+      return result
+    } catch (err) {
+      logStep({ action, outcome: 'threw', ms: now() - start })
+      throw err
+    }
+  }
   // Lifecycle on the epoch: aborted before start() and after dispose(), live in between — so actions
   // ask only running(). `disposed` tells the two aborted states apart, for start() (no boot after
   // dispose) and set() (no notify after dispose).
   let disposed = false
-  // The data on screen is the saved copy from a previous visit, not yet confirmed by the server
-  // (internal — only decides whether a failed check sets revalidateFailed)
-  let fromCache = false
   // The next publish replaces the data with another source's (a file opened, back to the site's
   // data): it is no change of the data on screen (lastChange / sinceVisit cleared)
   let nextIsReplacement = false
@@ -144,9 +175,14 @@ export function createTvDataStore(): TestableTvDataStore {
   epoch.abort()
   const running = () => !epoch.signal.aborted
   // A source choice: the old epoch's work (and the site CSV's loads / refresh) is superseded
+  // "Use the site's data": the remembered file is forgotten at once; its record, read just before the
+  // delete, is kept here for the Undo offer (until it closes — confirmForget — or another choice)
+  let undoCopy: Promise<RememberedFile | null> | null = null
   const chooseSource = (): AbortSignal => {
+    undoCopy = null
     epoch.abort()
     epoch = new AbortController()
+    storeLog.nextEpoch()
     resource.cancel()
     // A held reload belongs to the old source
     dropHeld()
@@ -204,6 +240,7 @@ export function createTvDataStore(): TestableTvDataStore {
     const next = sizeOf(parsed.rows, parsed.warnings)
     const reason = holdReason(current, next)
     if (!reason) return false
+    logStep({ action: 'shrink-guard', outcome: `held:${reason}`, rows: next.rows })
     held = h
     set({ pendingReplace: { name, current, next, reason } })
     return true
@@ -211,6 +248,20 @@ export function createTvDataStore(): TestableTvDataStore {
   const dropHeld = () => {
     held = null
     set({ pendingReplace: null })
+  }
+
+  // The first load of a visit / a source is still running: nothing loaded, or only its partial rows
+  // on screen (progressive first paint — its phase is still `booting`)
+  const firstLoadRunning = () => fields.loading || fields.partial
+
+  // Progressive first paint (v0.4.208): the first rows of a big file still being parsed, shown while
+  // nothing is on screen yet (the first load of a visit / a source) — never over loaded data. The
+  // full data replaces them (publish); a parse that fails clears them (apply / onFailed). `signal`:
+  // the epoch the parse started under.
+  const publishPartial = (rows: TvData, signal: AbortSignal) => {
+    if (signal.aborted || !firstLoadRunning() || fields.error) return
+    if (!fields.partial) logStep({ action: 'partial', outcome: 'first-rows', rows: rows.length })
+    set({ data: rows, loading: false, partial: true })
   }
 
   // Publish parsed data (data, warnings and loadedAt together); `parsed` null = the text is unchanged
@@ -224,7 +275,6 @@ export function createTvDataStore(): TestableTvDataStore {
     timing: PublishTiming,
     extra: Partial<Fields> = {}
   ): LoadChange | null => {
-    // Any successful publish clears "may be out of date"
     const t: LoadTiming = {
       origin,
       fetchMs: timing.fetch.ms,
@@ -235,15 +285,26 @@ export function createTvDataStore(): TestableTvDataStore {
     const patch: Partial<Fields> = {
       ...extra,
       loadedAt: at,
-      revalidateFailed: false,
       loadTiming: t,
     }
+    // The site's phase follows its loads: the saved copy shown (unconfirmed), or the server's data —
+    // a full load's (loading) or a check's. Any successful publish clears "may be out of date".
+    const before = fields.source
+    const source = patch.source ?? before
+    const firstLoad = firstLoadRunning()
+    if (source.kind === 'site' && (origin === 'cache' || origin === 'network'))
+      patch.source = transition(
+        source,
+        origin === 'cache' ? 'boot-cached' : firstLoad ? 'load-ok' : 'check-ok'
+      )
+    patch.partial = false
     markDataShown()
     // What this load changed against the data on screen (an unchanged text: nothing)
     let change: LoadChange | null = noChange()
     if (parsed) {
       parsed.warnings.forEach((w) => console.warn(w.message))
-      const reused = reuseRows(fields.data, parsed.rows)
+      // Partial rows are no data of their own: the full data is a first load, not a change of them
+      const reused = reuseRows(fields.partial ? [] : fields.data, parsed.rows)
       patch.data = reused.rows
       patch.warnings = parsed.warnings
       change = reused.change
@@ -254,11 +315,16 @@ export function createTvDataStore(): TestableTvDataStore {
     patch.lastChange = change && { change, origin, at }
     if (replaced) patch.sinceVisit = null
     // The server's data replacing the saved copy shown at start: "New since your last visit"
-    else if (fromCache && origin === 'network' && change && !isEmptyChange(change))
+    else if (showsSavedCopy(before) && origin === 'network' && change && !isEmptyChange(change))
       patch.sinceVisit = change
-    // Unconfirmed while showing the saved copy (only then does a failed check flag it)
-    fromCache = origin === 'cache'
     set(patch)
+    logStep({
+      action: `publish:${origin}`,
+      outcome: parsed ? (replaced ? 'replaced' : 'published') : 'unchanged',
+      ms: timing.fetch.ms + (timing.parseMs ?? 0),
+      bytes: timing.bytes,
+      ...(parsed && { rows: parsed.rows.length, warnings: parsed.warnings.length }),
+    })
     return change
   }
 
@@ -288,9 +354,12 @@ export function createTvDataStore(): TestableTvDataStore {
 
   // The site's CSV: its fetch lifecycle (full load with retries, background refresh with validators,
   // staleness, the current text + validators) lives in the resource; the store only publishes
-  const resource = createCsvResource<ParseResult>({
+  const resource = createCsvResource<ParseResult, TvData>({
     url: CSV_URL,
-    parse: (text, onStrategy) => parseCsvAsync(text, { onStrategy }),
+    parse: (text, onStrategy, onPartial) =>
+      parseCsvAsync(text, { onStrategy, ...(onPartial && { onPartial }) }),
+    // (Only a full load's, and only while it isn't stale — the resource checks)
+    onPartial: (rows: TvData) => publishPartial(rows, epoch.signal),
     onLoaded: (loaded) => {
       // (A load still running when the source leaves the site is cancelled by set(): never here)
       // A background refresh can be held by the shrink guard (a full load never is)
@@ -298,10 +367,22 @@ export function createTvDataStore(): TestableTvDataStore {
       commitSite(loaded)
     },
     // One contract for every page: on error there is no data (no stale rows from a prior load)
-    onFailed: (error) => set({ data: [], warnings: [], error, loading: false }),
-    // Still showing the unconfirmed saved copy → say it may be out of date
+    onFailed: (error) => {
+      // The stage only, never the message text
+      logStep({ action: 'load', outcome: `failed:${error.kind}` })
+      set({
+        data: [],
+        partial: false,
+        warnings: [],
+        error,
+        loading: false,
+        source: transition(fields.source, 'load-failed'),
+      })
+    },
+    // Still showing the unconfirmed saved copy → say it may be out of date (stale)
     onRefreshFailed: () => {
-      if (fromCache) set({ revalidateFailed: true })
+      logStep({ action: 'refresh', outcome: 'failed' })
+      set({ source: transition(fields.source, 'check-failed') })
     },
     onRefreshingChange: (refreshing) => set({ refreshing }),
   })
@@ -311,9 +392,10 @@ export function createTvDataStore(): TestableTvDataStore {
   // held (asked about now)
   const guardSite = (loaded: CsvLoaded<ParseResult>, adopted?: number): boolean => {
     if (declinedOrWaiting(loaded.text)) {
+      logStep({ action: 'shrink-guard', outcome: 'declined-before' })
       // Nothing to publish (the data on screen isn't that text, nor is the saved copy), but the
       // server did answer: the "couldn't check" notice is out of date
-      if (fields.revalidateFailed) set({ revalidateFailed: false })
+      set({ source: transition(fields.source, 'check-declined') })
       return true
     }
     return (
@@ -336,7 +418,14 @@ export function createTvDataStore(): TestableTvDataStore {
     const { via, text, parsed, validators, at, fetch, parseMs, worker } = loaded
     // A newer text (or a full load) supersedes a held one
     if (held?.kind === 'site') dropHeld()
-    publish(parsed, 'network', at, { fetch, parseMs, worker, bytes: text.length })
+    // A full load ends loading in the same change (the phase and the status agree)
+    publish(
+      parsed,
+      'network',
+      at,
+      { fetch, parseMs, worker, bytes: text.length },
+      via === 'load' ? { loading: false } : {}
+    )
     if (adopted === undefined) saveSiteCopy(text, parsed !== null, validators, at)
     else {
       savedTextAt = adopted
@@ -344,7 +433,6 @@ export function createTvDataStore(): TestableTvDataStore {
       // The next refresh asks the server about this text (a 304 if it's still current)
       resource.seed(text, validators)
     }
-    if (via === 'load') set({ loading: false })
   }
 
   // Parse (off the main thread for big files) + publish a text that isn't the site's live CSV: the
@@ -362,19 +450,35 @@ export function createTvDataStore(): TestableTvDataStore {
     extra: Partial<Fields> | Promise<Partial<Fields>> = {}
   ) => {
     let timed: Timed<ParseResult>
+    // Nothing on screen yet: a big text paints its first rows before the parse ends
+    const early = fields.loading
     try {
-      timed = await parseTimed(input, { signal })
+      timed = await parseTimed(input, {
+        signal,
+        ...(early && { onPartial: (rows: TvData) => publishPartial(rows, signal) }),
+      })
     } catch (err) {
       if (signal.aborted) return false
+      // A failed parse takes its partial rows with it: back to loading for the next step (the next
+      // boot source, the site's load) — the rows of a broken file never stay on screen
+      if (fields.partial) set({ data: [], partial: false, loading: true })
       throw err
     }
     const { result: parsed, parseMs, worker } = timed
     if (signal.aborted) return false
-    const fields = await extra
+    const extraFields = await extra
     if (signal.aborted) return false
-    publish(parsed, origin, at, { fetch, parseMs, worker, bytes: csvSize(input) }, fields)
+    publish(parsed, origin, at, { fetch, parseMs, worker, bytes: csvSize(input) }, extraFields)
     return true
   }
+
+  // The Recent list, read again (at start, after a file was remembered here or in another tab)
+  const recentChanged = () =>
+    void track(
+      readRecentFiles().then((recentFiles) => {
+        if (running()) set({ recentFiles })
+      })
+    )
 
   // What the source modules (localSource.ts, the boot sources) get of the store
   const ctx: StoreContext = {
@@ -394,6 +498,7 @@ export function createTvDataStore(): TestableTvDataStore {
     markReplacement: (replacement) => {
       nextIsReplacement = replacement
     },
+    recentChanged,
   }
   local = createLocalSource(ctx)
 
@@ -402,16 +507,38 @@ export function createTvDataStore(): TestableTvDataStore {
     if (!running()) return
     // A local file / demo data has no server copy to reload
     if (fields.source.kind !== 'site') return
-    set({ loading: true, error: null, warnings: [] }) // warnings: [] unless ready
+    // warnings: [] unless ready
+    set({
+      loading: true,
+      partial: false,
+      error: null,
+      warnings: [],
+      source: transition(fields.source, 'load-start'),
+    })
     // Supersedes the previous load and a background refresh
+    logStep({ action: 'load', outcome: 'started' })
     resource.load()
   }
 
   // Background reload (header Refresh data): never touches loading / error / data until it succeeds —
   // a failure keeps the current data (resolves false). Only for the site's CSV.
+  let loggedRefresh: Promise<boolean> | null = null
   const refresh = (): Promise<boolean> => {
-    if (!running() || fields.source.kind !== 'site') return Promise.resolve(false)
-    return resource.refresh()
+    // Nothing loaded yet (the boot / a full load is still running — a remembered file being parsed
+    // must not be overtaken by the site's text, published as fresh while loading), or partial rows
+    // (the first load still running): nothing to refresh yet
+    if (!running() || fields.source.kind !== 'site' || firstLoadRunning())
+      return Promise.resolve(false)
+    // The resource shares a running refresh (the same promise): logged once, when it settles
+    const p = resource.refresh()
+    if (p !== loggedRefresh) {
+      loggedRefresh = p
+      const start = now()
+      void p.then((ok) =>
+        logStep({ action: 'refresh', outcome: ok ? 'ok' : 'not-applied', ms: now() - start })
+      )
+    }
+    return p
   }
 
   // The site's CSV: the saved copy first (instant paint, then a background check), else the full
@@ -430,15 +557,16 @@ export function createTvDataStore(): TestableTvDataStore {
       savedTextAt = entry.textSavedAt
       try {
         const validators = { etag: entry.etag, lastModified: entry.lastModified }
-        if (await apply(entry.text, 'cache', entry.savedAt, signal, read)) {
+        // Rows, the site's phase and the end of loading in one change
+        if (await apply(entry.text, 'cache', entry.savedAt, signal, read, { loading: false })) {
           // The saved text is now the current one: the check below revalidates it (a 304 / the same
           // text keeps the data as it is)
           resource.seed(entry.text, validators)
-          set({ loading: false })
           void refresh()
         }
         return
       } catch {
+        logStep({ action: 'saved-copy', outcome: 'unparseable' })
         void track(deleteCachedCsv(CSV_URL))
       }
     }
@@ -450,24 +578,65 @@ export function createTvDataStore(): TestableTvDataStore {
   const start = () => {
     if (running() || disposed) return
     epoch = new AbortController()
+    storeLog.nextEpoch()
     channel = openDataChannel(onChannel)
+    // A pending "Use the site's data" is confirmed when the page goes away (a reload without it
+    // would keep the file — safe, but not what was asked)
+    recentChanged()
     // Superseded once the user opens a file / switches source during boot, and on dispose
     const signal = epoch.signal
-    const boot: BootContext = { ...ctx, run: {}, local, startSite }
+    // An OS launch (installed app, "Open with"): read before anything awaits — the query is removed
+    const launches = listenForLaunches()
+    const boot: BootContext = {
+      ...ctx,
+      run: { launched: consumeLaunchParam() },
+      local,
+      startSite,
+      launches,
+    }
     void track(
       (async () => {
-        for (const source of BOOT_SOURCES) {
-          if (signal.aborted) return
-          if (await source.tryBoot(boot, signal)) return
+        try {
+          for (const source of BOOT_SOURCES) {
+            if (signal.aborted) return
+            const begun = now()
+            const done = await source.tryBoot(boot, signal)
+            logStep({
+              action: `boot:${source.id}`,
+              outcome: signal.aborted ? 'superseded' : done ? 'done' : 'passed',
+              ms: now() - begun,
+            })
+            if (done) return
+          }
+        } finally {
+          // Launches into the open window: opened there, like a file the user picked
+          launches?.afterBoot((handle) => void track(openLaunched(handle)))
         }
       })()
     )
+  }
+
+  // A file launched into this window after boot. A failure keeps the data and is announced
+  const openLaunched = async (handle: FileSystemFileHandle) => {
+    if (!running()) return
+    let file: File
+    try {
+      file = await handle.getFile()
+    } catch {
+      // Unreadable (moved meanwhile)
+      set({ launchFailed: { name: handle.name, reason: "it couldn't be read" } })
+      return
+    }
+    const result = await local.openFile(file, handle)
+    if (result.status === 'failed')
+      set({ launchFailed: { name: result.name, reason: result.reason } })
   }
 
   // The shrink guard's answers
   const acceptPending = () => {
     const h = held
     if (!h || !running()) return
+    logStep({ action: 'shrink-guard', outcome: 'accepted' })
     dropHeld()
     if (h.kind === 'site') commitSite(h.loaded, h.adopted)
     // A file being opened meanwhile is the newer choice: the held re-read never overtakes it (as
@@ -478,6 +647,7 @@ export function createTvDataStore(): TestableTvDataStore {
   const rejectPending = () => {
     const h = held
     if (!h) return
+    logStep({ action: 'shrink-guard', outcome: 'rejected' })
     dropHeld()
     if (h.kind === 'site') {
       // (The resource keeps it as its current text: the next refresh is conditional — a 304 or the
@@ -493,24 +663,99 @@ export function createTvDataStore(): TestableTvDataStore {
   // announce
   const leaveForSite = (forget: boolean) => {
     if (!running() || fields.source.kind === 'site') return
+    logStep({ action: 'site', outcome: forget ? 'chosen' : 'offer-accepted' })
     const signal = chooseSource()
     local.clearHandle()
-    if (forget)
-      void queueLocal(deleteLocalSource).then(() => announce({ v: 1, type: 'site-chosen' }))
+    // Forgotten now (queued after a save still running) and announced to the other tabs; the record
+    // is kept in memory for Undo
+    if (forget) {
+      undoCopy = queueLocal(async () => {
+        const copy = await readLocalSource()
+        await deleteLocalSource()
+        announce({ v: 1, type: 'site-chosen' })
+        return copy
+      }).catch(() => null)
+    }
     resource.forget()
     nextIsReplacement = true
     // One change: the local file's rows (and skipped rows) never show under the site's source
-    set({ source: SITE, warnings: [], error: null, loading: true, sourceOffer: null })
+    set({
+      source: SITE,
+      warnings: [],
+      error: null,
+      loading: true,
+      partial: false,
+      sourceOffer: null,
+    })
     void track(startSite(signal))
   }
   const switchToSiteData = () => leaveForSite(true)
+
+  // The Undo offer closed: the kept copy of the forgotten file is dropped
+  const confirmForget = () => {
+    undoCopy = null
+  }
+  // Undo "Use the site's data": the file just left, opened again from its kept copy as the user's own
+  // choice (remembered and announced again; followed again once read access is granted)
+  const undoSwitch = () => {
+    const copy = undoCopy
+    undoCopy = null
+    if (!copy || !running() || fields.source.kind !== 'site') return
+    logStep({ action: 'undo', outcome: 'started' })
+    void track(
+      copy.then((entry) =>
+        entry && running() ? local.openStored(entry).then(() => undefined) : undefined
+      )
+    )
+  }
+
+  // The remembered file as the source again (an Undo, another tab's file accepted here): a source
+  // choice, published with its rows in one change. Not shown (gone meanwhile, or it doesn't parse
+  // here) → this tab's data stays
+  const showRemembered = () => {
+    const signal = chooseSource()
+    resource.forget()
+    nextIsReplacement = true
+    set({ sourceOffer: null, opening: true })
+    void track(
+      (async () => {
+        const reads = fetchTimer()
+        // loadRemembered sets the remembered file's handle before it publishes — put this tab's
+        // back if nothing was published
+        const restore = local.keepHandle()
+        let shown = false
+        try {
+          const remembered = await readLocalSource()
+          if (remembered && !signal.aborted)
+            shown = await local.loadRemembered(remembered, signal, reads())
+        } catch {
+          if (!signal.aborted) restore()
+        } finally {
+          if (!signal.aborted) {
+            if (!shown) nextIsReplacement = false
+            set({ opening: false })
+            // Chosen during this tab's site load: chooseSource() cancelled it — start it again
+            // rather than leave the skeleton up with nothing loading
+            if (!shown && firstLoadRunning()) {
+              // (Partial rows of the cancelled load go: the restarted one is a first load again)
+              if (fields.partial) set({ data: [], partial: false, loading: true })
+              void track(startSite(signal))
+            }
+          }
+        }
+      })()
+    )
+  }
 
   // Another tab's announcement (validated by the channel; untrusted otherwise)
   const onChannel = (message: DataMessage) => {
     if (!running()) return
     switch (message.type) {
       case 'local-opened':
+        // Its file is the remembered one now: an Undo here must not replace it
+        undoCopy = null
         set({ sourceOffer: { kind: 'local', name: message.name } })
+        recentChanged()
         return
       case 'site-chosen': {
         const src = fields.source
@@ -531,10 +776,13 @@ export function createTvDataStore(): TestableTvDataStore {
   // Older than (or as old as) the saved text this tab's data comes from → nothing to do.
   const adoptSaved = async (savedAt: number) => {
     const isStale = (at: number) => savedTextAt !== null && at <= savedTextAt
-    // Not while loading, on the error screen (commitSite never clears it) or reading another tab's
+    // Not during a first load (nor over its partial rows), on the error screen (commitSite never clears it) or reading another tab's
     // file (its publish is the replacement: an adoption in between would take that flag)
     const onSite = () =>
-      fields.source.kind === 'site' && !fields.loading && fields.error === null && !fields.opening
+      fields.source.kind === 'site' &&
+      !firstLoadRunning() &&
+      fields.error === null &&
+      !fields.opening
     if (!onSite() || isStale(savedAt)) return
     const signal = epoch.signal
     const read = fetchTimer()
@@ -573,51 +821,42 @@ export function createTvDataStore(): TestableTvDataStore {
       leaveForSite(false)
       return
     }
-    const signal = chooseSource()
-    resource.forget()
-    nextIsReplacement = true
-    set({ sourceOffer: null, opening: true })
-    void track(
-      (async () => {
-        const reads = fetchTimer()
-        // loadRemembered sets the remembered file's handle before it publishes — put this tab's
-        // back if nothing was published
-        const restore = local.keepHandle()
-        let shown = false
-        try {
-          const remembered = await readLocalSource()
-          // Forgotten meanwhile (another tab went back to the site's data): keep this tab's data
-          if (remembered && !signal.aborted)
-            shown = await local.loadRemembered(remembered, signal, reads())
-        } catch {
-          // Doesn't parse here (the other tab parsed it): keep this tab's data
-          if (!signal.aborted) restore()
-        } finally {
-          if (!signal.aborted) {
-            if (!shown) nextIsReplacement = false
-            set({ opening: false })
-            // Accepted during this tab's first site load: chooseSource() cancelled it — start it
-            // again rather than leave the skeleton up with nothing loading
-            if (!shown && fields.loading) void track(startSite(signal))
-          }
-        }
-      })()
-    )
+    // Read back from IndexedDB: forgotten meanwhile (another tab went back to the site's data) or
+    // not parseable here → this tab keeps its data
+    showRemembered()
   }
   const dismissSourceOffer = () => set({ sourceOffer: null })
 
   // The snapshot: rebuilt only after a change (stable identity in between). Loading wins over a stale
   // error (a Retry in flight); data only once loaded without error.
+  const openOutcome = (r: OpenFileResult) => r.status
+  // A re-read's outcome; a skip (no followed file — every tab return) isn't logged
+  const rereadOutcome = (r: LocalRefreshResult) =>
+    r.kind === 'skipped' ? null : r.kind === 'opened' ? r.result.status : r.kind
+  // "Copy diagnostics": the log and the current state as plain text (storeLog.ts redacts)
+  const diagnostics = () =>
+    formatDiagnostics({
+      version: __APP_VERSION__,
+      browser: typeof navigator !== 'undefined' ? navigator.userAgent : 'unknown',
+      source: fields.source,
+      loadTiming: fields.loadTiming,
+      entries: storeLog.entries(),
+    })
   const metaActions = {
     refresh,
-    openFile: (file: File, fileHandle?: FileSystemFileHandle) => local.openFile(file, fileHandle),
+    openFile: (file: File, fileHandle?: FileSystemFileHandle) =>
+      timedStep('open', () => local.openFile(file, fileHandle), openOutcome),
     switchToSiteData,
-    refreshLocal: () => local.refreshLocal(),
-    reconnect: () => local.reconnect(),
+    confirmForget,
+    undoSwitch,
+    openRecent: (id: number) => timedStep('recent', () => local.openRecent(id), openOutcome),
+    refreshLocal: () => timedStep('reread', () => local.refreshLocal(), rereadOutcome),
+    reconnect: () => timedStep('reconnect', () => local.reconnect(), rereadOutcome),
     acceptPending,
     rejectPending,
     acceptSourceOffer,
     dismissSourceOffer,
+    diagnostics,
   }
   const actions = { refetch, ...metaActions }
   // The meta value: the same object until a meta field changes (set() clears it) — so useTvMeta
@@ -637,13 +876,13 @@ export function createTvDataStore(): TestableTvDataStore {
   let snapshot: TvDataState | null = null
   const getSnapshot = (): TvDataState => {
     if (snapshot) return snapshot
-    const { data, loading, error, ...rest } = fields
+    const { data, loading, error, partial, ...rest } = fields
     const common = { ...rest, ...actions, meta: getMeta() }
     snapshot = loading
       ? { ...common, status: 'loading' }
       : error
         ? { ...common, status: 'error', error }
-        : { ...common, status: 'ready', data }
+        : { ...common, status: 'ready', data, ...(partial && { partial: true as const }) }
     return snapshot
   }
 

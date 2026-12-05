@@ -65,6 +65,10 @@ test('Shows: exports every filtered show across pages, in the displayed order, a
   // Serve the exported file as the dashboard's data: same shows, same order under the same sort
   await page.route(CSV_GLOB, (r) => r.fulfill({ status: 200, contentType: 'text/csv', body: text }))
   await page.goto('/shows?sort=name&size=12')
+  // 14 shows replacing the cached 40 trips the shrink guard: confirm the replacement
+  const notice = page.locator('#replace-confirm-notice')
+  await expect(notice).toContainText('The new file has 14 shows instead of 40')
+  await notice.getByRole('button', { name: 'Load it' }).click()
   await expect(content(page)).toContainText('14 of 14 shows')
   await expect(showCards(page)).toHaveCount(12)
   const reimported = await showCardOrder(page)

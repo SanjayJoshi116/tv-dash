@@ -83,9 +83,12 @@ test('the PWA manifest points at the base and its icons load', async ({ page, re
     start_url: string
     scope: string
     icons: { src: string }[]
+    file_handlers: { action: string }[]
   }
   expect(manifest.start_url).toBe(BASE)
   expect(manifest.scope).toBe(BASE)
+  // The CSV file handler opens the app inside the base
+  expect(manifest.file_handlers.map((h) => new URL(h.action, manifestUrl).pathname)).toEqual([BASE])
   for (const icon of manifest.icons) {
     const res = await request.get(new URL(icon.src, manifestUrl).href)
     expect(res.status(), icon.src).toBe(200)

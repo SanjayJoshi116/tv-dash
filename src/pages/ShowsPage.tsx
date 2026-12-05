@@ -76,6 +76,9 @@ export function ShowsPage() {
   const tvData = useTvData()
   const data = readyData(tvData)
   const loading = tvData.status === 'loading'
+  // Only a big file's first rows are in (progressive first paint): filters and the page are kept as
+  // they are (values from later rows are not stale), no totals, no export
+  const partial = tvData.status === 'ready' && tvData.partial === true
   const ratingScale = useRatingScale()
   const [searchParams, setSearchParams] = useSearchParams()
   const paramString = searchParams.toString()
@@ -156,7 +159,10 @@ export function ShowsPage() {
   const searchIndex = buildSearchIndex(data)
 
   // Drop saved genre/status values that no longer exist in the data (same object if none)
-  const validFilters = useMemo(() => sanitizeFilters(filters, filterSets), [filters, filterSets])
+  const validFilters = useMemo(
+    () => (partial ? filters : sanitizeFilters(filters, filterSets)),
+    [partial, filters, filterSets]
+  )
 
   const deferredFilters = useDeferredValue(validFilters)
 
@@ -190,7 +196,7 @@ export function ShowsPage() {
   // StrictMode's re-run is a no-op. The page is clamped only once data has loaded and the deferred
   // filters have caught up — otherwise a lagging `filtered` would clamp a valid page. Never after a
   // failed load (data is [] then): a bookmarked page must survive until Retry succeeds.
-  const settled = tvData.status === 'ready' && deferredFilters === validFilters
+  const settled = tvData.status === 'ready' && !partial && deferredFilters === validFilters
   useEffect(() => {
     const ours = filtersToParams(validFilters, settled ? currentPage : page, pageSize)
     const canonical = withShowParams(new URLSearchParams(paramString), ours).toString()
@@ -285,6 +291,7 @@ export function ShowsPage() {
             notesLoaded={notesLoaded}
             actions={saveViewAction}
             onOpenShow={openShow}
+            partial={partial}
           />
           <FilterPresets
             presets={presets}
@@ -354,7 +361,7 @@ export function ShowsPage() {
                   total={filtered.length}
                   showSizeChanger={false}
                   showTotal={(total, range) =>
-                    `${formatCount(range[0])}–${formatCount(range[1])} of ${countLabel(total, ['show', 'shows'])}`
+                    `${formatCount(range[0])}–${formatCount(range[1])} ${partial ? '· loading more…' : `of ${countLabel(total, ['show', 'shows'])}`}`
                   }
                   onChange={handlePageChange}
                 />

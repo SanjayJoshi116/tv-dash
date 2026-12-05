@@ -100,6 +100,9 @@ const pwa = VitePWA({
     display: 'standalone',
     theme_color: pwaTheme.headerBg,
     background_color: pwaTheme.contentBg,
+    // "Open with" a .csv in the installed app (Chromium). Relative like the icons: under the base.
+    // `?launch=file` tells the boot to wait for the file (src/data/launchSource.ts)
+    file_handlers: [{ action: './?launch=file', accept: { 'text/csv': ['.csv'] } }],
     icons: [
       // Relative: resolved against the manifest's URL, i.e. under the base
       { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
@@ -131,8 +134,13 @@ const analyze =
     visualizer({ filename: 'reports/bundle-stats.html', gzipSize: true, template: 'treemap' })
   )
 
+// The app version (package.json), for "Copy diagnostics" (src/data/storeLog.ts)
+const PACKAGE_JSON = fs.readFileSync(new URL('./package.json', import.meta.url), 'utf-8')
+const APP_VERSION = (JSON.parse(PACKAGE_JSON) as { version: string }).version
+
 export default defineConfig({
   plugins: [react(), themeBoot(), csvWatch(), pwa, dropCsvBackups(), analyze],
+  define: { __APP_VERSION__: JSON.stringify(APP_VERSION) },
   // Browser floor = first versions with ES2023 array methods (toSorted / toReversed / findLast),
   // which the app calls at runtime. esbuild transpiles syntax only and adds no polyfills.
   build: {

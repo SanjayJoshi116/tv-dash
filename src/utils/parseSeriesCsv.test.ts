@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import {
   CSV_COLUMNS,
+  PARTIAL_ROWS,
   checkRow,
   formatPartialSeason,
   parsePartialSeason,
@@ -13,6 +14,7 @@ import {
 } from './parseSeriesCsv'
 import { makeSeries } from './series.fixture'
 import { VALID_CSV, VALID_ROW, csv, withId } from './parseSeriesCsv.fixture'
+import { rowsCsv } from './parseWorker.fixture'
 
 /** `FIELDNAMES = [ … ]` from the generator core (tools/tvdash_gen/core.py); [] when the block is missing (the length guard fails). */
 function readGeneratorFieldnames(): string[] {
@@ -730,5 +732,27 @@ describe('pinned outputs (former parity cases)', () => {
     expect(seen.length).toBeGreaterThan(10)
     expect(seen[seen.length - 1]).toBe(1)
     expect(seen.every((f, i) => f >= 0 && f <= 1 && (i === 0 || f >= seen[i - 1]!))).toBe(true)
+  })
+})
+
+describe('partial rows (progressive first paint, v0.4.208)', () => {
+  it('hands over the first PARTIAL_ROWS kept rows once; the result is unchanged', () => {
+    const text = rowsCsv(PARTIAL_ROWS * 2 + 7)
+    const batches: number[] = []
+    const ids: number[] = []
+    const result = parseSeriesCsv(text, undefined, (rows) => {
+      batches.push(rows.length)
+      ids.push(...rows.map((r) => r.tvId))
+    })
+    expect(batches).toEqual([PARTIAL_ROWS])
+    expect(ids).toEqual(result.rows.slice(0, PARTIAL_ROWS).map((r) => r.tvId))
+    expect(result).toEqual(parseSeriesCsv(text))
+  })
+
+  it('a header without a required column hands over nothing (the parse fails)', () => {
+    const text = rowsCsv(PARTIAL_ROWS + 1).replace(/^TV ID,/, 'Id,')
+    const onPartial = vi.fn()
+    expect(() => parseSeriesCsv(text, undefined, onPartial)).toThrow(/missing required columns/)
+    expect(onPartial).not.toHaveBeenCalled()
   })
 })
