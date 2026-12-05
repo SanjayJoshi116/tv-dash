@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.193] — 2026-12-05
+
+CI fix: the bundle budget was never re-measured after 0.4.189's Recharts 3 upgrade.
+
+### Fixed
+
+- CI bundle budget failed on the first push of 0.4.185–0.4.192: `insights` (the shared chart chunk) 119.0 kB gzip vs 107.0, `StatisticsPage` 31.3 vs 24.0. Recharts 3 brings its own state layer (`@reduxjs/toolkit`, `react-redux`, `immer`, `reselect`), about +22 kB gzip on `insights` and +9 kB on Statistics. A deliberate upgrade, so both budgets are re-measured (measured + 10 %): `insights` 134,066 B, `StatisticsPage` 35,303 B. Every other chunk is unchanged and within budget; the Dashboard chunk still holds no chart code (10.0 / 11.0 kB)
+- Process: a dependency upgrade now includes `npm run build` + `node scripts/bundle-budget.mjs` before it ships (`docs/Claude_History.md`, Bundle budget)
+
 ## [0.4.192] — 2026-12-05
 
 `/simplify` + `/code-review` fixes for 0.4.185–0.4.191 (the history importer, the generator, the demo check). Verified 2026-12-05: ruff + `ruff format` + mypy clean, pytest 84 / 84, `test:gen` 66 / 66, `tsc -b`, parser + export tests at `FC_RUNS=2000` (85), `build:demo`; then the full unit suite 104 files / 1642 tests, `npm run lint` + `format:check` green (after the fix below), e2e `dashboard.spec` 27 / 27 (the CSV warning banner).

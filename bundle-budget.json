@@ -3,9 +3,9 @@
   "default": 12288,
   "chunks": {
     "index": 388964,
-    "insights": 109519,
+    "insights": 134066,
     "RangeFilter": 67077,
-    "StatisticsPage": 24597,
+    "StatisticsPage": 35303,
     "ShowDetailPage": 12382,
     "ShowsPage": 11489,
     "DashboardPage": 11290,
