@@ -3,11 +3,9 @@
 ## Purpose
 
 Lets keyboard users move between pages, jump to search, change the theme and discover the available shortcuts without using the mouse.
-
 ## Requirements
-
 ### Requirement: Navigation shortcuts
-The dashboard SHALL navigate to Dashboard on the key sequence `g` then `d`, to Shows on `g` then `s`, and to Statistics on `g` then `t`, from any page. The second key SHALL be pressed within 1 second of `g`; otherwise the sequence is discarded.
+The dashboard SHALL offer a two-key navigation shortcut for every page in the main navigation — Dashboard on `g` then `d`, Shows on `g` then `s`, Statistics on `g` then `t` — from any page, and a page added to the main navigation SHALL come with its own. The second key SHALL be pressed within 1 second of `g`; otherwise the sequence is discarded. No two navigation shortcuts SHALL share a key sequence, and none SHALL share one with another global shortcut.
 
 #### Scenario: Go to Shows
 - **WHEN** the user is on Dashboard and presses `g` then `s`
@@ -20,6 +18,10 @@ The dashboard SHALL navigate to Dashboard on the key sequence `g` then `d`, to S
 #### Scenario: From Show Detail
 - **WHEN** the user is on a show's detail page and presses `g` then `t`
 - **THEN** the Statistics page is shown
+
+#### Scenario: Listed with the page's name
+- **WHEN** the user opens the cheat sheet
+- **THEN** each navigation shortcut is listed as "Go to <page name>", in the navigation's order
 
 ### Requirement: Search shortcut
 Pressing `/` SHALL move keyboard focus into the Shows search field, navigating to the Shows page first when another page is shown. The `/` character SHALL NOT be typed into the field.
@@ -71,3 +73,19 @@ Global shortcuts SHALL be ignored while focus is in a text input, text area, sel
 #### Scenario: Cheat sheet on macOS
 - **WHEN** the cheat sheet is opened on macOS
 - **THEN** the quick switcher entry reads ⌘ K
+
+### Requirement: Sidebar shows navigation shortcuts
+On wide screens, each main navigation item in the sidebar SHALL show its navigation shortcut as a muted key hint (for example "G S" next to Shows), and the collapsed sidebar's item tooltip SHALL include it. The hint SHALL NOT be announced as part of the link name to assistive technology beyond the page name and the shortcut. The bottom navigation on narrow screens SHALL show no hint.
+
+#### Scenario: Expanded sidebar
+- **WHEN** the sidebar is expanded on a desktop screen
+- **THEN** the Shows item reads "Shows" with "G S" as a muted hint
+
+#### Scenario: Collapsed sidebar
+- **WHEN** the sidebar is collapsed and the user hovers the Statistics icon
+- **THEN** the tooltip reads "Statistics" with its "G T" hint
+
+#### Scenario: Phone
+- **WHEN** the bottom navigation is shown
+- **THEN** its items show no key hint
+

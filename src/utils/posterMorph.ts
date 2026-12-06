@@ -14,9 +14,15 @@ const setName = (el: HTMLElement, name: string): void => {
   ;(el.style as CSSStyleDeclaration & { viewTransitionName: string }).viewTransitionName = name
 }
 
+// Every morph poster loses the name: a show → show move whose old hero must not slide into the
+// new one (WatchOrderNav's `[` / `]`; its links get the same through nameMorphSource)
+export function clearMorphNames(): void {
+  document.querySelectorAll<HTMLElement>('[data-morph]').forEach((el) => setName(el, ''))
+}
+
 // Before a plain click on a show link navigates (ShowLink)
 export function nameMorphSource(link: Element): void {
-  document.querySelectorAll<HTMLElement>('[data-morph]').forEach((el) => setName(el, ''))
+  clearMorphNames()
   const poster = link.querySelector<HTMLElement>('[data-morph="card"]')
   if (poster) setName(poster, POSTER_MORPH_NAME)
 }

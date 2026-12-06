@@ -1,28 +1,27 @@
-import { Link } from 'react-router-dom'
 import { Tag, Typography } from 'antd'
 import { LeftOutlined, RightOutlined } from '@ant-design/icons'
 import type { TvSeries } from '../../types/series'
 import { showName, type WatchOrderNeighbors } from '../../utils/derive'
 import type { ShowDetailShortcutKey } from '../../constants/shortcuts'
 import { useHotkeys, type HotkeyMap } from '../../hooks/useHotkeys'
-import { prefetchShowDetail } from '../../routes/pageLoaders'
+import { ShowLink } from '../../components/ShowLink'
 import { FONT, SPACING } from '../../constants/layout'
 import { useGo } from '../../routes/useGo'
 import { showPath } from '../../routes/paths'
+import { clearMorphNames } from '../../utils/posterMorph'
 
 const { Text } = Typography
 
-// Link to a neighbour in watch order. `tvId` is a parsed positive integer — no CSV text in the URL.
+// Link to a neighbour in watch order (a ShowLink: cross-fades; no poster here, so no morph). `tvId` is a parsed positive integer — no CSV text in the URL.
 function NeighborLink({ show, dir }: { show: TvSeries; dir: 'before' | 'after' }) {
   const name = showName(show)
   const label = dir === 'before' ? 'Watched before' : 'Watched after'
   return (
-    <Link
-      to={showPath(show.tvId)}
+    <ShowLink
+      tvId={show.tvId}
       id={`watch-order-${dir}`}
-      aria-label={`${label}: ${name}`}
-      onMouseEnter={prefetchShowDetail}
-      onFocus={prefetchShowDetail}
+      ariaLabel={`${label}: ${name}`}
+      plain={false}
       style={{
         display: 'inline-flex',
         alignItems: 'center',
@@ -56,7 +55,7 @@ function NeighborLink({ show, dir }: { show: TvSeries; dir: 'before' | 'after' }
           {name}
         </span>
       </span>
-    </Link>
+    </ShowLink>
   )
 }
 
@@ -69,11 +68,17 @@ export function WatchOrderNav({ neighbors }: { neighbors: WatchOrderNeighbors })
 
   // Record<ShowDetailShortcutKey, …>: an entry in PAGE_SHORTCUTS.showDetail without a handler fails to compile
   const handlers: Record<ShowDetailShortcutKey, () => void> = {
+    // As a click on the links (ShowLink → nameMorphSource): cross-fade only, the old hero's
+    // poster doesn't slide into the new one
     '[': () => {
-      if (before) go(showPath(before.tvId))
+      if (!before) return
+      clearMorphNames()
+      go(showPath(before.tvId))
     },
     ']': () => {
-      if (after) go(showPath(after.tvId))
+      if (!after) return
+      clearMorphNames()
+      go(showPath(after.tvId))
     },
   }
   useHotkeys(handlers as HotkeyMap)

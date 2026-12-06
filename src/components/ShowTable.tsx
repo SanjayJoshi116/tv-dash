@@ -1,23 +1,21 @@
 import { memo, useMemo, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
 import { Empty, Table, Tag, type TableColumnsType } from 'antd'
 import type { TvSeries, TvData } from '../types/series'
 import type { RatingScale } from '../constants/colors'
 import type { SortDir, SortKey } from '../types/filters'
-import { FONT, VISUALLY_HIDDEN } from '../constants/layout'
+import { FONT } from '../constants/layout'
 import { StatusTag } from './StatusTag'
 import { GenreTag } from './GenreTag'
-import { showName } from '../utils/derive'
+import { personalMarks, showName } from '../utils/derive'
 import { formatDuration } from '../utils/format'
 import { SORT_VALUE, defaultSortDir, effectiveSortDir } from '../utils/showFilters'
-import { prefetchShowDetail } from '../routes/pageLoaders'
 import { useTheme } from '../ThemeContext'
 import { PosterThumb } from './PosterThumb'
 import { RatingBadge } from './RatingBadge'
 import { HeartFilled } from '@ant-design/icons'
 import type { PersonalData } from '../types/personal'
 import { personalEntry } from '../utils/personal'
-import { showPath } from '../routes/paths'
+import { ShowLink } from './ShowLink'
 
 const MAX_GENRES = 3
 // Wide content scrolls inside the table, never the page
@@ -91,17 +89,15 @@ export const ShowTable = memo(function ShowTable({
           const mine = personal && personalEntry(personal, s.tvId)
           return (
             <>
-              <Link
-                to={showPath(s.tvId)}
-                onMouseEnter={prefetchShowDetail}
-                onFocus={prefetchShowDetail}
+              {/* The marks below are decorative; the link's name carries them */}
+              <ShowLink
+                tvId={s.tvId}
+                ariaLabel={[showName(s), ...personalMarks(mine || undefined)].join(', ')}
+                plain={false}
                 style={{ fontWeight: 500 }}
               >
                 {showName(s)}
-                {/* The marks below are decorative; the link's name carries them */}
-                {mine?.favorite && <span style={VISUALLY_HIDDEN}>, favorite</span>}
-                {mine?.dropped && <span style={VISUALLY_HIDDEN}>, dropped</span>}
-              </Link>
+              </ShowLink>
               {mine?.favorite && (
                 <HeartFilled
                   aria-hidden="true"

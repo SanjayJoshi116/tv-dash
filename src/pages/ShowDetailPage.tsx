@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { useLocation, useParams } from 'react-router-dom'
 import {
   Button,
   Card,
@@ -70,7 +70,6 @@ import { personalEntry } from '../utils/personal'
 import { SearchShowsForm } from '../components/SearchShowsForm'
 // useParams already decodes the id: never decode it again (a literal `%41` stays `%41`)
 import { bestShowMatches, normalizeText } from '../utils/fuzzy'
-import { prefetchShowDetail } from '../routes/pageLoaders'
 import { usePosterColor } from '../hooks/usePosterColor'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import { heroTextBase, tintBackground } from '../utils/posterColor'
@@ -78,7 +77,6 @@ import { useClampOverflow } from '../hooks/useClampOverflow'
 import { MOTION, transition } from '../constants/motion'
 import { useGo } from '../routes/useGo'
 import { POSTER_MORPH_NAME } from '../utils/posterMorph'
-import { showPath } from '../routes/paths'
 import { pathOf, rowOf } from '../routes/matchPage'
 
 // Back fallback (no in-app history) and the not-found way out: the page table's parent (Shows)
@@ -216,13 +214,9 @@ export function ShowDetailPage() {
               <ul style={{ margin: `${SPACING.xs}px 0 0`, paddingInlineStart: 18 }}>
                 {nameMatches.map((s) => (
                   <li key={s.tvId}>
-                    <Link
-                      to={showPath(s.tvId)}
-                      onMouseEnter={prefetchShowDetail}
-                      onFocus={prefetchShowDetail}
-                    >
+                    <ShowLink tvId={s.tvId} ariaLabel={showName(s)} plain={false}>
                       {showName(s)}
-                    </Link>
+                    </ShowLink>
                   </li>
                 ))}
               </ul>

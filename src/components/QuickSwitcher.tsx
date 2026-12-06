@@ -237,14 +237,21 @@ function SwitcherBody({ data, onClose, commands }: Omit<Props, 'open'>) {
   const current = Math.min(active, items.length - 1)
   const optionId = (i: number) => `quick-switcher-option-${i}`
 
-  // Synchronous: a command such as Open a file needs this Enter / click's user activation
-  // Show and page rows are real links: the link navigates (stopPropagation: the row's click
-  // doesn't too); a plain click also closes the dialog, a modified one (new tab) leaves it open
+  // A show row is a real link: the link navigates (stopPropagation: the row's click doesn't
+  // too); a plain click also closes the dialog, a modified one (new tab) leaves it open
   const onLinkClick = (e: MouseEvent) => {
     e.stopPropagation()
     if (isPlainClick(e)) onClose()
   }
+  // A page row's plain click is the row's (go(item) → useGo: a page change cross-fades, a row for
+  // the page you're on — /stats?tab=… on /stats — stays instant); preventDefault stops the
+  // <Link>'s own navigation. A modified click (new tab) is the link's alone
+  const onPageLinkClick = (e: MouseEvent) => {
+    if (isPlainClick(e)) e.preventDefault()
+    else e.stopPropagation()
+  }
 
+  // Synchronous: a command such as Open a file needs this Enter / click's user activation
   const go = (item: Item | undefined) => {
     if (!item) return
     onClose()
@@ -368,12 +375,12 @@ function SwitcherBody({ data, onClose, commands }: Omit<Props, 'open'>) {
                   </Text>
                 </ShowLink>
               ) : item.pageLink && item.to ? (
-                // A page row is a real link too, with the show rows' click rule
+                // A page row is a real link too (new tab, copy link); a plain click goes through the row
                 <Link
                   to={item.to}
                   aria-label={item.label}
                   tabIndex={-1}
-                  onClick={onLinkClick}
+                  onClick={onPageLinkClick}
                   style={{ flex: 1, minWidth: 0, color: 'inherit' }}
                 >
                   <Text ellipsis style={{ display: 'block' }}>

@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Grouped results
-As the user types, the switcher SHALL list matching shows (by name), actors, creators, pages and commands in separate groups, in that order, matching case- and accent-insensitively ("pokemon" finds "Pokémon"), each group limited to a few best matches, and SHALL always end with "Search all shows for '<text>'". Pages SHALL cover every main navigation page and every Statistics chart group (named "Statistics › <group>"). Commands SHALL cover at least Next theme, Refresh data, Open a file and Keyboard shortcuts, each showing its keyboard shortcut when it has one. With an empty field it SHALL show the most recently watched shows. Result text SHALL be displayed as text only.
+As the user types, the switcher SHALL list matching shows (by name), actors, creators, pages and commands in separate groups, in that order, matching case- and accent-insensitively ("pokemon" finds "Pokémon"), each group limited to a few best matches, and SHALL always end with "Search all shows for '<text>'". Pages SHALL cover every main navigation page and every Statistics chart group other than the default one (named "Statistics › <group>"; the default group is the Statistics page itself). Commands SHALL cover at least Next theme, Refresh data, Open a file and Keyboard shortcuts, each showing its keyboard shortcut when it has one. With an empty field it SHALL show the most recently watched shows. Result text SHALL be displayed as text only.
 
 #### Scenario: Name and actor matches
 - **WHEN** the user types "bryan"

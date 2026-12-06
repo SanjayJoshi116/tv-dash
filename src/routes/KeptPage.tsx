@@ -92,8 +92,10 @@ const LAZY_PAGES = new Map<PageKey, ComponentType>(
 // so it never switches between the two (a switch would remount the page).
 function KeptRoutePage({ row }: { row: PageRow }) {
   const [Loaded] = useState(() => loadedPage(row.page))
+  // Also read once (react-hooks/static-components: a component looked up during render is
+  // taken for one created during render, though LAZY_PAGES is module-level)
+  const [Lazy] = useState(() => LAZY_PAGES.get(row.page))
   if (Loaded) return <Loaded />
-  const Lazy = LAZY_PAGES.get(row.page)
   const Skeleton = row.skeleton
   return Lazy ? (
     <Suspense fallback={<Skeleton />}>

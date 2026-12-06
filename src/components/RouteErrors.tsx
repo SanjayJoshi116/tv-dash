@@ -42,7 +42,10 @@ export function PageError(props: PageErrorProps) {
 }
 
 // The page error itself, for the route errorElement above and the kept page's boundary below
-export function PageErrorView({ error, reload = defaultReload }: PageErrorProps & { error: unknown }) {
+export function PageErrorView({
+  error,
+  reload = defaultReload,
+}: PageErrorProps & { error: unknown }) {
   const go = useGo()
   const autoReload = decideAutoReload(error)
   useEffect(() => {
@@ -120,7 +123,9 @@ export class KeptPageBoundary extends Component<
   render() {
     if (!this.state.caught) return this.props.children
     const { error } = this.state
-    return <PageErrorView error={error === undefined ? new Error(errorMessage(undefined)) : error} />
+    return (
+      <PageErrorView error={error === undefined ? new Error(errorMessage(undefined)) : error} />
+    )
   }
 }
 

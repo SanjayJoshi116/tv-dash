@@ -11,7 +11,9 @@ it('a skipped transition’s rejected `ready` is handled; the transition is retu
   }
   const doc = { startViewTransition: vi.fn(() => transition) } as unknown as Document
   handleSkippedViewTransitions(doc)
-  const returned = (doc as unknown as { startViewTransition: (u: () => void) => unknown }).startViewTransition(update)
+  const returned = (
+    doc as unknown as { startViewTransition: (u: () => void) => unknown }
+  ).startViewTransition(update)
   expect(returned).toBe(transition)
   await new Promise((r) => setTimeout(r, 0))
   expect(unhandled).not.toHaveBeenCalled()

@@ -1,16 +1,56 @@
 # Changelog
 
+## [0.4.220] — 2026-12-06
+
+`page-links-transition`: the last `src/routes/` idea — every in-app page link cross-fades (unless reduced motion), a same-page link stays instant. **Verified locally** 2026-12-06 (targeted):
+
+- Unit: `vitest related` over the 7 changed components / pages + 2 test files: 28 files, 194 / 194 (156 s)
+- e2e: `reduced-motion`, `show-detail`, `quick-switcher`, `dashboard`, `not-found`: 74 / 75 (5.5 min). The one failure: `quick-switcher` "an exact name match → no "Did you mean"" (keyboard only, untouched path); 1 / 1 alone (BUG_BACKLOG)
+- After the `/simplify` + `/code-review` fixes: `vitest related` over the 10 touched files: 58 files, 715 / 715; e2e `statistics`, `show-detail`, `reduced-motion`, `quick-switcher`: 72 / 72 (2.9 min); `tsc -b`, eslint + prettier on the touched files green; e2e `shows`, `dashboard`, `not-found`, `personal`: 98 / 99 (6.8 min) — the one failure, `personal` "old-format notes are moved…" (`toHaveValue`; notes migration, untouched), 1 / 1 alone (BUG_BACKLOG)
+
+### Fixed
+
+- Five links swapped pages instantly against the `motion-preferences` "Page transitions" requirement (BUG_BACKLOG, 0.4.216): ShowTable's name link, Show Detail's not-found "Did you mean" links and WatchOrderNav's neighbour links are `<ShowLink>`s again (the CLAUDE.md rule; prefetch kept); StatCard (Dashboard → Shows) and NotFoundPage's "Did you mean <page>" pass `viewTransition={!reducedMotion}`
+- A plain mouse click on a quick-switcher page row navigates through `useGo`, as Enter does: "Statistics › <group>" on `/stats` stays instant, another page cross-fades; a modified click still opens a new tab
+
+### Changed
+
+- `ShowLink` `plain` prop (default `true`); `plain={false}` keeps the theme's link color and hover (table, "Did you mean" list, WatchOrderNav)
+- CI `format:check` failed on 0.4.219 (`RouteErrors.tsx`, `posterMorph.test.ts`, `viewTransitions.test.ts` not Prettier-formatted; lint, tests and build never ran): formatted. Locally after it: `prettier --check` (CI's globs), `npm run lint`, `tsc -b`, `npm run build` + bundle budget green
+- `/code-review`: the Most-Watched Show tile is hoverable again (lost with `showId`); a ShowLink to the show already open does nothing on a plain click (it cross-faded to the same page and took the hero's morph name for good); WatchOrderNav `[` / `]` cross-fade like a click (`clearMorphNames()`; the old hero's poster slid into the new one); ShowTable's link name uses `personalMarks()` (shared with `showAccessibleName`); StatCard `to` comment corrected
+- `/simplify`: StatCard `showId` prop renders a `<ShowLink>` — Statistics' "Most-Watched Show" tile opened its show through a raw `<Link>` (missed by the proposal); ShowLink's style merge simplified, a stale QuickSwitcher comment fixed, `ShowLink.test` uses the shared `tvId` fixture
+
+### Tests
+
+- Unit: `ShowLink.test.tsx` (new: both looks; same-show click keeps the hero named), `StatCard.test.tsx` (`showId`), `posterMorph.test.ts` (`clearMorphNames`), `QuickSwitcher.test.tsx` (page row plain vs Ctrl-click); e2e `reduced-motion.spec.ts` "page transitions": StatCard and table name click start one each, a quick-switcher Statistics group click on `/stats` none
+
+### Docs
+
+- BUG_BACKLOG page-transitions links entry → Fixed in 0.4.220; IDEAS `src/routes/` section closed
+- Archived under `openspec/changes/archive/2026-12-06-page-links-transition` (no delta specs: `skip_specs`)
+- README / `features.txt`: every page link cross-fades (stat tiles, table names, `[` / `]`), a link to the open show does nothing. `CLAUDE.md`: `personalMarks` next to `showName`
+- `CLAUDE.md`: page-link rule (`useGo` / `ShowLink` / `FilterLink`; another `<Link>` always leaving the page passes `viewTransition={!reducedMotion}`, else `useGo`); wording tightened to stay under 12 KB. README: `ShowLink` tree entry
+
 ## [0.4.219] — 2026-12-06
 
-Test-only fix after a second verification run of 0.4.210–0.4.218. **Verified locally** 2026-12-06 (targeted, sequential; `tsc -b` and lint not run):
+Verification fixes after a second run over 0.4.210–0.4.218, and the 7 `src/routes/` changes archived. **Verified locally** 2026-12-06 (targeted, sequential):
 
 - Unit: `vitest related` over the 68 changed `src` files (incl. `App.test.tsx`): 61 files, 685 / 686 (191 s). The one failure: `KeptPage.render.test.tsx` timed out in `setup()` waiting for the Shows search field (the lazy page's skeleton still showing); 4 / 4 alone. Fixed below; the fixed file 4 / 4 alone (not rerun under load)
 - e2e: `not-found`, `reduced-motion`, `shell`, `shows`: 79 / 79 (4.2 min)
 - `e2e:subpath` 10 / 10
+- `tsc -b` green; `npm run lint` 1 error (below), green after the fix; `KeptPage` unit tests 11 / 11 after it
 
 ### Fixed
 
+- `npm run lint` failed since 0.4.218: `react-hooks/static-components` took `KeptRoutePage`'s `LAZY_PAGES.get(row.page)` (a module-level table) for a component created during render; it is read once in `useState`, like the loaded page above it
+- The `quick-switcher-commands` delta spec listed every Statistics chart group; the Overview row was dropped in 0.4.218 (it duplicated Statistics), so the spec now excepts the default group
+
 - `KeptPage.render.test.tsx` flake: `setup()` waited with `waitFor`'s 1 s default for the lazy Shows page, too short for its first import under a loaded parallel run; it now waits up to 10 s
+
+### Docs
+
+- Archived under `openspec/changes/archive/2026-12-06-*`: `page-table-parent-title`, `page-table-hotkeys`, `typed-search-params`, `quick-switcher-commands`, `canonical-urls`, `keep-list-alive` (heap check skipped by decision), `page-transitions`; specs synced: `keyboard-shortcuts`, `quick-switcher`, `canonical-urls` (new), `navigation-feedback`, `motion-preferences`
+- `IDEAS.md` `src/routes/` feasibility pass: P2 narrowed to "Page transitions on every page link" (proposed as `page-links-transition`, 0.4.220), the other four ideas dropped with reasons
 
 ## [0.4.218] — 2026-12-06
 

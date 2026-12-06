@@ -38,7 +38,6 @@ import { ratingColor, completionColor, type RatingScale } from '../constants/col
 import { StatCard } from './StatCard'
 import { useTheme } from '../ThemeContext'
 import { useResponsiveColumns } from '../hooks/useBreakpoints'
-import { showPath } from '../routes/paths'
 
 interface Props {
   data: TvData
@@ -189,8 +188,7 @@ export const StatsBar = memo(function StatsBar({ data, scope, ratingScale }: Pro
       value: most ? showName(most) : '–',
       prefix: <CrownOutlined />,
       color: chartColors[9],
-      // Integer id from the parser — the documented /shows/<id> link
-      to: most ? showPath(most.tvId) : undefined,
+      showId: most?.tvId,
       toLabel: 'open show',
     },
   ]

@@ -47,6 +47,13 @@ export const showName = (s: Pick<TvSeries, 'name'>): string => s.name || 'Untitl
 
 // A show link's accessible name: name, first-air year, displayed rating, progress — unknown parts
 // left out (never read as '–'). "Breaking Bad, 2008, rated 8.9, 62 of 62 episodes watched"
+// The user's own marks, as words for a show link's accessible name ("favorite", "dropped")
+export function personalMarks(mine?: { favorite?: boolean; dropped?: boolean }): string[] {
+  return [mine?.favorite ? 'favorite' : null, mine?.dropped ? 'dropped' : null].filter(
+    (m): m is string => m != null
+  )
+}
+
 export function showAccessibleName(
   s: Pick<TvSeries, 'name' | 'firstAirYear' | 'voteAverage' | 'episodesWatched' | 'totalEpisodes'>,
   // The user's own marks (personal data), when the caller has them
@@ -59,8 +66,7 @@ export function showAccessibleName(
     s.totalEpisodes > 0
       ? `${formatCount(Math.max(0, s.episodesWatched))} of ${countLabel(s.totalEpisodes, ['episode', 'episodes'])} watched`
       : null,
-    mine?.favorite ? 'favorite' : null,
-    mine?.dropped ? 'dropped' : null,
+    ...personalMarks(mine),
   ]
     .filter(Boolean)
     .join(', ')

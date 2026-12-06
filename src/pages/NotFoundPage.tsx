@@ -7,12 +7,15 @@ import { closestPath } from '../utils/fuzzy'
 import { SearchShowsForm } from '../components/SearchShowsForm'
 import { SPACING } from '../constants/layout'
 import { useGo } from '../routes/useGo'
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 
 const { Text } = Typography
 
 export function NotFoundPage() {
   const go = useGo()
   const { pathname } = useLocation()
+  // The suggestion always leads to another page: cross-fade unless reduced motion
+  const reducedMotion = usePrefersReducedMotion()
   // A page whose path is a typo away ("/stast" → Statistics; /stat is an alias and never gets here). The link target comes from the page
   // table, never from the URL; the URL itself is not echoed.
   const suggestion = useMemo(() => {
@@ -46,7 +49,11 @@ export function NotFoundPage() {
       />
       {suggestion && (
         <Text id="notfound-suggestion">
-          Did you mean <Link to={suggestion.path}>{suggestion.nav.label}</Link>?
+          Did you mean{' '}
+          <Link to={suggestion.path} viewTransition={!reducedMotion}>
+            {suggestion.nav.label}
+          </Link>
+          ?
         </Text>
       )}
       <SearchShowsForm />

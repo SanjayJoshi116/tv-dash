@@ -122,3 +122,31 @@ it('Ctrl-click on a page row only follows the link; a plain click goes there and
   expect(onClose).toHaveBeenCalledTimes(1)
   await waitFor(() => expect(location().pathname).toBe('/stats'))
 })
+
+// page-links-transition (0.4.220): a page row's plain click navigates once, through useGo — a
+// page change cross-fades, a row for the current page (a chart group on /stats) doesn't
+it("a page row's plain click navigates once through useGo: a transition to another page", async () => {
+  const { router, pushes } = renderSwitcher()
+  const navigate = vi.spyOn(router, 'navigate')
+  const input = await screen.findByRole('combobox', { name: 'Quick switcher search' })
+  fireEvent.change(input, { target: { value: 'statistics' } })
+  fireEvent.click(screen.getByRole('link', { name: 'Statistics' }))
+  await waitFor(() => expect(pushes()).toBe(1))
+  expect(navigate).toHaveBeenCalledTimes(1)
+  expect(navigate.mock.calls[0]?.[1]).toMatchObject({ viewTransition: true })
+})
+
+it('a chart-group row on /stats: same page, no transition', async () => {
+  const { router, location } = renderWithTvData(
+    <QuickSwitcher open onClose={vi.fn()} data={data} commands={makeCommands()} />,
+    { rows: data },
+    { path: '*', route: '/stats' }
+  )
+  const navigate = vi.spyOn(router, 'navigate')
+  const input = await screen.findByRole('combobox', { name: 'Quick switcher search' })
+  fireEvent.change(input, { target: { value: 'ratings' } })
+  fireEvent.click(screen.getByRole('link', { name: 'Statistics › Ratings' }))
+  await waitFor(() => expect(location().search).toContain('tab='))
+  expect(navigate).toHaveBeenCalledTimes(1)
+  expect(navigate.mock.calls[0]?.[1]).toMatchObject({ viewTransition: false })
+})

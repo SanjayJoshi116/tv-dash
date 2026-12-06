@@ -5,6 +5,7 @@ import {
   bottomNav,
   content,
   countViewTransitions,
+  quickSwitcherInput,
   scrollContent,
   showCards,
   viewTransitions,
@@ -122,6 +123,40 @@ test.describe('page transitions', () => {
     await page.locator('#shows-search').fill('a')
     await expect(page).toHaveURL(/\/shows\?q=a$/)
     expect(await viewTransitions(page)).toBe(2)
+  })
+
+  test('a StatCard click and a table name click each start one', async ({ page }) => {
+    await countViewTransitions(page)
+    await page.goto('/')
+    const statLink = content(page).locator('a[aria-label^="Shows Watched:"]')
+    await expect(statLink).toBeVisible()
+    await statLink.click()
+    await expect(page).toHaveURL(/\/shows$/)
+    await expect.poll(() => viewTransitions(page)).toBe(1)
+    await page.waitForFunction(() => document.getAnimations().length === 0)
+
+    await page.locator('#shows-view').getByText('Table').click()
+    const nameLink = page.locator('#shows-table tbody a').first()
+    await expect(nameLink).toBeVisible()
+    await nameLink.click()
+    await expect(page).toHaveURL(/\/shows\/\d+$/)
+    await expect.poll(() => viewTransitions(page)).toBe(2)
+  })
+
+  test('a quick-switcher Statistics group click on /stats starts none', async ({ page }) => {
+    await countViewTransitions(page)
+    await page.goto('/stats')
+    await expect(content(page).locator('.recharts-wrapper').first()).toBeVisible()
+    await page.keyboard.press('ControlOrMeta+k')
+    await expect(quickSwitcherInput(page)).toBeFocused()
+    await quickSwitcherInput(page).fill('ratings')
+    const row = page
+      .getByRole('listbox', { name: 'Results' })
+      .getByRole('option', { name: 'Statistics › Ratings' })
+    await row.click()
+    await expect(page).toHaveURL(/\/stats\?tab=ratings$/)
+    await expect(quickSwitcherInput(page)).toHaveCount(0)
+    expect(await viewTransitions(page)).toBe(0)
   })
 })
 

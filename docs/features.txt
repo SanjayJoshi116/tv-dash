@@ -1,5 +1,5 @@
 TV Dashboard — Feature List
-Version 0.4.219
+Version 0.4.220
 
 ═══════════════════════════════════════
 DASHBOARD PAGE
@@ -707,9 +707,11 @@ TECHNICAL
 - Recharts ResponsiveContainer debounce (TIMING.chartResizeDebounce, 200 ms) on every chart
 - Page transitions: moving to another page cross-fades (the browser's
   default View Transition, where supported); opening a show from a card or
-  row moves its poster into the Show Detail hero. Filters, chart groups,
-  search typing don't animate; Back / Forward replay a page's transition
-  in reverse; nothing waits for it
+  row moves its poster into the Show Detail hero. Every page link does it
+  (stat tiles, table names, watch-order links and [ / ], quick-switcher
+  rows); a link to the show already open does nothing. Filters, chart
+  groups, search typing don't animate; Back / Forward replay a page's
+  transition in reverse; nothing waits for it
 - Respects the OS reduce-motion setting (live): no chart entry animations,
   pie legends shown at once (no fade), no count-up, no Ant Design motion,
   no page transitions, bottom nav hides / shows instantly. Every transition / delay is named in

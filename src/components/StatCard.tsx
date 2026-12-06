@@ -6,6 +6,8 @@ import { FONT, PLAIN_LINK, VISUALLY_HIDDEN } from '../constants/layout'
 import { withAlpha } from '../utils/color'
 import { useCountUp } from '../hooks/useCountUp'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
+import type { TvId } from '../types/series'
+import { ShowLink } from './ShowLink'
 import { formatCount } from '../utils/format'
 
 interface Props {
@@ -24,9 +26,11 @@ interface Props {
   hover?: string
   // One-sentence definition behind an info button (hover + keyboard focus)
   info?: string
-  // The tile is a link: only from showsLink() or /shows/<integer id> (safe link sources). Ignored
-  // for an unknown value ('–').
+  // The tile is a link to Shows: the Shows path, showsLink() or progressLink() (safe link sources).
+  // Ignored for an unknown value ('–'). No StatCard renders on Shows, so it always leaves the page
   to?: To | undefined
+  // The tile opens this show instead (a <ShowLink>: prefetch, cross-fade). Ignored for '–'
+  showId?: TvId | undefined
   // What the link does, appended to its name ("Top Genre: Drama — view shows")
   toLabel?: string
 }
@@ -101,16 +105,22 @@ export function StatCard({
   hover,
   info,
   to,
+  showId,
   toLabel = 'view shows',
 }: Props) {
   const exact = hoverText(value, precision, suffix, formatter != null)
   const badge = compact ? 36 : 40
-  const link = to != null && value !== '–' ? to : undefined
+  const known = value !== '–'
+  const link = to != null && known ? to : undefined
+  const show = showId != null && known ? showId : undefined
+  // Its `to` link always leaves the page (Dashboard / Statistics → Shows): cross-fade unless reduced
+  // motion. A link that could stay on the page would need useGo's same-page check instead
+  const reducedMotion = usePrefersReducedMotion()
 
   const card = (
     <Card
       size="small"
-      hoverable={link != null}
+      hoverable={link != null || show != null}
       style={{
         height: '100%',
         borderRadius: 10,
@@ -164,9 +174,18 @@ export function StatCard({
 
   return (
     <div style={{ position: 'relative', height: '100%' }}>
-      {link != null ? (
+      {show != null ? (
+        <ShowLink
+          tvId={show}
+          ariaLabel={`${title}: ${exact} — ${toLabel}`}
+          style={{ height: '100%' }}
+        >
+          {card}
+        </ShowLink>
+      ) : link != null ? (
         <Link
           to={link}
+          viewTransition={!reducedMotion}
           aria-label={`${title}: ${exact} — ${toLabel}`}
           style={{ ...PLAIN_LINK, height: '100%' }}
         >

@@ -7,6 +7,8 @@ import { showPath } from '../routes/paths'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import { isPlainClick } from '../utils/a11y'
 import { nameMorphSource } from '../utils/posterMorph'
+import { normalizePath } from '../utils/pageTitle'
+import { stripBase } from '../constants/paths'
 
 type AnchorProps = Omit<
   AnchorHTMLAttributes<HTMLAnchorElement>,
@@ -21,6 +23,9 @@ interface Props extends AnchorProps {
   style?: CSSProperties
   // Shows grid roving focus: the card's index for arrow-key navigation (tabIndex passes through)
   gridIndex?: number | undefined
+  // false: a text link in the theme's link look (antd's anchor color / hover, ShowTable's names,
+  // the not-found suggestions) instead of the plain card look (PLAIN_LINK)
+  plain?: boolean
 }
 
 // Every element that opens a show (Shows grid cards, Dashboard cards / rows, More like this): a
@@ -29,7 +34,18 @@ interface Props extends AnchorProps {
 // onFocus with the prefetch), so wrappers such as antd Popover / Tooltip can anchor on it directly.
 // Focus ring = the browser's default <a> outline (never set outline inline).
 export const ShowLink = forwardRef<HTMLAnchorElement, Props>(function ShowLink(
-  { tvId, ariaLabel, children, style, gridIndex, onMouseEnter, onFocus, onClick, ...rest },
+  {
+    tvId,
+    ariaLabel,
+    children,
+    style,
+    gridIndex,
+    plain = true,
+    onMouseEnter,
+    onFocus,
+    onClick,
+    ...rest
+  },
   ref
 ) {
   // Opening a show is a page change: cross-fade + poster morph, unless reduced motion
@@ -41,9 +57,16 @@ export const ShowLink = forwardRef<HTMLAnchorElement, Props>(function ShowLink(
       to={showPath(tvId)}
       viewTransition={!reducedMotion}
       onClick={(e) => {
-        // Runs before the link navigates: this link's poster (if any) is the one that moves into
-        // the hero (utils/posterMorph.ts). Not for a new tab / window, nor under reduced motion
-        if (!reducedMotion && isPlainClick(e)) nameMorphSource(e.currentTarget)
+        if (isPlainClick(e)) {
+          // The show already open (e.g. the quick switcher on its own page): nothing to navigate
+          // to — no transition (same page) and the hero keeps its name. Read at click time, not
+          // via useLocation(): that would re-render every card on each URL change
+          if (normalizePath(stripBase(window.location.pathname)) === showPath(tvId))
+            e.preventDefault()
+          // Runs before the link navigates: this link's poster (if any) is the one that moves into
+          // the hero (utils/posterMorph.ts). Not for a new tab / window, nor under reduced motion
+          else if (!reducedMotion) nameMorphSource(e.currentTarget)
+        }
         onClick?.(e)
       }}
       aria-label={ariaLabel}
@@ -56,7 +79,7 @@ export const ShowLink = forwardRef<HTMLAnchorElement, Props>(function ShowLink(
         prefetchShowDetail()
         onFocus?.(e)
       }}
-      style={style ? { ...PLAIN_LINK, ...style } : PLAIN_LINK}
+      style={plain ? { ...PLAIN_LINK, ...style } : style}
     >
       {children}
     </Link>

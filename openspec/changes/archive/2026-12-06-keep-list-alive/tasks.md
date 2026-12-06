@@ -12,5 +12,5 @@
 
 ## 3. Verify & docs
 
-- [ ] 3.1 lint, `tsc -b`, the touched files' tests, `App.test.tsx`; e2e `shows`, `show-detail`, `shows-url`; heap check (Chrome DevTools, 10 000-row file) noted in CHANGELOG
+- [x] 3.1 lint, `tsc -b`, the touched files' tests, `App.test.tsx`; e2e `shows`, `show-detail`, `shows-url`; heap check (Chrome DevTools, 10 000-row file) noted in CHANGELOG — verified 2026-12-06 (0.4.218 targeted unit + e2e incl. `e2e:subpath`; 0.4.219 rerun, lint + `tsc -b` green after the `KeptPage.tsx` lint fix); heap check skipped by decision
 - [x] 3.2 README (if user-facing), `docs/Claude_History.md`, `CHANGELOG.md`, `docs/features.txt` header, `docs/BUG_BACKLOG.md` + `docs/IDEAS.md` "Last updated"; `docs/IDEAS.md` (remove P2 "Keep the list alive behind Show Detail"); version 0.4.215

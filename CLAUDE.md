@@ -38,10 +38,10 @@ Lean rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md
 
 ## Shared helpers (`src/constants/{layout,colors,labels}.ts`, `src/utils/derive.ts`)
 
-- Display formatting lives in `utils/format.ts` (pinned `en-US`; never a bare `toLocaleString`). Counts in labels: `countLabel(n, [one, many])`. Ratings: `formatRating(v)` (never `toFixed`) and `<RatingBadge>`. Names: `showName(s)`. Progress: `getTvIndex(data).view(s)`; without an index, only `utils/progress.ts`. Statuses: `STATUSES` + helpers; a status tag is `<StatusTag>`.
+- Display formatting lives in `utils/format.ts` (pinned `en-US`; never a bare `toLocaleString`). Counts in labels: `countLabel(n, [one, many])`. Ratings: `formatRating(v)` (never `toFixed`) and `<RatingBadge>`. Names: `showName(s)`, marks `personalMarks`. Progress: `getTvIndex(data).view(s)`; without an index, only `utils/progress.ts`. Statuses: `STATUSES` + helpers; a status tag is `<StatusTag>`.
 - Cards: `cardStyle(theme)` / `cardShadow(theme)` (`theme.card`). Spacing: `SECTION_GAP`, `SPACING`, Row gutters `GUTTER.outer` / `GUTTER.inner` (lint-fenced). Font sizes: `FONT` (lint-fenced on the scale); chart axis ticks use `FONT.caption`.
 - **Never index a plain object with a CSV string.** CSV-keyed runtime maps are `Map`s; `lookup()` (own-key) + `Object.create(null)` only for static config and persisted records. Counts / weighted sums: `countBy` / `sumBy` / `summarize`. Distributions return `Bucket` rows; chart `dataKey`s use `BUCKET_KEYS`.
-- Dates are `YYYY-MM-DD` and parse as UTC; display them with `formatDate`.
+- Dates: `YYYY-MM-DD`, parsed as UTC, shown with `formatDate`.
 - Last CSV rows = most recently watched: "recent" = `recentFirst()` (row order, not Last Watched).
 
 ## Persistence
@@ -54,13 +54,13 @@ Lean rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md
 
 ## Components & data flow
 
-- Pages read the contexts; components get data through props. Exceptions: `docs/Claude_History.md` (don't add more).
+- Pages read the contexts; components get data through props. Exceptions: `docs/Claude_History.md` (no more).
 - Data pages use `<DataGate state={useTvData()} fallback={<PageSkeleton/>}>{data => …}</DataGate>`. Memos that need `data` go in an inner content component. Pages needing every row pass `whole`; on partial rows: no totals, export or URL sanitizing.
-- Shared state UIs: `LoadingState`, `ErrorState`, `useCopyToClipboard` (own holder: `copyWithToast(api, …)`). Never inline Spin / Alert patterns. Empty / not-found states use antd `Empty` inline.
+- Shared state UIs: `LoadingState`, `ErrorState`, `useCopyToClipboard` (own holder: `copyWithToast(api, …)`). Never inline Spin / Alert patterns. Empty / not-found: antd `Empty` inline.
 - **Every element that opens a show is a `<ShowLink>`.** Clickable non-links spread `activateOnKey(fn)` (`utils/a11y.ts`: `onKeyDown` + `onKeyUp`).
 - **A new page = one `PAGES` row** (`src/routes/pages.ts`) + `parent` / `title`: read via `matchPage` / `pathOf` / `pageTitleFor`, no path literal.
 - A new Dashboard section = a row in `pages/dashboard/sections.ts` + a renderer file; a list cap is its row's `limit` (`sectionLimit`). A new chart = an id + a `CHARTS` row + rows in `chartRows.ts`.
-- A page layout change must update its skeleton (`src/components/skeletons/`).
+- A page layout change updates its skeleton (`components/skeletons/`).
 - Breakpoints: `useBreakpoints()` / `useResponsiveColumns()` for every layout. Only `AppLayout` / `FilterBar` keep antd's `Grid.useBreakpoint()`. Show Detail hero + skeleton: `heroLayout()`.
 
 ## Security (CSV text is untrusted)
@@ -71,18 +71,19 @@ Lean rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md
 
 ## Routing, URLs, shortcuts
 
-- Shows view state lives in the URL (`routes/search.ts`). Search typing replaces history entries; other changes push. Statistics scope + tab are URL only.
-- `Content` (`#app-content`) scrolls, not the window: `useScrollRestoration`, no `ScrollRestoration`.
+- Shows view state lives in the URL (`routes/search.ts`). Search typing replaces history; other changes push. Statistics scope + tab are URL only.
+- `Content` (`#app-content`) scrolls, not window: `useScrollRestoration`, no `ScrollRestoration`.
 - Keys: `useHotkeys` only (no raw `keydown`). The list is `SHORTCUTS` / `PAGE_SHORTCUTS`; go-to keys: `nav.keys`. A modal with focusable content calls `useSuspendShortcuts(open)`. "Is it a text field": `isTypingTarget` only.
 - Navigate with `useGo()` (targets typed `AppTo`; raw `useNavigate` and hand-built `/shows/…` are lint-fenced). Path compares: `normalizePath`.
 
 ## Motion, a11y, lint
 
 - Every animation reads `usePrefersReducedMotion()`: Recharts `isAnimationActive={!reducedMotion}`, CSS via `transition(MOTION.x, reducedMotion)`; never wait for an animation event under reduced motion. Durations / delays: `constants/motion.ts`. `ResponsiveContainer` gets `debounce={TIMING.chartResizeDebounce}`.
-- Every `Input` / `Select` / `Slider` / `Segmented` needs an `id` (and `name` where it applies).
-- `react-hooks/set-state-in-effect`: no reflexive render-time-adjustment pattern (breaks under StrictMode); suppress via comment.
-- Indexed reads may be `undefined`: handle it; no `!` in app code (tests: `!` / `at()`).
-- `react-hooks/refs`: ref-reading objects are created lazily behind a `useState` facade, never during render.
+- Page links: `useGo` / `ShowLink` / `FilterLink`; other `<Link>`s always leaving the page: `viewTransition={!reducedMotion}`, else `useGo`.
+- Every `Input` / `Select` / `Slider` / `Segmented` needs an `id` (+ `name` if it applies).
+- `react-hooks/set-state-in-effect`: no reflexive render-time-adjustment pattern; suppress via comment.
+- Indexed reads may be `undefined`; no `!` in app code (tests: `!` / `at()`).
+- `react-hooks/refs`: ref-reading objects are made lazily behind a `useState` facade, never in render.
 
 ## CSV generator (`tools/tvdash_gen/`)
 
@@ -96,7 +97,7 @@ Lean rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md
 - Vitest env is **node**; DOM tests need `// @vitest-environment jsdom`. Shared fakes live in `src/**/*.fixture.ts(x)`: never re-declare them.
 - Type guarantees (must / must-not compile): `src/types/types.test.ts`.
 - Never lower a coverage floor (`vitest.config.ts`) to make CI pass.
-- Data-layer tests drive `createTvDataStore()` directly (no React wrapper) and wait with `store.whenIdle()`, never a fixed sleep.
+- Data-layer tests drive `createTvDataStore()` directly (no React) and wait with `store.whenIdle()`, never a fixed sleep.
 - A hand-rolled `matchMedia` stub calls `resetBreakpointStores()`. Test-only helpers (`whenIdle`: `TestableTvDataStore` only) stay out of app code (lint-fenced).
 - Add no more full-`<App />` renders (`App.test.tsx`: run it around root refactors).
 - E2E: import `test` / `expect` from `e2e/fixtures.ts` and reuse its helpers (`newTab()` for a second tab, `stable*` for DOM reads). Add cases to `TEST_CSV`, never new CSV strings.
@@ -109,9 +110,9 @@ Lean rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md
 
 `docs/IDEAS.md` (open ideas only, each in one place), `docs/BUG_BACKLOG.md` (one entry per cause), `CHANGELOG.md` (the only verification log), `docs/features.txt` (each feature once), `openspec/`, `docs/Claude_History.md`.
 
-**Version bump / a change ships:** `package.json` → `npx -y npm@11 install` → `CHANGELOG.md`, `docs/features.txt` header, `docs/BUG_BACKLOG.md` + `docs/IDEAS.md` "Last updated", README if user-facing. Tick post-push tasks (CI green, deploy live) only once checked.
+**Version bump / a change ships:** `package.json` → `npx -y npm@11 install` → `CHANGELOG.md`, `docs/features.txt` header, `docs/BUG_BACKLOG.md` + `docs/IDEAS.md` "Last updated", README if user-facing. Tick post-push tasks only once checked.
 
-**Keeping the two files apart:** `CLAUDE.md` gets only *rules* (must / never, one-place helper or table); how it works, versions, rationale, tests → `docs/Claude_History.md`, even if a task says "update `CLAUDE.md`". Keep it under 12 KB.
+**Two files apart:** `CLAUDE.md` = *rules* only (must / never, one-place helper or table); how / why / versions / tests → `docs/Claude_History.md`, even if a task says "update `CLAUDE.md`". Under 12 KB.
 
 ## Commands
 
