@@ -12,11 +12,13 @@ export type PagePath = Exclude<RoutePath, `${string}:${string}`>
 // A show's page. Branded: made only by showPath(), so the id is always a TvId
 export type ShowPath = `/shows/${number}` & { readonly __route: 'show' }
 
-// The Shows list with a query string — what showsLink() returns
-export type ShowsTo = { pathname: '/shows'; search: `?${string}` }
+// A page with a query string. Branded like ShowPath: made only in routes/search.ts (pageLink(), and
+// showsTo() for showsLink()'s legacy `?` form) — so a hand-built query never compiles
+export type ShowsTo = { pathname: '/shows'; search: `?${string}` } & { readonly __route: 'shows' }
+export type StatsTo = { pathname: '/stats'; search: `?${string}` } & { readonly __route: 'stats' }
 
 // Everything the app navigates or links to
-export type AppTo = PagePath | ShowPath | ShowsTo
+export type AppTo = PagePath | ShowPath | ShowsTo | StatsTo
 
 // The one builder for a show URL
 export const showPath = (tvId: TvId): ShowPath => `/shows/${tvId}` as ShowPath

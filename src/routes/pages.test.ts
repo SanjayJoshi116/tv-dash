@@ -28,3 +28,38 @@ describe('PAGES', () => {
     expect(Object.keys(PAGE_LOADERS).sort()).toEqual(PAGES.map((p) => p.page).sort())
   })
 })
+
+describe('PAGES relations', () => {
+  it('every non-nav row has a parent or a title', () => {
+    for (const p of PAGES) {
+      if ('nav' in p) continue
+      expect('parent' in p || 'title' in p).toBe(true)
+    }
+  })
+
+  it('a parent is a nav page', () => {
+    for (const p of PAGES) {
+      if (!('parent' in p)) continue
+      const parent = PAGES.find((r) => r.page === p.parent)
+      expect(parent && 'nav' in parent).toBe(true)
+    }
+  })
+})
+
+describe('PAGES aliases', () => {
+  const aliases = PAGES.flatMap((p) => ('aliases' in p ? [...p.aliases] : []))
+
+  it('are absolute, lowercase, without params or a trailing slash', () => {
+    for (const a of aliases) expect(a).toMatch(/^\/[a-z0-9-]+(\/[a-z0-9-]+)*$/)
+  })
+
+  it('shadow no page path and no other alias', () => {
+    const all = [...PAGES.map((p) => p.path), ...aliases]
+    expect(new Set(all).size).toBe(all.length)
+  })
+
+  it('/statistics leads to Statistics', () => {
+    const stats = PAGES.find((p) => p.page === 'statistics')
+    expect(stats && 'aliases' in stats && stats.aliases).toContain('/statistics')
+  })
+})

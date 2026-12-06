@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from 'react'
-import { Outlet, useLocation, useMatch } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Outlet, useLocation } from 'react-router-dom'
 import { Button, Grid, Layout, Typography } from 'antd'
 import { MenuFoldOutlined, MenuUnfoldOutlined } from '@ant-design/icons'
 import { ThemeToggle } from './ThemeToggle'
@@ -25,16 +25,21 @@ import { useTheme } from '../ThemeContext'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useScrollRestoration } from '../hooks/useScrollRestoration'
 import { SCROLL_CONTAINER_ID } from '../hooks/useGridWindow'
-import { APP_NAME, normalizePath, pageTitleFor } from '../utils/pageTitle'
+import { APP_NAME } from '../utils/pageTitle'
+import { pageTitleFor } from '../routes/pageTitle'
 import { useSidebarCollapsed } from '../hooks/useSidebarCollapsed'
 import { NAV_PAGES } from '../routes/pages'
+import { matchPage, navKeyFor } from '../routes/matchPage'
+import { CanonicalPath } from '../routes/CanonicalPath'
+import { KeptPage, useKeptPage } from '../routes/KeptPage'
+import { clearMorphCards } from '../utils/posterMorph'
 import { useGo } from '../routes/useGo'
 
 const { Sider, Header, Content } = Layout
 const { Title } = Typography
 
-// From the PAGES table (routes/pages.ts): every route needs a `nav` there (or an explicit case in
-// pageTitleFor) — anything else is titled "Page not found" in the header and the browser tab.
+// From the PAGES table (routes/pages.ts). Titles and the selected item come from the matched row
+// (matchPage): a path with no row is titled "Page not found" in the header and the browser tab.
 // `page` = the code prefetched on touch-start / focus (BottomNav).
 const NAV_ITEMS: NavItem[] = NAV_PAGES.map(({ page, path, nav: { label, icon: Icon } }) => ({
   key: path,
@@ -91,24 +96,26 @@ export function AppLayout() {
   // Forward. (Bottom-nav visibility lives in BottomNav, mounted only below lg.)
   useScrollRestoration(contentRef)
 
-  // Exact match — /shows/12/extra is a 404, not a show detail page
-  const showMatch = useMatch('/shows/:id')
-  const isShowDetail = showMatch !== null
-  const showId = showMatch?.params.id ?? null
-  // Router matches /shows/ and /Shows as /shows — normalize the same way for nav/title lookup
-  const normalizedPath = normalizePath(location.pathname)
-  const selectedKey = isShowDetail ? '/shows' : normalizedPath
+  // The page-table row for this URL (matches like the router: /Shows/ is Shows, /shows/12/extra
+  // is no page). Selected item = the row's nav item, else its parent's (Show Detail → Shows).
+  const match = useMemo(() => matchPage(location.pathname), [location.pathname])
+  const selectedKey = (match && navKeyFor(match.row)) ?? ''
   // One title for header + tab, so they can't disagree
-  const pageTitle = useMemo(
-    () => pageTitleFor({ path: normalizedPath, showId, data, loading, navItems: NAV_ITEMS }),
-    [normalizedPath, showId, data, loading]
-  )
+  const pageTitle = useMemo(() => pageTitleFor({ match, data, loading }), [match, data, loading])
+  // The list kept alive behind Show Detail (routes/KeptPage.tsx): while it is the visible page,
+  // the outlet isn't rendered, so the page never mounts twice
+  const { kept, visible: keptVisible } = useKeptPage()
+  // After each navigation commits (the transition's old snapshot is taken by then), the clicked
+  // card gives up the poster's transition name (utils/posterMorph.ts)
+  useEffect(() => clearMorphCards(), [location.key])
   useDocumentTitle(`${pageTitle} · ${APP_NAME}`)
 
   const pad = screens.sm ? 24 : 12
 
   return (
     <Layout style={{ height: '100vh' }}>
+      {/* /Stats/ → /stats (replace): one spelling per page URL */}
+      <CanonicalPath />
       {/* Fully controlled: no onCollapse — antd fires it on breakpoint changes,
           which would overwrite the saved desktop state in tvdash-sidebar. */}
       <Sider
@@ -268,8 +275,11 @@ export function AppLayout() {
             )}
             <CsvWarningBanner warnings={warnings} />
             {/* Page loading / errors are the router's: HydrateFallback (first load) and each
-                route's errorElement (App.tsx); later navigations keep this page + NavProgress */}
-            <Outlet />
+                route's errorElement (App.tsx); later navigations keep this page + NavProgress.
+                Dashboard / Shows render through the kept tree (routes/KeptPage.tsx), first so it
+                stays the same subtree when the outlet comes and goes; one instance per visit */}
+            {kept && <KeptPage key={kept.visit} kept={kept} visible={keptVisible} />}
+            {!keptVisible && <Outlet />}
           </div>
         </Content>
       </Layout>

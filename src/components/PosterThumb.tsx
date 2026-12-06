@@ -13,6 +13,9 @@ interface Props {
   style?: CSSProperties
   // Drawn width for the srcset (e.g. a grid column); a numeric `width` gives `<width>px` by itself
   sizes?: string | undefined
+  // A poster inside a ShowLink: it moves into Show Detail's hero during the page transition when
+  // that link is clicked (`data-morph`, utils/posterMorph.ts)
+  morph?: boolean
 }
 
 // Poster image with VideoCameraOutlined fallback for an unknown (null) OR broken/404 posterUrl
@@ -25,8 +28,16 @@ export function PosterThumb({
   radius = 4,
   style,
   sizes,
+  morph = false,
 }: Props) {
-  const box: CSSProperties = { width, height, borderRadius: radius, flexShrink: 0, ...style }
+  const box: CSSProperties = {
+    width,
+    height,
+    borderRadius: radius,
+    flexShrink: 0,
+    ...style,
+  }
+  const morphAttr = morph ? 'card' : undefined
   // Tracks which URL failed, so a different posterUrl gets a fresh attempt
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
   const url = series.posterUrl
@@ -40,10 +51,12 @@ export function PosterThumb({
       alt={series.name}
       loading="lazy"
       onError={() => setFailedUrl(url)}
+      data-morph={morphAttr}
       style={{ ...box, objectFit: 'cover' }}
     />
   ) : (
     <div
+      data-morph={morphAttr}
       style={{
         ...box,
         background: bg,

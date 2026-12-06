@@ -35,6 +35,7 @@ export function CompactShowRow({ series, theme, ariaLabel, children, divided }: 
           height={54}
           iconSize={14}
           bg={theme.posterFallbackBg}
+          morph
         />
         <div style={{ flex: 1, minWidth: 0 }}>
           <Text strong ellipsis style={{ display: 'block', fontSize: FONT.body }}>

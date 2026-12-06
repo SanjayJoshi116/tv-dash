@@ -80,6 +80,7 @@ export const ShowTable = memo(function ShowTable({
             height={48}
             iconSize={14}
             bg={theme.posterFallbackBg}
+            morph
           />
         ),
       },

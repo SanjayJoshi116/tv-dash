@@ -3,6 +3,8 @@ import {
   expect,
   cardName,
   content,
+  isMarkedNode,
+  markNode,
   pickOption,
   row,
   scrollContent,
@@ -805,5 +807,31 @@ test.describe('show all (size=all)', () => {
         })
       )
       .toBe(true)
+  })
+
+  // keep-list-alive (0.4.215, 0.4.218): Back shows the very same list (kept behind Show Detail, no
+  // remount — the first time too) at its scroll position, also after `]` to another show
+  test('Back from a show shows the kept list as it was; ] then Back twice', async ({ page }) => {
+    await page.goto('/shows?size=all')
+    await expect(showCards(page).first()).toBeVisible()
+    const field = page.locator('#shows-search')
+    await expect(field).toBeVisible()
+    await markNode(field)
+    await scrollContent(page, 3000)
+    await expect.poll(() => content(page).evaluate((el) => el.scrollTop)).toBe(3000)
+    await showCards(page).nth(4).dispatchEvent('click')
+    await expect(page).toHaveURL(/\/shows\/\d+$/)
+    const first = page.url()
+    // Show Detail's `[` / `]` work once its watch-order nav is up (the URL changes first)
+    await expect(page.getByRole('link', { name: /Watched after/ })).toBeVisible()
+    await page.keyboard.press(']')
+    await expect.poll(() => page.url()).not.toBe(first)
+    await page.goBack()
+    await expect(page).toHaveURL(first)
+    await page.goBack()
+    await expect(page).toHaveURL(/\/shows\?size=all$/)
+    await expect(field).toBeVisible()
+    expect(await isMarkedNode(field)).toBe(true)
+    await expect.poll(() => content(page).evaluate((el) => el.scrollTop)).toBe(3000)
   })
 })

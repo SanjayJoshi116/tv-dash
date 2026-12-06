@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { drillTo, isChartTab } from './statsNav'
+import { drillTo } from './statsNav'
+import { isChartTab } from './chartTabs'
 import { showsLink } from './showsLink'
 import { DEFAULT_SCOPE } from './showFilters'
 import { tvId } from './series.fixture'
@@ -31,5 +32,22 @@ describe('isChartTab', () => {
     expect(isChartTab('ratings')).toBe(true)
     for (const bad of ['constructor', 'toString', '', 'Ratings', null, 1])
       expect(isChartTab(bad)).toBe(false)
+  })
+})
+
+// Today's exact URLs (typed-search-params, 0.4.212)
+describe('drillTo output (byte-for-byte)', () => {
+  it('lists and shows', () => {
+    expect(drillTo({ kind: 'shows', link: { genre: 'Drama' } })).toEqual({
+      pathname: '/shows',
+      search: '?genre=Drama',
+    })
+    expect(
+      drillTo(
+        { kind: 'shows', link: { years: [1990, 1999] } },
+        { ...DEFAULT_SCOPE, genres: ['Crime'] }
+      )
+    ).toEqual({ pathname: '/shows', search: '?genre=Crime&years=1990-1999' })
+    expect(drillTo({ kind: 'show', tvId: tvId(3) })).toBe('/shows/3')
   })
 })

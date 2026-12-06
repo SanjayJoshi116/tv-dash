@@ -19,4 +19,13 @@ const BASE =
     : resolveBase(import.meta.env.BASE_URL, document.baseURI)
 
 export const BASE_PATH = BASE.replace(/\/+$/, '') // '' at the domain root
+
+// A full pathname made base-relative (the router's view of it), like React Router's basename
+// strip: case-insensitive, only at a segment boundary; a path outside the base is returned as is
+export function stripBase(pathname: string): string {
+  if (!BASE_PATH || !pathname.toLowerCase().startsWith(BASE_PATH.toLowerCase())) return pathname
+  const rest = pathname.slice(BASE_PATH.length)
+  if (rest && !rest.startsWith('/')) return pathname
+  return rest || '/'
+}
 export const CSV_URL = `${BASE}${CSV_FILE}`

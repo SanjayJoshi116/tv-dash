@@ -23,7 +23,6 @@ import {
   clearFilters,
   DEFAULT_FILTERS,
   filterAndSortShows,
-  filtersFromParams,
   filtersToParams,
   hasActiveFilters,
   normalizeSortDir,
@@ -31,8 +30,6 @@ import {
   PAGE_SIZE_ALL,
   PAGE_SIZE_OPTIONS,
   type PageSize,
-  parsePage,
-  parsePageSize,
   sanitizeFilters,
   withShowParams,
 } from '../utils/showFilters'
@@ -44,6 +41,7 @@ import { countLabel, formatCount } from '../utils/format'
 import { TIMING } from '../constants/motion'
 import { useGo } from '../routes/useGo'
 import { showPath } from '../routes/paths'
+import { SEARCH_CODECS } from '../routes/search'
 
 // Page sizes in the size select: the fixed sizes, then All (size=all — every match, windowed grid)
 const SIZE_OPTIONS: { label: string; value: PageSize }[] = [
@@ -63,14 +61,8 @@ const VIEW_OPTIONS = [
 // at a URL without filters; writeSetting merges, so our saves don't revert its other settings.
 const loadFilters = (): Filters => readSetting('filters')
 
-function readUrl(paramString: string) {
-  const p = new URLSearchParams(paramString)
-  return {
-    filters: filtersFromParams(p),
-    page: parsePage(p.get('page')),
-    size: parsePageSize(p.get('size')),
-  }
-}
+// The Shows codec (routes/search.ts): filters (null = none in the URL), page, size
+const readUrl = (paramString: string) => SEARCH_CODECS.shows.parse(new URLSearchParams(paramString))
 
 export function ShowsPage() {
   const tvData = useTvData()

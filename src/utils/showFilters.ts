@@ -224,7 +224,8 @@ const FILTER_PARAMS = [
   'genreMode',
   'mine',
 ] as const
-const SHOW_PARAMS: readonly string[] = [...FILTER_PARAMS, 'page', 'size']
+// Every Shows param (the Shows / Statistics codecs in routes/search.ts own these keys)
+export const SHOW_PARAMS: readonly string[] = [...FILTER_PARAMS, 'page', 'size']
 
 // `8-10`, `7.5-9`, `1990-1999` → [min, max] for parseRange to validate; anything else (`5`, `a-b`,
 // `-1-11`, `1e1-2`) → null. Plain decimals only: no sign, exponent or spaces.
@@ -289,15 +290,24 @@ export function filtersToParams(filters: Filters, page: number, size: PageSize):
   return p
 }
 
-// `current` with its Shows params replaced by `ours` — other params (e.g. ?theme=) are kept
-export function withShowParams(current: URLSearchParams, ours: URLSearchParams): URLSearchParams {
+// `current` with the params named in `keys` replaced by `ours` — other params (e.g. ?theme=) are
+// kept, first. The one "keep foreign params" rule (Shows here; every page codec: routes/search.ts)
+export function replaceParams(
+  keys: readonly string[],
+  current: URLSearchParams,
+  ours: URLSearchParams
+): URLSearchParams {
   const next = new URLSearchParams()
   current.forEach((v, k) => {
-    if (!SHOW_PARAMS.includes(k)) next.append(k, v)
+    if (!keys.includes(k)) next.append(k, v)
   })
   ours.forEach((v, k) => next.append(k, v))
   return next
 }
+
+// `current` with its Shows params replaced by `ours`
+export const withShowParams = (current: URLSearchParams, ours: URLSearchParams): URLSearchParams =>
+  replaceParams(SHOW_PARAMS, current, ours)
 
 // Shows Grid / Table view — a saved preference (`showsView`), not part of the URL; anything but a
 // known view (missing, corrupt, inherited key) → grid

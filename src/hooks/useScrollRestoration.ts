@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { useLocation, useNavigationType } from 'react-router-dom'
+import { normalizePath } from '../utils/pageTitle'
 
 const MAX_ENTRIES = 50
 
@@ -19,7 +20,8 @@ function remember(map: Map<string, number>, key: string, top: number): void {
 // ScrollRestoration doesn't apply). Positions are kept per history entry (location.key, not
 // pathname: the same /shows twice in history keeps two positions), in memory only (not across
 // reloads). Back / Forward (POP) to a known entry restores its position; a replace that only
-// changed the query (Shows search typing, URL correction) leaves the scroll alone, and so does a
+// changed the query or the path's spelling (Shows search typing, URL correction) leaves the
+// scroll alone, and so does a
 // same-path push carrying KEEP_SCROLL_STATE; any other navigation starts at the top.
 export function useScrollRestoration(scrollRef: RefObject<HTMLElement | null>): void {
   const location = useLocation()
@@ -61,7 +63,9 @@ export function useScrollRestoration(scrollRef: RefObject<HTMLElement | null>): 
 
   useEffect(() => {
     const el = scrollRef.current
-    const samePath = pathRef.current === location.pathname
+    // Compared normalized: a replace that only fixes the spelling (/Stats/ → /stats, CanonicalPath)
+    // is the same page, like a query-only replace
+    const samePath = normalizePath(pathRef.current) === normalizePath(location.pathname)
     pathRef.current = location.pathname
     if (!el) return
     if (navigationType === 'REPLACE' && samePath) return

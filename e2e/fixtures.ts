@@ -430,6 +430,25 @@ export async function countStorageEvents(page: Page): Promise<void> {
 export const storageEvents = (page: Page): Promise<number> =>
   page.evaluate(() => (window as unknown as StorageCountWindow).__storageEvents)
 
+// Counts document.startViewTransition calls from the next page load on (page transitions; no
+// timing assertions). Call before page.goto
+type ViewTransitionCountWindow = { __viewTransitions: number }
+export async function countViewTransitions(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const w = window as unknown as ViewTransitionCountWindow
+    w.__viewTransitions = 0
+    const d = document as unknown as { startViewTransition?: (cb: () => unknown) => unknown }
+    const original = d.startViewTransition?.bind(document)
+    if (!original) return
+    d.startViewTransition = (cb) => {
+      w.__viewTransitions += 1
+      return original(cb)
+    }
+  })
+}
+export const viewTransitions = (page: Page): Promise<number> =>
+  page.evaluate(() => (window as unknown as ViewTransitionCountWindow).__viewTransitions)
+
 // Serves `export function <exportName>() { <body> }` in place of a source module (Vite dev serves
 // /src/... as ES modules) — forces a crash with no test hooks in app code. The trailing * covers
 // ?t= / ?v= queries.

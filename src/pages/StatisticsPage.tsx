@@ -18,13 +18,9 @@ import { useTheme } from '../ThemeContext'
 import { useRatingScale } from '../hooks/useRatingScale'
 import { KEEP_SCROLL_STATE } from '../hooks/useScrollRestoration'
 import { SECTION_GAP } from '../constants/layout'
-import {
-  DEFAULT_CHART_TAB,
-  drillTo,
-  isChartTab,
-  type ChartTab,
-  type DrillTarget,
-} from '../utils/statsNav'
+import { drillTo, type DrillTarget } from '../utils/statsNav'
+import type { ChartTab } from '../utils/chartTabs'
+import { SEARCH_CODECS, withPageParams, type StatsSearch } from '../routes/search'
 import { countLabel, formatCount } from '../utils/format'
 import { useGo } from '../routes/useGo'
 import {
@@ -37,13 +33,16 @@ import {
   scopeFilters,
   scopeFromParams,
   scopeToParams,
-  withShowParams,
   type Scope,
 } from '../utils/showFilters'
 
 const { Text } = Typography
 
-const TAB_PARAM = 'tab'
+// The page's URL state (scope + chart tab): the Statistics codec, routes/search.ts
+const codec = SEARCH_CODECS.statistics
+// `prev` with the codec's state changed; foreign params (?theme=) kept
+const rewrite = (prev: URLSearchParams, change: Partial<StatsSearch>) =>
+  withPageParams('statistics', prev, codec.write({ ...codec.parse(prev), ...change }))
 
 export function StatisticsPage() {
   const tvData = useTvData()
@@ -65,14 +64,13 @@ function StatisticsContent({ data }: { data: TvData }) {
   const [searchParams, setSearchParams] = useSearchParams()
 
   // The chart group lives in the URL (?tab=, omitted for Overview); unknown → Overview
-  const rawTab = searchParams.get(TAB_PARAM)
-  const activeTab: ChartTab = isChartTab(rawTab) ? rawTab : DEFAULT_CHART_TAB
+  const { tab: activeTab, scope: urlScope } = codec.parse(searchParams)
 
   // The scope lives in the URL only (Shows param names; never saved — plain /stats is the whole
   // library). Keyed on its canonical param string, so the subset and every chart memo only
   // recompute when the scope itself changes. Values not in the library are dropped.
   const sets = useMemo(() => buildFilterSets(data), [data])
-  const scopeKey = scopeToParams(scopeFromParams(searchParams)).toString()
+  const scopeKey = scopeToParams(urlScope).toString()
   const scope = useMemo(
     () =>
       pickScope(
@@ -90,13 +88,13 @@ function StatisticsContent({ data }: { data: TvData }) {
   // Insights follow the scope (and their links keep it, like drill-down)
   const insights = useMemo(() => buildInsights(subset), [subset])
 
-  // Canonical URL in one replace (no history entry): default / unknown tab dropped, scope written
-  // back sanitized, other Shows params (q, sort, page, …) removed; other params (?theme=) kept
-  const canonical = useMemo(() => {
-    const next = withShowParams(searchParams, scopeToParams(scope))
-    if (!isChartTab(rawTab) || rawTab === DEFAULT_CHART_TAB) next.delete(TAB_PARAM)
-    return next.toString()
-  }, [searchParams, scope, rawTab])
+  // Canonical URL in one replace (no history entry), the codec's writer: default / unknown tab
+  // dropped, scope written back sanitized, other Shows params (q, sort, page, …) removed, keys in
+  // the codec's order (scope, then tab); other params (?theme=) kept, first
+  const canonical = useMemo(
+    () => rewrite(searchParams, { scope, tab: activeTab }).toString(),
+    [searchParams, scope, activeTab]
+  )
   useEffect(() => {
     if (canonical !== searchParams.toString())
       setSearchParams(new URLSearchParams(canonical), { replace: true })
@@ -106,22 +104,14 @@ function StatisticsContent({ data }: { data: TvData }) {
   // without scrolling the page.
   const onTabChange = useCallback(
     (tab: ChartTab) => {
-      setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev)
-          if (tab === DEFAULT_CHART_TAB) next.delete(TAB_PARAM)
-          else next.set(TAB_PARAM, tab)
-          return next
-        },
-        { state: KEEP_SCROLL_STATE }
-      )
+      setSearchParams((prev) => rewrite(prev, { tab }), { state: KEEP_SCROLL_STATE })
     },
     [setSearchParams]
   )
 
   const onScopeChange = useCallback(
     (next: Scope) => {
-      setSearchParams((prev) => withShowParams(prev, scopeToParams(next)), {
+      setSearchParams((prev) => rewrite(prev, { scope: next }), {
         state: KEEP_SCROLL_STATE,
       })
     },

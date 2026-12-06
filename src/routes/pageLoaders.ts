@@ -4,10 +4,21 @@ import { PAGES, type PageKey, type PageModule } from './pages'
 // One place for page code loading: the route `lazy` functions (App), intent prefetch (nav items,
 // show cards) and the idle prefetch policy. The loaders themselves live in the PAGES table.
 
-export const PAGE_LOADERS = Object.fromEntries(PAGES.map((p) => [p.page, p.load])) as Record<
-  PageKey,
-  () => Promise<PageModule>
->
+// Every page module that has finished loading (by any path: route `lazy`, prefetch), so the kept
+// page tree (routes/KeptPage.tsx) can render it synchronously instead of suspending once
+const LOADED = new Map<PageKey, ComponentType>()
+export const loadedPage = (key: PageKey): ComponentType | undefined => LOADED.get(key)
+
+export const PAGE_LOADERS = Object.fromEntries(
+  PAGES.map((p) => [
+    p.page,
+    () =>
+      p.load().then((m) => {
+        LOADED.set(p.page, m.default)
+        return m
+      }),
+  ])
+) as Record<PageKey, () => Promise<PageModule>>
 
 // Data-router route `lazy`: calls the raw loader (the browser's module map dedupes it with an
 // in-flight prefetch) and hands the page over as the route's Component

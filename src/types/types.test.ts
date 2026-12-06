@@ -4,7 +4,8 @@ import type { NumericSortKey, SortKey } from './filters'
 import type { PersonalEntry } from './personal'
 import type { ThemeName } from './theme'
 import type { DataSource } from '../context/useTvDataContext'
-import type { AppTo, ShowPath } from '../routes/paths'
+import type { AppTo, ShowPath, StatsTo } from '../routes/paths'
+import { pageLink } from '../routes/search'
 import { showPath } from '../routes/paths'
 import { STATUSES } from '../constants/colors'
 import { SORT_OPTIONS } from '../constants/labels'
@@ -85,6 +86,19 @@ describe('routes', () => {
     const handBuilt: AppTo = `/shows/${show.tvId}`
     void wrong
     void handBuilt
+  })
+
+  it('a query comes only from pageLink(); a hand-built one does not compile', () => {
+    expectTypeOf(pageLink('statistics', { tab: 'ratings' })).toExtend<AppTo>()
+    expectTypeOf<StatsTo>().toExtend<AppTo>()
+    // @ts-expect-error a Statistics query only comes from pageLink()
+    const stats: AppTo = { pathname: '/stats', search: '?tab=x' }
+    // @ts-expect-error a Shows query only comes from pageLink() / showsLink()
+    const shows: AppTo = { pathname: '/shows', search: '?q=x' }
+    // @ts-expect-error not a chart tab
+    pageLink('statistics', { tab: 'genres' })
+    void stats
+    void shows
   })
 })
 

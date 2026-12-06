@@ -23,7 +23,7 @@ Lean rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md
 
 ## Styling
 
-- **100% React inline styles:** no CSS files, Tailwind, CSS modules or styled-components (exceptions: the one rule in `index.html`, the theme boot script).
+- **100% React inline styles:** no CSS files, Tailwind, CSS modules or styled-components (exceptions: one `index.html` rule, the theme boot script).
 - antd styling goes through `ConfigProvider` + tokens (`src/themes.ts`, `src/antdTheme.ts`).
 - Padding: longhands only (`paddingTop` / `paddingInline` / `paddingBottom`).
 
@@ -48,7 +48,7 @@ Lean rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md
 
 - All localStorage goes through `src/utils/settings.ts` (key `SETTINGS_KEY`). App code uses `readSetting` / `writeSetting` (`settingsSchema.ts`, lint-fenced); a new setting = a `SETTINGS_SCHEMA` row; renaming / reshaping one = a `MIGRATIONS` step (`settings.ts`). Never use `localStorage.clear()`.
 - A new storage key must be added to `resetSettings()`. **Exception:** personal data (`tvdash-personal` + IndexedDB `tvdash-notes`) survives a reset.
-- Cross-tab sync: `subscribeSetting(key, …)` (raw `subscribeSettings` is lint-fenced). Shows filters are intentionally not live.
+- Cross-tab sync: `subscribeSetting(key, …)` (raw `subscribeSettings` is lint-fenced). Shows filters aren't live.
 - Delayed saves: `useDebouncedSave` / `useKeyedDebouncedSave` only. They flush on unmount **and** `pagehide`. Never hand-roll `setTimeout`.
 - IndexedDB `tvdash`: `utils/idb.ts`, always via `runTx`; plumbing never throws. Unchanged text → `confirmCachedCsv` (record only); store a text only once `writeCachedCsv` resolved `true`; remember a local file only via `rememberLocalFile`.
 
@@ -58,7 +58,7 @@ Lean rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md
 - Data pages use `<DataGate state={useTvData()} fallback={<PageSkeleton/>}>{data => …}</DataGate>`. Memos that need `data` go in an inner content component. Pages needing every row pass `whole`; on partial rows: no totals, export or URL sanitizing.
 - Shared state UIs: `LoadingState`, `ErrorState`, `useCopyToClipboard` (own holder: `copyWithToast(api, …)`). Never inline Spin / Alert patterns. Empty / not-found states use antd `Empty` inline.
 - **Every element that opens a show is a `<ShowLink>`.** Clickable non-links spread `activateOnKey(fn)` (`utils/a11y.ts`: `onKeyDown` + `onKeyUp`).
-- **A new page = one `PAGES` row** (`src/routes/pages.ts`). Page titles come only from `pageTitleFor`.
+- **A new page = one `PAGES` row** (`src/routes/pages.ts`) + `parent` / `title`: read via `matchPage` / `pathOf` / `pageTitleFor`, no path literal.
 - A new Dashboard section = a row in `pages/dashboard/sections.ts` + a renderer file; a list cap is its row's `limit` (`sectionLimit`). A new chart = an id + a `CHARTS` row + rows in `chartRows.ts`.
 - A page layout change must update its skeleton (`src/components/skeletons/`).
 - Breakpoints: `useBreakpoints()` / `useResponsiveColumns()` for every layout. Only `AppLayout` / `FilterBar` keep antd's `Grid.useBreakpoint()`. Show Detail hero + skeleton: `heroLayout()`.
@@ -66,21 +66,21 @@ Lean rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md
 ## Security (CSV text is untrusted)
 
 - Render CSV text only as React text or a poster `<img src>` (parser allow-list `isAllowedPosterUrl`: https `image.tmdb.org` only). Never use `dangerouslySetInnerHTML`.
-- Links built from data: only `showsLink({...})`, `showPath(tvId)` (`routes/paths.ts`) and the TMDB link `https://www.themoviedb.org/tv/${tvId}`; never an `href` from a CSV field.
+- Links built from data: only `showsLink({...})`, `showPath(tvId)` (`routes/paths.ts`), `pageLink` (`routes/search.ts`) and the TMDB link `https://www.themoviedb.org/tv/${tvId}`; never an `href` from a CSV field.
 - Downloads use `downloadBlob()`. Export text cells go through `safeCell`.
 
 ## Routing, URLs, shortcuts
 
-- Shows view state lives in the URL (codec in `showFilters.ts`). Search typing replaces history entries; other changes push. Statistics scope + tab are URL only.
+- Shows view state lives in the URL (`routes/search.ts`). Search typing replaces history entries; other changes push. Statistics scope + tab are URL only.
 - `Content` (`#app-content`) scrolls, not the window: `useScrollRestoration`, no `ScrollRestoration`.
-- Keys: `useHotkeys` only (never a raw `keydown` listener). The list is `SHORTCUTS` / `PAGE_SHORTCUTS`. A modal with focusable content calls `useSuspendShortcuts(open)`. "Is it a text field": `isTypingTarget` only.
-- Navigate with `useGo()` (targets typed `AppTo`; raw `useNavigate` and hand-built `/shows/…` are lint-fenced). Show-detail matching: `useMatch('/shows/:id')`. Path compares: `normalizePath`.
+- Keys: `useHotkeys` only (no raw `keydown`). The list is `SHORTCUTS` / `PAGE_SHORTCUTS`; go-to keys: `nav.keys`. A modal with focusable content calls `useSuspendShortcuts(open)`. "Is it a text field": `isTypingTarget` only.
+- Navigate with `useGo()` (targets typed `AppTo`; raw `useNavigate` and hand-built `/shows/…` are lint-fenced). Path compares: `normalizePath`.
 
 ## Motion, a11y, lint
 
 - Every animation reads `usePrefersReducedMotion()`: Recharts `isAnimationActive={!reducedMotion}`, CSS via `transition(MOTION.x, reducedMotion)`; never wait for an animation event under reduced motion. Durations / delays: `constants/motion.ts`. `ResponsiveContainer` gets `debounce={TIMING.chartResizeDebounce}`.
 - Every `Input` / `Select` / `Slider` / `Segmented` needs an `id` (and `name` where it applies).
-- `react-hooks/set-state-in-effect`: no render-time-adjustment pattern by reflex (breaks under StrictMode); suppress the rule with a comment.
+- `react-hooks/set-state-in-effect`: no reflexive render-time-adjustment pattern (breaks under StrictMode); suppress via comment.
 - Indexed reads may be `undefined`: handle it; no `!` in app code (tests: `!` / `at()`).
 - `react-hooks/refs`: ref-reading objects are created lazily behind a `useState` facade, never during render.
 

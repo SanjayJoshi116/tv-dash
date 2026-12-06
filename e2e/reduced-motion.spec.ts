@@ -1,5 +1,14 @@
 import type { Locator, Page } from '@playwright/test'
-import { test, expect, bottomNav, content, scrollContent } from './fixtures'
+import {
+  test,
+  expect,
+  bottomNav,
+  content,
+  countViewTransitions,
+  scrollContent,
+  showCards,
+  viewTransitions,
+} from './fixtures'
 
 const legends = (page: Page) => content(page).locator('.recharts-legend-wrapper')
 const opacityNow = (loc: Locator) => loc.evaluate((el) => getComputedStyle(el).opacity)
@@ -84,5 +93,44 @@ test.describe('no reduced-motion preference', () => {
     await page.setViewportSize(MOBILE)
     await page.goto('/stats')
     expect(await navTransition(page)).toBe('0.25s')
+  })
+})
+
+// page-transitions (0.4.216)
+async function openFirstShow(page: Page) {
+  await page.goto('/shows')
+  await expect(showCards(page).first()).toBeVisible()
+  await showCards(page).first().dispatchEvent('click')
+  await expect(page).toHaveURL(/\/shows\/\d+$/)
+}
+
+test.describe('page transitions', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
+  test('a card click starts one, Back replays it; a filter change on the same page starts none', async ({
+    page,
+  }) => {
+    await countViewTransitions(page)
+    await openFirstShow(page)
+    await expect.poll(() => viewTransitions(page)).toBe(1)
+    // React Router replays an animated navigation in reverse on Back
+    await page.goBack()
+    await expect.poll(() => viewTransitions(page)).toBe(2)
+    // Typing during it would interrupt it (an AbortError in the console): let it end first
+    await page.waitForFunction(() => document.getAnimations().length === 0)
+    await expect(page.locator('#shows-search')).toBeVisible()
+    await page.locator('#shows-search').fill('a')
+    await expect(page).toHaveURL(/\/shows\?q=a$/)
+    expect(await viewTransitions(page)).toBe(2)
+  })
+})
+
+test.describe('page transitions under reduced motion', () => {
+  test.use({ reducedMotion: 'reduce' })
+
+  test('a card click starts none', async ({ page }) => {
+    await countViewTransitions(page)
+    await openFirstShow(page)
+    expect(await viewTransitions(page)).toBe(0)
   })
 })

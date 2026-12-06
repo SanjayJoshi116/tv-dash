@@ -5,7 +5,8 @@ import { chartHeight as chartHeightFor, GUTTER } from '../constants/layout'
 import { statusHex } from '../constants/colors'
 import { useTheme } from '../ThemeContext'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
-import { CHART_TABS, isChartTab, type ChartTab, type DrillTarget } from '../utils/statsNav'
+import type { DrillTarget } from '../utils/statsNav'
+import { CHART_TABS, CHART_TAB_LABELS, isChartTab, type ChartTab } from '../utils/chartTabs'
 import { CHARTS, type ChartContext } from './charts/chartTable'
 import type { ChartId } from './charts/chartCount'
 import { ChartActions } from './charts/ChartActions'
@@ -37,13 +38,6 @@ interface Props {
 }
 
 const NO_PERSONAL = parsePersonal({})
-
-const TAB_LABELS: Record<ChartTab, { full: string; short: string }> = {
-  overview: { full: 'Overview', short: 'Overview' },
-  watchtime: { full: 'Watch Time', short: 'Time' },
-  ratings: { full: 'Ratings', short: 'Ratings' },
-  people: { full: 'People & Networks', short: 'People' },
-}
 
 // Statistics charts: rows derived once per data set, rendered from the chart table (CHARTS) into
 // one ChartCard each, grouped into the four tabs
@@ -203,7 +197,7 @@ export const ChartsSection = memo(function ChartsSection({
         items={
           CHART_TABS.map((key) => ({
             key,
-            label: screens.sm ? TAB_LABELS[key].full : TAB_LABELS[key].short,
+            label: screens.sm ? CHART_TAB_LABELS[key].full : CHART_TAB_LABELS[key].short,
             // Only the active pane is mounted (destroyOnHidden) — don't render the others' charts
             children: key === activeTab ? tabBody() : null,
           })) satisfies { key: ChartTab; label: string; children: ReactNode }[]

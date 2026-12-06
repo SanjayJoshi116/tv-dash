@@ -1,5 +1,5 @@
 TV Dashboard — Feature List
-Version 0.4.209
+Version 0.4.219
 
 ═══════════════════════════════════════
 DASHBOARD PAGE
@@ -535,11 +535,17 @@ KEYBOARD SHORTCUTS
 - Ctrl+K (⌘K on macOS), also while typing or over another dialog, or the
   header Search button:
   quick switcher — recently watched shows, then matching shows / actors /
-  creators as you type (accents ignored) and "Search all shows for '…'",
-  then "Did you mean <name>?" on a typo that matches no show name;
-  arrows + Enter open a show's page or the Shows search for a person
+  creators / pages / commands as you type (accents ignored) and "Search
+  all shows for '…'", then "Did you mean <name>?" on a typo that matches
+  no show name; arrows + Enter open a show's page or the Shows search for
+  a person. Pages: every nav page and every other Statistics chart group
+  ("Statistics › Ratings"; Overview is the Statistics row itself), real links (Ctrl / ⌘-click opens a new tab and
+  keeps the switcher). Commands: Next theme (T), Refresh data, Open a
+  file…, Keyboard shortcuts (?) — run as if the key or button was used
 - g then d / s / t: go to Dashboard / Shows / Statistics (second key
-  within 1 second), from any page incl. Show Detail
+  within 1 second), from any page incl. Show Detail; each sidebar item
+  shows its keys as a muted hint ("Shows  G S", also in the collapsed
+  sidebar's tooltip; none on the phone's bottom nav)
 - /: focus the Shows search field (goes to Shows first if needed; the
   "/" isn't typed)
 - t: next theme in the selector's order (System → Default Dark →
@@ -699,15 +705,29 @@ TECHNICAL
   bar) or a show card / Dashboard show row loads that page's code first,
   each chunk at most once
 - Recharts ResponsiveContainer debounce (TIMING.chartResizeDebounce, 200 ms) on every chart
+- Page transitions: moving to another page cross-fades (the browser's
+  default View Transition, where supported); opening a show from a card or
+  row moves its poster into the Show Detail hero. Filters, chart groups,
+  search typing don't animate; Back / Forward replay a page's transition
+  in reverse; nothing waits for it
 - Respects the OS reduce-motion setting (live): no chart entry animations,
   pie legends shown at once (no fade), no count-up, no Ant Design motion,
-  bottom nav hides / shows instantly. Every transition / delay is named in
+  no page transitions, bottom nav hides / shows instantly. Every transition / delay is named in
   constants/motion.ts (MOTION off under reduced motion, TIMING debounces /
   delays)
 - Catch-all 404 route (NotFoundPage): "Did you mean Statistics?" for a
-  typo'd page path (/stat, /show), a Shows search field; URL text is only
-  ever shown as plain text. Trailing-slash and mixed-case URLs
-  (/shows/, /Stats) get the right nav highlight + header title
+  typo'd page path (/stast, /shos), a Shows search field; URL text is only
+  ever shown as plain text
+- Back to the list is instant: opening a show from Shows or Dashboard
+  keeps that page mounted but hidden; Back (the browser's or Show
+  Detail's) shows it as it was — filters, sort, view, page, scroll — with
+  no skeleton, also after [ / ] to other shows. The hidden page reacts to
+  no keys, changes no URL and runs no timers; going anywhere else drops it
+- One spelling per page URL: a trailing-slash or mixed-case URL (/shows/,
+  /Stats, /Shows/12/) is replaced by the lowercase one without a history
+  entry, query and hash kept; aliases /statistics and /stat (Statistics)
+  and /show (Shows) lead to their page the same way (Back skips them);
+  unknown paths keep their spelling for the 404 page. Also under a sub-path
 - Show URLs accept canonical IDs only (/shows/0x1, /shows/01 → Show not found);
   a show with a blank name is titled "Untitled show"
 - Browser tab title per route ("Dashboard · TV Dashboard", "<show name> ·

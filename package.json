@@ -1,7 +1,7 @@
 {
   "name": "tv-dash",
   "private": true,
-  "version": "0.4.209",
+  "version": "0.4.219",
   "type": "module",
   "engines": {
     "node": ">=24"

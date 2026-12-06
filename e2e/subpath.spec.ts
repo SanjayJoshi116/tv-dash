@@ -25,7 +25,8 @@ test('navigation keeps URLs under the base and highlights the right item', async
   await sidebarItem(page, 'Shows').click()
   await expect(page).toHaveURL(/\/sub\/shows$/)
   await expect(header(page, 'Shows')).toBeVisible()
-  await expect(page.locator('.ant-layout-sider .ant-menu-item-selected')).toHaveText('Shows')
+  // The item's text is its label + its go-to keys hint (0.4.211)
+  await expect(page.locator('.ant-layout-sider .ant-menu-item-selected')).toHaveText(/^Shows/)
   await sidebarItem(page, 'Statistics').click()
   await expect(page).toHaveURL(/\/sub\/stats$/)
   await expect(page.getByRole('tab', { name: 'Overview' })).toBeVisible()
@@ -63,12 +64,22 @@ test('an unknown path under the base shows the not-found page inside the shell',
 })
 
 test('the 404 page suggestion links under the base', async ({ page }) => {
-  await page.goto(`${BASE}stat`)
+  // (/stat is an alias since 0.4.214: a typo that isn't one)
+  await page.goto(`${BASE}stast`)
   const link = page.locator('#notfound-suggestion').getByRole('link', { name: 'Statistics' })
   await expect(link).toHaveAttribute('href', `${BASE}stats`)
   await link.click()
   await expect(page).toHaveURL(new RegExp(`${BASE}stats$`))
   await expect(header(page, 'Statistics')).toBeVisible()
+})
+
+// canonical-urls (0.4.214): aliases and spelling fixes apply after the base, which is kept
+test('an alias or an odd spelling under the base lands on the canonical path', async ({ page }) => {
+  await page.goto(`${BASE}Statistics`)
+  await expect(page).toHaveURL(new RegExp(`${BASE}stats$`))
+  await expect(header(page, 'Statistics')).toBeVisible()
+  await page.goto(`${BASE}Shows/`)
+  await expect(page).toHaveURL(new RegExp(`${BASE}shows$`))
 })
 
 // `/sub` without the trailing slash is the server's job (GitHub Pages redirects it to `/sub/`;

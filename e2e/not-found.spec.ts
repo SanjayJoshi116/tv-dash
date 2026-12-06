@@ -3,8 +3,9 @@ import { test, expect, header } from './fixtures'
 // TEST_CSV shows: Alpha (1), Unknowny (2), Finished (6), Fraction (3), Huge (4), Newbie (5)
 
 test.describe('404 page', () => {
+  // (/stat, /show are aliases since 0.4.214 — they redirect; shell.spec.ts covers them)
   test("a typo'd page path suggests that page", async ({ page }) => {
-    await page.goto('/stat')
+    await page.goto('/stast')
     await expect(page).toHaveTitle(/^Page not found · /)
     const suggestion = page.locator('#notfound-suggestion')
     await expect(suggestion).toHaveText('Did you mean Statistics?')
@@ -13,8 +14,8 @@ test.describe('404 page', () => {
     await expect(header(page, 'Statistics')).toBeVisible()
   })
 
-  test('/show suggests Shows', async ({ page }) => {
-    await page.goto('/show')
+  test('/shos suggests Shows', async ({ page }) => {
+    await page.goto('/shos')
     await expect(page.locator('#notfound-suggestion')).toHaveText('Did you mean Shows?')
   })
 

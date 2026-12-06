@@ -144,6 +144,7 @@ export const ShowCard = memo(function ShowCard({
               radius={0}
               sizes={posterSizes}
               style={{ position: 'absolute', inset: 0 }}
+              morph
             />
             {series.voteAverage != null && (
               <Badge

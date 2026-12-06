@@ -1,7 +1,12 @@
-import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useMemo, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { Input, Modal, Typography } from 'antd'
 import {
+  BarChartOutlined,
+  BgColorsOutlined,
+  FolderOpenOutlined,
   QuestionCircleOutlined,
+  ReloadOutlined,
   SearchOutlined,
   TeamOutlined,
   UserOutlined,
@@ -15,9 +20,15 @@ import { showsLink } from '../utils/showsLink'
 import { PosterThumb } from './PosterThumb'
 import { ShowLink } from './ShowLink'
 import { FONT, SPACING } from '../constants/layout'
-import { focusOnOpen } from '../utils/a11y'
+import { focusOnOpen, isPlainClick } from '../utils/a11y'
 import { useGo } from '../routes/useGo'
 import { showPath, type AppTo } from '../routes/paths'
+import { NAV_PAGES } from '../routes/pages'
+import { pageLink } from '../routes/search'
+import { CHART_TABS, CHART_TAB_LABELS, DEFAULT_CHART_TAB } from '../utils/chartTabs'
+import { COMMANDS, type CommandId } from '../constants/commands'
+import { normalizeText } from '../utils/fuzzy'
+import { formatKeyHint } from '../utils/platform'
 
 const { Text } = Typography
 
@@ -26,26 +37,102 @@ const LISTBOX_ID = 'quick-switcher-results'
 
 interface Item {
   key: string
-  group: 'Shows' | 'Actors' | 'Creators' | null
+  group: 'Shows' | 'Actors' | 'Creators' | 'Pages' | 'Commands' | null
   label: string
-  // Only /shows/<integer id> or showsLink({ q }) — never a URL built from CSV text
-  to: AppTo
+  // Only /shows/<integer id>, showsLink({ q }) or a page path / pageLink() — never a URL built from
+  // CSV text. Absent on a command row (`run` instead)
+  to?: AppTo
   // Set on a row that opens a show: its label is a <ShowLink> (new tab, copy link, prefetch)
   tvId?: TvId
+  // A page row: its label is a real <Link> (new tab, copy link)
+  pageLink?: boolean
+  // A command row: runs it (useAppCommands); `keys` = its global shortcut, shown as a hint
+  run?: () => void
+  keys?: string
   icon: ReactNode
+}
+
+// Rows from tables (pages, commands), case- and accent-insensitive: a label that starts with the
+// query first, then one containing it, then a keyword match; table order breaks ties. A few per
+// group. The tables are static, so their text is normalized once (indexRows), not per keystroke.
+interface Row {
+  label: string
+  keywords: string
+}
+interface IndexedRow<R> {
+  row: R
+  label: string
+  all: string
+}
+const GROUP_LIMIT = 3
+
+const indexRows = <R extends Row>(rows: readonly R[]): readonly IndexedRow<R>[] =>
+  rows.map((row) => ({
+    row,
+    label: normalizeText(row.label),
+    all: normalizeText(`${row.label} ${row.keywords}`),
+  }))
+
+function matchRows<R>(index: readonly IndexedRow<R>[], query: string): R[] {
+  const q = normalizeText(query)
+  if (!q) return []
+  const rank = ({ label, all }: IndexedRow<R>): number =>
+    label.startsWith(q) ? 0 : label.includes(q) ? 1 : all.includes(q) ? 2 : 3
+  return index
+    .map((x) => ({ row: x.row, r: rank(x) }))
+    .filter((x) => x.r < 3)
+    .sort((a, b) => a.r - b.r)
+    .slice(0, GROUP_LIMIT)
+    .map((x) => x.row)
+}
+
+// Every nav page, then every other Statistics chart group ("Statistics › Ratings", a pageLink).
+// The first group (Overview) is plain /stats — the Statistics row itself; a row of its own would
+// be a duplicate that pushes a real group out of the few shown
+interface PageEntry extends Row {
+  key: string
+  to: AppTo
+  icon: ReactNode
+}
+const PAGE_INDEX = indexRows<PageEntry>([
+  ...NAV_PAGES.map(({ page, path, nav: { label, icon: Icon } }) => ({
+    key: `page-${page}`,
+    label,
+    keywords: 'page go',
+    to: path,
+    icon: <Icon />,
+  })),
+  ...CHART_TABS.filter((tab) => tab !== DEFAULT_CHART_TAB).map((tab) => ({
+    key: `stats-${tab}`,
+    label: `Statistics › ${CHART_TAB_LABELS[tab].full}`,
+    keywords: 'stats chart tab',
+    to: pageLink('statistics', { tab }),
+    icon: <BarChartOutlined />,
+  })),
+])
+const COMMAND_INDEX = indexRows(COMMANDS)
+
+const COMMAND_ICONS: Record<CommandId, ReactNode> = {
+  nextTheme: <BgColorsOutlined />,
+  refresh: <ReloadOutlined />,
+  openFile: <FolderOpenOutlined />,
+  shortcuts: <QuestionCircleOutlined />,
 }
 
 interface Props {
   open: boolean
   onClose: () => void
   data: TvData
+  // The app commands' actions (useAppCommands)
+  commands: Record<CommandId, () => void>
 }
 
 // Ctrl/⌘ K dialog: one search field (combobox) over a grouped listbox — shows, actors, creators,
-// then "Search all shows for '…'", then (a typo, no show name matched) "Did you mean <name>?".
+// pages, commands, then "Search all shows for '…'", then (a typo, no show name matched) "Did you
+// mean <name>?".
 // ↑ ↓ / Home / End move the active row, Enter opens it. Mounted content is destroyed on close
 // (fresh query each time); antd restores focus on close. Shortcuts are suspended while it's open.
-export function QuickSwitcher({ open, onClose, data }: Props) {
+export function QuickSwitcher({ open, onClose, data, commands }: Props) {
   useSuspendShortcuts(open)
   return (
     <Modal
@@ -60,12 +147,12 @@ export function QuickSwitcher({ open, onClose, data }: Props) {
       title={null}
       afterOpenChange={focusOnOpen(QUICK_SWITCHER_INPUT_ID)}
     >
-      <SwitcherBody data={data} onClose={onClose} />
+      <SwitcherBody data={data} onClose={onClose} commands={commands} />
     </Modal>
   )
 }
 
-function SwitcherBody({ data, onClose }: { data: TvData; onClose: () => void }) {
+function SwitcherBody({ data, onClose, commands }: Omit<Props, 'open'>) {
   const goTo = useGo()
   const theme = useTheme()
   const index = useMemo(() => buildSuggestionIndex(data), [data])
@@ -108,6 +195,22 @@ function SwitcherBody({ data, onClose }: { data: TvData; onClose: () => void }) 
         to: showsLink({ q: name }),
         icon: <TeamOutlined />,
       })),
+      ...matchRows(PAGE_INDEX, q).map((p): Item => ({
+        key: p.key,
+        group: 'Pages',
+        label: p.label,
+        to: p.to,
+        pageLink: true,
+        icon: p.icon,
+      })),
+      ...matchRows(COMMAND_INDEX, q).map((c): Item => ({
+        key: `command-${c.id}`,
+        group: 'Commands',
+        label: c.label,
+        run: commands[c.id],
+        ...('shortcut' in c ? { keys: c.shortcut } : {}),
+        icon: COMMAND_ICONS[c.id],
+      })),
     ]
     if (q)
       list.push({
@@ -129,15 +232,24 @@ function SwitcherBody({ data, onClose }: { data: TvData; onClose: () => void }) 
         icon: <QuestionCircleOutlined />,
       })
     return list
-  }, [index, text, query, theme.posterFallbackBg])
+  }, [index, text, query, theme.posterFallbackBg, commands])
 
   const current = Math.min(active, items.length - 1)
   const optionId = (i: number) => `quick-switcher-option-${i}`
 
+  // Synchronous: a command such as Open a file needs this Enter / click's user activation
+  // Show and page rows are real links: the link navigates (stopPropagation: the row's click
+  // doesn't too); a plain click also closes the dialog, a modified one (new tab) leaves it open
+  const onLinkClick = (e: MouseEvent) => {
+    e.stopPropagation()
+    if (isPlainClick(e)) onClose()
+  }
+
   const go = (item: Item | undefined) => {
     if (!item) return
     onClose()
-    goTo(item.to)
+    if (item.run) item.run()
+    else if (item.to) goTo(item.to)
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -186,7 +298,7 @@ function SwitcherBody({ data, onClose }: { data: TvData; onClose: () => void }) 
           name="quick-switcher"
           size="large"
           prefix={<SearchOutlined />}
-          placeholder="Jump to a show, actor or creator…"
+          placeholder="Jump to a show, person, page or command…"
           value={text}
           onChange={(e) => {
             setText(e.target.value)
@@ -216,6 +328,7 @@ function SwitcherBody({ data, onClose }: { data: TvData; onClose: () => void }) 
               id={optionId(i)}
               role="option"
               aria-selected={i === current}
+              aria-keyshortcuts={item.keys}
               tabIndex={-1}
               onMouseMove={() => setActive(i)}
               onClick={() => go(item)}
@@ -241,27 +354,46 @@ function SwitcherBody({ data, onClose }: { data: TvData; onClose: () => void }) 
                 {item.icon}
               </span>
               {item.tvId != null ? (
-                // A real link (v0.4.132): the link itself navigates (stopPropagation: the row's click
-                // doesn't too); a plain click also closes the dialog, a modified one (new tab) leaves it
-                // open. tabIndex -1: focus stays in the combobox, which handles the keys
+                // A real link (v0.4.132, onLinkClick). tabIndex -1: focus stays in the combobox,
+                // which handles the keys
                 <ShowLink
                   tvId={item.tvId}
                   ariaLabel={item.label}
                   tabIndex={-1}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey)
-                      onClose()
-                  }}
+                  onClick={onLinkClick}
                   style={{ flex: 1, minWidth: 0 }}
                 >
                   <Text ellipsis style={{ display: 'block' }}>
                     {item.label}
                   </Text>
                 </ShowLink>
+              ) : item.pageLink && item.to ? (
+                // A page row is a real link too, with the show rows' click rule
+                <Link
+                  to={item.to}
+                  aria-label={item.label}
+                  tabIndex={-1}
+                  onClick={onLinkClick}
+                  style={{ flex: 1, minWidth: 0, color: 'inherit' }}
+                >
+                  <Text ellipsis style={{ display: 'block' }}>
+                    {item.label}
+                  </Text>
+                </Link>
               ) : (
                 <Text ellipsis style={{ flex: 1, minWidth: 0 }}>
                   {item.label}
+                </Text>
+              )}
+              {item.keys && (
+                // The command's shortcut (aria-hidden: the option's name is the label;
+                // aria-keyshortcuts carries the key)
+                <Text
+                  type="secondary"
+                  aria-hidden
+                  style={{ fontSize: FONT.caption, flexShrink: 0 }}
+                >
+                  {formatKeyHint(item.keys)}
                 </Text>
               )}
             </div>

@@ -8,6 +8,7 @@ import { PageError, PagesOutlet, RootRouteError } from './components/RouteErrors
 import { NotFoundPage } from './pages/NotFoundPage'
 import { lazyPage, prefetchAllWhenIdle } from './routes/pageLoaders'
 import { PAGES } from './routes/pages'
+import { ALIAS_ROUTES } from './routes/CanonicalPath'
 import { BASE_PATH } from './constants/paths'
 
 // HydrateFallback = first load only (the matched page's code isn't there yet); later
@@ -30,6 +31,8 @@ const ROUTES: RouteObject[] = [
         errorElement: <PageError />,
         children: [
           ...PAGES.map((p) => ({ path: p.path, ...page(p) })),
+          // /statistics → /stats, … (the table's aliases; replace, query + hash kept)
+          ...ALIAS_ROUTES,
           { path: '*', Component: NotFoundPage },
         ],
       },

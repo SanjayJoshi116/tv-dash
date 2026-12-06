@@ -41,7 +41,7 @@ export function ShowRowCard({
       <Card hoverable size="small" {...(style ? { style } : {})} styles={{ body: { padding } }}>
         {header}
         <div style={{ display: 'flex', gap: SPACING.inner, alignItems: 'center' }}>
-          <PosterThumb series={series} {...thumb} bg={bg} />
+          <PosterThumb series={series} {...thumb} bg={bg} morph />
           <div style={{ flex: 1, minWidth: 0 }}>{children}</div>
         </div>
       </Card>

@@ -2,23 +2,20 @@ import Papa from 'papaparse'
 import type { MessageInstance } from 'antd/es/message/interface'
 import type { OpenFileResult } from '../context/useTvDataContext'
 import { showCount } from './derive'
+import { createSignal } from './signal'
 
 // "Open a CSV file" from anywhere (the not-found error screen) without threading a prop through every
 // page: DataSourceButton owns the file input and subscribes; callers just call this. Must be called
 // synchronously from a click — browsers only open a file picker inside a user activation.
-type Listener = () => void
-const listeners = new Set<Listener>()
+const openFile = createSignal()
+export const requestOpenFile = openFile.request
+export const onOpenFileRequest = openFile.on
 
-export function requestOpenFile(): void {
-  listeners.forEach((l) => l())
-}
-
-export function onOpenFileRequest(listener: Listener): () => void {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
+// "Refresh data" from anywhere (the quick switcher's command): RefreshDataButton subscribes and
+// runs its own click path, so the outcome toast is the button's
+const refresh = createSignal()
+export const requestRefresh = refresh.request
+export const onRefreshRequest = refresh.on
 
 // The File System Access picker (Chromium): a handle lets the dashboard follow the file on disk
 export const canFollowFiles = (): boolean =>

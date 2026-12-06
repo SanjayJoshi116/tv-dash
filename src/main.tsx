@@ -8,6 +8,10 @@ import { RootErrorBoundary } from './components/RootErrorBoundary'
 import { consumeResetParam } from './utils/settings'
 import { deleteLegacyDataCache } from './utils/serviceWorker'
 import { getAppTvDataStore } from './data/tvDataStore'
+import { handleSkippedViewTransitions } from './utils/viewTransitions'
+
+// An interrupted page transition is expected (a newer navigation): no unhandled AbortError
+handleSkippedViewTransitions()
 
 // `?reset` escape hatch: clear saved settings before anything reads them
 consumeResetParam()

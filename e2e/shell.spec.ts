@@ -5,6 +5,7 @@ import {
   content,
   controlVisibility,
   CSV_GLOB,
+  header,
   row,
   setVisibility,
   showCards,
@@ -95,7 +96,8 @@ test.describe('sidebar', () => {
     await page.goto('/')
     await page.getByRole('button', { name: 'Collapse sidebar' }).click()
     await sidebarItem(page, 'Statistics').focus()
-    await expect(page.getByRole('tooltip')).toHaveText('Statistics')
+    // The label and its go-to keys (0.4.211)
+    await expect(page.getByRole('tooltip')).toHaveText('Statistics G T')
   })
 })
 
@@ -173,5 +175,31 @@ test.describe('conditional refresh', () => {
     await expect(page.getByText("Couldn't refresh the data")).toHaveCount(0)
     await page.locator('#refresh-data').hover()
     await expect(page.getByRole('tooltip')).toContainText('Loaded just now')
+  })
+})
+
+// canonical-urls (0.4.214): aliases and one spelling per page URL
+test.describe('canonical URLs', () => {
+  test('an alias lands on the page, query kept; Back skips the alias', async ({ page }) => {
+    await page.goto('/')
+    await expect(header(page, 'Dashboard')).toBeVisible()
+    await page.goto('/statistics?tab=ratings')
+    await expect(page).toHaveURL(/\/stats\?tab=ratings$/)
+    await expect(header(page, 'Statistics')).toBeVisible()
+    await page.goBack()
+    await expect(header(page, 'Dashboard')).toBeVisible()
+  })
+
+  test('an odd spelling is replaced by the canonical one', async ({ page }) => {
+    await page.goto('/Stats/')
+    await expect(page).toHaveURL(/\/stats$/)
+    await page.goto('/Shows/1/')
+    await expect(page).toHaveURL(/\/shows\/1$/)
+  })
+
+  test('a path that matches no page keeps its spelling', async ({ page }) => {
+    await page.goto('/Wp-Admin')
+    await expect(header(page, 'Page not found')).toBeVisible()
+    await expect(page).toHaveURL(/\/Wp-Admin$/)
   })
 })

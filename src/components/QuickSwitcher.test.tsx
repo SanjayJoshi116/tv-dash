@@ -14,8 +14,17 @@ const data = [
   makeSeries({ tvId: 2, name: 'Pokémon', actors: [], creators: [] }),
 ]
 
-const renderSwitcher = (onClose = vi.fn()) =>
-  renderWithTvData(<QuickSwitcher open onClose={onClose} data={data} />, { rows: data })
+const makeCommands = () => ({
+  nextTheme: vi.fn(),
+  refresh: vi.fn(),
+  openFile: vi.fn(),
+  shortcuts: vi.fn(),
+})
+
+const renderSwitcher = (onClose = vi.fn(), commands = makeCommands()) =>
+  renderWithTvData(<QuickSwitcher open onClose={onClose} data={data} commands={commands} />, {
+    rows: data,
+  })
 
 const options = () => screen.getAllByRole('option').map((o) => o.textContent)
 
@@ -57,4 +66,59 @@ it('show rows and "Did you mean" are links to the show; a plain click opens it a
   fireEvent.click(show)
   expect(onClose).toHaveBeenCalledTimes(1)
   await waitFor(() => expect(location().pathname).toBe('/shows/2'))
+})
+
+// quick-switcher-commands (0.4.213): pages and commands from their tables
+const headings = () =>
+  Array.from(screen.getByRole('listbox').querySelectorAll('[role="presentation"]')).map(
+    (h) => h.textContent
+  )
+
+it('a page match: "ratings" lists Statistics › Ratings under Pages, a real link to the tab', async () => {
+  renderSwitcher()
+  const input = await screen.findByRole('combobox', { name: 'Quick switcher search' })
+  fireEvent.change(input, { target: { value: 'ratings' } })
+  expect(headings()).toContain('Pages')
+  const link = screen.getByRole('link', { name: 'Statistics › Ratings' })
+  expect(link.getAttribute('href')).toBe('/stats?tab=ratings')
+})
+
+it('a command match: "theme" lists Next theme with its T hint; Enter runs it and closes', async () => {
+  const onClose = vi.fn()
+  const commands = makeCommands()
+  renderSwitcher(onClose, commands)
+  const input = await screen.findByRole('combobox', { name: 'Quick switcher search' })
+  fireEvent.change(input, { target: { value: 'theme' } })
+  expect(headings()).toEqual(['Commands'])
+  const option = screen.getByRole('option', { name: /Next theme/ })
+  expect(option.getAttribute('aria-keyshortcuts')).toBe('t')
+  expect(option.textContent).toContain('T')
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect(onClose).toHaveBeenCalled()
+  expect(commands.nextTheme).toHaveBeenCalledTimes(1)
+})
+
+it('groups come in order: shows, actors, creators, pages, commands, then Search all', async () => {
+  renderSwitcher()
+  const input = await screen.findByRole('combobox', { name: 'Quick switcher search' })
+  fireEvent.change(input, { target: { value: 'r' } })
+  const order = ['Shows', 'Actors', 'Creators', 'Pages', 'Commands']
+  const seen = headings()
+  expect(seen).toContain('Pages')
+  expect(seen).toContain('Commands')
+  expect(seen).toEqual([...seen].sort((a, b) => order.indexOf(a ?? '') - order.indexOf(b ?? '')))
+  expect(options().at(-1)).toBe("Search all shows for 'r'")
+})
+
+it('Ctrl-click on a page row only follows the link; a plain click goes there and closes', async () => {
+  const onClose = vi.fn()
+  const { location } = renderSwitcher(onClose)
+  const input = await screen.findByRole('combobox', { name: 'Quick switcher search' })
+  fireEvent.change(input, { target: { value: 'statistics' } })
+  const link = screen.getByRole('link', { name: 'Statistics' })
+  fireEvent.click(link, { ctrlKey: true })
+  expect(onClose).not.toHaveBeenCalled()
+  fireEvent.click(link)
+  expect(onClose).toHaveBeenCalledTimes(1)
+  await waitFor(() => expect(location().pathname).toBe('/stats'))
 })

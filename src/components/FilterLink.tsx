@@ -1,6 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, type To } from 'react-router-dom'
 import { prefetchPage } from '../routes/pageLoaders'
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 
 // Module-level (stable identity): hovering / focusing any cross-navigation link warms Shows' code
 const prefetchShows = (): void => prefetchPage('shows')
@@ -20,6 +21,9 @@ interface Props {
 // :focus-visible, so outline is deliberately never set here.
 export function FilterLink({ to, ariaLabel, children, block = false }: Props) {
   const [hover, setHover] = useState(false)
+  // Leaving for Shows is a page change: cross-fade unless reduced motion. (Rendered on Dashboard,
+  // Statistics and Show Detail only — on Shows itself it would be a same-page filter change.)
+  const reducedMotion = usePrefersReducedMotion()
   const style: CSSProperties = {
     color: 'inherit',
     textDecoration: hover ? 'underline' : 'none',
@@ -29,6 +33,7 @@ export function FilterLink({ to, ariaLabel, children, block = false }: Props) {
   return (
     <Link
       to={to}
+      viewTransition={!reducedMotion}
       aria-label={ariaLabel}
       style={style}
       onMouseEnter={() => {

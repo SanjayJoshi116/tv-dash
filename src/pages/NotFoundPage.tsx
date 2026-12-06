@@ -13,7 +13,7 @@ const { Text } = Typography
 export function NotFoundPage() {
   const go = useGo()
   const { pathname } = useLocation()
-  // A page whose path is a typo away ("/stat" → Statistics). The link target comes from the page
+  // A page whose path is a typo away ("/stast" → Statistics; /stat is an alias and never gets here). The link target comes from the page
   // table, never from the URL; the URL itself is not echoed.
   const suggestion = useMemo(() => {
     const path = closestPath(

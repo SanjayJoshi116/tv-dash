@@ -1,15 +1,28 @@
 import { Modal, Typography } from 'antd'
 import { useTheme } from '../ThemeContext'
-import { PAGE_SHORTCUTS, SHORTCUTS } from '../constants/shortcuts'
+import { NAV_SHORTCUTS, SHORTCUTS, pageShortcuts, type ShortcutItem } from '../constants/shortcuts'
+import { PAGES, pageName } from '../routes/pages'
 import { FONT, SPACING } from '../constants/layout'
 import { formatKeys } from '../utils/platform'
 
 const { Text } = Typography
 
-// Global keys first (untitled — they work everywhere), then one titled group per page
-const GROUPS: { title: string | null; items: readonly { keys: string; label: string }[] }[] = [
-  { title: null, items: SHORTCUTS },
-  ...Object.values(PAGE_SHORTCUTS).map((g) => ({ title: `${g.title} page`, items: g.items })),
+// Global keys first (untitled — they work everywhere): the quick switcher, the go-to keys in nav
+// order, then the rest. Then one group per page with its own keys, in table order, titled with the
+// page's name from the table.
+const GROUPS: { title: string | null; items: readonly ShortcutItem[] }[] = [
+  {
+    title: null,
+    items: [
+      ...SHORTCUTS.filter((s) => s.group === 'before-nav'),
+      ...NAV_SHORTCUTS,
+      ...SHORTCUTS.filter((s) => s.group === 'after-nav'),
+    ],
+  },
+  ...PAGES.flatMap((row) => {
+    const items = pageShortcuts(row.page)
+    return items ? [{ title: `${pageName(row)} page`, items }] : []
+  }),
 ]
 
 interface Props {

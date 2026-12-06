@@ -2,8 +2,10 @@
 
 ## Open
 
-_Last updated 2026-12-05 (v0.4.209)._ Bugs found in ideas passes, OpenSpec proposals, reviews and test runs, not fixed yet; an item with a planned fix points to its `IDEAS.md` entry. Each release's verification (test counts, reruns, flakes seen) is in [CHANGELOG.md](../CHANGELOG.md); the fixes are listed below by version. Contrast ratios are WCAG relative-luminance values against the theme's `contentBg` unless stated.
+_Last updated 2026-12-06 (v0.4.219)._ Bugs found in ideas passes, OpenSpec proposals, reviews and test runs, not fixed yet; an item with a planned fix points to its `IDEAS.md` entry. Each release's verification (test counts, reruns, flakes seen) is in [CHANGELOG.md](../CHANGELOG.md); the fixes are listed below by version. Contrast ratios are WCAG relative-luminance values against the theme's `contentBg` unless stated.
 
+- [ ] Page transitions (0.4.216) — links outside `useGo` / `ShowLink` / `FilterLink` don't cross-fade, against the `motion-preferences` "Page transitions" requirement: StatCard (Dashboard → Shows), ShowTable's name link, WatchOrderNav (show → show), NotFoundPage, the quick switcher's page rows. Planned fix: `IDEAS.md` `src/routes/` P2 "One link component for page transitions". Found by the 0.4.217 `/simplify` altitude review
+- [ ] Quick switcher spec drift (0.4.218) — the `quick-switcher` delta spec says every Statistics chart group is listed as "Statistics › <group>", but the Overview row was dropped (it duplicated the Statistics row, same /stats). Update the spec when `quick-switcher-commands` is archived
 - [ ] e2e `shows.spec` "saved views" — times out under parallel load: "delete with confirmation" once in 2026-12-04's affected-spec run (0.4.169, 3 / 3 alone), and again on 2026-12-05 as the only failure (100 / 101) of the targeted run for 0.4.196–0.4.200 (green alone; the changes touched no saved-views code). Two occurrences: look for a wait on an animation or a fixed timeout in the spec before raising its timeout
 - [ ] e2e `personal.spec` "notes typed and left at once are kept" — once in a full parallel run (2026-12-04, 0.4.168) the note typed right before a full navigation was missing on return (`#personal-notes` empty); 4 / 4 alone and with 4 parallel copies. The pagehide flush to IndexedDB likely loses a race under load; look at `useKeyedDebouncedSave`'s pagehide path / the IndexedDB write before the next page reads. Also in that run: the test takes 35–40 s with 4 copies (now `test.slow()`). Same kind of one-off under load (2026-12-04, 0.4.169 targeted run): `shows.spec` "saved views › delete with confirmation" (~18 s in a full run, 3 / 3 alone) — a candidate for `test.slow()` at the next timing run
 - [ ] `ShortcutsHelp` — Escape pressed within ~300ms of opening the `?` cheat sheet doesn't close it: antd moves focus into the Modal only after its open animation, and Escape is handled there (immediate under reduced motion). Fix: `Modal` `autoFocus` / focus the dialog on open, or close on Escape from `GlobalShortcuts` while open. Found 2026-11-25 writing `e2e/shortcuts.spec.ts` (which waits for focus to move in)
@@ -14,6 +16,25 @@ _Last updated 2026-12-05 (v0.4.209)._ Bugs found in ideas passes, OpenSpec propo
 - [ ] Progressive first paint — consumers that don't opt out of partial data still treat a big file's first rows as the whole library: the relative rating tiers (`useRatingScale`, "relative to my library") are computed from the first 5 000 rows and change once the full data is in. A `partial` status of its own in `LoadState` (lists opt in) would make every consumer decide. Found 2026-12-05 in the 0.4.209 `/simplify` review
 - [ ] "Copy diagnostics" — a failed refresh is logged twice (`refresh · failed` from `onRefreshFailed`, `refresh · not-applied` from the `refresh()` wrapper). Found 2026-12-05 in the 0.4.209 `/simplify` review
 - [ ] e2e `shows-url.spec` "a single-status link from an earlier version still works; a stale status is dropped alone" — timed out once under parallel load (2026-12-05, 0.4.209, `data-source` + `shows-url` run), green alone; the change touched only partial-data paths it doesn't reach. Watch for a second occurrence
+
+## Fixed in 0.4.219
+
+- Unit `KeptPage.render.test.tsx` timed out under a loaded parallel run (1 s `waitFor` default for the lazy Shows page; 4 / 4 alone); `setup()` waits up to 10 s
+
+## Fixed in 0.4.218
+
+- First Back from a show returned a freshly mounted list (0.4.215): the outlet's page was swapped for a new kept copy on the first open, resetting non-URL state (Continue order, More filters, the focused card)
+- A render / code-load error in a kept page replaced the whole shell with the recovery screen (0.4.215); now the in-layout page error
+- Opening a show listed twice on the Dashboard skipped the page transition: both posters carried the transition name (0.4.216)
+- React Router's descendant-`<Routes>` warning whenever a list was kept (0.4.215)
+- Sidebar shortcut hint as `aria-keyshortcuts="g s"` read as "G or S" (0.4.211)
+- Quick switcher: "Statistics › Overview" duplicated "Statistics"; Refresh data said nothing when it couldn't run (0.4.213)
+- Cheat sheet's quick-switcher label out of date; `CLAUDE.md` pointed `pageLink` / the URL codecs at the wrong files
+- An interrupted page transition logged an unhandled AbortError (0.4.216; found by the 0.4.218 e2e run). The e2e risk noted for the hidden kept list (CSS locators over `#app-content`) and motion-on specs did not show in the targeted run
+
+## Fixed in 0.4.217
+
+- The e2e type check (`tsc -p tsconfig.e2e.json`) failed since 0.4.210: `utils/pageTitle.ts` imported the page table, pulling every page into the e2e program
 
 ## Fixed in 0.4.209
 

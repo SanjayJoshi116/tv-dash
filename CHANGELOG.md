@@ -1,5 +1,149 @@
 # Changelog
 
+## [0.4.219] — 2026-12-06
+
+Test-only fix after a second verification run of 0.4.210–0.4.218. **Verified locally** 2026-12-06 (targeted, sequential; `tsc -b` and lint not run):
+
+- Unit: `vitest related` over the 68 changed `src` files (incl. `App.test.tsx`): 61 files, 685 / 686 (191 s). The one failure: `KeptPage.render.test.tsx` timed out in `setup()` waiting for the Shows search field (the lazy page's skeleton still showing); 4 / 4 alone. Fixed below; the fixed file 4 / 4 alone (not rerun under load)
+- e2e: `not-found`, `reduced-motion`, `shell`, `shows`: 79 / 79 (4.2 min)
+- `e2e:subpath` 10 / 10
+
+### Fixed
+
+- `KeptPage.render.test.tsx` flake: `setup()` waited with `waitFor`'s 1 s default for the lazy Shows page, too short for its first import under a loaded parallel run; it now waits up to 10 s
+
+## [0.4.218] — 2026-12-06
+
+`/code-review` fixes for 0.4.210–0.4.217. **Verified locally** 2026-12-06, for 0.4.210–0.4.218 (targeted, sequential; `tsc -b` and lint not run, on request):
+
+- Unit: the 28 test files of the touched modules (routes, shortcuts, quick switcher, sidebar, kept page, poster morph, codecs, URL helpers, Shows / Statistics / NotFound pages, media query, page loaders) 238 / 238 after one fix — `SidebarMenu.test.tsx` expected the accessible name "Shows", but antd's icon label is part of it ("video-camera Shows"); `App.test.tsx` 16 / 16; `viewTransitions.test.ts` 2 / 2
+- e2e, one worker: `shell`, `not-found`, `titles`, `shortcuts`, `quick-switcher`, `shows-url`, `statistics`, `shows`, `show-detail`, `dashboard`, `skeletons`, `reduced-motion`, `navigation`, `cross-navigation`, `mobile-nav`, `prefetch`: 257 / 260 (22.4 min). The 3 failures: the collapsed sidebar's tooltip now reads "Statistics G T" (test updated); the kept-list case pressed `]` before Show Detail's watch-order nav was up (test waits for it now); the page-transition case counted a second transition on Back (below). All 3 green on rerun
+- `e2e:subpath` 10 / 10 after two test updates (the selected item's text includes its hint; `/stat` is an alias now, the 404 case uses `/stast`) and one new case (`/sub/Statistics` → `/sub/stats`)
+
+### Fixed
+
+- The first Back from a show returned a freshly mounted list (0.4.215): the router outlet's page was swapped for a new kept copy on the first open, so the Dashboard's Continue order, Shows' More filters panel and the focused card reset. Dashboard and Shows now always render through the kept tree, so the instance the user left is the one shown again — the first time too. A fresh visit (from another page, or from Show Detail by a link) is a new instance; Back and the page's own navigations keep it
+- A render or code-load error in a kept page replaced the whole shell with the recovery screen; it now shows the in-layout page error (`KeptPageBoundary` → `PageErrorView`), cleared by the next navigation. The kept page shows its skeleton while its code loads (the router's HydrateFallback can't, with the outlet hidden)
+- Opening a show from the Dashboard skipped the page transition when the show was in two sections: both posters carried the transition name, which aborts it. The name is now given at click time to the clicked link's poster only (`utils/posterMorph.ts`); the per-poster `usePosterMorph` subscription is gone
+- React Router warned about a descendant `<Routes>` whenever a list was kept: the kept page gets its location through a location context instead
+- The sidebar's shortcut hint was exposed as `aria-keyshortcuts="g s"`, which means "G or S"; it is now a description ("Shortcut: G then S")
+- The quick switcher listed "Statistics › Overview" beside "Statistics" (the same page), pushing a real chart group out of the three shown; the Overview row is dropped
+- Refresh data from the quick switcher said nothing when it couldn't run: now "Already refreshing…" or "The data is still loading"
+- The cheat sheet described the quick switcher as "jump to a show, actor or creator"; now "a show, person, page or command"
+- `CLAUDE.md`: `pageLink` and the URL codecs are in `routes/search.ts`
+- Found by the e2e run: an interrupted page transition (a quick second Back, a click during the cross-fade) logged "Uncaught (in promise) AbortError: Transition was skipped" — React Router skips it and never handles its `ready` promise. `handleSkippedViewTransitions()` (`utils/viewTransitions.ts`, installed in `main.tsx`) marks `ready` as handled
+
+### Changed
+
+- Back / Forward replay a page transition in reverse: React Router remembers animated navigations and replays them on POP (not configurable). Accepted 2026-12-06; the page-transitions spec, design, proposal and docs say so (they said Back doesn't animate)
+
+### Docs
+
+- `IDEAS.md`: the follow-ups the 0.4.217 `/simplify` pass skipped are `src/routes/` P2 / P3 entries; `BUG_BACKLOG.md`: the links that don't cross-fade yet, the quick-switcher spec drift, an e2e risk note, and Fixed in 0.4.217 / 0.4.218; README's `KeptPage.tsx` line
+
+## [0.4.217] — 2026-12-06
+
+`/simplify` fixes for 0.4.210–0.4.216 (four review angles: reuse, simplification, efficiency, altitude). **Not yet verified** — no tests, lint or type check run, on request.
+
+### Fixed
+
+- The e2e type check (`tsc -p tsconfig.e2e.json`, part of `npm run lint`) failed since 0.4.210: `utils/pageTitle.ts` imported the page table, pulling every page into the e2e program. `pageTitleFor` moved to `src/routes/pageTitle.ts`; `utils/pageTitle.ts` keeps only `APP_NAME` + `normalizePath`
+
+### Changed
+
+- One "keep foreign params" rule (`replaceParams`, `showFilters.ts`) under `withShowParams` and `withPageParams`; `SEARCH_CODECS` typed per key (no double cast); StatisticsPage builds its URL through one `rewrite`; chart tabs imported from `utils/chartTabs` (no re-export); `KEPT_ROUTES` loads through `PAGE_LOADERS`; `createSignal()` (`utils/signal.ts`) behind the quick-switcher / open-file / refresh requests; one text for the Refresh button's local-data hint; unused `Command` type and `TAB_PARAM` export dropped
+- Fewer renders: `useMediaQuery` shares one `MediaQueryList` per query (every `ShowLink` reads reduced motion); only `morph` posters subscribe to the view-transition state, and the target is computed once per transition; `FilterLink` no longer re-renders on every URL change; the app commands are memoized, so the quick switcher's results aren't rebuilt on unrelated renders; `useReplacePath` keeps one identity; the switcher's page / command rows are normalized once
+- `usePosterMorph` strips the base path with `stripBase` (`constants/paths.ts`: case-insensitive, segment boundary, like React Router)
+- e2e `countViewTransitions` / `viewTransitions` moved to `e2e/fixtures.ts`; `keep-list-alive`'s design names the `keepAlive` field
+
+### Skipped (follow-ups)
+
+- Render keepAlive pages through the kept tree from the first visit (saves the hidden remount on the first open; needs the router's skeleton + error boundary in the kept tree first)
+- One link component for the transition rule; links that still don't cross-fade: StatCard, ShowTable's name link, WatchOrderNav, NotFoundPage, the quick switcher's page rows
+- Aliases folded into `canonicalPath`; a typed `canonicalPath` instead of `useReplacePath`'s string; a `usePageSearch` hook for Shows + Statistics; dropping `showsTo` (changes `showsLink`'s `?` form); a discriminated union for the switcher's rows
+
+## [0.4.216] — 2026-12-06
+
+`page-transitions` (7 of 7 `src/routes/` changes). Applied 2026-12-06. **Not yet verified** — tests not run yet, on request (`tsc -b` and lint on the touched files clean).
+
+### Added
+
+- Page transitions: moving to another page cross-fades (the browser's default View Transition through React Router's `viewTransition`; an instant swap where unsupported), and opening a show from a card or row moves its poster into the Show Detail hero. Same-page changes (filters, chart groups, search typing) don't animate; Back / Forward replay the transition in reverse (React Router, since the e2e run of 0.4.218); off under reduced motion; nothing waits for the animation
+
+### Changed
+
+- `useGo` asks for a transition only when the path changes and reduced motion is off (both read at call time; `go` keeps one identity); `ShowLink` and `FilterLink` (when it leaves for Shows) pass `viewTransition`. `usePosterMorph(tvId, 'card' | 'hero')` gives the shared name `show-poster` to one element per side at a time — a card only while the transition to its own show runs, the hero except while a transition to another show runs — read from React Router's view-transition context (safe without a data router). `PosterThumb` `morph` on Shows cards / table rows and Dashboard rows; the hero `<img>` / placeholder carry the name
+- Most e2e specs run without reduced motion, so their navigations now run real view transitions in Chromium (watch for new flakes; `reducedMotion: 'reduce'` per spec is the fix)
+
+## [0.4.215] — 2026-12-06
+
+`keep-list-alive` (6 of 7 `src/routes/` changes). Applied 2026-12-06. **Not yet verified** — tests not run yet and the heap check (Chrome DevTools, 10 000-row file) not done, on request (`tsc -b` and lint on the touched files clean).
+
+### Added
+
+- Back to the list is instant: opening a show from Shows or Dashboard keeps that page mounted but hidden (React `<Activity mode="hidden">`: state kept, effects paused — no keys, URL writes or timers). Back shows it again as it was — filters, sort, view, page, scroll — with no skeleton or re-filter, also after moving to other shows with `[` / `]`. One kept page at a time; a deep link or reload keeps nothing, and going anywhere else drops it
+
+### Changed
+
+- `PAGES` rows `keepAlive` (Dashboard, Shows) — the design's rule (a page with a child) would have covered Shows only, the proposal names both. `src/routes/KeptPage.tsx`: `nextKept()` (pure keep / follow / drop rule), `useKeptPage()`, `KeptPage` (`<Activity>` + `<Routes location={kept}>`), `KEEP_LIST_ALIVE` off switch. `AppLayout` renders the kept page first and the outlet only while the kept page isn't the visible one (no double mount). The router keeps its route `lazy`; the kept tree renders the same loaders through `React.lazy` (`pageElement`)
+- The first visit's list is mounted again (hidden, from its URL) when the show opens, since it was the router outlet's tree; from then on the same tree is reused. Scroll restore on Back needed no change (the existing per-entry restore)
+
+## [0.4.214] — 2026-12-06
+
+`canonical-urls` (5 of 7 `src/routes/` changes). Applied 2026-12-06. **Not yet verified** — tests not run yet, on request (`tsc -b` and lint on the touched files clean).
+
+### Added
+
+- Page aliases from the table (`aliases`): `/statistics` and `/stat` open Statistics, `/show` opens Shows — the address becomes the page's own, query and hash kept, no history entry (Back skips the alias)
+- One spelling per page URL: a path that matches a page only after ignoring letter case or trailing slashes (`/Stats/`, `/Shows/1396/`) is replaced by its canonical spelling, query / hash / state kept, no history entry, scroll kept. A path that matches no page keeps its spelling for the 404 page. Paths are basename-relative, so the sub-path deploy keeps its base
+
+### Changed
+
+- Aliases redirect with an element (`AliasRedirect`) rather than the design's loader `redirect`: a loader's request carries no hash, and the task asks to keep it. Both fixes go through `useReplacePath()` (`routes/useGo.ts`, still the only `useNavigate` caller)
+- `/stat` and `/show`, the 404 page's typo examples, are aliases now: the e2e not-found cases use `/stast` and `/shos`
+
+## [0.4.213] — 2026-12-06
+
+`quick-switcher-commands` (4 of 7 `src/routes/` changes). Applied 2026-12-06. **Not yet verified** — tests not run yet, on request (`tsc -b` and lint on the touched files clean).
+
+### Added
+
+- The quick switcher (Ctrl / ⌘ K) finds pages and commands. **Pages:** every nav page and every Statistics chart group ("Statistics › Ratings"), as real links (Ctrl / ⌘-click opens a new tab and leaves the switcher as it was). **Commands:** Next theme (`T`), Refresh data, Open a file…, Keyboard shortcuts (`?`), each with its shortcut hint; Enter / click runs it as the key or button would. A few per group, after Shows / Actors / Creators and before "Search all shows for '…'"
+
+### Changed
+
+- `COMMANDS` (`constants/commands.ts`, data only) + `useAppCommands()` (`GlobalShortcuts.tsx`): the `t` / `?` keys and the switcher run the same actions. Refresh data and Open a file go through the header buttons (`requestRefresh` — new, `RefreshDataButton` handles it with its own toasts; `requestOpenFile` — existing, the Data panel's picker, so no second `requestFilePick` event was added). The chart tab names moved to `utils/chartTabs.ts` (`CHART_TAB_LABELS`); show and page rows share one click rule
+
+## [0.4.212] — 2026-12-06
+
+`typed-search-params` (3 of 7 `src/routes/` changes). Applied 2026-12-06. **Not yet verified** — tests not run yet, on request (`tsc -b` and lint on the touched files clean).
+
+### Changed
+
+- Typed search params per page: `src/routes/search.ts` holds one URL codec per page with state — Shows (filters, page, size) and Statistics (scope + chart tab) — each `{ defaults, keys, parse, write }`, defaults omitted and keys in one order. `pageLink(page, state?)` is the one maker of a page URL with a query (`pageLink('statistics', { tab: 'ratings' })`); the bare path when everything is default. `ShowsTo` and the new `StatsTo` are branded, so a hand-built query no longer compiles. `showsLink` (and so `drillTo`) writes through the Shows codec, byte-for-byte as before (tests pin today's URLs); Statistics and Shows read their URL through their codec
+- Statistics writes its URL in the codec's order (scope params, then `tab`): a URL with `tab` before the scope (`?tab=ratings&genre=Comedy`) is rewritten to `?genre=Comedy&tab=ratings` with a replace (no history entry). Foreign params (`?theme=`) are kept, first
+- The chart tabs (`CHART_TABS`, `isChartTab`) moved to `utils/chartTabs.ts` (re-exported from `statsNav`) so the codec module has no import cycle
+
+## [0.4.211] — 2026-12-06
+
+`page-table-hotkeys` (2 of 7 `src/routes/` changes). Applied 2026-12-06. **Not yet verified** — tests not run yet, on request (`tsc -b` clean).
+
+### Added
+
+- Each sidebar item shows its go-to keys as a muted hint ("Shows  G S"), also in the collapsed sidebar's tooltip, and exposes them as `aria-keyshortcuts`. The phone's bottom nav shows none
+
+### Changed
+
+- The go-to keys come from the page table: nav rows carry `nav.keys`, and `NAV_SHORTCUTS` (handlers, cheat-sheet entries "Go to <page>" in nav order) is derived from them; `SHORTCUTS` keeps the other keys with a `group` (before / after the go-to keys). `PAGE_SHORTCUTS` is keyed by page and titled from the row (`pageName`: Show Detail's `label`). A unit test keeps every key sequence unique
+
+## [0.4.210] — 2026-12-06
+
+`page-table-parent-title` (1 of 7 `src/routes/` changes). Applied 2026-12-06. **Not yet verified** — tests not run yet, on request (`tsc -b` clean).
+
+### Changed
+
+- Page relations and titles come from the page table: `PAGES` rows gain `parent` (Show Detail → Shows) and `title` (Show Detail's: the show name, "Show Detail" while loading, "Show not found"). The selected sidebar / bottom-nav item, Show Detail's Back fallback and the page title are reads of the matched row (`src/routes/matchPage.ts`: `matchPage`, `rowOf`, `pathOf`, `navKeyFor`); the `'/shows/:id'` literal and `pageTitleFor`'s Show Detail case are gone. No visible change
+
 ## [0.4.209] — 2026-12-05
 
 `/simplify` + `/code-review` fixes for 0.4.204–0.4.208. **Verified locally** 2026-12-05 together with 0.4.204–0.4.208:

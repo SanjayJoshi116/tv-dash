@@ -2,8 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { Button, Tooltip, message } from 'antd'
 import { ReloadOutlined } from '@ant-design/icons'
 import { describeChange, formatLoadTiming, relativeTime } from '../utils/format'
+import { onRefreshRequest } from '../utils/dataSourceEvents'
 import type { LoadTiming } from '../utils/loadTiming'
 import type { LastChange } from '../context/useTvDataContext'
+
+// Local data has no server copy: the tooltip and a remote Refresh request both say what to do
+const LOCAL_DATA_HINT = 'Local data — use Open again in Data to update it'
 
 interface Props {
   refresh: () => Promise<boolean>
@@ -67,13 +71,28 @@ export function RefreshDataButton({
     // The store has published by now if it's going to; the next render's props show it
     setSettled((n) => n + 1)
   }
+  // A Refresh request from elsewhere (quick switcher) runs the same path as a click: same toasts.
+  // When it can't run (local data, a refresh running, the first load) it says why — the dialog
+  // that asked has closed, so silence would look like nothing happened. Latest props via a ref (set after
+  // render), so the subscription is made once.
+  const requestRef = useRef<() => void>(() => {})
+  useEffect(() => {
+    requestRef.current = () => {
+      if (localData) messageApi.info(LOCAL_DATA_HINT)
+      else if (refreshing) messageApi.info('Already refreshing…')
+      else if (disabled) messageApi.info('The data is still loading')
+      else void onClick()
+    }
+  })
+  useEffect(() => onRefreshRequest(() => requestRef.current()), [])
+
   return (
     <>
       {holder}
       <Tooltip
         title={
           localData
-            ? 'Local data — use Open again in Data to update it'
+            ? LOCAL_DATA_HINT
             : refreshing
               ? 'Refreshing…'
               : age

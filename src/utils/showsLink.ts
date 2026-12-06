@@ -1,13 +1,8 @@
 import type { ShowsTo } from '../routes/paths'
 import type { Filters, Progress, Range } from '../types/filters'
 import type { MineFilter } from '../types/personal'
-import {
-  DEFAULT_FILTERS,
-  DEFAULT_PAGE_SIZE,
-  filtersToParams,
-  scopeFilters,
-  type Scope,
-} from './showFilters'
+import { DEFAULT_FILTERS, DEFAULT_PAGE_SIZE, scopeFilters, type Scope } from './showFilters'
+import { SEARCH_CODECS, showsTo } from '../routes/search'
 
 // A link to the Shows list filtered by exactly one value (genre, status, network, language, search
 // text, progress, first-air-year or rating range) — optionally inside a Statistics scope (`scope`):
@@ -20,7 +15,8 @@ import {
 // URLSearchParams, into the query string — so the rendered href is always `<base>/shows?…`
 // (React Router adds the basename). A value like `javascript:alert(1)`, `//evil.example` or
 // `a&genre=b#x` can't become a scheme, host, path, extra param or fragment; Shows reads it back
-// as the same literal text. Param names come from the Shows codec, so they can't drift.
+// as the same literal text. Param names come from the Shows codec (routes/search.ts), so they
+// can't drift.
 export type ShowsLinkInput = {
   // One status (a one-click link); written as a single `status` param
   status?: string
@@ -76,8 +72,6 @@ export function showsLink(filter: ShowsLinkInput, scope?: Scope): ShowsTo {
     progress: filter.progress ?? base.progress,
     mine: filter.mine ?? base.mine,
   }
-  return {
-    pathname: '/shows',
-    search: `?${filtersToParams(filters, 1, DEFAULT_PAGE_SIZE).toString()}`,
-  }
+  // The Shows codec's canonical writer (routes/search.ts); always the `?…` form, as before
+  return showsTo(SEARCH_CODECS.shows.write({ filters, page: 1, size: DEFAULT_PAGE_SIZE }))
 }

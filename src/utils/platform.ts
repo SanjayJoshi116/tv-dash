@@ -16,3 +16,8 @@ export function formatKeys(keys: string, mac = isMac()): string {
     )
     .join(' ')
 }
+
+// A key sequence as a compact hint (sidebar items): 'g s' → 'G S'
+export function formatKeyHint(keys: string, mac = isMac()): string {
+  return formatKeys(keys, mac).toUpperCase()
+}

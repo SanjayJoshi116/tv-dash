@@ -8,6 +8,16 @@ const spaceArmed = new WeakSet<EventTarget>()
 // Enter fires on keydown (a held, auto-repeating Enter fires once); Space fires on keyup, and its
 // keydown is default-prevented so the page doesn't scroll. Spread it: `{...activateOnKey(open)}`.
 // Moving focus away before releasing Space cancels it (the keyup lands elsewhere).
+// A plain left click (no Ctrl / ⌘ / Shift / Alt): a link's own navigation in this tab. A modified
+// one opens a new tab or window, so the current page should stay as it is
+export const isPlainClick = (e: {
+  button: number
+  ctrlKey: boolean
+  metaKey: boolean
+  shiftKey: boolean
+  altKey: boolean
+}): boolean => e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey
+
 export const activateOnKey = (
   fn: () => void
 ): {

@@ -37,8 +37,12 @@ interface PageErrorProps {
 // navigation (new location). Stale page code after a deploy (chunk load error) reloads the tab
 // once by itself — a waiting service worker activated first, so the new build is what loads; a
 // second failure within the guard window shows the error (no loop). Render errors never reload.
-export function PageError({ reload = defaultReload }: PageErrorProps) {
-  const error = useRouteError()
+export function PageError(props: PageErrorProps) {
+  return <PageErrorView error={useRouteError()} {...props} />
+}
+
+// The page error itself, for the route errorElement above and the kept page's boundary below
+export function PageErrorView({ error, reload = defaultReload }: PageErrorProps & { error: unknown }) {
   const go = useGo()
   const autoReload = decideAutoReload(error)
   useEffect(() => {
@@ -86,6 +90,37 @@ class UndefinedThrowGuard extends Component<
     if (this.state.caught)
       throw this.state.error === undefined ? new Error(errorMessage(undefined)) : this.state.error
     return this.props.children
+  }
+}
+
+// The kept page's boundary (routes/KeptPage.tsx): a keepAlive page renders outside the pages route
+// (beside AppLayout's <Outlet>), so its render / code-load errors get the same in-layout page
+// error here — the shell stays usable — instead of the root recovery screen. Cleared when the kept
+// page's location changes (the next navigation), like the route errorElement. `throw undefined`
+// is shown as an Error too.
+export class KeptPageBoundary extends Component<
+  { resetKey: string; children: ReactNode },
+  { caught: boolean; error: unknown; resetKey: string }
+> {
+  state = { caught: false, error: undefined as unknown, resetKey: this.props.resetKey }
+
+  static getDerivedStateFromError(error: unknown) {
+    return { caught: true, error }
+  }
+
+  static getDerivedStateFromProps(
+    props: { resetKey: string },
+    state: { resetKey: string }
+  ): { caught: boolean; error: unknown; resetKey: string } | null {
+    return props.resetKey !== state.resetKey
+      ? { caught: false, error: undefined, resetKey: props.resetKey }
+      : null
+  }
+
+  render() {
+    if (!this.state.caught) return this.props.children
+    const { error } = this.state
+    return <PageErrorView error={error === undefined ? new Error(errorMessage(undefined)) : error} />
   }
 }
 

@@ -139,3 +139,33 @@ describe('showsLink mine', () => {
     })
   })
 })
+
+// Today's exact URLs (typed-search-params, 0.4.212): links moved onto pageLink must not change a
+// byte — saved links and e2e depend on them
+describe('showsLink output (byte-for-byte)', () => {
+  const search = (to: ReturnType<typeof showsLink>) => parts(to).search
+  it('one field, several fields, ranges, personal filter', () => {
+    expect(search(showsLink({ genre: 'Drama', years: [1990, 1999] }))).toBe(
+      '?genre=Drama&years=1990-1999'
+    )
+    expect(search(showsLink({ rating: [8, 10] }))).toBe('?rating=8-10')
+    expect(search(showsLink({ language: 'en' }))).toBe('?lang=en')
+    expect(search(showsLink({ mine: 'favorites' }))).toBe('?mine=favorites')
+  })
+
+  it('inside a scope: genres join (all mode), the status / year scope is kept', () => {
+    const scope = { ...DEFAULT_SCOPE, genres: ['Crime'], statuses: ['Ended'] }
+    expect(search(showsLink({ genre: 'Drama' }, scope))).toBe(
+      '?genre=Crime&genre=Drama&status=Ended'
+    )
+    const anyScope = { ...DEFAULT_SCOPE, genres: ['Crime', 'Drama'], genreMode: 'any' as const }
+    expect(search(showsLink({ genre: 'Crime' }, anyScope))).toBe('?genre=Crime')
+    expect(
+      search(showsLink({ years: [1995, 2005] }, { ...DEFAULT_SCOPE, years: [1990, 1999] }))
+    ).toBe('?years=1995-1999')
+  })
+
+  it('an empty filter still returns the `?` form', () => {
+    expect(showsLink({ q: '' })).toEqual({ pathname: '/shows', search: '?' })
+  })
+})

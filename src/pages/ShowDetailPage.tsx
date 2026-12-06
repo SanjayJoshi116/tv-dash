@@ -77,7 +77,12 @@ import { heroTextBase, tintBackground } from '../utils/posterColor'
 import { useClampOverflow } from '../hooks/useClampOverflow'
 import { MOTION, transition } from '../constants/motion'
 import { useGo } from '../routes/useGo'
+import { POSTER_MORPH_NAME } from '../utils/posterMorph'
 import { showPath } from '../routes/paths'
+import { pathOf, rowOf } from '../routes/matchPage'
+
+// Back fallback (no in-app history) and the not-found way out: the page table's parent (Shows)
+const PARENT_PATH = pathOf(rowOf('showDetail').parent)
 
 const { Title, Text } = Typography
 
@@ -230,7 +235,7 @@ export function ShowDetailPage() {
           <Button
             id="notfound-shows-link"
             icon={<ArrowLeftOutlined />}
-            onClick={() => go('/shows')}
+            onClick={() => go(PARENT_PATH)}
           >
             {numericId ? 'Browse all shows' : 'Back to Shows'}
           </Button>
@@ -266,7 +271,7 @@ export function ShowDetailPage() {
         >
           <Button
             icon={<ArrowLeftOutlined />}
-            onClick={() => (location.key === 'default' ? go('/shows') : go(-1))}
+            onClick={() => (location.key === 'default' ? go(PARENT_PATH) : go(-1))}
           >
             Back
           </Button>
@@ -305,11 +310,16 @@ export function ShowDetailPage() {
             }}
           >
             {livePosterUrl != null ? (
+              // The hero: where the clicked card's poster moves to (utils/posterMorph.ts). Keyed by
+              // the show, so the next show's hero mounts with the name again
               <img
+                key={series.tvId}
+                data-morph="hero"
                 src={livePosterUrl}
                 alt={showName(series)}
                 onError={() => setFailedPosterUrl(livePosterUrl)}
                 style={{
+                  viewTransitionName: POSTER_MORPH_NAME,
                   width: hero.posterWidth,
                   maxWidth: 280,
                   borderRadius: 12,
@@ -320,7 +330,10 @@ export function ShowDetailPage() {
               />
             ) : (
               <div
+                key={series.tvId}
+                data-morph="hero"
                 style={{
+                  viewTransitionName: POSTER_MORPH_NAME,
                   width: hero.posterWidth,
                   maxWidth: 280,
                   aspectRatio: '2/3',
