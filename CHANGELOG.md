@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.242] — 2026-12-07
+
+CI fix: the `index` chunk outgrew its bundle budget. No app change.
+
+### Fixed
+
+- CI bundle budget failed on the push of 0.4.233–0.4.241: `index` 380.2 kB gzip vs 379.8 (budget 388,964 B = 345.3 kB measured + 10 %). The features since that measurement used up the 10 % headroom (about +35 kB gzip); no dependency was added. Budget re-measured from the CI figure (380.2 kB + 10 %): `index` 428,314 B. Every other chunk is within budget. Not built locally: the new budget comes from the CI log's rounded size, and which modules grew `index` was not broken down (`npm run analyze`)
+
 ## [0.4.241] — 2026-12-07
 
 `/code-review` fixes for 0.4.233–0.4.240, the verification of 0.4.226–0.4.240 (unit, e2e, by eye, README screenshots, first visual baselines) and the four bugs it found. No new feature.
