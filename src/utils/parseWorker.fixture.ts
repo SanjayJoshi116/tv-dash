@@ -40,13 +40,16 @@ export function rowsCsv(n: number): string {
   return csv(...rows)
 }
 
-// An in-process stand-in for src/workers/parseCsv.worker.ts — same message protocol: progress
-// (and, when asked for, partial) messages, then the result (or the parser's error). `hold`: the
+// An in-process stand-in for src/workers/parseCsv.worker.ts — scripted, not timed: the scripted
+// progress list, then (when asked for) the partial rows, then the result (or the parser's error).
+// The real order (pinned by src/workers/parseCsv.worker.test.ts, the contract): progress 0 first,
+// then throttled whole percents interleaved with the partial, then the result; 100 is not
+// guaranteed — so the default list stops short of it, and no test may rely on a 100. `hold`: the
 // result waits for release() (one per worker, in creation order; with partial rows sent, a first
 // release() sends them and a second the result) and the progress arrives on a timer; otherwise
 // everything answers in a microtask. Stub it with vi.stubGlobal('Worker', w.Worker) or pass `() => new w.Worker()`.
 export function fakeParseWorker({
-  progress = [0, 40, 100],
+  progress = [0, 40],
   hold = false,
 }: { progress?: number[]; hold?: boolean } = {}) {
   const held: (() => void)[] = []

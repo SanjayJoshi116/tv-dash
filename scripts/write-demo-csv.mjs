@@ -17,12 +17,27 @@ if (!existsSync(join(outDir, 'index.html'))) {
 // config file: the demo data needs none of the app's plugins.
 const load = (id) =>
   runnerImport(id, { configFile: false, logLevel: 'error' }).then((r) => r.module)
-const [{ DEMO_CSV }, { CSV_FILE }] = await Promise.all([
+const [{ DEMO_CSV }, { CSV_FILE }, { parseSeriesCsv }] = await Promise.all([
   load('/src/demo/demoCsv.ts'),
   load('/src/constants/csvFile.ts'),
+  load('/src/utils/parseSeriesCsv.ts'),
 ])
 if (typeof DEMO_CSV !== 'string' || !DEMO_CSV.includes('\n')) {
   console.error('write-demo-csv: DEMO_CSV is missing or empty')
+  process.exit(1)
+}
+// The public library must load cleanly (public-demo spec, v0.4.223): no skipped record, no notice
+let warnings
+try {
+  warnings = parseSeriesCsv(DEMO_CSV).warnings
+} catch (err) {
+  const why = err instanceof Error ? err.message : String(err)
+  console.error(`write-demo-csv: DEMO_CSV does not parse — ${why}`)
+  process.exit(1)
+}
+if (warnings.length > 0) {
+  console.error('write-demo-csv: the demo library loads with warnings:')
+  for (const w of warnings) console.error(`  ${w.message}${w.detail ? ` (${w.detail})` : ''}`)
   process.exit(1)
 }
 

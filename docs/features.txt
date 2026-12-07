@@ -1,5 +1,5 @@
 TV Dashboard — Feature List
-Version 0.4.220
+Version 0.4.225
 
 ═══════════════════════════════════════
 DASHBOARD PAGE
@@ -522,7 +522,9 @@ HEADER
   the last 50 loading steps (outcome, duration, sizes) for a bug report —
   no show data, titles, TV IDs or file names; ?debug=store also logs the
   steps to the browser console
-- Dev server: ?data=demo shows a built-in demo library for that visit
+- Dev server: ?data=demo shows a built-in demo library for that visit; ?data=demo-edge adds a skipped record and one row per notice reason (the warning banner)
+- Public demo: a seeded library of ~150 fictional shows (genres, decades, networks, languages, seasons in progress, dated recent watches), identical on every build
+- Public demo: its library loads with no warnings and covers every status and progress state; the demo build fails rather than publish one with warnings
 - Data panel: export / import / delete your notes (JSON; on import the
   newer edit of each show wins). Dropped shows leave Continue Watching,
   Not Started and "What should I watch?"

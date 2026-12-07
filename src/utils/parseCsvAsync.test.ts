@@ -7,9 +7,10 @@ import { PARTIAL_ROWS } from './parseSeriesCsv'
 
 afterEach(() => vi.unstubAllGlobals())
 
-// The fake worker, also stubbed as the global Worker (progress like the real one: 0, some steps, result)
+// The fake worker, also stubbed as the global Worker (progress like the real one: 0, some steps, no
+// guaranteed 100, then the result — parseCsv.worker.test.ts)
 const fake = () => {
-  const w = fakeParseWorker({ progress: [0, 40, 100] })
+  const w = fakeParseWorker({ progress: [0, 40] })
   vi.stubGlobal('Worker', w.Worker)
   return w
 }
@@ -127,7 +128,7 @@ describe('parseCsvAsync', () => {
     const w = fake()
     const seen: number[] = []
     await parseCsvAsync(big(), { createWorker: workerOf(w), onProgress: (p) => seen.push(p) })
-    expect(seen).toEqual([0, 40, 100])
+    expect(seen).toEqual([0, 40])
     const none = vi.fn()
     await parseCsvAsync(VALID_CSV, { onProgress: none })
     expect(none).not.toHaveBeenCalled()
@@ -233,7 +234,7 @@ describe('parseCsvAsync: a superseded parse (signal)', () => {
   })
 
   it('aborted while the worker parses → terminated, rejects, no later progress or result', async () => {
-    const w = fakeParseWorker({ progress: [0, 40, 100], hold: true })
+    const w = fakeParseWorker({ progress: [0, 40], hold: true })
     vi.stubGlobal('Worker', w.Worker)
     const controller = new AbortController()
     const onProgress = vi.fn()

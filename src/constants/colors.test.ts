@@ -5,6 +5,7 @@ import {
   STATUSES,
   completionColor,
   genreTagColor,
+  isUnairedStatus,
   ratingColor,
   ratingTierColors,
   sortStatuses,
@@ -97,6 +98,13 @@ describe('status colors', () => {
     expect(statusLabel('Hiatus')).toBe('Hiatus')
     expect(statusShort('Hiatus')).toBe('Hiatus')
     expect(statusDescription('Hiatus')).toBeUndefined()
+  })
+
+  it('only Planned and Pilot are unaired; an unknown status counts as aired', () => {
+    const unaired = Object.keys(STATUSES).filter(isUnairedStatus)
+    expect(unaired).toEqual(['Planned', 'Pilot'])
+    expect(isUnairedStatus('Hiatus')).toBe(false)
+    expect(isUnairedStatus('constructor')).toBe(false)
   })
 
   it('describes every known status in one line', () => {

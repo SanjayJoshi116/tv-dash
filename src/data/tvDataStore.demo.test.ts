@@ -2,7 +2,7 @@
 // `?data=demo` (dev only) with a demo set that no longer parses: an error, not an endless skeleton
 import { it, expect, vi, afterEach } from 'vitest'
 
-vi.mock('../demo/demoCsv', () => ({ DEMO_CSV: 'ID,Title\n1,A' }))
+vi.mock('../demo/demoCsv', () => ({ DEMO_CSV: 'ID,Title\n1,A', DEMO_EDGE_CSV: 'ID,Title\n1,A' }))
 
 import { createTvDataStore } from './tvDataStore'
 

@@ -1,7 +1,7 @@
 {
   "name": "tv-dash",
   "private": true,
-  "version": "0.4.220",
+  "version": "0.4.225",
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -25,6 +25,7 @@
     "e2e": "playwright test",
     "e2e:pwa": "playwright test -c playwright.pwa.config.ts",
     "e2e:subpath": "playwright test -c playwright.subpath.config.ts",
+    "screenshots": "playwright test -c playwright.screenshots.config.ts",
     "test:gen": "node scripts/run-python.mjs tools/test_series_search.py"
   },
   "dependencies": {

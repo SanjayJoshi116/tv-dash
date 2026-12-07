@@ -35,7 +35,7 @@ import {
   GUTTER,
 } from '../constants/layout'
 import { STATS_TILE_INFO } from '../constants/labels'
-import { completionColor, ratingColor } from '../constants/colors'
+import { completionColor, isUnairedStatus, ratingColor } from '../constants/colors'
 import { readSetting, writeSetting } from '../utils/settingsSchema'
 import { columnEntries, moveSection, setVisible } from '../utils/dashboardLayout'
 import {
@@ -98,7 +98,11 @@ function DashboardContent({ data, refetch }: { data: TvData; refetch: () => void
   )
 
   const topRated = useMemo(() => maxBy(data, (s) => s.voteAverage), [data])
-  const newestShow = useMemo(() => maxBy(data, (s) => s.firstAirYear), [data])
+  // Newest Release: a Planned / Pilot show hasn't been released
+  const newestShow = useMemo(
+    () => maxBy(data, (s) => (isUnairedStatus(s.status) ? null : s.firstAirYear)),
+    [data]
+  )
   const ratingDist = useMemo(() => ratingBuckets(data), [data])
 
   const recentlyWatched = useMemo(() => recentFirst(data).slice(0, sectionLimit('recent')), [data])

@@ -38,7 +38,7 @@ Lean rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md
 
 ## Shared helpers (`src/constants/{layout,colors,labels}.ts`, `src/utils/derive.ts`)
 
-- Display formatting lives in `utils/format.ts` (pinned `en-US`; never a bare `toLocaleString`). Counts in labels: `countLabel(n, [one, many])`. Ratings: `formatRating(v)` (never `toFixed`) and `<RatingBadge>`. Names: `showName(s)`, marks `personalMarks`. Progress: `getTvIndex(data).view(s)`; without an index, only `utils/progress.ts`. Statuses: `STATUSES` + helpers; a status tag is `<StatusTag>`.
+- Display formatting: `utils/format.ts` (pinned `en-US`; never a bare `toLocaleString`). Counts in labels: `countLabel(n, [one, many])`. Ratings: `formatRating(v)` (never `toFixed`) and `<RatingBadge>`. Names: `showName(s)`, marks `personalMarks`. Progress: `getTvIndex(data).view(s)`; without an index, only `utils/progress.ts`. Statuses: `STATUSES` + helpers; a status tag is `<StatusTag>`.
 - Cards: `cardStyle(theme)` / `cardShadow(theme)` (`theme.card`). Spacing: `SECTION_GAP`, `SPACING`, Row gutters `GUTTER.outer` / `GUTTER.inner` (lint-fenced). Font sizes: `FONT` (lint-fenced on the scale); chart axis ticks use `FONT.caption`.
 - **Never index a plain object with a CSV string.** CSV-keyed runtime maps are `Map`s; `lookup()` (own-key) + `Object.create(null)` only for static config and persisted records. Counts / weighted sums: `countBy` / `sumBy` / `summarize`. Distributions return `Bucket` rows; chart `dataKey`s use `BUCKET_KEYS`.
 - Dates: `YYYY-MM-DD`, parsed as UTC, shown with `formatDate`.
@@ -104,7 +104,7 @@ Lean rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md
 
 ## Lock file / versions
 
-- Node 24 (`.nvmrc`). After any `package.json` change: **`npx -y npm@11 install`**; `npm ci` must succeed, `npm ls vite` show one version.
+- Node 24 (`.nvmrc`). After any `package.json` change: `npx -y npm@11 install`; `npm ci` must succeed, `npm ls vite` show one version.
 
 ## Project docs
 
@@ -112,12 +112,12 @@ Lean rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md
 
 **Version bump / a change ships:** `package.json` → `npx -y npm@11 install` → `CHANGELOG.md`, `docs/features.txt` header, `docs/BUG_BACKLOG.md` + `docs/IDEAS.md` "Last updated", README if user-facing. Tick post-push tasks only once checked.
 
-**Two files apart:** `CLAUDE.md` = *rules* only (must / never, one-place helper or table); how / why / versions / tests → `docs/Claude_History.md`, even if a task says "update `CLAUDE.md`". Under 12 KB.
+**Two files apart:** `CLAUDE.md` = *rules* only (must / never, one-place helper or table); how / why / versions / tests → `docs/Claude_History.md`, even if asked to put it here. Under 12 KB.
 
 ## Commands
 
 ```bash
 npm run dev | dev:lan | preview:lan | build | build:pages | build:demo | analyze   # → reports/
 npm run test | test:coverage | lint | format | format:check | e2e | e2e:pwa | e2e:subpath
-npm run test:gen | bench   # local only
+npm run test:gen | bench | screenshots   # local only
 ```

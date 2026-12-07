@@ -1,5 +1,91 @@
 # Changelog
 
+## [0.4.225] — 2026-12-07
+
+`demo-screenshots`: the README images can be retaken from the demo build in one command (tooling, no app change). **Verified locally** 2026-12-07: `npx playwright test --list` (the `npm run e2e` config) lists no `*.shots.ts` (359 tests). `npm run screenshots` 6 / 6 (~24 s after the build); two consecutive runs pixel-identical on all six (PIL diff). Two waits fixed on the way: the Dashboard / theme-light / mobile shots waited for charts (the Dashboard's first screen has none) → settled show links; show-detail matched the header title while the page was still a skeleton → waits for the overview text. The six `docs/screenshots/*.png` retaken (1440 × 900, mobile 390 × 844) and reviewed by eye. Lint, e2e `tsc` and format check green. **Targeted rerun** 2026-12-07 over all of 0.4.221–0.4.225: vitest 10 files / 311 tests green (`colors.test.ts`, `src/demo`, `tvDataStore{,.demo,.partial}.test.ts`, `parseCsvAsync` / `parseSeriesCsv` / worker tests, `DashboardPage.test.tsx`); e2e `data-source.spec` 11 / 12: "a picked file replaces the shows in place…" timed out once at the file-chooser wait under parallel load, 3 / 3 alone (`--repeat-each=3`; logged in `BUG_BACKLOG.md`).
+
+### Added
+
+- `npm run screenshots` (local only): builds the demo to `dist-shots/`, serves it with `vite preview` and writes the six README images (`dashboard`, `shows`, `show-detail`, `statistics`, `theme-light` at 1440 × 900, `mobile` at 390 × 844) with a fixed clock, reduced motion, blocked service workers and an explicit theme per shot
+
+### Changed
+
+- `/simplify` pass over 0.4.221–0.4.225: demo rows written by `Papa.unparse` (the export's writer) in a shared `src/demo/csvRecord.ts` instead of a hand-rolled `quote` (output byte-identical, sha256 compared); `FAMOUS_TITLES` cut to the titles the generator can actually produce, one name-redraw loop; the `demoSource.ts` gate tests `?data=` with one regex (production `dist` still free of demo code); fewer repeat parses in `demoCsv.test.ts` / the worker test (inputs built once); the `resetModules` "byte-stable" test dropped (the same-seed test covers it); the demo-edge e2e case no longer reloads the clean set (its no-banner check moved into the `?data=demo` case); `readme.shots.ts` imports `SHOTS_BASE`. Verified: lint, `tsc -b` + e2e `tsc`, format check, targeted vitest 49 / 49, e2e demo cases 2 / 2, `npm run screenshots` 6 / 6 (images pixel-identical to before)
+
+### Fixed
+
+- `/code-review` fixes over 0.4.221–0.4.225. Dashboard **Newest Release** leaves out Planned / Pilot shows (new `unaired` flag in `STATUSES`, `isUnairedStatus`); it named Blueprint (Planned, 2027). Demo library: not-started shows sort into the first half, so the most recent rows (Dashboard "Recently Watched") are all watched and dated (an unwatched Canceled show was the newest row); dates agree (premiere ≤ last episode ≤ `DEMO_TODAY`, a show's premiere and a completed show's last episode by its Last Watched, Planned / Pilot premiere after `DEMO_TODAY` with no last episode; anchors' last episode from year + seasons instead of one shared `2021-05-01`); no bare "The <Noun>" titles (it made real series names: The Kitchen, The Embassy, The Vineyard, The Verdict), `FAMOUS_TITLES` now the film titles the remaining patterns can make; anchors Paper Moons (Family → Kids) and Silk Road (War & Politics → Mystery) no longer block "Genres explored" (now all three `FINISHED_GENRES`, not a lucky Reality); 12 anchor creators, one each (5 shared ones topped the creator chart). e2e big-file progress test back to ~2 MB (~600 KB left a frame-wide margin). `Claude_History.md` describes the regex `?data=` gate as written. **Verified locally** 2026-12-07 (targeted): `src/demo`, `colors.test.ts`, `src/pages` vitest 99 / 99 green; e2e `data-source` "big file" + `?data=demo*` 9 / 9 (`--repeat-each=3`); production `vite build` has no demo row text; eslint, `tsc -b`, prettier clean on the changed files
+
+### Tests
+
+- `demoCsv.test.ts`: every `FINISHED_GENRES` genre explored (≥ 5 shows, all completed) instead of a count of 2; the last 20 rows watched and dated; dates agree with each other, `DEMO_TODAY` and Last Watched. `colors.test.ts`: only Planned / Pilot are unaired
+
+### Docs
+
+- Archived under `openspec/changes/archive/2026-12-07-*`: `worker-protocol-tests`, `demo-rows-by-name`, `demo-screenshots` (no delta specs: `skip_specs`), `clean-public-demo` and `seeded-demo-library` (synced: `local-csv-source` "Demo data in development" modified; `public-demo` "Demo library loads cleanly" and "Demo library looks like a real one" added) — every task done
+- README "Screenshots": how they're made; IDEAS `src/demo/` section closed, `src/components/` "Visual regression over the demo" points to the screenshots config and shot table
+
+## [0.4.224] — 2026-12-07
+
+`seeded-demo-library`: the public demo becomes ~150 fictional shows from a seeded generator. **Verified locally** 2026-12-07 (targeted): `demoLibrary.test.ts` and `demoCsv.test.ts` green (in the 49 / 49 run); `write-demo-csv.mjs` writes 151 rows. The e2e `?data=demo` case now filters Shows to Harbor Lights (`&q=Harbor+Lights`): with 151 shows recent-first it was off-screen. `build:demo` twice: byte-identical `dist/tv_series.csv` (sha256 compared); production `dist` free of demo strings; lint + format check green. Look-and-tune pass in dev (`?data=demo`: Dashboard, milestones, picker, every Statistics tab) — two things tuned, the rest read like a real library: (1) "Genres explored" was 0 (the unfinished shows were spread over every genre) → `FINISHED_GENRES` (Family, War & Politics, Western; Western weight 1 → 3) are always watched to the end, so 2 genres count and the first badge is earned (pinned in `demoLibrary.test.ts`); (2) the 11 hand-written rows shared the cast "Demo Actor, Other Actor" / "Demo Creator", which topped the actor chart → fictional people picked by TV ID. `demoCsv.test.ts` / `demoLibrary.test.ts` / `tvDataStore.demo.test.ts` 15 / 15, the README screenshots retaken (two runs pixel-identical), lint + format green.
+
+### Changed
+
+- Public demo library: the 12 hand-written shows (the real title "Cold Case Files" renamed "Cold Trail") plus 140 generated fictional shows — weighted genres, decades 1985–2026, bell-shaped ratings, runtimes by genre, 12 fictional networks, 7 languages, every status, 12 seasons in progress, 25 not started, Last Watched dates on the 40 most recent rows (`public-demo` spec). Same bytes on every build (fixed-seed PRNG, no clock)
+
+### Tests
+
+- New `src/demo/demoLibrary.test.ts`: same seed → same library; ≥ 120 rows, no warnings; unique TV IDs / names, no famous title; spread minimums (genres, decades, networks, languages, rating sd); ≥ 8 in progress; Last Watched on ≥ 20 rows, non-decreasing
+
+### Docs
+
+- README: demo size, `demoLibrary.ts` tree line, Future Improvements item removed; `features.txt`; IDEAS `src/demo/` P2 "A seeded generator" removed
+
+## [0.4.223] — 2026-12-07
+
+`clean-public-demo`: the public demo loads with no warnings; the edge cases move to dev `?data=demo-edge`. **Verified locally** 2026-12-07 (targeted): `demoCsv.test.ts` and `tvDataStore.demo.test.ts` green (in the 49 / 49 run); e2e `data-source` `?data=demo` + `?data=demo-edge` 2 / 2. Proved both bite: the broken record put back in the clean set fails 2 `demoCsv.test.ts` cases, and `write-demo-csv.mjs` (against a scratch outDir) exits 1 naming it. Lint + format check green. `npm run build`: no demo string ("Harbor Lights", "Edge · ", `generateDemoShows`, "Kestrel Bay") in `dist` outside `tv_series.csv`; `build:demo` writes the clean set (151 rows, no warning).
+
+### Changed
+
+- The public demo library no longer carries a broken record (no "skipped record" banner on a first visit) and gains a Planned and a Pilot show, so every known status appears
+- Dev `?data=demo-edge`: the demo rows plus one skipped record and one row per notice reason, for the warning banner (`local-csv-source` spec)
+- `write-demo-csv.mjs` refuses to write a demo library that loads with warnings (`public-demo` spec)
+
+### Tests
+
+- New `src/demo/demoCsv.test.ts`: the clean set has no warnings and covers every status, progress state and known / unknown Last Watched / Partial Season; the edge set gives one `field-count` skip and each notice reason once
+- e2e `data-source`: `?data=demo` shows no banner, `?data=demo-edge` shows it
+
+### Docs
+
+- README / `features.txt`: `?data=demo-edge`; IDEAS `src/demo/` P1 removed
+
+## [0.4.222] — 2026-12-07
+
+`demo-rows-by-name`: demo rows are written by column name (refactor, no behavior change). **Verified locally** 2026-12-07: a throwaway test parsed the 0.4.221 `DEMO_CSV` (from git) and the new one — every old row identical (bar 0.4.224's "Cold Trail" rename), same `field-count` warning; removed afterwards. Lint + format check green.
+
+### Changed
+
+- `src/demo/demoCsv.ts`: a demo row is a record keyed by CSV header (`CsvRecord`), written in `CSV_COLUMNS` order with one RFC 4180 `quote()`; an unset column is an empty cell, so a new optional column no longer makes every demo row one field short (and the live demo empty). `DemoShow` keeps its fields and gains `cells` (any column by name)
+
+### Docs
+
+- IDEAS `src/demo/` P2 "Rows by column name, not position" removed
+
+## [0.4.221] — 2026-12-07
+
+`worker-protocol-tests`: the real CSV parse worker runs in a unit test (test only, no app change). **Verified locally** 2026-12-07 (targeted): `vitest run src/workers src/demo src/utils/parseCsvAsync.test.ts src/data/tvDataStore.demo.test.ts src/data/tvDataStore.partial.test.ts` 6 files, 49 / 49; the new worker test alone 6 / 6 in 2.5 s. Proved it bites: an unconditional 100 % post fails the frozen-clock case; a result posted before progress 0 fails 4 of 6. No worker bug found. Lint + format check on the changed files green; full `npm run lint` + `format:check` green. e2e "a big file shows how far…" at ~600 KB without `test.slow()`: 5 / 5 consecutive runs (`--repeat-each=5`, ~6 s each, was ~8 s at 5 MB), the chip recorded each time — kept.
+
+### Tests
+
+- New `src/workers/parseCsv.worker.test.ts` (node): stubs `self`, calls the worker's `onmessage` and pins its protocol — progress 0 first, whole non-decreasing percents ≤ 100, 100 not guaranteed (frozen clock), partial rows once and only when asked for with more than `PARTIAL_ROWS` rows, exactly one result and last, a parser error as `{ ok: false, message }`, a `Blob` read in the worker, a result that survives `structuredClone`
+- `fakeParseWorker` default progress `[0, 40]` (no 100); its header states the real order and names the worker test as the contract; `parseCsvAsync.test.ts` follows
+
+### Docs
+
+- e2e "a big file shows how far…": ~600 KB instead of ~5 MB, no `test.slow()`; its comment says 500 KB (`WORKER_MIN_CHARS`), not 1 MB
+- IDEAS `src/workers/` section closed
+
 ## [0.4.220] — 2026-12-06
 
 `page-links-transition`: the last `src/routes/` idea — every in-app page link cross-fades (unless reduced motion), a same-page link stays instant. **Verified locally** 2026-12-06 (targeted):
@@ -26,7 +112,7 @@
 
 ### Docs
 
-- BUG_BACKLOG page-transitions links entry → Fixed in 0.4.220; IDEAS `src/routes/` section closed
+- BUG_BACKLOG page-transitions links entry → Fixed in 0.4.220; IDEAS `src/routes/` section closed, the empty "Not yet explored" and "Outside `src/`" sections removed, new follow-up "StatCard's Shows links prefetch Shows"; `src/workers/` feasibility pass: one idea kept (test the real worker), nine dropped
 - Archived under `openspec/changes/archive/2026-12-06-page-links-transition` (no delta specs: `skip_specs`)
 - README / `features.txt`: every page link cross-fades (stat tiles, table names, `[` / `]`), a link to the open show does nothing. `CLAUDE.md`: `personalMarks` next to `showName`
 - `CLAUDE.md`: page-link rule (`useGo` / `ShowLink` / `FilterLink`; another `<Link>` always leaving the page passes `viewTransition={!reducedMotion}`, else `useGo`); wording tightened to stay under 12 KB. README: `ShowLink` tree entry

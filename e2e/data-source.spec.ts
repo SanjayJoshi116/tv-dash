@@ -279,25 +279,37 @@ test.describe('host answers with the app page', () => {
 })
 
 test('?data=demo on the dev server shows the demo set for that visit only', async ({ page }) => {
-  await page.goto('/shows?data=demo')
+  await page.goto('/shows?data=demo&q=Harbor+Lights')
   await expect(showLinkNamed(page, 'Harbor Lights')).toBeVisible()
   await expect(page.locator('#refresh-data')).toBeDisabled()
+  // The clean set: no warning banner (v0.4.223)
+  await expect(page.locator('#csv-warnings')).toHaveCount(0)
   await page.goto('/shows')
   await expect(showCards(page)).toHaveCount(6)
   await expect(showLinkNamed(page, 'Harbor Lights')).toHaveCount(0)
 })
 
+test('?data=demo-edge on the dev server adds the edge rows: the warning banner shows', async ({
+  page,
+}) => {
+  await page.goto('/?data=demo-edge')
+  const banner = page.locator('#csv-warnings')
+  await expect(banner).toBeVisible()
+  await expect(banner).toContainText('skipped')
+})
+
 test('a big file shows how far its background parse has got, then its shows', async ({ page }) => {
-  test.slow()
   // Every text the progress chip shows, recorded as it changes (the parse may be quick)
   await recordOnMutation(
     page,
     'progress',
     () => document.getElementById('file-open-progress-label')?.textContent
   )
-  // ~5 MB: well past the 1 MB worker threshold
+  // ~2 MB: 4× the 500 KB worker threshold (WORKER_MIN_CHARS), so the parse lasts long enough for
+  // the chip to paint even on a fast machine (~600 KB left a frame-wide margin; ~5 MB needed
+  // test.slow())
   const rows: string[] = []
-  for (let i = 1, length = 0; length < 5_000_000; i++) {
+  for (let i = 1, length = 0; length < 2_000_000; i++) {
     const r = row({ id: 1000 + i, name: `Big Show ${i}`, poster: '' })
     rows.push(r)
     length += r.length + 1

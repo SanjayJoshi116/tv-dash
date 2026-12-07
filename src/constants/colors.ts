@@ -107,6 +107,8 @@ type StatusStyle = {
   short: string
   onHex: string
   description: string
+  // Nothing has aired yet (e.g. left out of the Dashboard's Newest Release)
+  unaired: boolean
 }
 
 export const STATUSES = {
@@ -117,6 +119,7 @@ export const STATUSES = {
     short: 'Airing',
     onHex: '#141414',
     description: 'More seasons expected',
+    unaired: false,
   },
   Ended: {
     hex: '#8c8c8c',
@@ -125,6 +128,7 @@ export const STATUSES = {
     short: 'Ended',
     onHex: '#141414',
     description: 'Finished its run — no new episodes',
+    unaired: false,
   },
   Canceled: {
     hex: '#f5222d',
@@ -133,6 +137,7 @@ export const STATUSES = {
     short: 'Canceled',
     onHex: '#000000',
     description: 'No further seasons planned',
+    unaired: false,
   },
   'In Production': {
     hex: '#1677ff',
@@ -141,6 +146,7 @@ export const STATUSES = {
     short: 'In production',
     onHex: '#000000',
     description: 'Being made — not aired yet',
+    unaired: false,
   },
   Planned: {
     hex: '#722ed1',
@@ -149,6 +155,7 @@ export const STATUSES = {
     short: 'Planned',
     onHex: '#ffffff',
     description: 'Announced, not yet in production',
+    unaired: true,
   },
   Pilot: {
     hex: '#fa8c16',
@@ -157,6 +164,7 @@ export const STATUSES = {
     short: 'Pilot',
     onHex: '#141414',
     description: 'Only a pilot episode so far',
+    unaired: true,
   },
 } as const satisfies Record<KnownStatus, StatusStyle>
 
@@ -167,6 +175,11 @@ export function statusHex(status: string, fallback: string): string {
 
 export function statusTagColor(status: string): string {
   return lookup<StatusStyle>(STATUSES, status)?.tag ?? 'default'
+}
+
+// A known status with nothing aired yet (Planned / Pilot); an unknown status counts as aired
+export function isUnairedStatus(status: string): boolean {
+  return lookup<StatusStyle>(STATUSES, status)?.unaired ?? false
 }
 
 // Display name / badge word for a CSV status; an unknown status shows as itself

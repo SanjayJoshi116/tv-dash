@@ -10,6 +10,8 @@ node_modules/
 dist/
 # sub-path build used by npm run e2e:subpath
 dist-sub/
+# demo build used by npm run screenshots
+dist-shots/
 coverage/
 *.tsbuildinfo
 # stale root output of `tsc -b` before tsconfig.node.json got an outDir — delete if present
