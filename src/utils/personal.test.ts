@@ -3,6 +3,7 @@ import {
   applyPatch,
   combinedEntry,
   exportPersonal,
+  importedBackupTime,
   isMineFilter,
   matchesMine,
   mergeLoadedNotes,
@@ -15,7 +16,12 @@ import {
   withEntry,
   withNote,
   type NotesById,
+  backupStatus,
+  parseBackupRecord,
 } from './personal'
+import { BACKUP_REMIND_CHANGES, BACKUP_REMIND_DAYS } from '../constants/backup'
+import { favoriteEntries } from '../context/personal.fixture'
+import { DAY_MS } from './format'
 import { makeSeries, tvId } from './series.fixture'
 import { PERSONAL_NOTES_MAX } from '../types/personal'
 
@@ -248,5 +254,118 @@ describe('notes helpers', () => {
       '5': 'typed',
     })
     expect(r.changed.sort()).toEqual(['1', '2', '4', '5'])
+  })
+})
+
+describe('parseBackupRecord', () => {
+  it('reads valid fields; anything else is unset', () => {
+    expect(parseBackupRecord({ lastExportAt: 5, remindedAt: 7, persistAsked: true })).toEqual({
+      lastExportAt: 5,
+      remindedAt: 7,
+      persistAsked: true,
+    })
+    const unset = { lastExportAt: null, remindedAt: null, persistAsked: false }
+    expect(parseBackupRecord(undefined)).toEqual(unset)
+    expect(parseBackupRecord([])).toEqual(unset)
+    expect(parseBackupRecord({ lastExportAt: '5', remindedAt: -1, persistAsked: 'yes' })).toEqual(
+      unset
+    )
+    expect(parseBackupRecord({ lastExportAt: Infinity })).toEqual(unset)
+  })
+})
+
+describe('backupStatus', () => {
+  const DAY = DAY_MS
+  const NOW = 1_800_000_000_000
+  const entries = (n: number, updatedAt: number) => parsePersonal(favoriteEntries(n, updatedAt))
+  const record = (o: Partial<ReturnType<typeof parseBackupRecord>> = {}) => ({
+    ...parseBackupRecord({}),
+    ...o,
+  })
+
+  it('never exported: every show counts as changed', () => {
+    const s = backupStatus(entries(3, NOW - DAY), record(), NOW)
+    expect(s).toEqual({ lastExportAt: null, changedSince: 3, reminderDue: false })
+  })
+
+  it('changed since = edited after the last export', () => {
+    const data = parsePersonal({
+      '1': { favorite: true, updatedAt: NOW - 5 * DAY },
+      '2': { favorite: true, updatedAt: NOW - DAY },
+      '3': { favorite: true, updatedAt: NOW - DAY },
+    })
+    expect(backupStatus(data, record({ lastExportAt: NOW - 2 * DAY }), NOW).changedSince).toBe(2)
+  })
+
+  it('reminder due: old (or no) backup and enough changes', () => {
+    const old = NOW - (BACKUP_REMIND_DAYS + 10) * DAY
+    const many = entries(BACKUP_REMIND_CHANGES + 2, NOW - DAY)
+    expect(backupStatus(many, record({ lastExportAt: old }), NOW).reminderDue).toBe(true)
+    expect(backupStatus(many, record(), NOW).reminderDue).toBe(true)
+    // Too few changes
+    expect(
+      backupStatus(
+        entries(BACKUP_REMIND_CHANGES - 1, NOW - DAY),
+        record({ lastExportAt: old }),
+        NOW
+      ).reminderDue
+    ).toBe(false)
+    // Recent backup, whatever the changes
+    expect(
+      backupStatus(entries(50, NOW - DAY), record({ lastExportAt: NOW - 10 * DAY }), NOW)
+        .reminderDue
+    ).toBe(false)
+  })
+
+  it('reminded since the last export: not again until the next export', () => {
+    const old = NOW - 40 * DAY
+    const many = entries(12, NOW - DAY)
+    expect(
+      backupStatus(many, record({ lastExportAt: old, remindedAt: NOW - DAY }), NOW).reminderDue
+    ).toBe(false)
+    expect(backupStatus(many, record({ remindedAt: NOW - DAY }), NOW).reminderDue).toBe(false)
+    // Reminded before the last export: a new period
+    expect(
+      backupStatus(many, record({ lastExportAt: old, remindedAt: old - DAY }), NOW).reminderDue
+    ).toBe(true)
+  })
+
+  // An imported export file is the user's backup when it covers what is stored
+  describe('importedBackupTime', () => {
+    const AT = NOW - 3 * DAY
+    const file = entries(3, AT - DAY)
+
+    it('a restore in a fresh browser: the file time; then nothing counts as changed', () => {
+      expect(importedBackupTime(parsePersonal({}), file, AT, record(), NOW)).toBe(AT)
+      expect(backupStatus(file, record({ lastExportAt: AT }), NOW).changedSince).toBe(0)
+    })
+
+    it('entries edited after the export time do not prevent it (they count as changed)', () => {
+      const mine = parsePersonal({ '99': { favorite: true, updatedAt: NOW - DAY } })
+      expect(importedBackupTime(mine, file, AT, record(), NOW)).toBe(AT)
+    })
+
+    it('no / a future export time, or not newer than the recorded backup → null', () => {
+      expect(importedBackupTime(file, file, null, record(), NOW)).toBeNull()
+      expect(importedBackupTime(file, file, NOW + DAY, record(), NOW)).toBeNull()
+      expect(importedBackupTime(file, file, AT, record({ lastExportAt: AT }), NOW)).toBeNull()
+      expect(importedBackupTime(file, file, AT, record({ lastExportAt: AT - DAY }), NOW)).toBe(AT)
+    })
+
+    it('an older stored entry the file lacks, or holds an older edit of → null', () => {
+      const extra = parsePersonal({ '99': { favorite: true, updatedAt: AT - DAY } })
+      expect(importedBackupTime(extra, file, AT, record(), NOW)).toBeNull()
+      expect(importedBackupTime(file, entries(3, AT - 2 * DAY), AT, record(), NOW)).toBeNull()
+    })
+
+    it('parsePersonalExport reads the export time; missing / unreadable → null', () => {
+      const text = JSON.stringify(exportPersonal(file, new Date(AT)))
+      expect(parsePersonalExport(text)).toMatchObject({ ok: true, exportedAt: AT })
+      const bare = { app: 'tvdash', kind: 'personal', version: 1, entries: {} }
+      expect(parsePersonalExport(JSON.stringify(bare))).toMatchObject({ exportedAt: null })
+      expect(parsePersonalExport(JSON.stringify({ ...bare, exportedAt: 'soon' }))).toMatchObject({
+        exportedAt: null,
+      })
+    })
   })
 })

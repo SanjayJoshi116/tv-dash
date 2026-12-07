@@ -1,5 +1,6 @@
 import { Col, Row } from 'antd'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
+import { useBreakpoints } from '../../hooks/useBreakpoints'
 import { SECTION_STACK as STACK, SPACING, GUTTER } from '../../constants/layout'
 import { sectionLimit } from '../../pages/dashboard/sections'
 import {
@@ -15,6 +16,8 @@ import {
 // columns, Explore. A customized layout still loads behind this one — it's only the first paint.
 export function DashboardSkeleton() {
   const active = !usePrefersReducedMotion()
+  // Two tiles a row on a phone: the compact tile, like the page
+  const narrow = useBreakpoints().xs === true
   const sectionTitle = <SkeletonLine active={active} width={160} height={20} />
   return (
     <SkeletonFrame label="Loading dashboard…">
@@ -25,7 +28,7 @@ export function DashboardSkeleton() {
         <Row gutter={GUTTER.outer}>
           {Array.from({ length: 5 }, (_, i) => (
             <Col key={i} flex="1 1 180px">
-              <StatTileSkeleton />
+              <StatTileSkeleton compact={narrow} />
             </Col>
           ))}
         </Row>

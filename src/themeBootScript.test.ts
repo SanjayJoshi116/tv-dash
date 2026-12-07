@@ -11,14 +11,14 @@ import { stubMatchMedia } from './hooks/matchMedia.fixture'
 
 const CODE = themeBootScript()
 
-function run(search: string, settings?: unknown, prefersDark = false) {
+function run(search: string, settings?: unknown, prefersDark = false, moreContrast = false) {
   window.history.replaceState(null, '', `/${search}`)
   if (settings !== undefined)
     localStorage.setItem(
       SETTINGS_KEY,
       typeof settings === 'string' ? settings : JSON.stringify(settings)
     )
-  stubMatchMedia(prefersDark)
+  stubMatchMedia(prefersDark, { moreContrast })
   new Function(CODE)()
 }
 
@@ -80,6 +80,17 @@ describe('theme boot script', () => {
     }
   )
 
+  it('System with OS more contrast → High Contrast (dark or light OS); a named theme ignores it', () => {
+    run('', { themeName: 'System' }, false, true)
+    expectPainted('High Contrast')
+    run('', undefined, true, true)
+    expectPainted('High Contrast')
+    run('', { themeName: 'Dracula' }, false, true)
+    expectPainted('Dracula')
+    run('', { themeName: 'Custom', customTheme: { base: 'light' } }, false, true)
+    expectPainted('Default Light')
+  })
+
   it('?theme=System overrides a saved theme with the OS scheme', () => {
     run('?theme=System', { themeName: 'Dracula' }, false)
     expectPainted('Default Light')
@@ -124,21 +135,23 @@ describe('theme boot script vs settings migrations', () => {
   function appTheme(
     stored: Settings,
     prefersDark: boolean,
+    moreContrast: boolean,
     migrations?: readonly Migration[]
   ): ThemeName {
     const { settings } = migrateStored(stored, migrations)
     const pref = readSettingFrom(settings, 'themeName')
-    if (pref === SYSTEM_THEME) return resolveThemeName(SYSTEM_THEME, prefersDark)
+    if (pref === SYSTEM_THEME)
+      return resolveThemeName(SYSTEM_THEME, { dark: prefersDark, moreContrast })
     if (pref === CUSTOM_THEME) return CUSTOM_BASES[readSettingFrom(settings, 'customTheme').base]
     return pref
   }
 
   // The theme the boot script paints, found by background + theme-color (contentBg alone isn't unique:
   // OLED Black and High Contrast share #000000)
-  function bootTheme(stored: Settings, prefersDark: boolean): ThemeName {
+  function bootTheme(stored: Settings, prefersDark: boolean, moreContrast: boolean): ThemeName {
     document.documentElement.removeAttribute('style')
     localStorage.clear()
-    run('', stored, prefersDark)
+    run('', stored, prefersDark, moreContrast)
     const probe = (name: ThemeName) => {
       const style = document.createElement('div').style
       style.backgroundColor = THEMES[name].contentBg
@@ -172,12 +185,17 @@ describe('theme boot script vs settings migrations', () => {
     )
     for (const sample of SAMPLES) {
       for (const v of versions) {
+        // All four dark × more-contrast combinations
         for (const prefersDark of [false, true]) {
-          const stored = { ...sample, v }
-          const app = appTheme(stored, prefersDark, migrations)
-          const boot = bootTheme(stored, prefersDark)
-          if (app !== boot)
-            out.push(`${JSON.stringify(stored)} dark=${prefersDark}: app ${app}, boot ${boot}`)
+          for (const moreContrast of [false, true]) {
+            const stored = { ...sample, v }
+            const app = appTheme(stored, prefersDark, moreContrast, migrations)
+            const boot = bootTheme(stored, prefersDark, moreContrast)
+            if (app !== boot)
+              out.push(
+                `${JSON.stringify(stored)} dark=${prefersDark} contrast=${moreContrast}: app ${app}, boot ${boot}`
+              )
+          }
         }
       }
     }

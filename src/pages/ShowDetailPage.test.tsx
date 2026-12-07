@@ -61,6 +61,32 @@ it('Your take: favorite and dropped update the stored personal entry', async () 
   await waitFor(() => expect(storedPersonal()['1']?.dropped).toBe(true))
 })
 
+it('a dropped show: hero tag, then "Dropped at" first in Watch History, Time left after it', async () => {
+  at(
+    '/shows/1',
+    { rows: [makeSeries({ tvId: 1, name: 'Alpha', episodesWatched: 4, totalEpisodes: 10 })] },
+    { personal: { '1': { dropped: true, updatedAt: 1 } } }
+  )
+  await screen.findByRole('heading', { name: 'Alpha' })
+  expect(document.getElementById('dropped-tag')?.textContent).toBe('Dropped')
+  const droppedAt = document.getElementById('dropped-at')
+  expect(droppedAt?.textContent).toBe('Dropped at 40 %')
+  const timeLeft = document.getElementById('time-left')
+  expect(timeLeft).toBeTruthy()
+  expect(
+    droppedAt!.compareDocumentPosition(timeLeft!) & Node.DOCUMENT_POSITION_FOLLOWING
+  ).toBeTruthy()
+})
+
+it('not dropped: no Dropped tag or line', async () => {
+  at('/shows/1', {
+    rows: [makeSeries({ tvId: 1, name: 'Alpha', episodesWatched: 4, totalEpisodes: 10 })],
+  })
+  await screen.findByRole('heading', { name: 'Alpha' })
+  expect(document.getElementById('dropped-tag')).toBeNull()
+  expect(document.getElementById('dropped-at')).toBeNull()
+})
+
 it('Your take: a seeded rating shows next to TMDB', async () => {
   at('/shows/1', {}, { personal: { '1': { myRating: 8, updatedAt: 1 } } })
   expect((await screen.findByText(/You 8/)).textContent).toBe('You 8 · TMDB 9.5')

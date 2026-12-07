@@ -35,6 +35,7 @@ import {
   showAccessibleName,
   showName,
   similarShows,
+  similarReasonLabel,
   watchOrderNeighbors,
   type LibraryRank,
 } from '../utils/derive'
@@ -49,7 +50,8 @@ import {
   cardStyle as baseCardStyle,
   GUTTER,
 } from '../constants/layout'
-import { completionColor, ratingTierColors } from '../constants/colors'
+import { completionColor, droppedChipColors, ratingTierColors } from '../constants/colors'
+import { PROGRESS_LABELS } from '../constants/labels'
 import { StatusTag } from '../components/StatusTag'
 import { GenreTag } from '../components/GenreTag'
 import { useRatingScale } from '../hooks/useRatingScale'
@@ -240,6 +242,10 @@ export function ShowDetailPage() {
     const badge = ratingTierColors(series.voteAverage, theme, ratingScale)
     const view = getTvIndex(data).view(series)
     const completion = progressPercent(view.progress)
+    const entry = personalEntry(personal.entries, series.tvId)
+    const dropped = entry?.dropped === true
+    // Time left / Next read as secondary once the show is dropped
+    const waitingFont = dropped ? FONT.small : FONT.body
     const leftEps = episodesLeft(series)
     const leftMins = view.remainingMinutes
     const next = nextSeason(series)
@@ -362,6 +368,20 @@ export function ShowDetailPage() {
                   >
                     <StatusTag status={series.status} plain style={{ fontSize: FONT.small }} />
                   </FilterLink>
+                )}
+                {/* Marked dropped in Your take — the Shows grid chip's colors (droppedChipColors) */}
+                {dropped && (
+                  <Tag
+                    id="dropped-tag"
+                    style={{
+                      margin: 0,
+                      ...droppedChipColors(theme),
+                      paddingInline: 6,
+                      fontSize: FONT.small,
+                    }}
+                  >
+                    Dropped
+                  </Tag>
                 )}
               </div>
 
@@ -589,6 +609,16 @@ export function ShowDetailPage() {
 
           <Col xs={24} md={12}>
             <Card title="Watch History" size="small" style={{ ...cardStyle, height: '100%' }}>
+              {/* The completion when dropped isn't recorded: the current one */}
+              {dropped && (
+                <Text
+                  strong
+                  id="dropped-at"
+                  style={{ display: 'block', fontSize: FONT.emphasis, marginBottom: 8 }}
+                >
+                  Dropped at {completion} %
+                </Text>
+              )}
               <div style={{ marginBottom: 12 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
                   <Text type="secondary" style={{ fontSize: FONT.emphasis }}>
@@ -609,13 +639,17 @@ export function ShowDetailPage() {
                   {countLabel(series.totalEpisodes, ['episode', 'episodes'])}
                 </Text>
                 {leftMins != null && leftEps > 0 && (
-                  <Text type="secondary" style={{ display: 'block', fontSize: FONT.body }}>
+                  <Text
+                    type="secondary"
+                    id="time-left"
+                    style={{ display: 'block', fontSize: waitingFont }}
+                  >
                     Time left · <Text strong>{formatDuration(leftMins)}</Text> ·{' '}
                     {countLabel(leftEps, ['episode', 'episodes'])}
                   </Text>
                 )}
                 {next != null && (
-                  <Text type="secondary" style={{ display: 'block', fontSize: FONT.body }}>
+                  <Text type="secondary" style={{ display: 'block', fontSize: waitingFont }}>
                     Next · <Text strong>Season {next}</Text>
                   </Text>
                 )}
@@ -672,7 +706,7 @@ export function ShowDetailPage() {
 
         <PersonalCard
           series={series}
-          entry={personalEntry(personal.entries, series.tvId)}
+          entry={entry}
           onChange={(patch) => personal.update(series.tvId, patch)}
           notesLoaded={personal.notesLoaded}
           theme={theme}
@@ -719,41 +753,70 @@ export function ShowDetailPage() {
             id="more-like-this"
           >
             <Row gutter={GUTTER.inner}>
-              {similar.map((s) => (
-                <Col key={s.tvId} xs={12} md={8} xl={4}>
-                  <ShowLink
-                    tvId={s.tvId}
-                    ariaLabel={showAccessibleName(s)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: SPACING.inner,
-                      minWidth: 0,
-                    }}
-                  >
-                    <PosterThumb
-                      series={s}
-                      width={48}
-                      height={72}
-                      iconSize={16}
-                      bg={theme.posterFallbackBg}
-                    />
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <Text
-                        strong
-                        ellipsis={{ tooltip: showName(s) }}
-                        style={{ display: 'block', fontSize: FONT.body }}
-                      >
-                        {showName(s)}
-                      </Text>
-                      <Text type="secondary" style={{ fontSize: FONT.small }}>
-                        <StarFilled style={{ color: theme.star, fontSize: FONT.caption }} />{' '}
-                        {formatRating(s.voteAverage)}
-                      </Text>
-                    </div>
-                  </ShowLink>
-                </Col>
-              ))}
+              {similar.map(({ show: s, reasons }) => {
+                const reason = similarReasonLabel(reasons)
+                const notStarted = getTvIndex(data).view(s).progressState === 'notStarted'
+                return (
+                  <Col key={s.tvId} xs={12} md={8} xl={4}>
+                    <ShowLink
+                      tvId={s.tvId}
+                      ariaLabel={[showAccessibleName(s), reason, notStarted && 'not started']
+                        .filter(Boolean)
+                        .join(', ')}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: SPACING.inner,
+                        minWidth: 0,
+                      }}
+                    >
+                      <PosterThumb
+                        series={s}
+                        width={48}
+                        height={72}
+                        iconSize={16}
+                        bg={theme.posterFallbackBg}
+                      />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <Text
+                          strong
+                          ellipsis={{ tooltip: showName(s) }}
+                          style={{ display: 'block', fontSize: FONT.body }}
+                        >
+                          {showName(s)}
+                        </Text>
+                        <Text type="secondary" style={{ fontSize: FONT.small }}>
+                          <StarFilled style={{ color: theme.star, fontSize: FONT.caption }} />{' '}
+                          {formatRating(s.voteAverage)}
+                        </Text>
+                        {notStarted && (
+                          <Tag
+                            className="similar-not-started"
+                            style={{
+                              marginInlineStart: SPACING.sm,
+                              marginInlineEnd: 0,
+                              paddingInline: 4,
+                              fontSize: FONT.caption,
+                              lineHeight: '16px',
+                            }}
+                          >
+                            {PROGRESS_LABELS.notStarted}
+                          </Tag>
+                        )}
+                        {/* Full text in the accessible name; ellipsis on narrow cards */}
+                        <Text
+                          type="secondary"
+                          ellipsis
+                          className="similar-reason"
+                          style={{ display: 'block', fontSize: FONT.caption }}
+                        >
+                          {reason}
+                        </Text>
+                      </div>
+                    </ShowLink>
+                  </Col>
+                )
+              })}
             </Row>
           </Card>
         )}

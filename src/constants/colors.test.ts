@@ -4,6 +4,7 @@ import {
   FIXED_RATING_SCALE,
   POSTER_TEXT_CONTRAST,
   STATUSES,
+  statusFloor,
   completionColor,
   posterPlaceholderColors,
   genreTagColor,
@@ -18,7 +19,10 @@ import {
   statusTagColor,
   tier,
 } from './colors'
-import { contrastRatio, deltaE } from '../utils/color'
+import { AA_TEXT_CONTRAST, contrastRatio, deltaE, hexToHsl, readableTextOn } from '../utils/color'
+import { surfaceBackgrounds, themeStatusColor } from '../antdTheme'
+import { buildCustomTheme } from '../customTheme'
+import type { Theme } from '../types/theme'
 import { presetPrimaryColors } from '@ant-design/colors'
 import { THEMES } from '../themes'
 import { THEME_NAMES } from '../types/theme'
@@ -241,5 +245,82 @@ describe('poster placeholder colors', () => {
     const plain = posterPlaceholderColors(['Telenovela'], theme.chartColors, bg)
     expect(plain.from).toBe(bg)
     expect(plain.to).toBe(bg)
+  })
+})
+
+// Status colors drawn on theme surfaces (status chart + legend, Watch Status bars, status icons):
+// per theme, built-in and Custom on both bases. Measured shifts: docs/Claude_History.md
+describe('status colors per theme', () => {
+  const THEMES_UNDER_TEST: [string, Theme][] = [
+    ...THEME_NAMES.map((n) => [n, THEMES[n]] as [string, Theme]),
+    ['Custom dark', buildCustomTheme('#e11d48', 'dark')],
+    ['Custom light', buildCustomTheme('#e11d48', 'light')],
+  ]
+  const KNOWN = Object.keys(STATUSES) as (keyof typeof STATUSES)[]
+  // What components draw (the fallback is unused for a known status)
+  const shifted = (theme: Theme, status: string) => themeStatusColor(theme, status, '#000000')
+
+  it("floor: the theme's declared graphicsFloor (High Contrast 4.5), else 3", () => {
+    for (const [name, theme] of THEMES_UNDER_TEST)
+      expect(statusFloor(theme), name).toBe(name === 'High Contrast' ? 4.5 : 3)
+  })
+
+  it.each(THEMES_UNDER_TEST)(
+    '%s: every known status ≥ floor on page and card, hue kept, unchanged when it passed',
+    (_, theme) => {
+      const surfaces = surfaceBackgrounds(theme)
+      const floor = statusFloor(theme)
+      for (const status of KNOWN) {
+        const hex = STATUSES[status].hex
+        const color = shifted(theme, status)
+        for (const bg of surfaces)
+          expect(contrastRatio(color, bg), `${status} ${color} on ${bg}`).toBeGreaterThanOrEqual(
+            floor
+          )
+        if (surfaces.every((bg) => contrastRatio(hex, bg) >= floor)) expect(color).toBe(hex)
+        const [h0, s0] = hexToHsl(hex) ?? [0, 0]
+        const [h1] = hexToHsl(color) ?? [0, 0]
+        if (s0 > 0.05) {
+          const dh = Math.min(Math.abs(h1 - h0), 360 - Math.abs(h1 - h0))
+          expect(dh, `${status} hue ${h0} → ${h1}`).toBeLessThanOrEqual(5)
+        }
+        // Text on a status color: readableTextOn
+        expect(contrastRatio(readableTextOn(color), color)).toBeGreaterThanOrEqual(AA_TEXT_CONTRAST)
+      }
+    }
+  )
+
+  it.each(THEMES_UNDER_TEST)(
+    '%s: shifted statuses stay apart from tier fills, star and each other (ΔE ≥ 15)',
+    (_, theme) => {
+      const MIN = 15
+      const targets: [string, string][] = [
+        ...Object.entries(theme.tiers).map(([t, c]) => [`${t} tier`, c.fill] as [string, string]),
+        ['star', theme.star],
+      ]
+      const close: string[] = []
+      for (const status of KNOWN) {
+        const color = shifted(theme, status)
+        for (const [label, fill] of targets) {
+          const d = deltaE(color, fill)
+          if (d < MIN) close.push(`${status} ${color} vs ${label} ${fill} (ΔE ${d.toFixed(1)})`)
+        }
+      }
+      const frequent = ['Returning Series', 'Ended', 'Canceled'] as const
+      for (let i = 0; i < frequent.length; i++)
+        for (let j = i + 1; j < frequent.length; j++) {
+          const a = frequent[i]!
+          const b = frequent[j]!
+          const d = deltaE(shifted(theme, a), shifted(theme, b))
+          if (d < MIN) close.push(`${a} vs ${b} (ΔE ${d.toFixed(1)})`)
+        }
+      expect(close, close.join('; ')).toEqual([])
+    }
+  )
+
+  it('an unknown status takes the fallback (a chart color: already passing, unchanged)', () => {
+    const theme = THEMES['Default Dark']
+    const fallback = theme.chartColors[0]
+    expect(themeStatusColor(theme, 'Weird', fallback)).toBe(fallback)
   })
 })

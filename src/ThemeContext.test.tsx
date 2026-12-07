@@ -4,7 +4,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { AppThemeProvider, useThemeSetting } from './ThemeContext'
+import { AppThemeProvider, useTheme, useThemeSetting } from './ThemeContext'
 import { SETTINGS_KEY } from './utils/settings'
 import { stubMatchMedia } from './hooks/matchMedia.fixture'
 
@@ -77,5 +77,24 @@ describe('Custom theme settings', () => {
     act(() => result.current.setCustom(RED))
     unmount()
     expect(stored().customTheme).toEqual(RED)
+  })
+})
+
+describe('System and the OS more-contrast preference', () => {
+  it('System → High Contrast while the OS asks for more contrast, live; a named theme ignores it', () => {
+    const media = stubMatchMedia(false)
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ themeName: 'System' }))
+    const { result } = renderHook(() => ({ theme: useTheme(), setting: useThemeSetting() }), {
+      wrapper,
+    })
+    expect(result.current.theme.name).toBe('Default Light')
+    act(() => media.setMoreContrast(true))
+    expect(result.current.theme.name).toBe('High Contrast')
+    act(() => media.setMoreContrast(false))
+    expect(result.current.theme.name).toBe('Default Light')
+
+    act(() => result.current.setting.setPreference('Dracula'))
+    act(() => media.setMoreContrast(true))
+    expect(result.current.theme.name).toBe('Dracula')
   })
 })

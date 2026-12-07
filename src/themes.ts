@@ -6,6 +6,7 @@ import {
   THEME_NAMES,
   type Theme,
   type ThemeDef,
+  type SystemPreferences,
   type ThemeName,
 } from './types/theme.ts'
 
@@ -100,6 +101,7 @@ const THEME_DEFS = {
   // Accessibility-focused: AAA text (≥ 7:1), chart colors + border ≥ 4.5:1 (extra test assertions)
   'High Contrast': {
     isDark: true,
+    graphicsFloor: 4.5,
     token: { colorPrimary: '#ffd60a', colorBgBase: '#000000', colorTextBase: '#ffffff' },
     headerBg: '#0a0a0a',
     contentBg: '#000000',
@@ -239,6 +241,8 @@ export const THEME_OPTIONS: readonly ThemePreference[] = [
 ]
 const SYSTEM_DARK: ThemeName = 'Default Dark'
 const SYSTEM_LIGHT: ThemeName = 'Default Light'
+// The OS asked for more contrast: the only high-contrast theme (dark), whatever the dark preference
+const SYSTEM_MORE_CONTRAST: ThemeName = 'High Contrast'
 // Fallback *resolved* theme (ThemeContext default). The default *preference* is SYSTEM_THEME.
 export const DEFAULT_THEME_NAME: ThemeName = SYSTEM_DARK
 
@@ -257,14 +261,16 @@ export function parseThemePreference(raw: unknown): ThemePreference {
   return isThemePreference(raw) ? raw : SYSTEM_THEME
 }
 
-// Preference + OS dark preference → the built-in theme to render. Not for Custom: that's built
-// by AppThemeProvider (buildCustomTheme) and painted by the boot script from CUSTOM_BASES.
+// Preference + OS preferences → the built-in theme to render (System: more contrast wins over
+// dark / light). Not for Custom: that's built by AppThemeProvider (buildCustomTheme) and painted by
+// the boot script from CUSTOM_BASES.
 export function resolveThemeName(
   pref: Exclude<ThemePreference, typeof CUSTOM_THEME>,
-  prefersDark: boolean
+  { dark, moreContrast }: SystemPreferences
 ): ThemeName {
   if (isThemeName(pref)) return pref
-  return prefersDark ? SYSTEM_DARK : SYSTEM_LIGHT
+  if (moreContrast) return SYSTEM_MORE_CONTRAST
+  return dark ? SYSTEM_DARK : SYSTEM_LIGHT
 }
 
 // ── Custom theme settings (`customTheme` in tvdash-settings) ──

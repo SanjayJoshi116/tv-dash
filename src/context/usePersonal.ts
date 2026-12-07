@@ -14,8 +14,12 @@ export interface PersonalValue {
   notesLoaded: boolean
   // Applies at once; marks saved at once, notes debounced per show (flushed on unmount / pagehide)
   update: (tvId: TvId, patch: PersonalPatch) => void
-  // Merge an export: per show the newer edit wins
-  importData: (incoming: PersonalData) => Promise<{ added: number; updated: number }>
+  // Merge an export: per show the newer edit wins. `exportedAt` (the file's export time) becomes
+  // the last backup when the file covers what is stored (importedBackupTime)
+  importData: (
+    incoming: PersonalData,
+    exportedAt?: number | null
+  ) => Promise<{ added: number; updated: number }>
   // Delete every entry (the Data panel's "Delete my notes…")
   clearAll: () => Promise<void>
 }

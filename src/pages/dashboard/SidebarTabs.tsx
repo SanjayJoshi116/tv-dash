@@ -7,7 +7,7 @@ import { BUCKET_KEYS, type Bucket } from '../../types/series'
 import type { Theme } from '../../types/theme'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { FONT, cardStyle } from '../../constants/layout'
-import { statusHex } from '../../constants/colors'
+import { themeStatusColor } from '../../antdTheme'
 import { statusIcon } from '../../components/StatusTag'
 import { showsLink } from '../../utils/showsLink'
 import { FilterLink } from '../../components/FilterLink'
@@ -131,7 +131,7 @@ export const SidebarTabs = memo(function SidebarTabs({
                 name,
                 value,
                 Math.round((value / statusTotal) * 100),
-                statusHex(name, paletteAt(theme.chartColors, i)),
+                themeStatusColor(theme, name, paletteAt(theme.chartColors, i)),
                 {
                   to: showsLink({ status: name }),
                   label: `${countLabel(value, ['show', 'shows'])} with status ${name}`,

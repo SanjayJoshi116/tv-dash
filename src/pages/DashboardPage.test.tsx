@@ -6,6 +6,8 @@ import { renderWithTvData } from '../context/tvData.fixture'
 import { restoreBrowser, stubBrowser } from './pageTest.fixture'
 import { DashboardPage } from './DashboardPage'
 import { makeSeries } from '../utils/series.fixture'
+import { HIGHLIGHT_CANDIDATES, chooseHighlights } from './dashboard/highlightCandidates'
+import { localDayKey } from '../utils/format'
 
 beforeEach(stubBrowser)
 afterEach(restoreBrowser)
@@ -64,3 +66,23 @@ it('a dropped show leaves Continue Watching', async () => {
   expect(text).toContain('Alpha')
   expect(text).not.toContain('Gamma')
 })
+
+// The local day picks the three highlights (highlightCandidates.test pins the rotation itself)
+it.each([new Date(2026, 11, 2, 12), new Date(2026, 11, 3, 0, 5)])(
+  'Highlights shows the three chosen for the local day (%s)',
+  async (now) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(now)
+    try {
+      renderWithTvData(<DashboardPage />, { rows })
+      await screen.findByText('Highlights')
+      const expected = chooseHighlights(rows, localDayKey(now)).map((h) => h.label)
+      const text = section('highlights')!.textContent ?? ''
+      for (const label of expected) expect(text).toContain(label)
+      const others = HIGHLIGHT_CANDIDATES.map((c) => c.label).filter((l) => !expected.includes(l))
+      for (const label of others) expect(text).not.toContain(label)
+    } finally {
+      vi.useRealTimers()
+    }
+  }
+)

@@ -1,6 +1,7 @@
 import { theme as antTheme, type ThemeConfig } from 'antd'
 import type { Theme } from './types/theme'
 import { AA_TEXT_CONTRAST, contrastRatio, readableTextOn, withContrast } from './utils/color'
+import { statusAvoidColors, statusColor, statusFloor } from './constants/colors'
 
 // antd ConfigProvider theme for a dashboard Theme. Pure, so the theme contract test checks what
 // antd actually renders.
@@ -22,11 +23,43 @@ export function antdThemeConfig(theme: Theme, reducedMotion: boolean): ThemeConf
   }
 }
 
+// The two surfaces colors are drawn on: the page (contentBg) and cards / tables (the
+// colorBgContainer antd renders for this theme). Same per-theme cache as the antd config
+export function surfaceBackgrounds(theme: Theme): readonly [string, string] {
+  const algorithm = theme.isDark ? antTheme.darkAlgorithm : antTheme.defaultAlgorithm
+  return derivedColors(theme, algorithm).surfaces
+}
+
+// A status color for this theme's surfaces and floor (constants/colors.ts statusColor) — what
+// components draw on the page / a card. Cached per Theme object (built-ins are constants, Custom
+// is memoized per accent), so a call is a Map lookup
+const statusColorCache = new WeakMap<Theme, Map<string, string>>()
+export function themeStatusColor(theme: Theme, status: string, fallback: string): string {
+  let colors = statusColorCache.get(theme)
+  if (!colors) statusColorCache.set(theme, (colors = new Map()))
+  const key = `${status}|${fallback}`
+  let color = colors.get(key)
+  if (color === undefined) {
+    color = statusColor(
+      status,
+      surfaceBackgrounds(theme),
+      statusFloor(theme),
+      fallback,
+      statusAvoidColors(theme)
+    )
+    colors.set(key, color)
+  }
+  return color
+}
+
 // Each getDesignToken is a full token derivation (several ms) and the colorLink search may take a
 // few, so results are cached per theme colors — a theme revisit or a reduced-motion toggle is free.
 // Bounded: a Custom accent drag yields a new key per value.
 const CACHE_MAX = 32
-const cache = new Map<string, { colorTextLightSolid: string; colorLink: string }>()
+const cache = new Map<
+  string,
+  { colorTextLightSolid: string; colorLink: string; surfaces: readonly [string, string] }
+>()
 
 function derivedColors(theme: Theme, algorithm: NonNullable<ThemeConfig['algorithm']>) {
   const key = `${theme.isDark}|${theme.contentBg}|${JSON.stringify(theme.token)}`
@@ -34,7 +67,7 @@ function derivedColors(theme: Theme, algorithm: NonNullable<ThemeConfig['algorit
   if (hit) return hit
   const token = theme.token
   const rendered = antTheme.getDesignToken({ algorithm, token })
-  const bgs = [theme.contentBg, rendered.colorBgContainer]
+  const bgs = [theme.contentBg, rendered.colorBgContainer] as const
   // The dark algorithm shifts the colorLink seed too (toward the background), so the seed aims
   // higher until what antd renders reaches 4.5:1: the lowest such seed target, by bisection (a
   // few derivations on a cache miss — a Custom accent drag misses on every value)
@@ -57,7 +90,11 @@ function derivedColors(theme: Theme, algorithm: NonNullable<ThemeConfig['algorit
     }
     colorLink = seedFor(hi)
   }
-  const result = { colorTextLightSolid: readableTextOn(rendered.colorPrimary), colorLink }
+  const result = {
+    colorTextLightSolid: readableTextOn(rendered.colorPrimary),
+    colorLink,
+    surfaces: bgs,
+  }
   const oldest = cache.keys().next().value
   if (cache.size >= CACHE_MAX && oldest !== undefined) cache.delete(oldest)
   cache.set(key, result)

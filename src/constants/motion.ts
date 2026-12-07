@@ -48,6 +48,8 @@ export const TIMING = {
   // useScrollDirection: ignore scroll events this long after mounting on a scrolled container
   // (layout reflow + scroll anchoring, not the user)
   scrollAnchorGuard: 800,
+  // Show Detail "Your take" keys (f, 1–5): how long the confirming toast shows
+  shortcutToast: 1500,
 } as const
 
 // A transition, or 'none' under reduced motion

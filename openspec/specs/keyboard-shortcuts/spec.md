@@ -53,7 +53,7 @@ The shortcut cheat sheet SHALL list shortcuts that work only on one page in a se
 
 #### Scenario: Show Detail group
 - **WHEN** the user opens the cheat sheet with `?`
-- **THEN** it lists `[` and `]` under a Show Detail group, separate from the global shortcuts
+- **THEN** it lists `[`, `]`, `f`, `1` to `5` and `n` under a Show Detail group, separate from the global shortcuts
 
 ### Requirement: Shortcuts never interfere with typing or system keys
 Global shortcuts SHALL be ignored while focus is in a text input, text area, select / combobox or editable element, and whenever Ctrl, Meta or Alt is held. Existing browser and page keyboard behavior SHALL be unchanged in those cases. The one exception is the quick-switcher shortcut, Ctrl+K (Windows / Linux) or ⌘K (macOS): it SHALL work everywhere, including in text fields, and SHALL only match that exact combination (not with Alt or Shift added). The cheat sheet SHALL show it with the current platform's modifier.

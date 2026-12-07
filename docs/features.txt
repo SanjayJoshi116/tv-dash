@@ -1,5 +1,5 @@
 TV Dashboard — Feature List
-Version 0.4.232
+Version 0.4.241
 
 ═══════════════════════════════════════
 DASHBOARD PAGE
@@ -34,16 +34,20 @@ DASHBOARD PAGE
   library average); never a completed show. Either / Continue / Start new
   and mood chips (genres among the candidates) narrow it; Pick again never
   repeats the current show while there's another. A time control (Any
-  time / 30m / 1h / An evening; not saved) favours shows whose episodes
+  time / 30m / 1h / An evening — Any / Evening on a phone; not saved) favours shows whose episodes
   fit, and among those, ones you can finish in that time; it never hides a
   show. Nothing left → a friendly
   message; nothing matching → Clear. Shortcuts are off while it's open;
   Escape closes it and returns focus to the button
-- Stat row (5 cards): shows watched, hours watched, avg rating, episodes
+- Stat row (5 cards; compact tiles, two a row, on a phone): shows watched, hours watched, avg rating, episodes
   watched, completion rate — icon badge + colored top border + shadow;
   colors from theme.chartColors[] for count stats, ratingColor()/
   completionColor() for the 2 value-driven ones, flex-wrap layout
-- Highlights row (3 cards): Most Watched, Top Rated, Newest Release —
+- Highlights row (3 cards), three of six candidates chosen per local
+  day (same all day, every tab): Most Watched, Top Rated, Newest
+  Release, Longest, Most Episodes, Hidden Gem (rated 8+, 50+ votes,
+  least popular); three different shows when possible, a repeated show
+  before a card without one —
   poster + name + detail, click through to Show Detail
 - Continue Watching: shows with partial completion (< 100%); "Airing"
   tag on cards whose show status is "Returning Series"; "View all" opens
@@ -159,7 +163,7 @@ SHOWS PAGE
   data load and Retry
 - Back / Forward returns to the scroll position of that page (e.g. page 3 →
   a show → Back lands where you were); other navigation starts at the top
-- Show cards: poster image, rating badge, an "Airing" badge on returning
+- Show cards: poster image, rating badge (top right), an "Airing" badge on returning
   shows (dark text on green, ≥ 4.5:1), genre tags
 
 ═══════════════════════════════════════
@@ -169,6 +173,9 @@ SHOW DETAIL PAGE
   next to TMDB's), dropped, notes — saved in this browser (never in the
   CSV), synced across open tabs, not cleared by ?reset. Notes are kept in
   IndexedDB (no size squeeze); a note that can't be saved says so
+- A dropped show says so: a "Dropped" tag in the hero next to the status
+  and "Dropped at N %" (current completion) first in Watch History, with
+  Time left / Next kept below it, smaller; live as the switch toggles
 - Hero section: poster, title, status tag (icon + explanation on hover), rating badge, year, age rating, language
   (English name for any ISO code, code on hover)
 - Tagline display
@@ -211,8 +218,10 @@ SHOW DETAIL PAGE
   watch order" badge; none before the first show / after the last
 - More like this: up to 6 other shows from the library ranked by shared
   genres and keywords (bonus for a shared creator / network), ties by
-  rating then most recently watched; poster, name and rating, opening
-  that show (click / Enter / Space); hidden when nothing overlaps
+  rating then most recently watched; poster, name, rating, why it's
+  there (up to two of "Same creator · N shared genres · N shared
+  keywords · Same network") and a "Not started" mark, opening that show
+  (click / Enter / Space); hidden when nothing overlaps
 - Hero tinted with the poster's main color (a subtle wash + border that
   follows the show); text stays readable (the tint weakens or is left
   out), none for a missing / broken poster or in High Contrast, no fade
@@ -272,7 +281,9 @@ Stats Bar (12 cards, 6 across on very wide screens, 5 on desktop):
 
 Overview tab:
 1. Top Genres — pie chart
-2. Status Breakdown — donut chart
+2. Status Breakdown — donut chart (status colors shifted per theme to
+   ≥ 3:1 on page and card, 4.5:1 on High Contrast, and kept apart from
+   the rating / completion colors; hue kept)
 3. Language Breakdown — horizontal bar
 4. Age Rating Distribution — vertical bar
 5. Shows by First Air Year — vertical bar
@@ -332,7 +343,10 @@ THEMES
 - Solarized Light — Solarized base3 background, accents darkened where
   needed so every chart color stays readable
 - System (listed first, default when nothing is saved) — follows the OS
-  prefers-color-scheme: Default Dark ↔ Default Light, switches live
+  prefers-color-scheme: Default Dark ↔ Default Light, switches live;
+  High Contrast while the OS asks for more contrast (prefers-contrast:
+  more), whatever the dark / light setting — the option then reads
+  "System (High Contrast)"; first paint follows the same rule
 - Custom (listed last) — an accent color picker (hex input, the three
   built-in primaries as presets) and a Dark / Light base switch appear
   next to the selector; applies live. Surfaces / text / rating colors
@@ -541,8 +555,16 @@ HEADER
 - Public demo: a seeded library of ~150 fictional shows (genres, decades, networks, languages, seasons in progress, dated recent watches), identical on every build
 - Public demo: its library loads with no warnings and covers every status and progress state; the demo build fails rather than publish one with warnings
 - Data panel: export / import / delete your notes (JSON; on import the
-  newer edit of each show wins). Dropped shows leave Continue Watching,
+  newer edit of each show wins, and a file that covers what is stored
+  counts as your last backup). Dropped shows leave Continue Watching,
   Not Started and "What should I watch?"
+- Keeping your notes: the first edit asks the browser to keep the app's
+  storage (once); the Data panel says whether it does ("Kept by the
+  browser" / "May be cleared — export a backup" + ask again) and when you
+  last exported ("Last backup 40 days ago · 23 shows changed since" /
+  "No backup yet"); a quiet "Export now" notice when the last backup is
+  over 30 days old (or none) and 10+ shows changed, once per period. The
+  backup date survives ?reset; "Delete my notes…" removes it
 - Theme selector: every option shows a small preview (background + four
   chart colors); System previews what it currently resolves to
 
@@ -573,6 +595,9 @@ KEYBOARD SHORTCUTS
   are listed in their own group (Show Detail page)
 - [ / ] on Show Detail: show watched before / after (nothing at either
   end; AltGr layouts use the on-page links)
+- f / 1–5 / n on Show Detail: toggle favorite, rate in whole stars, focus
+  notes (not while they load); a short toast confirms favorite / rating
+  changes. No Dropped key (a stray press would hide the show unnoticed)
 - Never fire while typing in a field / select, or with Ctrl, ⌘ or Alt
   held (browser shortcuts keep working)
 

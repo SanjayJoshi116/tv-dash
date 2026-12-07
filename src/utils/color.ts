@@ -148,8 +148,14 @@ export const AA_TEXT_CONTRAST = 4.5
 // `color` with its lightness moved away from the backgrounds (lighter on dark, darker on light) in
 // 1% steps until it reaches `min` contrast on every one of them — checked on the rounded hex. The
 // backgrounds must share one polarity (page + card surface); the first decides the direction. L 0 /
-// 1 always ends the loop. Non-hex input is returned unchanged.
-export function withContrast(color: string, backgrounds: readonly string[], min: number): string {
+// 1 always ends the loop. Non-hex input is returned unchanged. `accept`: a further condition on the
+// result (e.g. a distance to other colors) — the shift goes on until it holds too.
+export function withContrast(
+  color: string,
+  backgrounds: readonly string[],
+  min: number,
+  accept: (hex: string) => boolean = () => true
+): string {
   const rgb = parseHex(color)
   const first = backgrounds[0]
   const bgRgbs = backgrounds.map(parseHex).filter((b): b is Rgb => b != null)
@@ -160,7 +166,8 @@ export function withContrast(color: string, backgrounds: readonly string[], min:
     const hex = light === l ? rgbToHex(rgb) : hslToHex([h, s, light])
     // rgbToHex always yields a parseable hex; a null here would only end the loop early
     const c = parseHex(hex)
-    if (!c || bgRgbs.every((b) => contrastRgb(c, b) >= min) || light <= 0 || light >= 1) return hex
+    if (!c || light <= 0 || light >= 1) return hex
+    if (bgRgbs.every((b) => contrastRgb(c, b) >= min) && accept(hex)) return hex
   }
 }
 

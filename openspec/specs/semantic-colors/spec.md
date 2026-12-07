@@ -3,9 +3,7 @@
 ## Purpose
 
 Keeps value-driven colors (good / medium / poor ratings and completion) consistent with the active theme and readable, so the color meaning survives every theme without sacrificing contrast.
-
 ## Requirements
-
 ### Requirement: Tier colors come from the active theme
 Ratings SHALL be colored good, medium or poor, and completion percentages good (≥ 75), medium (≥ 40) or poor (< 40), using the active theme's success, warning and danger colors respectively. With fixed rating colors (the default), ratings SHALL be good at ≥ 8, medium at ≥ 6 and poor below 6. With relative rating colors, the cutoffs SHALL come from the library as described in "Relative rating colors". Switching theme SHALL recolor them. An unknown rating SHALL have no tier color.
 
@@ -65,7 +63,7 @@ Every element colored by a rating or completion tier SHALL also display the valu
 - **THEN** the badge displays the rating number
 
 ### Requirement: Different meanings never share a color on one screen
-Colors that carry different meanings and appear together SHALL be visibly different in every theme: known-status colors versus rating / completion tier colors and the rating star color; common-genre colors versus the colors of frequent statuses (Returning Series, Ended, Canceled), tier colors and the star color. A rare status (In Production, Planned, Pilot) MAY share a color with a common genre.
+Colors that carry different meanings and appear together SHALL be visibly different in every theme, using that theme's own status colors: known-status colors versus rating / completion tier colors and the rating star color; the frequent statuses (Returning Series, Ended, Canceled) versus each other; common-genre colors versus the colors of frequent statuses (Returning Series, Ended, Canceled), tier colors and the star color. A rare status (In Production, Planned, Pilot) MAY share a color with a common genre.
 
 #### Scenario: Returning show rated highly
 - **WHEN** Show Detail shows a Returning Series rated 8.5 in Default Dark
@@ -97,3 +95,4 @@ The user SHALL be able to choose between fixed rating colors and rating colors r
 #### Scenario: Filters do not move cutoffs
 - **WHEN** relative colors are chosen and the Shows page is filtered to Comedy
 - **THEN** each rating keeps the same color it has unfiltered
+

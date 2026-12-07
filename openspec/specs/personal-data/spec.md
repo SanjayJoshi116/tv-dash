@@ -54,11 +54,15 @@ The Data panel SHALL offer "Export my notes", downloading every personal entry a
 - **THEN** the show keeps the newer note
 
 ### Requirement: Personal data is not reset with settings
-Resetting saved settings (from the recovery screen or with `?reset`) SHALL NOT remove personal entries. Unreadable personal data SHALL be ignored entry by entry without preventing the app from loading.
+Resetting saved settings (from the recovery screen or with `?reset`) SHALL NOT remove personal entries or the record of the last backup. Unreadable personal data SHALL be ignored entry by entry without preventing the app from loading. "Delete my notes…" SHALL remove the record of the last backup together with the entries.
 
 #### Scenario: Reset link
 - **WHEN** the user opens the app with `?reset`
 - **THEN** theme and filters are back to defaults and the favorites are still marked
+
+#### Scenario: Backup record kept by reset
+- **WHEN** the user exported their notes and then opens the app with `?reset`
+- **THEN** the Data panel still shows the last backup date
 
 ### Requirement: Personal data syncs across tabs
 A personal change in one tab SHALL appear in other open tabs of the dashboard without a reload. A note being typed in a tab SHALL NOT be overwritten by another tab's change to the same show while its save is pending.
@@ -121,3 +125,79 @@ The Shows export SHALL offer "Export CSV with my notes" next to the plain export
 #### Scenario: Re-open the file
 - **WHEN** the user opens the exported-with-notes file through the Data panel
 - **THEN** the same shows are listed as with the plain export
+
+### Requirement: Dropped shows say so on Show Detail
+When a show is marked dropped, Show Detail SHALL show a "Dropped" mark in the hero next to the status, and Watch History SHALL begin with "Dropped at N %", N being the show's current episode completion. Time left and the next season SHALL still be shown, after that line and visually secondary. Unmarking the show SHALL remove both at once, without a reload. A show that is not dropped SHALL look as it does today.
+
+#### Scenario: Dropped show
+- **WHEN** the user opens a dropped show with 40 % of its episodes watched and 12 hours left
+- **THEN** the hero shows "Dropped" next to the status, Watch History begins with "Dropped at 40 %", and "Time left · 12 h" follows it
+
+#### Scenario: Toggle in Your take
+- **WHEN** the user turns the Dropped switch on, then off
+- **THEN** the hero mark and the Watch History line appear, then disappear
+
+#### Scenario: Not dropped
+- **WHEN** the show is not dropped
+- **THEN** no Dropped mark or line is shown
+
+### Requirement: Your take from the keyboard
+On Show Detail, pressing `f` SHALL toggle the show's favorite mark, pressing `1` to `5` SHALL set the user's rating to that many whole stars, and pressing `n` SHALL move focus to the notes field. Each favorite or rating change made by key SHALL be confirmed by a short message ("Favorite on", "Favorite off", "Rated 4 ★") and SHALL be saved exactly like the same change made with the mouse. There SHALL be no key for Dropped. While notes are still loading, `n` SHALL do nothing. These keys SHALL follow the shortcut rules for typing, modifier keys and open dialogs.
+
+#### Scenario: Favorite by key
+- **WHEN** the user presses `f` on a show that is not a favorite
+- **THEN** the show becomes a favorite, the Your take card shows it, and "Favorite on" is announced
+
+#### Scenario: Rating by key
+- **WHEN** the user presses `4`
+- **THEN** the user's rating becomes 4 stars and "Rated 4 ★" is announced
+
+#### Scenario: Notes by key
+- **WHEN** the user presses `n`
+- **THEN** focus moves to the notes field, and typing `f` there adds the letter to the note without changing the favorite
+
+#### Scenario: No Dropped key
+- **WHEN** the user presses `d` on Show Detail
+- **THEN** the show's dropped mark is unchanged
+
+### Requirement: Ask the browser to keep personal data
+The first time the user changes personal data (favorite, rating, dropped or a note) in a browser where the app's storage is not yet kept, the app SHALL ask the browser to keep it, and SHALL NOT ask again automatically after that. Where the browser offers no way to ask, nothing SHALL be asked and nothing SHALL fail.
+
+#### Scenario: First edit
+- **WHEN** the user marks a first show as favorite and the browser does not yet keep the app's storage
+- **THEN** the app asks the browser to keep it, once
+
+#### Scenario: Unsupported browser
+- **WHEN** the browser has no storage-persistence API
+- **THEN** editing works as before and no error is shown
+
+### Requirement: Backup status in the Data panel
+The Data panel's notes section SHALL show whether the browser keeps the data: "Kept by the browser" when it does, otherwise "May be cleared — export a backup" with a control to ask the browser again; nothing when the browser cannot tell. It SHALL show when the notes were last exported and how many shows changed since ("Last backup 40 days ago · 23 shows changed since"), or "No backup yet" when they were never exported in this browser. A show counts as changed when it was edited after the last export. Exporting SHALL update this at once, in every open tab.
+
+#### Scenario: After an export
+- **WHEN** the user exports their notes
+- **THEN** the panel shows "Last backup today" with no changed shows
+
+#### Scenario: Edits since
+- **WHEN** 3 shows were edited after the last export
+- **THEN** the panel shows "· 3 shows changed since"
+
+#### Scenario: Not kept
+- **WHEN** the browser reports that it does not keep the app's storage
+- **THEN** the panel shows "May be cleared — export a backup" and a control to ask again
+
+### Requirement: Backup reminder
+When there is no backup or the last one is more than 30 days old, and at least 10 shows changed since, the app SHALL show a quiet notice offering "Export now", once per backup period: after it was shown, it SHALL NOT appear again until the user exports again and the conditions are met anew. "Export now" SHALL download the same file as "Export my notes" and record the export. Dismissing the notice SHALL change nothing else.
+
+#### Scenario: Reminder due
+- **WHEN** the last backup was 40 days ago and 12 shows changed since
+- **THEN** a notice offers "Export now"
+
+#### Scenario: Shown once
+- **WHEN** the notice was shown and dismissed, and the app is opened again with no export in between
+- **THEN** the notice is not shown
+
+#### Scenario: Not due
+- **WHEN** the last backup was 10 days ago
+- **THEN** no notice is shown, whatever the number of changes
+

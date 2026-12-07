@@ -5,6 +5,7 @@ import type { Theme } from '../../types/theme'
 import { showAccessibleName } from '../../utils/derive'
 import { formatRating } from '../../utils/format'
 import { STATUSES } from '../../constants/colors'
+import { themeStatusColor } from '../../antdTheme'
 import { FONT, cardStyle } from '../../constants/layout'
 import { showsLink } from '../../utils/showsLink'
 import { CompactShowRow } from './CompactShowRow'
@@ -34,7 +35,11 @@ export function NotStartedList({ shows, theme, go }: Props) {
           }}
         >
           <CheckCircleOutlined
-            style={{ fontSize: 28, color: STATUSES['Returning Series'].hex, marginBottom: 8 }}
+            style={{
+              fontSize: 28,
+              color: themeStatusColor(theme, 'Returning Series', STATUSES['Returning Series'].hex),
+              marginBottom: 8,
+            }}
           />
           <Text strong style={{ fontSize: FONT.body }}>
             All caught up

@@ -19,7 +19,9 @@ import {
 // The real demo tv_series.csv, not the e2e TEST_CSV
 test.use({ csv: null })
 
-type PageShot = Pick<Shot, 'name' | 'path' | 'settings' | 'settled'>
+// `tabs`: the first screen is the same for every tab (stat tiles + Insights fill it), so the shot
+// is taken with the tab bar scrolled to the top of the content
+type PageShot = Pick<Shot, 'name' | 'path' | 'settings' | 'settled'> & { tabs?: boolean }
 
 const PAGES: readonly PageShot[] = [
   { name: 'dashboard', path: '', settled: dashboardSettled },
@@ -28,10 +30,10 @@ const PAGES: readonly PageShot[] = [
   { name: 'shows-table', path: 'shows', settings: { showsView: 'table' }, settled: showsSettled },
   // Harbor Lights, the first demo anchor (TV ID 101)
   { name: 'show-detail', path: 'shows/101', settled: showDetailSettled },
-  { name: 'stats-overview', path: 'stats', settled: chartsSettled },
-  { name: 'stats-watchtime', path: 'stats?tab=watchtime', settled: chartsSettled },
-  { name: 'stats-ratings', path: 'stats?tab=ratings', settled: chartsSettled },
-  { name: 'stats-people', path: 'stats?tab=people', settled: chartsSettled },
+  { name: 'stats-overview', path: 'stats', settled: chartsSettled, tabs: true },
+  { name: 'stats-watchtime', path: 'stats?tab=watchtime', settled: chartsSettled, tabs: true },
+  { name: 'stats-ratings', path: 'stats?tab=ratings', settled: chartsSettled, tabs: true },
+  { name: 'stats-people', path: 'stats?tab=people', settled: chartsSettled, tabs: true },
 ]
 
 const VIEWPORTS = [
@@ -50,6 +52,14 @@ for (const page of PAGES) {
       const name = `${page.name}-${vp}-${th}`
       test(name, async ({ page: tab }) => {
         await openShot(tab, { ...page, name, viewport, theme })
+        if (page.tabs) {
+          await tab
+            .locator('.ant-tabs-nav')
+            .first()
+            .evaluate((el) => el.scrollIntoView({ block: 'start' }))
+          // Charts further down may only now be drawn
+          await page.settled(tab)
+        }
         await expect(tab).toHaveScreenshot(`${name}.png`)
       })
     }

@@ -3,9 +3,7 @@
 ## Purpose
 
 Defines which named themes the dashboard offers and the minimum readability every named theme guarantees, so new themes can be added without hurting legibility.
-
 ## Requirements
-
 ### Requirement: Available named themes
 The theme selector SHALL offer the named themes Default Dark, Default Light, Dracula, High Contrast, OLED Black, Nord and Solarized Light, in that order (after "System" when that option exists). Each SHALL be selectable, applied to the whole dashboard immediately, and restored on the next visit.
 
@@ -39,8 +37,9 @@ The OLED Black theme SHALL use pure black (`#000000`) for the page content and h
 - **THEN** the content and header backgrounds are `#000000`
 
 ### Requirement: System option unaffected
-When "System" is selected, the resolved theme SHALL remain Default Dark or Default Light; the new themes SHALL be used only when chosen explicitly.
+When "System" is selected, the resolved theme SHALL be Default Dark or Default Light, or High Contrast when the OS asks for more contrast; the other named themes SHALL be used only when chosen explicitly.
 
 #### Scenario: System on a dark OS
-- **WHEN** "System" is selected and the OS prefers dark
+- **WHEN** "System" is selected, the OS prefers dark and does not ask for more contrast
 - **THEN** Default Dark is used, not OLED Black or High Contrast
+

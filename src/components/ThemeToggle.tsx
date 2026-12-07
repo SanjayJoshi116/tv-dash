@@ -2,6 +2,7 @@ import { useDeferredValue, useMemo } from 'react'
 import { Button, ColorPicker, Popover, Segmented, Select, Typography } from 'antd'
 import { BgColorsOutlined } from '@ant-design/icons'
 import {
+  SYSTEM_THEME,
   THEMES,
   THEME_OPTIONS,
   isCustomBase,
@@ -10,7 +11,7 @@ import {
 } from '../themes'
 import { CUSTOM_THEME, type Theme } from '../types/theme'
 import { themeForPreference } from '../customTheme'
-import { useMediaQuery } from '../hooks/useMediaQuery'
+import { useSystemPreferences } from '../hooks/useSystemPreferences'
 import { useBreakpoints } from '../hooks/useBreakpoints'
 import { useThemeSetting } from '../ThemeContext'
 import { FONT, SPACING } from '../constants/layout'
@@ -108,14 +109,13 @@ export function ThemeToggle() {
     accent: hex.toLowerCase(),
   })
   // Option previews: System → what it resolves to now, Custom → the current custom theme
-  const prefersDark = useMediaQuery('(prefers-color-scheme: dark)')
+  const system = useSystemPreferences()
   // Deferred like AppThemeProvider's: a picker drag (a value per pointer move) doesn't rebuild the
   // Custom preview every frame
   const deferredCustom = useDeferredValue(custom)
   const previews = useMemo(
-    () =>
-      new Map(THEME_OPTIONS.map((o) => [o, themeForPreference(o, prefersDark, deferredCustom)])),
-    [prefersDark, deferredCustom]
+    () => new Map(THEME_OPTIONS.map((o) => [o, themeForPreference(o, system, deferredCustom)])),
+    [system, deferredCustom]
   )
 
   const customControls = (
@@ -194,9 +194,14 @@ export function ThemeToggle() {
         value={preference}
         onChange={setPreference}
         options={THEME_OPTIONS.map((n) => ({ label: n, value: n }))}
-        // The selected value shows the plain name; the dropdown adds each theme's swatch
+        // The selected value shows the plain name; the dropdown adds each theme's swatch, and System
+        // names High Contrast while the OS asks for more contrast (not the expected dark / light)
         optionRender={(option) => {
           const preview = previews.get(option.value as ThemePreference)
+          const label =
+            option.value === SYSTEM_THEME && system.moreContrast && preview
+              ? `${SYSTEM_THEME} (${preview.name})`
+              : option.label
           return (
             <span
               style={{
@@ -206,7 +211,7 @@ export function ThemeToggle() {
                 gap: SPACING.sm,
               }}
             >
-              <span>{option.label}</span>
+              <span>{label}</span>
               {preview && <ThemeSwatch theme={preview} />}
             </span>
           )

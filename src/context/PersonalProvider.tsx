@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { TvId } from '../types/series'
 import { parseTvId } from '../utils/tvId'
-import { message } from 'antd'
+import { Button, message, notification } from 'antd'
 import type { PersonalData, PersonalPatch } from '../types/personal'
 import {
   applyPatch,
+  backupLabel,
+  backupStatus,
   combinedEntry,
   combineNotes,
+  importedBackupTime,
   mergeLoadedNotes,
   mergeNotes,
   mergePersonal,
@@ -25,6 +28,7 @@ import {
   readPersonalRaw,
   removeNotesPending,
   removePersonal,
+  removePersonalBackup,
   subscribePersonal,
   writeNotesPendingRaw,
   writePersonalRaw,
@@ -33,6 +37,12 @@ import { clearNotes, readAllNotes, writeNote, writeNotes } from '../utils/notesS
 import { PersonalContext, type PersonalValue } from './usePersonal'
 import { useKeyedDebouncedSave } from '../hooks/useDebouncedSave'
 import { TIMING } from '../constants/motion'
+import {
+  downloadPersonalExport,
+  patchBackupRecord,
+  readBackupRecord,
+} from '../utils/personalBackup'
+import { requestPersist } from '../utils/storagePersistence'
 
 const NOTES_CHANNEL = 'tvdash-notes'
 
@@ -61,6 +71,11 @@ export function PersonalProvider({ children }: { children: ReactNode }) {
   // Shows whose last note save failed (one message per show until a save succeeds)
   const failedRef = useRef(new Set<number>())
   const [messageApi, holder] = message.useMessage()
+  const [notificationApi, notificationHolder] = notification.useNotification()
+  // The backup reminder is considered once per visit
+  const remindCheckedRef = useRef(false)
+  // Latched once known, so later edits (every note keystroke) skip the storage read
+  const persistAskedRef = useRef(false)
 
   const commitMarks = useCallback((next: PersonalData) => {
     marksRef.current = next
@@ -129,6 +144,15 @@ export function PersonalProvider({ children }: { children: ReactNode }) {
   const update = useCallback(
     (tvId: TvId, patch: PersonalPatch) => {
       const now = Date.now()
+      // First edit in this browser: ask it to keep the storage — once, and from this user gesture
+      // (Firefox may prompt). Unsupported → nothing asked, nothing fails.
+      if (!persistAskedRef.current) {
+        persistAskedRef.current = true
+        if (!readBackupRecord().persistAsked) {
+          patchBackupRecord({ persistAsked: true })
+          void requestPersist()
+        }
+      }
       const current = combinedEntry(marksRef.current, notesRef.current, tvId)
       const next = applyPatch(current, patch, now)
       const { notes: text, ...markPart } = next ?? { updatedAt: now }
@@ -189,12 +213,22 @@ export function PersonalProvider({ children }: { children: ReactNode }) {
   }, [initial, commitNotes])
 
   const importData = useCallback(
-    async (incoming: PersonalData) => {
+    async (incoming: PersonalData, exportedAt: number | null = null) => {
       notesSave.flushAll()
       const current = combineNotes(
         splitNotes(parsePersonal(readPersonalRaw())).marks,
         notesRef.current
       )
+      // The user holds a file with these entries: it is their backup (a restore in a fresh
+      // browser must not read "No backup yet")
+      const backedUpAt = importedBackupTime(
+        current,
+        incoming,
+        exportedAt,
+        readBackupRecord(),
+        Date.now()
+      )
+      if (backedUpAt != null) patchBackupRecord({ lastExportAt: backedUpAt })
       const { data, added, updated } = mergePersonal(current, incoming)
       const split = splitNotes(data)
       commitMarks(split.marks)
@@ -218,6 +252,8 @@ export function PersonalProvider({ children }: { children: ReactNode }) {
     notesSave.cancelAll()
     removePersonal()
     removeNotesPending()
+    // The backup record describes the deleted data
+    removePersonalBackup()
     commitMarks(parsePersonal({}))
     commitNotes(Object.create(null) as NotesById)
     await clearNotes()
@@ -263,6 +299,40 @@ export function PersonalProvider({ children }: { children: ReactNode }) {
     }
   }, [commitNotes, notesSave])
 
+  // Backup reminder: once per visit, after notes loaded (note edits count), when no / an old backup
+  // and enough shows changed since — and not shown since the last export. Quiet: a corner notice.
+  useEffect(() => {
+    if (!notesLoaded || remindCheckedRef.current) return
+    remindCheckedRef.current = true
+    const now = Date.now()
+    const current = () => combineNotes(marksRef.current, notesRef.current)
+    const status = backupStatus(current(), readBackupRecord(), now)
+    if (!status.reminderDue) return
+    patchBackupRecord({ remindedAt: now })
+    const key = 'personal-backup-reminder'
+    notificationApi.open({
+      key,
+      placement: 'bottomRight',
+      role: 'status',
+      message: 'Back up your notes',
+      description: `${backupLabel(status, now)}. Browser storage can be cleared.`,
+      duration: 0,
+      actions: (
+        <Button
+          id="personal-backup-export"
+          type="primary"
+          size="small"
+          onClick={() => {
+            downloadPersonalExport(current(), new Date())
+            notificationApi.destroy(key)
+          }}
+        >
+          Export now
+        </Button>
+      ),
+    })
+  }, [notesLoaded, notificationApi])
+
   const entries = useMemo(() => combineNotes(marks, notes), [marks, notes])
   const value = useMemo(
     (): PersonalValue => ({ entries, marks, notesLoaded, update, importData, clearAll }),
@@ -271,6 +341,7 @@ export function PersonalProvider({ children }: { children: ReactNode }) {
   return (
     <PersonalContext.Provider value={value}>
       {holder}
+      {notificationHolder}
       {children}
     </PersonalContext.Provider>
   )

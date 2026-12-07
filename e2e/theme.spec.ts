@@ -10,6 +10,7 @@ import {
   rgb,
   saveTheme,
   selectedTheme,
+  selectOptions,
   stillNoReload,
   themeSelect,
 } from './fixtures'
@@ -21,6 +22,7 @@ const BG = {
   dark: rgb(THEMES['Default Dark'].contentBg),
   light: rgb(THEMES['Default Light'].contentBg),
   dracula: rgb(THEMES['Dracula'].contentBg),
+  highContrast: rgb(THEMES['High Contrast'].contentBg),
 }
 
 test('dev server serves index.html with the theme boot script', async ({ request }) => {
@@ -79,6 +81,47 @@ test.describe('System theme follows the OS', () => {
     await page.goto('/')
     await expect(selectedTheme(page)).toHaveText('System')
     await expectDocTheme(page, 'light', BG.light)
+  })
+})
+
+test.describe('System and the OS more-contrast preference', () => {
+  test('more contrast → High Contrast, live and back; the option names it', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light', contrast: 'more' })
+    await page.goto('/')
+    await expect(selectedTheme(page)).toHaveText('System')
+    await expectDocTheme(page, 'dark', BG.highContrast)
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
+      'content',
+      THEMES['High Contrast'].headerBg
+    )
+    await markNoReload(page)
+    await page.emulateMedia({ colorScheme: 'light', contrast: 'no-preference' })
+    await expectDocTheme(page, 'light', BG.light)
+    await page.emulateMedia({ colorScheme: 'light', contrast: 'more' })
+    await expectDocTheme(page, 'dark', BG.highContrast)
+    expect(await stillNoReload(page)).toBe(true)
+    await themeSelect(page).click()
+    await expect(selectOptions(page, 'System (High Contrast)')).toHaveCount(1)
+  })
+
+  test('first paint: System with more contrast is High Contrast before the bundle runs', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: 'light', contrast: 'more' })
+    const release = await holdRoute(page, '**/src/main.tsx')
+    await page.goto('/', { waitUntil: 'commit' })
+    await expectDocTheme(page, 'dark', BG.highContrast)
+    await expect(page.locator('#root')).toBeEmpty()
+    release()
+    await expectDocTheme(page, 'dark', BG.highContrast)
+  })
+
+  test('a named theme ignores it', async ({ page }) => {
+    await saveTheme(page, 'Dracula')
+    await page.emulateMedia({ colorScheme: 'light', contrast: 'more' })
+    await page.goto('/')
+    await expect(selectedTheme(page)).toHaveText('Dracula')
+    await expectDocTheme(page, 'dark', BG.dracula)
   })
 })
 

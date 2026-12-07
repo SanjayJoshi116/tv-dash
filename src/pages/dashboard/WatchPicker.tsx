@@ -26,7 +26,8 @@ import {
 import { useSuspendShortcuts } from '../../hooks/useShortcutsSuspended'
 import { PosterThumb } from '../../components/PosterThumb'
 import { FONT } from '../../constants/layout'
-import { PICKER_BUDGET_OPTIONS } from '../../constants/labels'
+import { PICKER_BUDGET_OPTIONS, PICKER_BUDGET_OPTIONS_NARROW } from '../../constants/labels'
+import { useBreakpoints } from '../../hooks/useBreakpoints'
 import type { Go } from '../../routes/useGo'
 import { showPath } from '../../routes/paths'
 
@@ -124,6 +125,7 @@ function PickerBody({
   onOpenShow: (tvId: TvId) => void
 }) {
   const mean = useMemo(() => pickerMean(data), [data])
+  const narrow = useBreakpoints().xs === true
   const [chosen, setOptions] = useState<PickerOptions>(DEFAULT_PICKER_OPTIONS)
   // Favorites change live (another tab): what's in effect is always something the dialog shows
   const options = useMemo(
@@ -205,7 +207,7 @@ function PickerBody({
         block
         value={options.budget}
         onChange={(budget) => restrict({ ...options, budget })}
-        options={PICKER_BUDGET_OPTIONS}
+        options={narrow ? PICKER_BUDGET_OPTIONS_NARROW : PICKER_BUDGET_OPTIONS}
       />
       {hasFavorites && (
         <Button

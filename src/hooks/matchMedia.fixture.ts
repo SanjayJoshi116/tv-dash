@@ -1,13 +1,15 @@
 import { vi } from 'vitest'
 import { resetBreakpointStores } from '../utils/breakpointStore'
 
-// jsdom has no matchMedia — a controllable fake (one shared state for every query), stubbed
-// as a global. Includes the legacy addListener / removeListener that antd's Grid.useBreakpoint
-// still calls. Undo with vi.unstubAllGlobals(). The shared breakpoint stores are reset, so
-// useBreakpoints reads this stub.
-export function stubMatchMedia(initial = false) {
+// jsdom has no matchMedia — a controllable fake (one shared state for every query, except
+// `prefers-contrast`, which has its own: off unless `moreContrast` — so a dark stub doesn't also turn
+// System into High Contrast), stubbed as a global. Includes the legacy addListener / removeListener
+// that antd's Grid.useBreakpoint still calls. Undo with vi.unstubAllGlobals(). The shared breakpoint
+// stores are reset, so useBreakpoints reads this stub.
+export function stubMatchMedia(initial = false, { moreContrast = false } = {}) {
   resetBreakpointStores()
   let matches = initial
+  let contrast = moreContrast
   const listeners = new Set<() => void>()
   const add = (_: string, cb: () => void) => {
     listeners.add(cb)
@@ -18,7 +20,7 @@ export function stubMatchMedia(initial = false) {
   const matchMedia = vi.fn((query: string) => ({
     media: query,
     get matches() {
-      return matches
+      return query.includes('prefers-contrast') ? contrast : matches
     },
     addEventListener: add,
     removeEventListener: remove,
@@ -31,6 +33,10 @@ export function stubMatchMedia(initial = false) {
     listeners,
     set(next: boolean) {
       matches = next
+      listeners.forEach((cb) => cb())
+    },
+    setMoreContrast(next: boolean) {
+      contrast = next
       listeners.forEach((cb) => cb())
     },
   }

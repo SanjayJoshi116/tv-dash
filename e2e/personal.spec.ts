@@ -10,7 +10,8 @@ import {
   stableBox,
   showCardOrder,
 } from './fixtures'
-import { PERSONAL_KEY } from '../src/utils/settings'
+import { PERSONAL_BACKUP_KEY, PERSONAL_KEY } from '../src/utils/settings'
+import { DAY_MS } from '../src/utils/format'
 
 // Personal data: favorite / own rating / dropped / notes on Show Detail, marks on Shows, the Mine
 // filter, dropped shows leaving the Dashboard's to-watch lists, export / import, cross-tab sync.
@@ -65,6 +66,51 @@ test('dropping an in-progress show removes it from Continue Watching; the In pro
   await expect(showLinkNamed(page, 'Alpha').locator('.show-card-dropped')).toBeVisible()
 })
 
+test('Dropped on Show Detail: a hero tag and "Dropped at" lead Watch History, live', async ({
+  page,
+}) => {
+  await page.goto('/shows/1') // Alpha: 10 of 30 episodes
+  await expect(page.locator('#time-left')).toBeVisible()
+  await expect(page.locator('#dropped-tag')).toHaveCount(0)
+  await expect(page.locator('#dropped-at')).toHaveCount(0)
+
+  await page.locator('#personal-dropped').click()
+  await expect(page.locator('#dropped-tag')).toHaveText('Dropped')
+  await expect(page.locator('#dropped-at')).toHaveText('Dropped at 33 %')
+  await expect(page.locator('#time-left')).toBeVisible() // kept, secondary
+
+  await page.locator('#personal-dropped').click()
+  await expect(page.locator('#dropped-tag')).toHaveCount(0)
+  await expect(page.locator('#dropped-at')).toHaveCount(0)
+})
+
+test('Your take keys: f and 4 persist across a reload; typing f in notes after n is text', async ({
+  page,
+}) => {
+  await page.goto('/shows/1')
+  await expect(favorite(page)).toHaveAttribute('aria-pressed', 'false')
+  await page.keyboard.press('f')
+  await expect(favorite(page)).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.ant-message')).toContainText('Favorite on')
+  await page.keyboard.press('4')
+  await expect(page.locator('#personal-rating-compare')).toContainText('You 8')
+  await expect(page.locator('.ant-message')).toContainText('Rated 4 ★')
+  await page.keyboard.press('d') // no Dropped key
+  await expect(page.locator('#personal-dropped')).toHaveAttribute('aria-checked', 'false')
+
+  await page.reload()
+  await expect(favorite(page)).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('#personal-rating-compare')).toContainText('You 8')
+
+  const notes = page.locator('#personal-notes')
+  await expect(notes).toBeEnabled()
+  await page.keyboard.press('n')
+  await expect(notes).toBeFocused()
+  await page.keyboard.type('f')
+  await expect(notes).toHaveValue('f')
+  await expect(favorite(page)).toHaveAttribute('aria-pressed', 'true')
+})
+
 test('notes typed and left at once are kept; ?reset keeps personal data', async ({ page }) => {
   // ~27 s in a full parallel run (2026-12-04) against the 30 s limit
   test.slow()
@@ -109,6 +155,79 @@ test('export → delete → import restores; a wrong file is refused', async ({ 
   await expect(
     page.getByText(/Couldn't import other\.json: it is not a TV Dashboard notes export/)
   ).toBeVisible()
+})
+
+test.describe('keeping personal data', () => {
+  const NOW = new Date('2026-12-07T12:00:00')
+
+  test.beforeEach(async ({ page }) => {
+    await page.clock.setFixedTime(NOW)
+  })
+
+  test('export → "Last backup today"; ?reset keeps the date', async ({ page }) => {
+    await page.goto('/shows/1')
+    await favorite(page).click()
+    await page.locator('#data-source').click()
+    await expect(page.locator('#personal-backup-status')).toHaveText('No backup yet')
+    const download = page.waitForEvent('download')
+    await page.locator('#personal-export').click()
+    await download
+    await expect(page.locator('#personal-backup-status')).toHaveText('Last backup today')
+
+    await page.goto('/shows/1?reset')
+    await expect(favorite(page)).toHaveAttribute('aria-pressed', 'true')
+    await page.locator('#data-source').click()
+    await expect(page.locator('#personal-backup-status')).toHaveText('Last backup today')
+  })
+
+  test('an old backup and 12 shows changed since: a notice once; Export now records it', async ({
+    page,
+  }) => {
+    // Four page loads: ~35 s alone on a dev server (2026-12-07) against the 30 s limit
+    test.slow()
+    const now = NOW.getTime()
+    await page.goto('/')
+    await page.evaluate(
+      ([pk, bk, entries, record]) => {
+        localStorage.setItem(pk, entries)
+        localStorage.setItem(bk, record)
+      },
+      [
+        PERSONAL_KEY,
+        PERSONAL_BACKUP_KEY,
+        JSON.stringify(
+          Object.fromEntries(
+            Array.from({ length: 12 }, (_, i) => [
+              String(i + 1),
+              { favorite: true, updatedAt: now - DAY_MS },
+            ])
+          )
+        ),
+        JSON.stringify({ lastExportAt: now - 40 * DAY_MS, persistAsked: true }),
+      ] as const
+    )
+    await page.reload()
+    const notice = page.locator('.ant-notification-notice')
+    await expect(notice).toContainText('12 shows changed')
+    await expect(notice.getByRole('button', { name: 'Export now' })).toBeVisible()
+
+    await page.reload() // shown once per backup period
+    await expect(page.getByText('Highlights')).toBeVisible()
+    await expect(notice).toHaveCount(0)
+
+    // A new period: reminded before the export it records
+    await page.evaluate(([bk, record]) => localStorage.setItem(bk, record), [
+      PERSONAL_BACKUP_KEY,
+      JSON.stringify({ lastExportAt: now - 40 * DAY_MS, remindedAt: now - 41 * DAY_MS }),
+    ] as const)
+    await page.reload()
+    const download = page.waitForEvent('download')
+    await notice.getByRole('button', { name: 'Export now' }).click()
+    await download
+    await expect(notice).toHaveCount(0)
+    await page.locator('#data-source').click()
+    await expect(page.locator('#personal-backup-status')).toHaveText('Last backup today')
+  })
 })
 
 test('another tab sees a favorite without reloading', async ({ page, newTab }) => {

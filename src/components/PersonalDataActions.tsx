@@ -1,10 +1,16 @@
-import { useRef, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Button, Popconfirm, Space, Typography, message } from 'antd'
 import { DeleteOutlined, DownloadOutlined, UploadOutlined } from '@ant-design/icons'
 import { usePersonal } from '../context/usePersonal'
-import { exportPersonal, parsePersonalExport } from '../utils/personal'
-import { downloadBlob } from '../utils/download'
-import { exportFileName } from '../utils/exportData'
+import {
+  backupLabel,
+  backupStatus,
+  parseBackupRecord,
+  parsePersonalExport,
+} from '../utils/personal'
+import { downloadPersonalExport, readBackupRecord } from '../utils/personalBackup'
+import { isPersisted, requestPersist } from '../utils/storagePersistence'
+import { subscribePersonalBackup } from '../utils/settings'
 import { showCount } from '../utils/derive'
 import { FONT } from '../constants/layout'
 
@@ -19,14 +25,34 @@ export function PersonalDataActions() {
   const inputRef = useRef<HTMLInputElement>(null)
   const [messageApi, holder] = message.useMessage()
   const count = Object.keys(entries).length
+  // Another tab's export arrives by the subscription; this section's own writes (export, import,
+  // delete) re-read it; the provider's (the reminder's export, the first edit's persist request)
+  // are picked up at the next opening — DataSourceButton remounts this per opening
+  const [record, setRecord] = useState(readBackupRecord)
+  useEffect(() => subscribePersonalBackup((raw) => setRecord(parseBackupRecord(raw))), [])
+  // Read when the panel opens; "today" is measured from then
+  const [now] = useState(() => Date.now())
+  // undefined = still asking; null = the browser can't tell
+  const [persisted, setPersisted] = useState<boolean | null | undefined>(undefined)
+  useEffect(() => {
+    let active = true
+    void isPersisted().then((v) => {
+      if (active) setPersisted(v)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+  const status = backupStatus(entries, record, now)
 
   const onExport = () => {
-    const now = new Date()
-    downloadBlob(
-      exportFileName('personal', now),
-      'application/json',
-      JSON.stringify(exportPersonal(entries, now), null, 2)
-    )
+    downloadPersonalExport(entries, new Date())
+    setRecord(readBackupRecord())
+  }
+  const askPersist = async () => {
+    const kept = await requestPersist()
+    setPersisted(kept)
+    if (kept === false) messageApi.info('The browser declined — keep exporting backups')
   }
 
   const onImport = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -38,7 +64,8 @@ export function PersonalDataActions() {
       messageApi.error(`Couldn't import ${file.name}: ${parsed.reason}`)
       return
     }
-    const { added, updated } = await importData(parsed.data)
+    const { added, updated } = await importData(parsed.data, parsed.exportedAt)
+    setRecord(readBackupRecord())
     messageApi.success(`Imported ${file.name}: ${added} added, ${updated} updated`)
   }
 
@@ -47,6 +74,24 @@ export function PersonalDataActions() {
       {holder}
       <Text type="secondary" style={{ fontSize: FONT.small }}>
         Your notes · {showCount(count)} (this browser only)
+      </Text>
+      {persisted === true && (
+        <Text id="personal-persist-status" type="secondary" style={{ fontSize: FONT.small }}>
+          Kept by the browser
+        </Text>
+      )}
+      {persisted === false && (
+        <Space wrap size={6}>
+          <Text id="personal-persist-status" type="warning" style={{ fontSize: FONT.small }}>
+            May be cleared — export a backup
+          </Text>
+          <Button id="personal-persist" size="small" onClick={() => void askPersist()}>
+            Ask the browser to keep it
+          </Button>
+        </Space>
+      )}
+      <Text id="personal-backup-status" type="secondary" style={{ fontSize: FONT.small }}>
+        {backupLabel(status, now)}
       </Text>
       <Space wrap>
         <Button
@@ -73,6 +118,7 @@ export function PersonalDataActions() {
           okButtonProps={{ danger: true, id: 'personal-delete-confirm' }}
           onConfirm={async () => {
             await clearAll()
+            setRecord(readBackupRecord())
             messageApi.success('Your notes were deleted')
           }}
           disabled={count === 0}

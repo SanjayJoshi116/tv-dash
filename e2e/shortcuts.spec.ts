@@ -206,6 +206,9 @@ test.describe('[ / ] on Show Detail (watch order)', () => {
     const group = dialog.getByRole('region', { name: 'Show Detail page' })
     await expect(group).toContainText('Show watched before')
     await expect(group).toContainText('Show watched after')
+    for (const label of ['Toggle favorite', 'Rate 1 star', 'Rate 5 stars', 'Focus notes'])
+      await expect(group).toContainText(label)
+    await expect(group).not.toContainText(/dropped/i) // no Dropped key, by design
     await expect(dialog.getByRole('region', { name: 'Everywhere' })).not.toContainText(
       'Show watched after'
     )

@@ -86,7 +86,7 @@ function dropCsvBackups(): Plugin {
 // wasn't confirmed by the server — a SW cache answer would look like a fresh 200. Posters (TMDB)
 // are not cached. `prompt`: a new
 // version waits for the user's Reload (UpdatePrompt) instead of swapping code mid-session.
-const pwaTheme = THEMES[resolveThemeName(SYSTEM_THEME, true)]
+const pwaTheme = THEMES[resolveThemeName(SYSTEM_THEME, { dark: true, moreContrast: false })]
 const pwa = VitePWA({
   registerType: 'prompt',
   injectRegister: false,

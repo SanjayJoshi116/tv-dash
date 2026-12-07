@@ -1,6 +1,7 @@
 import type { TvSeries, TvId } from '../types/series'
 import {
   PERSONAL_NOTES_MAX,
+  type BackupRecord,
   type MineFilter,
   type PersonalData,
   type PersonalEntry,
@@ -8,6 +9,8 @@ import {
 } from '../types/personal'
 import { lookup } from './lookup'
 import { parseTvId } from './tvId'
+import { BACKUP_REMIND_CHANGES, BACKUP_REMIND_DAYS } from '../constants/backup'
+import { DAY_MS, countLabel, formatRelativeDays } from './format'
 
 // Pure helpers for personal data: validation of untrusted stored / imported values, edits, merge,
 // export. Storage lives in settings.ts (raw JSON), state in PersonalProvider.
@@ -132,10 +135,84 @@ export function exportPersonal(data: PersonalData, now: Date): PersonalExport {
   }
 }
 
-// An export file's text → its entries, or an error message (wrong file / version / not JSON)
+// The stored backup record, field by field: a missing / bad field reads as unset
+export function parseBackupRecord(raw: unknown): BackupRecord {
+  const r =
+    raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {}
+  const time = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null)
+  return {
+    lastExportAt: time(r.lastExportAt),
+    remindedAt: time(r.remindedAt),
+    persistAsked: r.persistAsked === true,
+  }
+}
+
+export interface BackupStatus {
+  lastExportAt: number | null
+  // Shows edited after the last export (every show when never exported); deletions aren't counted
+  changedSince: number
+  // No backup or an old one, enough changes, and not yet reminded since the last export
+  reminderDue: boolean
+}
+
+// From `updatedAt`, not a counter: no extra write per edit, the same in every tab, and an import
+// counts only entries newer than the export
+export function backupStatus(
+  entries: PersonalData,
+  record: BackupRecord,
+  now: number
+): BackupStatus {
+  const { lastExportAt, remindedAt } = record
+  let changedSince = 0
+  for (const e of Object.values(entries)) {
+    if (lastExportAt == null || e.updatedAt > lastExportAt) changedSince++
+  }
+  const old = lastExportAt == null || now - lastExportAt > BACKUP_REMIND_DAYS * DAY_MS
+  const remindedThisPeriod =
+    remindedAt != null && (lastExportAt == null || remindedAt > lastExportAt)
+  return {
+    lastExportAt,
+    changedSince,
+    reminderDue: old && changedSince >= BACKUP_REMIND_CHANGES && !remindedThisPeriod,
+  }
+}
+
+// "Last backup 40 days ago · 23 shows changed since" / "Last backup today" / "No backup yet" (the
+// Data panel and the reminder notice)
+export function backupLabel(status: BackupStatus, now: number): string {
+  if (status.lastExportAt == null) return 'No backup yet'
+  const when = `Last backup ${formatRelativeDays(status.lastExportAt, now)}`
+  return status.changedSince > 0
+    ? `${when} · ${countLabel(status.changedSince, ['show changed since', 'shows changed since'])}`
+    : when
+}
+
+// The time an imported export file counts as the last backup, or null when it doesn't: no (or a
+// future) export time, not newer than the recorded backup, or a stored entry from before that time
+// which the file doesn't hold at least as new (a file from another browser) — that entry would
+// read as backed up. Entries edited after the export time count as changed either way.
+export function importedBackupTime(
+  current: PersonalData,
+  incoming: PersonalData,
+  exportedAt: number | null,
+  record: BackupRecord,
+  now: number
+): number | null {
+  if (exportedAt == null || exportedAt > now) return null
+  if (record.lastExportAt != null && exportedAt <= record.lastExportAt) return null
+  for (const [key, mine] of Object.entries(current)) {
+    if (mine.updatedAt > exportedAt) continue
+    const theirs = lookup(incoming, key)
+    if (!theirs || theirs.updatedAt < mine.updatedAt) return null
+  }
+  return exportedAt
+}
+
+// An export file's text → its entries and export time (null: missing / unreadable), or an error
+// message (wrong file / version / not JSON)
 export function parsePersonalExport(
   text: string
-): { ok: true; data: PersonalData } | { ok: false; reason: string } {
+): { ok: true; data: PersonalData; exportedAt: number | null } | { ok: false; reason: string } {
   let raw: unknown
   try {
     raw = JSON.parse(text)
@@ -146,7 +223,12 @@ export function parsePersonalExport(
   if (r.app !== 'tvdash' || r.kind !== 'personal')
     return { ok: false, reason: 'it is not a TV Dashboard notes export' }
   if (r.version !== 1) return { ok: false, reason: 'it was made by a newer version' }
-  return { ok: true, data: parsePersonal(r.entries) }
+  const at = typeof r.exportedAt === 'string' ? Date.parse(r.exportedAt) : NaN
+  return {
+    ok: true,
+    data: parsePersonal(r.entries),
+    exportedAt: Number.isFinite(at) && at > 0 ? at : null,
+  }
 }
 
 export const isFavorite = (data: PersonalData, s: TvSeries) =>

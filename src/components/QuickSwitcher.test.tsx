@@ -26,7 +26,14 @@ const renderSwitcher = (onClose = vi.fn(), commands = makeCommands()) =>
     rows: data,
   })
 
-const options = () => screen.getAllByRole('option').map((o) => o.textContent)
+// Each option's text without its aria-hidden parts (a poster placeholder's initial), like e2e
+// shownTexts()
+const options = () =>
+  screen.getAllByRole('option').map((o) => {
+    const copy = o.cloneNode(true) as HTMLElement
+    copy.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove())
+    return copy.textContent
+  })
 
 // v0.4.129
 it('a typo ends the results with "Did you mean <name>?"; arrow down + Enter opens the show', async () => {

@@ -11,8 +11,10 @@ import {
   formatDurationAxis,
   formatLoadTiming,
   formatRating,
+  formatRelativeDays,
   formatRuntime,
   isIsoDate,
+  localDayKey,
   posterInitials,
   relativeTime,
   truncate,
@@ -122,6 +124,23 @@ describe('formatDate', () => {
   it('formats a parsed date in UTC (never a shifted day); unknown → dash', () => {
     expect(formatDate(isoDate('2008-01-20'))).toBe('Jan 20, 2008')
     expect(formatDate(null)).toBe('–')
+  })
+})
+
+describe('formatRelativeDays', () => {
+  it('local calendar days: today, 1 day ago, n days ago; the future reads as today', () => {
+    const now = new Date(2026, 11, 7, 9).getTime()
+    expect(formatRelativeDays(new Date(2026, 11, 7, 0, 1).getTime(), now)).toBe('today')
+    expect(formatRelativeDays(new Date(2026, 11, 6, 23, 59).getTime(), now)).toBe('1 day ago')
+    expect(formatRelativeDays(new Date(2026, 9, 28, 12).getTime(), now)).toBe('40 days ago')
+    expect(formatRelativeDays(now + 60_000, now)).toBe('today')
+  })
+})
+
+describe('localDayKey', () => {
+  it('local calendar day, zero-padded', () => {
+    expect(localDayKey(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05')
+    expect(localDayKey(new Date(2026, 11, 31, 0, 0))).toBe('2026-12-31')
   })
 })
 

@@ -24,6 +24,7 @@ import {
 import type { Scope } from './showFilters'
 import type { PersonalData } from '../types/personal'
 import { personalEntry } from './personal'
+import { localDayKey } from './format'
 
 // Shows CSV / Statistics JSON export: pure builders (the download itself is utils/download.ts).
 
@@ -146,15 +147,13 @@ export function statsExport(
   }
 }
 
-const pad = (n: number) => String(n).padStart(2, '0')
-
 // tv-shows-YYYY-MM-DD.csv / tv-stats-YYYY-MM-DD.json — the user's local date (unlike CSV dates,
 // which are UTC)
 export function exportFileName(
   kind: 'shows' | 'shows-notes' | 'stats' | 'personal',
   date: Date
 ): string {
-  const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+  const day = localDayKey(date)
   if (kind === 'personal') return `tv-notes-${day}.json`
   if (kind === 'shows-notes') return `tv-shows-notes-${day}.csv`
   return kind === 'shows' ? `tv-shows-${day}.csv` : `tv-stats-${day}.json`

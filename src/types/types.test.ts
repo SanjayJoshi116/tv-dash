@@ -11,6 +11,7 @@ import { STATUSES } from '../constants/colors'
 import { SORT_OPTIONS } from '../constants/labels'
 import { THEMES } from '../themes'
 import { makeSeries } from '../utils/series.fixture'
+import type { PAGE_SHORTCUTS, ShowDetailShortcutKey } from '../constants/shortcuts'
 
 // Type-level guarantees (v0.4.162). Checked by `tsc -b` (npm run build, CI), not by Vitest: the
 // assertions are no-ops at runtime. A `@ts-expect-error` line that starts compiling is reported as
@@ -164,6 +165,42 @@ describe('data source phases', () => {
     void followedSite
     void bootingDemo
     void noPhase
+  })
+})
+
+describe('Show Detail shortcut owners', () => {
+  it("each owner's handler map must cover exactly its own keys", () => {
+    expectTypeOf<ShowDetailShortcutKey<'watchOrder'>>().toEqualTypeOf<'[' | ']'>()
+    expectTypeOf<ShowDetailShortcutKey<'yourTake'>>().toEqualTypeOf<
+      'f' | '1' | '2' | '3' | '4' | '5' | 'n'
+    >()
+    // Every Show Detail item has an owner: one added without it would be in neither handler map
+    expectTypeOf<ShowDetailShortcutKey>().toEqualTypeOf<
+      (typeof PAGE_SHORTCUTS)['showDetail']['items'][number]['keys']
+    >()
+    const noop = () => {}
+    // @ts-expect-error a yourTake map without `n` doesn't compile
+    const missingYourTake: Record<ShowDetailShortcutKey<'yourTake'>, () => void> = {
+      f: noop,
+      '1': noop,
+      '2': noop,
+      '3': noop,
+      '4': noop,
+      '5': noop,
+    }
+    // @ts-expect-error a watchOrder map without `]` doesn't compile
+    const missingWatchOrder: Record<ShowDetailShortcutKey<'watchOrder'>, () => void> = {
+      '[': noop,
+    }
+    const extra: Record<ShowDetailShortcutKey<'watchOrder'>, () => void> = {
+      '[': noop,
+      ']': noop,
+      // @ts-expect-error another owner's key is not part of the map
+      f: noop,
+    }
+    void missingYourTake
+    void missingWatchOrder
+    void extra
   })
 })
 

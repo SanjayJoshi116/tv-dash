@@ -1,5 +1,13 @@
 import type { Locator } from '@playwright/test'
-import { test, expect, content, saveTheme, showLinkNamed } from './fixtures'
+import {
+  test,
+  expect,
+  content,
+  saveTheme,
+  showLinkNamed,
+  stableList,
+  withThemeParam,
+} from './fixtures'
 import { contrast } from '../src/utils/contrast.fixture'
 
 async function badgeContrast(badge: Locator): Promise<number> {
@@ -61,3 +69,31 @@ for (const themeName of ['Default Light', 'Default Dark']) {
     })
   })
 }
+
+// Status colors shift per theme to reach 3:1 on the page and card surfaces (statusColor). The demo
+// library has Returning Series shows (TEST_CSV has none); Default Light is where green failed (2.08)
+test('Default Light: every Status Breakdown slice ≥ 3:1 vs the card and the page', async ({
+  page,
+}) => {
+  await page.goto(withThemeParam('/stats?data=demo', 'Default Light'))
+  const card = content(page).locator('.ant-card', {
+    has: page.locator('.ant-card-head-title', { hasText: /^Status Breakdown$/ }),
+  })
+  const sectors = card.locator('.recharts-pie-sector path')
+  await expect(sectors.first()).toBeVisible()
+  // A sector has no computed fill for a moment while the chart mounts (seen once under load)
+  let fills: string[] = []
+  await expect
+    .poll(async () => {
+      fills = await stableList(sectors, (els) => els.map((el) => getComputedStyle(el).fill))
+      return fills.every((fill) => fill.startsWith('rgb'))
+    })
+    .toBe(true)
+  const cardBg = await card.evaluate((el) => getComputedStyle(el).backgroundColor)
+  const pageBg = await content(page).evaluate((el) => getComputedStyle(el).backgroundColor)
+  expect(fills.length).toBeGreaterThan(1)
+  for (const fill of fills) {
+    expect(contrast(fill, cardBg), `${fill} vs card ${cardBg}`).toBeGreaterThanOrEqual(3)
+    expect(contrast(fill, pageBg), `${fill} vs page ${pageBg}`).toBeGreaterThanOrEqual(3)
+  }
+})

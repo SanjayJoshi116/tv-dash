@@ -261,3 +261,19 @@ export const readNotesPendingRaw = (): unknown => readJsonKey(NOTES_PENDING_KEY)
 // Storage blocked or full → the IndexedDB save may still complete
 export const writeNotesPendingRaw = (value: unknown): void => writeJsonKey(NOTES_PENDING_KEY, value)
 export const removeNotesPending = (): void => removeKey(NOTES_PENDING_KEY)
+
+// When personal data was last exported, last reminded about, and whether the browser was asked to
+// keep storage: { lastExportAt?, remindedAt?, persistAsked? }. Describes the personal data, so it
+// lives and dies with it: NOT cleared by resetSettings(), removed by "Delete my notes…". Raw JSON
+// here; utils/personal.ts (parseBackupRecord) validates it.
+export const PERSONAL_BACKUP_KEY = 'tvdash-personal-backup'
+
+export const readPersonalBackupRaw = (): unknown => readJsonKey(PERSONAL_BACKUP_KEY)
+export const writePersonalBackupRaw = (value: unknown): void =>
+  writeJsonKey(PERSONAL_BACKUP_KEY, value)
+export const removePersonalBackup = (): void => removeKey(PERSONAL_BACKUP_KEY)
+
+// The backup record written by another tab ({} when removed). This tab's own writers re-read it
+export function subscribePersonalBackup(listener: (raw: unknown) => void): () => void {
+  return subscribeKey(PERSONAL_BACKUP_KEY, parseJson, listener)
+}

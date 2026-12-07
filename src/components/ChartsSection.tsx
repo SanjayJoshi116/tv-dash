@@ -2,7 +2,7 @@ import { memo, useCallback, useMemo, useState, type ReactNode } from 'react'
 import { Col, Row, Tabs } from 'antd'
 import type { TvData } from '../types/series'
 import { chartHeight as chartHeightFor, GUTTER } from '../constants/layout'
-import { statusHex } from '../constants/colors'
+import { themeStatusColor } from '../antdTheme'
 import { useTheme } from '../ThemeContext'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import type { DrillTarget } from '../utils/statsNav'
@@ -62,9 +62,10 @@ export const ChartsSection = memo(function ChartsSection({
     () => rows.genres.map((_, i) => paletteAt(chartColors, i)),
     [rows, chartColors]
   )
+  // Shifted per theme to reach the non-text floor on the page and card surfaces
   const statusColors = useMemo(
-    () => rows.statuses.map((s, i) => statusHex(s.key, paletteAt(chartColors, i))),
-    [rows, chartColors]
+    () => rows.statuses.map((s, i) => themeStatusColor(theme, s.key, paletteAt(chartColors, i))),
+    [rows, chartColors, theme]
   )
   const tooltip = useMemo(() => tooltipProps(theme), [theme])
   const scatterTooltip = useMemo(

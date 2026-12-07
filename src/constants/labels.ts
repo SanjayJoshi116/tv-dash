@@ -69,3 +69,13 @@ export const PICKER_BUDGET_OPTIONS: { label: string; value: PickerBudget }[] = [
   { label: formatDuration(60), value: 60 },
   { label: 'An evening', value: 180 },
 ]
+// On a phone the four equal segments are 73–81 px wide (360–390 px screens): "An evening" and, on
+// the narrower one, "Any time" don't fit
+const NARROW_BUDGET_LABELS = new Map<PickerBudget, string>([
+  ['any', 'Any'],
+  [180, 'Evening'],
+])
+export const PICKER_BUDGET_OPTIONS_NARROW = PICKER_BUDGET_OPTIONS.map((o) => ({
+  ...o,
+  label: NARROW_BUDGET_LABELS.get(o.value) ?? o.label,
+}))

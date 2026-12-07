@@ -16,23 +16,34 @@ import { antdThemeConfig } from './antdTheme'
 import { theme as antTheme } from 'antd'
 import { contrast } from './utils/contrast.fixture'
 
+const DARK = { dark: true, moreContrast: false }
+const LIGHT = { dark: false, moreContrast: false }
+const SYSTEM_PREFS = [true, false].flatMap((dark) =>
+  [true, false].map((moreContrast) => ({ dark, moreContrast }))
+)
+
 describe('resolveThemeName', () => {
   it('System follows the OS color scheme', () => {
-    expect(resolveThemeName(SYSTEM_THEME, true)).toBe('Default Dark')
-    expect(resolveThemeName(SYSTEM_THEME, false)).toBe('Default Light')
+    expect(resolveThemeName(SYSTEM_THEME, DARK)).toBe('Default Dark')
+    expect(resolveThemeName(SYSTEM_THEME, LIGHT)).toBe('Default Light')
   })
 
-  it('a named theme ignores the OS color scheme', () => {
-    for (const name of THEME_NAMES) {
-      expect(resolveThemeName(name, true)).toBe(name)
-      expect(resolveThemeName(name, false)).toBe(name)
-    }
+  it('System with more contrast → High Contrast, on a dark or a light OS', () => {
+    expect(resolveThemeName(SYSTEM_THEME, { dark: true, moreContrast: true })).toBe('High Contrast')
+    expect(resolveThemeName(SYSTEM_THEME, { dark: false, moreContrast: true })).toBe(
+      'High Contrast'
+    )
+  })
+
+  it('a named theme ignores the OS preferences', () => {
+    for (const name of THEME_NAMES)
+      for (const prefs of SYSTEM_PREFS) expect(resolveThemeName(name, prefs)).toBe(name)
   })
 
   it('an unknown or inherited name resolves like System', () => {
     // Not a ThemePreference at compile time, but the runtime guard must still hold
-    expect(resolveThemeName('Nope' as typeof SYSTEM_THEME, false)).toBe('Default Light')
-    expect(resolveThemeName('constructor' as typeof SYSTEM_THEME, true)).toBe('Default Dark')
+    expect(resolveThemeName('Nope' as typeof SYSTEM_THEME, LIGHT)).toBe('Default Light')
+    expect(resolveThemeName('constructor' as typeof SYSTEM_THEME, DARK)).toBe('Default Dark')
   })
 })
 
@@ -264,6 +275,10 @@ describe('High Contrast (AAA text, ≥ 4.5:1 graphics)', () => {
     expect(contrast(hc.chartText, hc.contentBg)).toBeGreaterThanOrEqual(7)
     expect(contrast(hc.token.colorTextBase ?? '', hc.contentBg)).toBeGreaterThanOrEqual(7)
   })
+  it('declares its graphics floor (status colors follow it — colors.ts statusFloor)', () => {
+    expect(hc.graphicsFloor).toBe(4.5)
+  })
+
   it.each([...hc.chartColors, hc.borderColor])('%s ≥ 4.5:1 vs contentBg', (color) => {
     expect(contrast(color, hc.contentBg)).toBeGreaterThanOrEqual(4.5)
   })
@@ -274,8 +289,8 @@ it('OLED Black uses pure black content + header', () => {
   expect(THEMES['OLED Black'].headerBg).toBe('#000000')
 })
 
-it('System never resolves to one of the added themes', () => {
-  expect([resolveThemeName(SYSTEM_THEME, true), resolveThemeName(SYSTEM_THEME, false)]).toEqual([
+it('System never resolves to one of the added themes (High Contrast only on more contrast)', () => {
+  expect([resolveThemeName(SYSTEM_THEME, DARK), resolveThemeName(SYSTEM_THEME, LIGHT)]).toEqual([
     'Default Dark',
     'Default Light',
   ])

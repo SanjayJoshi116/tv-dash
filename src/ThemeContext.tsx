@@ -16,7 +16,7 @@ import { DEFAULT_THEME_NAME, THEMES, readThemeOverride } from './themes'
 import { themeForPreference } from './customTheme'
 import { antdThemeConfig } from './antdTheme'
 import { readSetting, subscribeSetting, writeSetting } from './utils/settingsSchema'
-import { useMediaQuery } from './hooks/useMediaQuery'
+import { useSystemPreferences } from './hooks/useSystemPreferences'
 import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion'
 import { useDebouncedSave } from './hooks/useDebouncedSave'
 import { TIMING } from './constants/motion'
@@ -64,12 +64,12 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
   // consumer, the charts) from the deferred value lets React skip intermediate frames. The
   // setting context (picker swatch) still gets every value.
   const deferredCustom = useDeferredValue(custom)
-  const prefersDark = useMediaQuery('(prefers-color-scheme: dark)')
+  const system = useSystemPreferences()
   const reducedMotion = usePrefersReducedMotion()
 
   const theme = useMemo(
-    () => themeForPreference(preference, prefersDark, deferredCustom),
-    [deferredCustom, preference, prefersDark]
+    () => themeForPreference(preference, system, deferredCustom),
+    [deferredCustom, preference, system]
   )
 
   // Native controls (Content's scrollbar, autofill) + overscroll match the theme. The boot

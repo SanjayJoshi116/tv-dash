@@ -27,6 +27,7 @@ import {
   isTopTenth,
   libraryRank,
   similarShows,
+  similarReasonLabel,
   watchOrderNeighbors,
   statusDistribution,
   topActors,
@@ -644,7 +645,7 @@ describe('similarShows', () => {
     creators: ['Ann'],
     networks: ['HBO'],
   })
-  const names = (r: ReturnType<typeof similarShows>) => r.map((s) => s.name)
+  const names = (r: ReturnType<typeof similarShows>) => r.map((x) => x.show.name)
 
   it('excludes the target and shows with no overlap', () => {
     const data = [
@@ -705,6 +706,59 @@ describe('similarShows', () => {
     expect(similarShows(odd, [odd, other])).toEqual([])
     const same = show(3, { keywords: ['toString'] })
     expect(names(similarShows(odd, [odd, other, same]))).toEqual(['S3'])
+  })
+
+  it('returns the reasons: creator / network in common, shared distinct genre / keyword counts', () => {
+    const s2 = show(2, {
+      genres: ['Drama', 'Crime', 'Crime'],
+      keywords: ['heist', 'family', 'space'],
+      creators: ['Ann', 'Bo'],
+      networks: ['AMC'],
+    })
+    expect(similarShows(target, [target, s2])[0]?.reasons).toEqual({
+      creator: true,
+      genres: 2,
+      keywords: 2,
+      network: false,
+    })
+  })
+
+  it('no suggestion has empty reasons', () => {
+    const data = [
+      target,
+      show(2, { genres: ['Drama'] }),
+      show(3, { keywords: ['heist'] }),
+      show(4, { creators: ['Ann'] }),
+      show(5, { networks: ['HBO'] }),
+      show(6, { genres: ['Comedy'] }),
+    ]
+    const result = similarShows(target, data)
+    expect(result).toHaveLength(4)
+    for (const { reasons } of result) expect(similarReasonLabel(reasons)).not.toBe('')
+  })
+})
+
+describe('similarReasonLabel', () => {
+  const r = (o: Partial<Parameters<typeof similarReasonLabel>[0]>) => ({
+    creator: false,
+    genres: 0,
+    keywords: 0,
+    network: false,
+    ...o,
+  })
+
+  it('first two reasons in fixed order: creator, genres, keywords, network', () => {
+    expect(similarReasonLabel(r({ creator: true, genres: 2, keywords: 3, network: true }))).toBe(
+      'Same creator · 2 shared genres'
+    )
+    expect(similarReasonLabel(r({ keywords: 3, network: true, genres: 1 }))).toBe(
+      '1 shared genre · 3 shared keywords'
+    )
+    expect(similarReasonLabel(r({ keywords: 1, network: true }))).toBe(
+      '1 shared keyword · Same network'
+    )
+    expect(similarReasonLabel(r({ network: true }))).toBe('Same network')
+    expect(similarReasonLabel(r({}))).toBe('')
   })
 })
 

@@ -16,17 +16,15 @@ import { useRatingScale } from '../hooks/useRatingScale'
 import {
   compareDescNullsLast,
   avgRating,
-  maxBy,
   completionRate,
   genreDistribution,
   ratingBuckets,
   recentFirst,
   statusDistribution,
-  topByWatchTime,
   totalEpisodesWatched,
   totalHoursWatched,
 } from '../utils/derive'
-import { formatRating } from '../utils/format'
+import { formatRating, localDayKey } from '../utils/format'
 import {
   SECTION_GAP,
   SECTION_STACK as STACK,
@@ -35,7 +33,7 @@ import {
   GUTTER,
 } from '../constants/layout'
 import { STATS_TILE_INFO } from '../constants/labels'
-import { completionColor, isUnairedStatus, ratingColor } from '../constants/colors'
+import { completionColor, ratingColor } from '../constants/colors'
 import { readSetting, writeSetting } from '../utils/settingsSchema'
 import { columnEntries, moveSection, setVisible } from '../utils/dashboardLayout'
 import {
@@ -51,9 +49,11 @@ import { continueCandidates, continueWatching, type ContinueOrder } from '../uti
 import { hasNewEpisodes } from '../utils/progress'
 import { getTvIndex } from '../utils/tvIndex'
 import { StatCard } from '../components/StatCard'
+import { useBreakpoints } from '../hooks/useBreakpoints'
 import { DataGate } from '../components/DataGate'
 import { DashboardSkeleton } from '../components/skeletons/DashboardSkeleton'
 import { Highlights } from './dashboard/Highlights'
+import { chooseHighlights } from './dashboard/highlightCandidates'
 import { ContinueWatching } from './dashboard/ContinueWatching'
 import { RecentlyWatched } from './dashboard/RecentlyWatched'
 import { SidebarTabs } from './dashboard/SidebarTabs'
@@ -86,8 +86,9 @@ function DashboardContent({ data, refetch }: { data: TvData; refetch: () => void
   const go = useGo()
   const theme = useTheme()
   const ratingScale = useRatingScale()
+  // A phone fits two stat tiles a row: the compact tile keeps "3,289 h" on one line
+  const narrow = useBreakpoints().xs === true
 
-  const topShow = useMemo(() => topByWatchTime(data, 1)[0], [data])
   const stats = useMemo(
     () => ({
       totalEpisodes: totalEpisodesWatched(data),
@@ -98,12 +99,8 @@ function DashboardContent({ data, refetch }: { data: TvData; refetch: () => void
     [data]
   )
 
-  const topRated = useMemo(() => maxBy(data, (s) => s.voteAverage), [data])
-  // Newest Release: a Planned / Pilot show hasn't been released
-  const newestShow = useMemo(
-    () => maxBy(data, (s) => (isUnairedStatus(s.status) ? null : s.firstAirYear)),
-    [data]
-  )
+  // Today's three (local day), read once per data change: a reload or the next visit picks a new day
+  const highlights = useMemo(() => chooseHighlights(data, localDayKey(new Date())), [data])
   const ratingDist = useMemo(() => ratingBuckets(data), [data])
 
   const recentlyWatched = useMemo(() => recentFirst(data).slice(0, sectionLimit('recent')), [data])
@@ -252,7 +249,7 @@ function DashboardContent({ data, refetch }: { data: TvData; refetch: () => void
       <Row gutter={GUTTER.outer}>
         {statCards.map(({ title, ...card }) => (
           <Col key={title} flex="1 1 180px">
-            <StatCard title={title} {...card} shadow={shadow} />
+            <StatCard title={title} {...card} shadow={shadow} compact={narrow} />
           </Col>
         ))}
       </Row>
@@ -270,15 +267,7 @@ function DashboardContent({ data, refetch }: { data: TvData; refetch: () => void
       </div>
     ),
     milestones: <Milestones milestones={milestones} theme={theme} />,
-    highlights: (
-      <Highlights
-        topShow={topShow}
-        topRated={topRated}
-        newestShow={newestShow}
-        theme={theme}
-        ratingScale={ratingScale}
-      />
-    ),
+    highlights: <Highlights highlights={highlights} theme={theme} ratingScale={ratingScale} />,
     continue:
       inProgress.length > 0 ? (
         <ContinueWatching

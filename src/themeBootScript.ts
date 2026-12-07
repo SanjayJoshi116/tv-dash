@@ -5,7 +5,8 @@
 //   2. else the saved `themeName` (ignored with `?reset` — same raw-segment rule as
 //      consumeResetParam; main.tsx clears it before React renders)
 //   3. a named theme → its colors; Custom → its saved `customTheme.base` (invalid → dark);
-//      System / anything else → the OS color scheme (Default Dark / Default Light)
+//      System / anything else → the OS preferences (High Contrast when it asks for more
+//      contrast, else Default Dark / Default Light)
 // Reads SETTINGS_KEY directly (settings.ts isn't loaded yet) — read-only. Every step is in
 // try/catch: a broken storage or URL API must never block the page.
 // Only imports boot-safe modules (themes.ts, settings.ts — they import nothing but types/theme.ts): vite.config.ts (tsconfig.node.json)
@@ -24,8 +25,9 @@ import { RESET_PARAM, SETTINGS_KEY } from './utils/settings.ts'
 const json = JSON.stringify
 
 // Same System mapping as the app (themes.ts), so first paint can't disagree with it
-const SYSTEM_DARK = resolveThemeName(SYSTEM_THEME, true)
-const SYSTEM_LIGHT = resolveThemeName(SYSTEM_THEME, false)
+const SYSTEM_DARK = resolveThemeName(SYSTEM_THEME, { dark: true, moreContrast: false })
+const SYSTEM_LIGHT = resolveThemeName(SYSTEM_THEME, { dark: false, moreContrast: false })
+const SYSTEM_MORE_CONTRAST = resolveThemeName(SYSTEM_THEME, { dark: false, moreContrast: true })
 
 // The settings version this script was written against (v0.4.121). It reads `themeName` /
 // `customTheme.base` from the stored JSON and never runs migrateSettings, which is only right while
@@ -57,9 +59,10 @@ export function themeBootScript(): string {
     `if(n!==null&&Object.prototype.hasOwnProperty.call(m,n))t=m[n];` +
     `else if(n===${json(CUSTOM_THEME)}){var c=s&&s.customTheme;` +
     `t=m[c&&c.base==='light'?${json(CUSTOM_BASES.light)}:${json(CUSTOM_BASES.dark)}]}}catch(e){}` +
-    // 3. System / invalid → OS color scheme
-    `if(!t){var d=false;try{d=matchMedia('(prefers-color-scheme: dark)').matches}catch(e){}` +
-    `t=m[d?${json(SYSTEM_DARK)}:${json(SYSTEM_LIGHT)}]}` +
+    // 3. System / invalid → OS preferences: more contrast first, then the color scheme
+    `if(!t){var d=false,k=false;try{k=matchMedia('(prefers-contrast: more)').matches;` +
+    `d=matchMedia('(prefers-color-scheme: dark)').matches}catch(e){}` +
+    `t=m[k?${json(SYSTEM_MORE_CONTRAST)}:d?${json(SYSTEM_DARK)}:${json(SYSTEM_LIGHT)}]}` +
     `var r=document.documentElement.style;r.colorScheme=t[0];r.backgroundColor=t[1];` +
     `var mt=document.querySelector('meta[name="theme-color"]');if(mt)mt.setAttribute('content',t[2])})()`
   )

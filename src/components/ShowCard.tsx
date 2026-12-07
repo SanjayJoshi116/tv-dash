@@ -1,10 +1,11 @@
 import { memo, type CSSProperties } from 'react'
-import { Badge, Card, Popover, Typography } from 'antd'
+import { Card, Popover, Typography } from 'antd'
 import { CheckCircleFilled, HeartFilled } from '@ant-design/icons'
 import type { TvSeries } from '../types/series'
 import type { PersonalEntry } from '../types/personal'
 import {
   completionColor,
+  droppedChipColors,
   sinceVisitColors,
   STATUSES,
   type RatingScale,
@@ -146,12 +147,20 @@ export const ShowCard = memo(function ShowCard({
               style={{ position: 'absolute', inset: 0 }}
               morph
             />
+            {/* Top right: its own corner (status / since-visit tags top left, Completed / Dropped
+                bottom left, favorite bottom right). A plain wrapper: antd's Badge hands `style` to
+                its custom count, which RatingBadge doesn't take, so the badge was left in the flow
+                at the bottom left, under the Completed tag */}
             {series.voteAverage != null && (
-              <Badge
-                count={<RatingBadge value={series.voteAverage} theme={theme} scale={ratingScale} />}
-                style={{ position: 'absolute', top: 8, right: 8 }}
-              />
+              <span
+                className="show-card-rating"
+                style={{ position: 'absolute', top: 8, right: 8, lineHeight: 1 }}
+              >
+                <RatingBadge value={series.voteAverage} theme={theme} scale={ratingScale} />
+              </span>
             )}
+            {/* Fixed STATUSES colors on purpose, not themeStatusColor: the badge sits on the poster
+                image, not on a theme surface, and its own onHex text is contract-tested */}
             {series.status === 'Returning Series' && (
               <span
                 style={cornerTag(
@@ -200,9 +209,9 @@ export const ShowCard = memo(function ShowCard({
                   position: 'absolute',
                   bottom: 10,
                   left: 8,
-                  background: theme.headerBg,
-                  color: theme.chartText,
-                  border: `1px solid ${theme.borderColor}`,
+                  ...droppedChipColors(theme),
+                  borderWidth: 1,
+                  borderStyle: 'solid',
                   borderRadius: 4,
                   padding: '2px 6px',
                   fontSize: FONT.caption,

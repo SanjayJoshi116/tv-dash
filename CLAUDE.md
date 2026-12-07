@@ -1,6 +1,6 @@
 # CLAUDE.md — TV Dashboard
 
-Lean rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md`** (read it before an unfamiliar subsystem). Behavior contracts: `openspec/specs/<capability>/spec.md`.
+Rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md`** (read it before an unfamiliar subsystem). Behavior contracts: `openspec/specs/<capability>/spec.md`.
 
 ## Architecture
 
@@ -30,7 +30,7 @@ Lean rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md
 ## Theme system
 
 - Built-in themes: `THEME_DEFS` (`src/themes.ts`). A new theme is data only and must pass the contract test (`themes.test.ts`).
-- **Every theme-dependent color comes from the `Theme` object.** Never hardcode dark / light hexes; read it with `useTheme()`. Tier colors come from the `constants/colors.ts` helpers (`ratingColor`, `sinceVisitColors`, …). Color distance / contrast floors: `colors.test.ts`.
+- **Every theme-dependent color comes from the `Theme` object.** Never hardcode hexes; read it with `useTheme()`. Tier colors: `constants/colors.ts` helpers (`ratingColor`, …); status colors on a theme surface: `themeStatusColor`. Floors: `colors.test.ts`.
 - **`src/themes.ts` and `src/utils/settings.ts` may import only `src/types/theme.ts`** (boot script; lint-fenced). Theme types come from `types/theme`.
 - Validate input with `isThemeName` / `parseThemePreference` / `parseCustomTheme`, never `THEMES[x] ?? fallback`.
 - `?theme=` overrides the theme for the visit and is never saved.
@@ -47,7 +47,7 @@ Lean rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md
 ## Persistence
 
 - All localStorage goes through `src/utils/settings.ts` (key `SETTINGS_KEY`). App code uses `readSetting` / `writeSetting` (`settingsSchema.ts`, lint-fenced); a new setting = a `SETTINGS_SCHEMA` row; renaming / reshaping one = a `MIGRATIONS` step (`settings.ts`). Never use `localStorage.clear()`.
-- A new storage key must be added to `resetSettings()`. **Exception:** personal data (`tvdash-personal` + IndexedDB `tvdash-notes`) survives a reset.
+- A new storage key must be added to `resetSettings()`. **Exception:** personal data (`tvdash-personal`, `tvdash-personal-backup`, IndexedDB `tvdash-notes`) is kept.
 - Cross-tab sync: `subscribeSetting(key, …)` (raw `subscribeSettings` is lint-fenced). Shows filters aren't live.
 - Delayed saves: `useDebouncedSave` / `useKeyedDebouncedSave` only. They flush on unmount **and** `pagehide`. Never hand-roll `setTimeout`.
 - IndexedDB `tvdash`: `utils/idb.ts`, always via `runTx`; plumbing never throws. Unchanged text → `confirmCachedCsv` (record only); store a text only once `writeCachedCsv` resolved `true`; remember a local file only via `rememberLocalFile`.
@@ -90,17 +90,18 @@ Lean rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md
 - `core.py` never imports Tk; window and CLI save only through `save_seasons` / `CsvStore`: backup first (a failed backup aborts the save), then temp file + `os.replace`; several writes as one undo step go in `CsvStore.batch()`. Rows match by `row_id`.
 - Window TMDB calls run in workers only (`run_bg` / `post`).
 - TMDB credential only via `read_credential` (environment): never hardcoded or printed; errors go through `redact`.
-- `ruff check`, `ruff format --check`, `mypy` and `pytest` must pass (CI).
+- `ruff check`, `ruff format --check`, `mypy` and `pytest` must pass.
 
 ## Tests
 
-- Vitest env is **node**; DOM tests need `// @vitest-environment jsdom`. Shared fakes live in `src/**/*.fixture.ts(x)`: never re-declare them.
+- Vitest env is **node**; DOM tests need `// @vitest-environment jsdom`. Shared fakes are `src/**/*.fixture.ts(x)`: never re-declare them.
 - Type guarantees (must / must-not compile): `src/types/types.test.ts`.
-- Never lower a coverage floor (`vitest.config.ts`) to make CI pass.
-- Data-layer tests drive `createTvDataStore()` directly (no React) and wait with `store.whenIdle()`, never a fixed sleep.
-- A hand-rolled `matchMedia` stub calls `resetBreakpointStores()`. Test-only helpers (`whenIdle`: `TestableTvDataStore` only) stay out of app code (lint-fenced).
-- Add no more full-`<App />` renders (`App.test.tsx`: run it around root refactors).
-- E2E: import `test` / `expect` from `e2e/fixtures.ts` and reuse its helpers (`newTab()` for a second tab, `stable*` / `shownTexts` for DOM reads). Add cases to `TEST_CSV`, never new CSV strings.
+- Never lower a coverage floor (`vitest.config.ts`).
+- Data-layer tests drive `createTvDataStore()` (no React) and wait with `store.whenIdle()`, never a fixed sleep.
+- A `matchMedia` stub calls `resetBreakpointStores()`. Test-only helpers (`whenIdle`: `TestableTvDataStore` only) stay out of app code (lint-fenced).
+- No more full-`<App />` renders (`App.test.tsx`: run it around root refactors).
+- E2E: import `test` / `expect` from `e2e/fixtures.ts` and reuse its helpers (`newTab()`, `stable*` / `shownTexts` for DOM reads). Add cases to `TEST_CSV`, never new CSV strings.
+- Page look changed: `npm run e2e:visual -- --update-snapshots` + review.
 
 ## Lock file / versions
 

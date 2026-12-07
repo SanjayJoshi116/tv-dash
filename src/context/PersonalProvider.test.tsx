@@ -3,9 +3,17 @@ import { it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, cleanup, render } from '@testing-library/react'
 import { PersonalProvider } from './PersonalProvider'
 import { TIMING } from '../constants/motion'
-import { personalProbe } from './personal.fixture'
-import { PERSONAL_KEY, readPersonalRaw } from '../utils/settings'
-import { parsePersonal, personalEntry } from '../utils/personal'
+import { favoriteEntries, personalProbe } from './personal.fixture'
+import { stubStoragePersistence } from '../utils/storagePersistence.fixture'
+import { DAY_MS } from '../utils/format'
+import {
+  PERSONAL_BACKUP_KEY,
+  PERSONAL_KEY,
+  readPersonalBackupRaw,
+  readPersonalRaw,
+  resetSettings,
+} from '../utils/settings'
+import { parseBackupRecord, parsePersonal, personalEntry } from '../utils/personal'
 import { tvId } from '../utils/series.fixture'
 
 // `api` is the latest value the provider handed out
@@ -137,4 +145,72 @@ it('a pending note is saved on pagehide (tab closed / reloaded before the delay)
   act(() => api.update(tvId(4), { notes: 'quick' }))
   window.dispatchEvent(new Event('pagehide'))
   expect(personalEntry(stored(), tvId(4))?.notes).toBe('quick')
+})
+
+// ── Keep personal data (v0.4.237) ──
+const renderProvider = () =>
+  render(
+    <PersonalProvider>
+      <Probe />
+    </PersonalProvider>
+  )
+const notesLoad = () => act(async () => {})
+const reminder = () => document.querySelector('.ant-notification')?.textContent ?? ''
+
+it('the first edit asks the browser to keep storage, once (also across visits)', () => {
+  const { persist } = stubStoragePersistence()
+  try {
+    const { unmount } = renderProvider()
+    act(() => api.update(tvId(1), { favorite: true }))
+    act(() => api.update(tvId(2), { myRating: 6 }))
+    expect(persist).toHaveBeenCalledOnce()
+    expect(parseBackupRecord(readPersonalBackupRaw()).persistAsked).toBe(true)
+    unmount()
+    renderProvider()
+    act(() => api.update(tvId(3), { dropped: true }))
+    expect(persist).toHaveBeenCalledOnce()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+it('no storage-persistence API: edits work, nothing fails', () => {
+  stubStoragePersistence({ supported: false })
+  try {
+    renderProvider()
+    act(() => api.update(tvId(1), { favorite: true }))
+    expect(personalEntry(stored(), tvId(1))?.favorite).toBe(true)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+it('the backup reminder shows once per backup period', async () => {
+  const now = Date.now()
+  localStorage.setItem(PERSONAL_KEY, JSON.stringify(favoriteEntries(12, now - DAY_MS)))
+  localStorage.setItem(
+    PERSONAL_BACKUP_KEY,
+    JSON.stringify({ lastExportAt: now - 40 * DAY_MS, persistAsked: true })
+  )
+  const { unmount } = renderProvider()
+  await notesLoad()
+  expect(reminder()).toContain('Export now')
+  expect(parseBackupRecord(readPersonalBackupRaw()).remindedAt).not.toBeNull()
+  unmount()
+  cleanup()
+  document.body.innerHTML = ''
+  renderProvider()
+  await notesLoad()
+  expect(reminder()).not.toContain('Export now')
+})
+
+it('clearAll removes the backup record; resetSettings keeps it', async () => {
+  localStorage.setItem(PERSONAL_BACKUP_KEY, JSON.stringify({ lastExportAt: 5 }))
+  resetSettings()
+  expect(parseBackupRecord(readPersonalBackupRaw()).lastExportAt).toBe(5)
+  renderProvider()
+  await act(async () => {
+    await api.clearAll()
+  })
+  expect(localStorage.getItem(PERSONAL_BACKUP_KEY)).toBeNull()
 })

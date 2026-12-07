@@ -66,8 +66,9 @@ export function WatchOrderNav({ neighbors }: { neighbors: WatchOrderNeighbors })
   const go = useGo()
   const { position, total, before, after } = neighbors
 
-  // Record<ShowDetailShortcutKey, …>: an entry in PAGE_SHORTCUTS.showDetail without a handler fails to compile
-  const handlers: Record<ShowDetailShortcutKey, () => void> = {
+  // Record<ShowDetailShortcutKey<'watchOrder'>, …>: a 'watchOrder' entry in PAGE_SHORTCUTS.showDetail
+  // without a handler fails to compile ('yourTake' keys: PersonalCard)
+  const handlers: Record<ShowDetailShortcutKey<'watchOrder'>, () => void> = {
     // As a click on the links (ShowLink → nameMorphSource): cross-fade only, the old hero's
     // poster doesn't slide into the new one
     '[': () => {

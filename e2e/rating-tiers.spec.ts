@@ -19,7 +19,7 @@ test.use({
 const tiers = THEMES['Default Dark'].tiers
 const badgeBg = (page: Page, name: string, rating: string) =>
   showLinkNamed(page, name)
-    .locator('.ant-badge')
+    .locator('.show-card-rating')
     .getByText(rating)
     .evaluate((el) => getComputedStyle(el).backgroundColor)
 const ratingTiers = (page: Page) => page.locator('#rating-tiers')

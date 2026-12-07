@@ -53,7 +53,16 @@ export type ThemeDef = {
   star: string
   // Card look (layout.ts cardStyle / cardShadow): corner radius in px + a CSS box-shadow
   card: { radius: number; shadow: string }
+  // Contrast floor for non-text graphics on the page / cards (status colors — colors.ts
+  // statusFloor). Unset = 3:1; High Contrast declares 4.5, which its chart colors must meet too
+  graphicsFloor?: number
 }
 
 // `name`: a built-in theme, or 'Custom'
 export type Theme = ThemeDef & { name: ThemeName | typeof CUSTOM_THEME }
+
+// What the System option follows: the OS dark preference and `prefers-contrast: more`
+export interface SystemPreferences {
+  dark: boolean
+  moreContrast: boolean
+}

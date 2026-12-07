@@ -321,7 +321,9 @@ export function DataSourceButton({
         </div>
       )}
       <Divider style={{ margin: '4px 0' }} />
-      <PersonalDataActions />
+      {/* Remounted per opening: the Popover keeps its content mounted, and the backup record,
+          "today" and the persistence state are read at mount */}
+      <PersonalDataActions key={now} />
       {diagnostics && (
         <Button
           id="data-source-diagnostics"

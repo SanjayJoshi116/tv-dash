@@ -16,6 +16,8 @@ test('real CSV loads cleanly on every page', async ({ page }) => {
   await expect(page.getByText('Highlights')).toBeVisible()
   await expect(page.locator('.ant-alert-warning'), 'skipped-rows banner').toHaveCount(0)
   await expect(
-    page.getByRole('link', { name: /^(Most Watched|Top Rated|Newest Release): / })
+    page.getByRole('link', {
+      name: /^(Most Watched|Top Rated|Newest Release|Longest|Most Episodes|Hidden Gem): /,
+    })
   ).toHaveCount(3)
 })

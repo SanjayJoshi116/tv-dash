@@ -1,5 +1,138 @@
 # Changelog
 
+## [0.4.241] — 2026-12-07
+
+`/code-review` fixes for 0.4.233–0.4.240, the verification of 0.4.226–0.4.240 (unit, e2e, by eye, README screenshots, first visual baselines) and the four bugs it found. No new feature.
+
+### Fixed
+
+The 10 findings of the `/code-review` of 0.4.233–0.4.240 (details: `docs/BUG_BACKLOG.md` → Fixed in 0.4.241).
+
+- Status colors keep shifting until they are also ΔE ≥ 15 from the theme's tier fills and star: Default Light / Custom light Returning Series `#3a8912`, Dracula Canceled `#f86b73`
+- Highlights: no "No data" card while a candidate with a show remains
+- Data panel: the backup and persistence lines are read again on every opening
+- Notes import: the file's export time counts as the last backup when the file covers what is stored
+- Tests / tooling: `personal.spec.ts` reminder test `test.slow()`, `theme.spec.ts` import, `semantic-colors.spec.ts` lint, `ShortcutsHelp` and `QuickSwitcher` unit tests, the `stubStoragePersistence` fixture; `CLAUDE.md` back under 12 KB
+
+Found in that verification and fixed:
+
+- Shows grid cards: the rating badge is at the top right of the poster (it sat at the bottom left, under the "Completed" tag)
+- "What should I watch?" on a phone: the time control reads Any · 30m · 1h · Evening (no cut-off label)
+- Dashboard on a phone: stat tiles keep their value on one line (compact tiles, skeleton included)
+- `e2e:visual`: the Statistics tab shots show each tab's charts
+
+Checked 2026-12-07: `npm run lint`, `tsc -b`, format; vitest `ShowCard` / `DashboardPage` / `WatchPicker` / skeleton tests green; e2e `rating-tiers`, `shows`, `dashboard`, `skeletons`, `semantic-colors`, `mobile-nav` 116 / 116; README `shows.png` and `mobile.png` retaken; 22 visual baselines regenerated and reviewed, two more runs 32 / 32; picker labels measured at 390 and 360 px.
+
+### Verified
+
+2026-12-07, targeted, for the 12 changes of 0.4.226–0.4.240 and these fixes:
+
+- vitest 42 files / 1098 tests green (the test files named in the changes' verify tasks); `npm run lint` (eslint + e2e `tsc`), `tsc -b`, `npm run format:check` green
+- e2e, 13 specs (`dashboard`, `data-source`, `shows`, `show-detail`, `quick-switcher`, `reduced-motion`, `personal`, `recovery`, `semantic-colors`, `statistics`, `theme`, `custom-theme`, `theme-override`, `shortcuts`): first run 240 / 243. `personal` "an old backup and 12 shows changed since" needs ~35 s alone (four page loads) → `test.slow()`; `semantic-colors` Status Breakdown read an empty sector fill once under load → the read polls until every fill is a color (both 2 / 2 on rerun); `custom-theme` "Custom shows the picker + base switch only while selected" passed alone (the known load one-off)
+- All 12 open OpenSpec changes archived (their verify / by-eye / screenshot tasks were the only open ones); main specs synced, `openspec validate --specs` 58 / 58
+- By eye (screenshots over `?data=demo`): shifted status colors in Default Light, Solarized Light, Dracula, Nord; poster initials in Default Dark, Default Light, High Contrast (grid, table, Dashboard rows, quick switcher, picker); the picker at 390 px (the time control fits under the mode control); Continue Watching header height the same with and without the count (24 px desktop, 56 px phone)
+- `npm run screenshots`: `dashboard`, `shows`, `show-detail`, `theme-light` retaken (poster initials, rotating Highlights, new-episodes count); `statistics` and `mobile` byte-identical to the committed ones; a second run byte-identical
+- `npm run e2e:visual`: 32 baselines generated (`e2e/__visual__/`, win32) and reviewed; two more runs 32 / 32; a temporary 1 px margin on Show Detail failed exactly its four images, 32 / 32 after the revert
+
+## [0.4.240] — 2026-12-07
+
+`/simplify` fixes for 0.4.233–0.4.239 (four review angles: reuse, simplification, efficiency, altitude). Verified together with 0.4.226–0.4.241, results under 0.4.241.
+
+### Changed
+
+- Status colors: one entry point, `themeStatusColor(theme, status, fallback)` in `antdTheme.ts`, cached per theme (`useStatusColor` and its file, `statusOnColor` and the floor constants are gone); the 4.5:1 floor is declared by the theme (`graphicsFloor`, High Contrast) instead of inferred from its chart colors
+- Backup record: no second same-tab listener mechanism in `settings.ts` (the Data panel re-reads after its own export / delete; other tabs arrive by the storage event); `patchBackupRecord` is a plain merge; one `backupLabel` for the panel and the reminder (which no longer hardcodes "over a month ago"); the persistence check on an edit is latched, so a note keystroke reads no storage
+- `storagePersistence.ts`: one feature-detecting call behind `isPersisted` / `requestPersist`
+- Highlights: Longest's ranking value and its card line share `totalRuntime(s)`; a redundant tie-break removed
+- Show Detail: the Dropped tag and the Shows grid chip share `droppedChipColors(theme)`; "Not started" comes from `PROGRESS_LABELS`
+- System theme inputs come from one hook, `useSystemPreferences()` (provider + picker)
+- One `DAY_MS` (`utils/format.ts`); tests share `stubStoragePersistence` (`storagePersistence.fixture.ts`) and `favoriteEntries` (`personal.fixture.tsx`); the type test also pins that every Show Detail shortcut has an owner; e2e uses the existing select helpers
+
+## [0.4.239] — 2026-12-07
+
+`system-more-contrast` applied. Verified with 0.4.241 (targeted).
+
+### Added
+
+- System follows the OS "more contrast" setting (`prefers-contrast: more`): High Contrast while it is on, whatever the dark / light preference (the only high-contrast theme, and it is dark); live, and at first paint (boot script). The theme picker's System option reads "System (High Contrast)" then. Named themes, Custom and `?theme=` are unaffected
+
+### Changed
+
+- `resolveThemeName(pref, { dark, moreContrast })` and `themeForPreference(pref, { dark, moreContrast }, custom)` take the OS preferences as an object (`SystemPreferences`, `types/theme.ts`)
+- Test fixture `stubMatchMedia(initial, { moreContrast })`: `prefers-contrast` has its own state (off by default), so a dark stub no longer means more contrast; `setMoreContrast()`
+
+## [0.4.238] — 2026-12-07
+
+`status-colors-per-theme` applied. Verified with 0.4.241 (targeted).
+
+### Fixed
+
+- Status colors drawn on the page or a card — the Statistics Status Breakdown donut and legend, the Dashboard's Watch Status bars, the Not Started "All caught up" icon — now reach 3:1 against both the page and the card background in every theme (4.5:1 on High Contrast). Each status keeps its hue; only its lightness moves, and only where the standard color fell short (measured before: Returning Series green 2.08:1 on Default Light, Planned purple 1.80:1 on Nord)
+
+### Changed
+
+- `statusColor(status, surfaces, floor, fallback)` / `statusFloor(theme)` / `statusOnColor` (`constants/colors.ts`), `surfaceBackgrounds(theme)` exported from `antdTheme.ts` (same cache as `colorLink`), `useStatusColor()` / `themeStatusColor` (`hooks/useStatusColor.ts`). The poster-card Returning badge keeps its fixed colors (it sits on the image)
+- Contract tests per built-in theme and both Custom bases: floor on both surfaces, hue kept, unchanged when passing, ΔE ≥ 15 vs tier fills / star and between Returning / Ended / Canceled
+
+## [0.4.237] — 2026-12-07
+
+`keep-personal-data` applied. Verified with 0.4.241 (targeted).
+
+### Added
+
+- The app asks the browser to keep its storage (`navigator.storage.persist()`) on the first personal-data edit — once; unsupported browsers: nothing asked, nothing fails
+- Data panel, notes section: "Kept by the browser" / "May be cleared — export a backup" (+ "Ask the browser to keep it"), and "Last backup 40 days ago · 23 shows changed since" / "No backup yet" — live after an export, in every tab
+- Backup reminder: no backup or one older than 30 days, and 10+ shows changed since → a quiet corner notice with "Export now", once per backup period
+- Every notes export records its time in `tvdash-personal-backup` (kept by `?reset` / settings reset like the personal data; removed by "Delete my notes…")
+
+### Changed
+
+- One export path, `downloadPersonalExport` (`utils/personalBackup.ts`); pure `parseBackupRecord` / `backupStatus` (`utils/personal.ts`), `formatRelativeDays` (`utils/format.ts`), `utils/storagePersistence.ts` (`isPersisted` / `requestPersist`, never throw); thresholds in `constants/backup.ts`
+
+## [0.4.236] — 2026-12-07
+
+`your-take-shortcuts` applied. Verified with 0.4.241 (targeted).
+
+### Added
+
+- "Your take" from the keyboard on Show Detail: `f` toggles favorite, `1`–`5` rate in whole stars, `n` focuses the notes field (nothing while notes load); a short toast confirms ("Favorite on" / "Favorite off" / "Rated 4 ★"). No Dropped key, on purpose. Listed in the cheat sheet's Show Detail group; the usual rules apply (not while typing, with Ctrl / ⌘ / Alt, or under a dialog)
+
+### Changed
+
+- `PAGE_SHORTCUTS.showDetail` items carry an `owner` (`watchOrder` / `yourTake`); `ShowDetailShortcutKey<O>` keys by owner, so `WatchOrderNav` and `PersonalCard` each map exactly their own keys (pinned in `types.test.ts`); `TIMING.shortcutToast`
+
+## [0.4.235] — 2026-12-07
+
+`similar-show-reasons` applied. Verified with 0.4.241 (targeted).
+
+### Added
+
+- Show Detail "More like this" says why: each suggestion carries one short line — up to two of "Same creator", "N shared genres", "N shared keywords", "Same network", in that order — and a "Not started" mark on shows not yet begun; both are part of the suggestion's accessible name. Ranking unchanged
+
+### Changed
+
+- `similarShows` returns `{ show, reasons }` per suggestion (shared creator / network, shared distinct genre / keyword counts, from the same pass as the score); `similarReasonLabel(reasons)` builds the line (`utils/derive.ts`)
+
+## [0.4.234] — 2026-12-07
+
+`dropped-on-show-detail` applied. Verified with 0.4.241 (targeted).
+
+### Added
+
+- Show Detail says when a show is dropped: a "Dropped" tag in the hero next to the status (styled like the Shows grid chip) and "Dropped at N %" first in Watch History (the current completion — the point of dropping isn't recorded); Time left and Next stay below it, smaller. Live: toggling the switch in Your take adds / removes both
+
+## [0.4.233] — 2026-12-07
+
+`rotating-highlights` applied. Verified with 0.4.241 (targeted).
+
+### Added
+
+- Dashboard Highlights rotate daily: six candidates (Most Watched, Top Rated, Newest Release, Longest, Most Episodes, Hidden Gem) and three shown per local calendar day — the same all day and in every tab, three different shows when possible, a candidate with no show only as a filler, shown in the table's order
+- `fnv1a(text)` (`utils/hash.ts`; `hashWarnings` built on it, output unchanged) and `localDayKey(date)` (`utils/format.ts`; also used by `exportFileName`)
+
+### Changed
+
+- e2e: the Highlights cases fix the clock to a pinned day (2026-12-02); a new case checks another day (2026-12-01) shows a different set; the real-CSV smoke test accepts every highlight label
 ## [0.4.232] — 2026-12-07
 
 `/code-review` fixes for 0.4.226–0.4.231. **Verified locally** 2026-12-07, for 0.4.226–0.4.232 (targeted): vitest 16 files / 411 tests green (`showFilters`, `FilterBar`, `ShowsPage`, `color`, `format`, `colors`, `PosterThumb`, `picker`, `WatchPicker`, `progress`, `ContinueWatching`, `DashboardPage`, `ShowDetailPage`, `derive`, `src/demo`); `npm run lint`, `tsc -b`, format check green. e2e `shows`, `dashboard`, `show-detail`, `quick-switcher`, `reduced-motion`, `data-source`: first run 126 / 134 — 8 failures from these changes, not flakes: `pickOption` matched exact option text (options now carry a count, "Japanese · 1") and 5 assertions read `textContent`, which now includes the poster placeholder's `aria-hidden` initials ("UUnknowny"). Fixed in the tests (`pickOption` accepts a ` · n` suffix; new `shownTexts()` drops aria-hidden parts); `shows` + `quick-switcher` rerun 63 / 63. Not run: `npm run e2e:visual` (no baselines yet) and `npm run screenshots`.
@@ -29,7 +162,7 @@
 
 ## [0.4.230] — 2026-12-07
 
-`continue-new-episodes`: Continue Watching explains a re-opened show. The skeleton / header-height look and the README screenshot retake are still open. Verified with 0.4.232 (targeted).
+`continue-new-episodes`: Continue Watching explains a re-opened show. Verified with 0.4.232 (targeted); the header-height check and the README screenshot retake done with 0.4.241.
 
 ### Added
 
@@ -42,7 +175,7 @@
 
 ## [0.4.229] — 2026-12-07
 
-`picker-time-budget`: "What should I watch?" gets a time control. Verified with 0.4.232 (targeted); the phone-width look is still open.
+`picker-time-budget`: "What should I watch?" gets a time control. Verified with 0.4.232 (targeted); the phone-width look checked with 0.4.241.
 
 ### Added
 
@@ -50,7 +183,7 @@
 
 ## [0.4.228] — 2026-12-07
 
-`demo-visual-regression`: an opt-in visual regression suite over the demo build (tooling, no app change). Not run yet: the baselines are not generated, and the "it bites" proof and the README-shots pixel check are still open (lint, `tsc` and the e2e list checked with 0.4.232).
+`demo-visual-regression`: an opt-in visual regression suite over the demo build (tooling, no app change). Baselines generated, the "it bites" proof and the README-shots check done with 0.4.241 (lint, `tsc` and the e2e list checked with 0.4.232).
 
 ### Added
 
@@ -62,7 +195,7 @@
 
 ## [0.4.227] — 2026-12-07
 
-`poster-initials-fallback`: a show without a usable poster shows its initials over a genre-tinted gradient instead of a camera icon; posters fade in. Verified with 0.4.232 (targeted); the dev look-over and the README screenshot retake are still open.
+`poster-initials-fallback`: a show without a usable poster shows its initials over a genre-tinted gradient instead of a camera icon; posters fade in. Verified with 0.4.232 (targeted); the dev look-over and the README screenshot retake done with 0.4.241.
 
 ### Changed
 

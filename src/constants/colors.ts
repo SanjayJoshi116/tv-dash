@@ -1,6 +1,6 @@
 import { KNOWN_GENRES, KNOWN_STATUSES, type KnownStatus, type TvGenre } from '../types/series'
 import { lookup } from '../utils/lookup'
-import { paletteAt, readableTextOn, tintWithContrast } from '../utils/color'
+import { deltaE, paletteAt, readableTextOn, tintWithContrast, withContrast } from '../utils/color'
 import type { Theme, Tier } from '../types/theme'
 
 // Semantic color tables and tier math: genres, rating / completion tiers, statuses
@@ -173,6 +173,46 @@ export const STATUSES = {
 export function statusHex(status: string, fallback: string): string {
   return lookup<StatusStyle>(STATUSES, status)?.hex ?? fallback
 }
+
+// A status color drawn on a theme surface (status chart + legend, Dashboard Watch Status bars,
+// status icons): its hue kept, lightness shifted only as far as needed to reach `floor` on every
+// surface — unchanged where the standard hex already passes. Pure, with the surfaces passed in, so
+// this module never pulls in antd's token derivation: components call themeStatusColor
+// (antdTheme.ts), which binds the theme's surfaces and floor. Unknown statuses: the fallback chart
+// color, which already passes (a no-op shift). Not for the poster badge (on the image: hex / onHex).
+// `avoid` (the theme's tier fills and star): a known status keeps shifting until it is also
+// STATUS_MIN_DELTA_E away from each, so a status never reads as a rating / completion tier.
+export const STATUS_MIN_DELTA_E = 15
+export function statusColor(
+  status: string,
+  surfaces: readonly string[],
+  floor: number,
+  fallback: string,
+  avoid: readonly string[] = []
+): string {
+  const hex = lookup<StatusStyle>(STATUSES, status)?.hex
+  if (hex === undefined) return withContrast(fallback, surfaces, floor)
+  return withContrast(hex, surfaces, floor, (c) =>
+    avoid.every((a) => deltaE(c, a) >= STATUS_MIN_DELTA_E)
+  )
+}
+
+// What a status color on a theme surface must stay apart from
+export const statusAvoidColors = (theme: Theme): string[] => [
+  ...Object.values(theme.tiers).map((t) => t.fill),
+  theme.star,
+]
+
+// Non-text contrast floor (WCAG 1.4.11) unless the theme declares a stricter one (High Contrast)
+const GRAPHICS_FLOOR = 3
+export const statusFloor = (theme: Theme): number => theme.graphicsFloor ?? GRAPHICS_FLOOR
+
+// The "Dropped" chip (Shows grid card, Show Detail hero): one look everywhere
+export const droppedChipColors = (theme: Theme) => ({
+  background: theme.headerBg,
+  color: theme.chartText,
+  borderColor: theme.borderColor,
+})
 
 export function statusTagColor(status: string): string {
   return lookup<StatusStyle>(STATUSES, status)?.tag ?? 'default'

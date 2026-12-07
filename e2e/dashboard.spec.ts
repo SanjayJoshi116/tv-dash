@@ -99,19 +99,39 @@ test.describe('CSV warning banner', () => {
   })
 })
 
+// Highlights rotate by local day: these days are pinned in highlightCandidates.test.ts
+// (2026-12-02 → Most Watched, Top Rated, Longest; 2026-12-01 → Top Rated, Newest Release, Longest)
+const HIGHLIGHTS_DAY = new Date(2026, 11, 2, 12)
+const OTHER_HIGHLIGHTS_DAY = new Date(2026, 11, 1, 12)
+
 test.describe('Dashboard highlights', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.clock.setFixedTime(HIGHLIGHTS_DAY)
+  })
+
   test('pick the right shows, with poster fallback for a broken URL', async ({ page }) => {
     await page.goto('/')
     const most = showLinkNamed(page, 'Most Watched: Newbie')
     const top = showLinkNamed(page, 'Top Rated: Huge')
-    const newest = showLinkNamed(page, 'Newest Release: Newbie')
+    const longest = showLinkNamed(page, 'Longest: Alpha')
     await expect(most).toBeVisible()
     await expect(top).toContainText('9.1 rating')
-    await expect(newest).toContainText('2024')
+    await expect(longest).toContainText('in all')
     await expect(posterPlaceholder(top)).toHaveCount(1) // broken poster
     await expect(top.locator('img')).toHaveCount(0)
     await expect(most.locator('img')).toHaveCount(1) // good poster
     await expect(top).toHaveAttribute('href', '/shows/4')
+    // Newbie is also the newest show: one show, one highlight
+    await expect(showLinkNamed(page, 'Newest Release: Newbie')).toHaveCount(0)
+  })
+
+  test('another day, another set', async ({ page }) => {
+    await page.clock.setFixedTime(OTHER_HIGHLIGHTS_DAY)
+    await page.goto('/')
+    await expect(showLinkNamed(page, 'Newest Release: Newbie')).toContainText('2024')
+    await expect(showLinkNamed(page, 'Top Rated: Huge')).toBeVisible()
+    await expect(showLinkNamed(page, 'Longest: Alpha')).toBeVisible()
+    await expect(showLinkNamed(page, 'Most Watched: Newbie')).toHaveCount(0)
   })
 
   test('cards are links: click and Enter open the show', async ({ page }) => {

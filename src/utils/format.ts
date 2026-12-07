@@ -155,6 +155,27 @@ export function isIsoDate(s: string): s is IsoDate {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s
 }
 
+export const DAY_MS = 24 * 60 * 60 * 1000
+
+// Calendar days between two times in local time: "today", "1 day ago", "40 days ago" (a future
+// time reads as today)
+export function formatRelativeDays(then: number, now: number): string {
+  const start = (t: number) => {
+    const d = new Date(t)
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  }
+  // Rounded: a DST day is 23 or 25 hours
+  const days = Math.round((start(now) - start(then)) / DAY_MS)
+  return days <= 0 ? 'today' : getRelativeFormat().format(-days, 'day')
+}
+
+// The user's local calendar day as YYYY-MM-DD (export file names, the daily Highlights choice) —
+// local time on purpose, unlike CSV dates (UTC)
+export function localDayKey(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
 // A parsed date, read and shown in UTC (so never a day off — a loose Date parse would read it in
 // local time and shift it); unknown → '–'. The parser already rejected anything that isn't YYYY-MM-DD
 export function formatDate(iso: IsoDate | null): string {

@@ -121,6 +121,10 @@ test.describe('More like this', () => {
         networks: 'Other',
         rating: '9.9',
         poster: '',
+        // Not started: its suggestion carries the mark
+        seasonsWatched: '',
+        episodesWatched: '0',
+        runtimeWatched: '0',
       }),
       row({
         id: 4,
@@ -144,6 +148,18 @@ test.describe('More like this', () => {
     await expect(items(page).nth(1).locator('img')).toHaveCount(0)
     await expect(posterPlaceholder(items(page).nth(1))).toBeVisible()
     await expect(items(page).nth(1)).toContainText('9.9')
+  })
+
+  test('each suggestion says why; a not-started one is marked', async ({ page }) => {
+    await page.goto('/shows/1')
+    const twin = items(page).nth(0)
+    const loose = items(page).nth(1)
+    await expect(twin.locator('.similar-reason')).toHaveText('Same creator · 2 shared genres')
+    await expect(twin.locator('.similar-not-started')).toHaveCount(0)
+    await expect(twin).toHaveAccessibleName(/, Same creator · 2 shared genres$/)
+    await expect(loose.locator('.similar-reason')).toHaveText('1 shared genre')
+    await expect(loose.locator('.similar-not-started')).toHaveText('Not started')
+    await expect(loose).toHaveAccessibleName(/, 1 shared genre, not started$/)
   })
 
   test('hidden for a show nothing overlaps', async ({ page }) => {

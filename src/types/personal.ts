@@ -24,4 +24,12 @@ export interface PersonalPatch {
 
 export const PERSONAL_NOTES_MAX = 2000
 
+// The backup record (tvdash-personal-backup): last export, last reminder (ms; null = never) and
+// whether the browser was already asked to keep storage
+export interface BackupRecord {
+  lastExportAt: number | null
+  remindedAt: number | null
+  persistAsked: boolean
+}
+
 export type MineFilter = 'favorites' | 'rated' | 'dropped'

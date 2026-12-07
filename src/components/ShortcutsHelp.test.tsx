@@ -29,5 +29,15 @@ it('global group: quick switcher, go-to keys in nav order, then the rest', async
 it('page groups are titled with the page name from the table', async () => {
   render(<ShortcutsHelp open onClose={() => {}} />)
   const detail = await screen.findByRole('region', { name: 'Show Detail page' })
-  expect(labels(detail)).toEqual(['Show watched before', 'Show watched after'])
+  expect(labels(detail)).toEqual([
+    'Show watched before',
+    'Show watched after',
+    'Toggle favorite',
+    'Rate 1 star',
+    'Rate 2 stars',
+    'Rate 3 stars',
+    'Rate 4 stars',
+    'Rate 5 stars',
+    'Focus notes',
+  ])
 })

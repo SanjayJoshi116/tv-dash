@@ -387,34 +387,61 @@ export function seasonsWatchedDepth(data: TvData): Bucket<string>[] {
 // keywords still matches on genres); a shared creator is a stronger signal than a shared network
 export const SIMILARITY_WEIGHTS = { genres: 1, keywords: 1, creator: 0.5, network: 0.25 } as const
 
-// Share of distinct values two lists have in common (0 when both are empty)
-function jaccard(a: ReadonlySet<string>, b: readonly string[]): number {
+// Distinct values of `b` also in `a`, and their share of the union (0 when both are empty)
+function overlap(
+  a: ReadonlySet<string>,
+  b: readonly string[]
+): { shared: number; jaccard: number } {
   const bs = new Set(b)
   let shared = 0
   for (const v of bs) if (a.has(v)) shared++
   const union = a.size + bs.size - shared
-  return union === 0 ? 0 : shared / union
+  return { shared, jaccard: union === 0 ? 0 : shared / union }
 }
 
 const sharesAny = (a: ReadonlySet<string>, b: readonly string[]) => b.some((v) => a.has(v))
 
-// Up to n other shows most like `target` (exact-string Set matches — never object keys). Score 0 →
-// never suggested. Ties: rating (unknown last), then later CSV row (= more recently watched) first.
-export function similarShows(target: TvSeries, data: TvData, n = 6): TvData {
+// Why a show was suggested: a creator / network in common, shared distinct genres / keywords
+export interface SimilarityReasons {
+  creator: boolean
+  genres: number
+  keywords: number
+  network: boolean
+}
+
+export interface SimilarShow {
+  show: TvSeries
+  reasons: SimilarityReasons
+}
+
+// Up to n other shows most like `target` (exact-string Set matches — never object keys), each with
+// the reasons its score came from. Score 0 → never suggested, so every suggestion has a reason.
+// Ties: rating (unknown last), then later CSV row (= more recently watched) first.
+export function similarShows(target: TvSeries, data: TvData, n = 6): readonly SimilarShow[] {
   const genres = new Set(target.genres)
   const keywords = new Set(target.keywords)
   const creators = new Set(target.creators)
   const networks = new Set(target.networks)
   const W = SIMILARITY_WEIGHTS
-  const scored: { s: TvSeries; score: number; index: number }[] = []
+  const scored: { s: TvSeries; reasons: SimilarityReasons; score: number; index: number }[] = []
   data.forEach((s, index) => {
     if (s.tvId === target.tvId) return
+    const g = overlap(genres, s.genres)
+    const k = overlap(keywords, s.keywords)
+    const creator = sharesAny(creators, s.creators)
+    const network = sharesAny(networks, s.networks)
     const score =
-      W.genres * jaccard(genres, s.genres) +
-      W.keywords * jaccard(keywords, s.keywords) +
-      (sharesAny(creators, s.creators) ? W.creator : 0) +
-      (sharesAny(networks, s.networks) ? W.network : 0)
-    if (score > 0) scored.push({ s, score, index })
+      W.genres * g.jaccard +
+      W.keywords * k.jaccard +
+      (creator ? W.creator : 0) +
+      (network ? W.network : 0)
+    if (score > 0)
+      scored.push({
+        s,
+        reasons: { creator, genres: g.shared, keywords: k.shared, network },
+        score,
+        index,
+      })
   })
   scored.sort(
     (a, b) =>
@@ -422,7 +449,21 @@ export function similarShows(target: TvSeries, data: TvData, n = 6): TvData {
       compareDescNullsLast(a.s.voteAverage, b.s.voteAverage) ||
       b.index - a.index
   )
-  return scored.slice(0, n).map((x) => x.s)
+  return scored.slice(0, n).map((x) => ({ show: x.s, reasons: x.reasons }))
+}
+
+// "Same creator · 2 shared genres": the first two reasons that apply, in a fixed order (creator,
+// genres, keywords, network — most specific first)
+export function similarReasonLabel(r: SimilarityReasons): string {
+  return [
+    r.creator && 'Same creator',
+    r.genres > 0 && countLabel(r.genres, ['shared genre', 'shared genres']),
+    r.keywords > 0 && countLabel(r.keywords, ['shared keyword', 'shared keywords']),
+    r.network && 'Same network',
+  ]
+    .filter((x): x is string => typeof x === 'string')
+    .slice(0, 2)
+    .join(' · ')
 }
 
 export interface WatchOrderNeighbors {
