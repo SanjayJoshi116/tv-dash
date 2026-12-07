@@ -22,6 +22,7 @@ import {
   buildSearchIndex,
   clearFilters,
   DEFAULT_FILTERS,
+  facetCounts,
   filterAndSortShows,
   filtersToParams,
   hasActiveFilters,
@@ -175,6 +176,12 @@ export function ShowsPage() {
     () => filterAndSortShows(data, deferredFilters, searchIndex, marks),
     [data, deferredFilters, searchIndex, marks]
   )
+  // Option counts for FilterBar's facet Selects — same pipeline + deferred filters as the list, so
+  // a count always agrees with it. Off on partial rows (no totals) and close matches (all 0)
+  const counts = useMemo(
+    () => (partial || fuzzy ? null : facetCounts(data, deferredFilters, searchIndex, marks)),
+    [partial, fuzzy, data, deferredFilters, searchIndex, marks]
+  )
 
   // Clamp page in-render when the list is shorter than the URL's page (bookmark, shrunk data).
   // size=all: one page (the URL never carries a page then)
@@ -278,6 +285,7 @@ export function ShowsPage() {
             onChange={handleFiltersChange}
             resultCount={filtered.length}
             closeMatches={fuzzy}
+            counts={counts}
             onExport={handleExport}
             hasPersonal={Object.keys(entries).length > 0}
             notesLoaded={notesLoaded}

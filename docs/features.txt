@@ -1,5 +1,5 @@
 TV Dashboard — Feature List
-Version 0.4.225
+Version 0.4.232
 
 ═══════════════════════════════════════
 DASHBOARD PAGE
@@ -33,7 +33,10 @@ DASHBOARD PAGE
   genres, Open show. Random but favours higher-rated shows (unrated =
   library average); never a completed show. Either / Continue / Start new
   and mood chips (genres among the candidates) narrow it; Pick again never
-  repeats the current show while there's another. Nothing left → a friendly
+  repeats the current show while there's another. A time control (Any
+  time / 30m / 1h / An evening; not saved) favours shows whose episodes
+  fit, and among those, ones you can finish in that time; it never hides a
+  show. Nothing left → a friendly
   message; nothing matching → Clear. Shortcuts are off while it's open;
   Escape closes it and returns focus to the button
 - Stat row (5 cards): shows watched, hours watched, avg rating, episodes
@@ -46,7 +49,10 @@ DASHBOARD PAGE
   tag on cards whose show status is "Returning Series"; "View all" opens
   every in-progress show on Shows; time left per row ("· 3h 20m left",
   "· 2d 4h left" from a day up; hidden when the runtime is unknown); Most watched / Least time left
-  order toggle (per visit) — unknown runtime last
+  order toggle (per visit) — unknown runtime last; a "New episodes" tag
+  when the last episode aired after you last watched (both dates known),
+  and the header counts them ("· 2 with new episodes", all in-progress
+  shows, not only the listed ones)
 - Recently Watched: last 3 entries from CSV (row-order based)
 - Sidebar tabs: Top Genres / Watch Status / Ratings (rating-distribution
   mini bar chart), icon-labeled; each Top Genres / Watch Status bar is a
@@ -82,7 +88,11 @@ SHOWS PAGE
   "12 / 62 eps", a "Completed" mark for finished shows
 - Mouse hover (½ s) on a card: preview with tagline, overview excerpt and
   status tag with its icon (not on touch screens or keyboard focus)
-- TMDB posters load a size close to how big they're drawn (srcset)
+- TMDB posters load a size close to how big they're drawn (srcset) and
+  fade in once loaded (at once under reduced motion)
+- No poster (or a broken one): the show's initials over a gradient tinted
+  by its first genre, in the theme's colors (cards, table, Dashboard rows,
+  Quick switcher, picker, Show Detail hero)
 - Default sort: Recently Watched (CSV row order, newest first)
 - Sort options: Recently watched, Rating, Popularity, Year, Watch time,
   Progress (% watched), Episodes watched, Name — each ascending or
@@ -111,6 +121,11 @@ SHOWS PAGE
   selected statuses, one chip per status) — both option lists built from
   the loaded CSV (no options that always give 0 results); statuses in a
   fixed order (Returning Series, Ended, Canceled, …), unknown ones last
+- Genre / status / language / network options show how many shows each
+  would match with the other filters ("Drama · 42"; genres per All / Any);
+  0 = dimmed, still selectable (no number under a search: it may still
+  find close matches); none while showing close matches or while
+  a big file is still loading
 - Filter by watch progress: Not started / In progress / Completed (same
   rules as the Dashboard sections); older saved filters load as All
 - "More filters" panel (toggle shows how many are active; opens by itself

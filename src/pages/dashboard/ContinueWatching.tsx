@@ -2,9 +2,9 @@ import { Button, Col, Progress, Row, Segmented, Tag, Typography } from 'antd'
 import { PlayCircleOutlined } from '@ant-design/icons'
 import type { TvData } from '../../types/series'
 import type { Theme } from '../../types/theme'
-import { showName } from '../../utils/derive'
-import { minutesLeft, progressPercent, progressShare } from '../../utils/progress'
-import { formatDuration } from '../../utils/format'
+import { showAccessibleName, showName } from '../../utils/derive'
+import { hasNewEpisodes, minutesLeft, progressPercent, progressShare } from '../../utils/progress'
+import { formatCount, formatDuration } from '../../utils/format'
 import type { ContinueOrder } from '../../utils/showFilters'
 import { showsLink } from '../../utils/showsLink'
 import { STATUSES } from '../../constants/colors'
@@ -22,9 +22,19 @@ interface Props {
   onOrderChange: (order: ContinueOrder) => void
   theme: Theme
   go: Go
+  // In-progress shows with new episodes among every show the section could list (beyond the
+  // limit too) — the header count; 0 = no count
+  newCount: number
 }
 
-export function ContinueWatching({ shows, order, onOrderChange, theme, go }: Props) {
+const SMALL_TAG = {
+  fontSize: FONT.micro,
+  margin: 0,
+  lineHeight: '16px',
+  paddingInline: 4,
+} as const
+
+export function ContinueWatching({ shows, order, onOrderChange, theme, go, newCount }: Props) {
   return (
     <div>
       <div
@@ -39,6 +49,15 @@ export function ContinueWatching({ shows, order, onOrderChange, theme, go }: Pro
         <Title level={5} style={{ margin: 0, marginRight: 'auto' }}>
           <PlayCircleOutlined style={{ marginRight: 6 }} />
           Continue Watching
+          {newCount > 0 && (
+            <Text
+              id="continue-new-count"
+              type="secondary"
+              style={{ fontSize: FONT.small, fontWeight: 'normal', marginLeft: 8 }}
+            >
+              · {formatCount(newCount)} with new episodes
+            </Text>
+          )}
         </Title>
         <Segmented<ContinueOrder>
           size="small"
@@ -61,9 +80,14 @@ export function ContinueWatching({ shows, order, onOrderChange, theme, go }: Pro
           // In progress ⇒ the share is known
           const pct = progressPercent(progressShare(series))
           const left = minutesLeft(series)
+          const isNew = hasNewEpisodes(series)
           return (
             <Col key={series.tvId} xs={24} sm={12} xl={8}>
-              <ShowRowCard series={series} bg={theme.posterFallbackBg}>
+              <ShowRowCard
+                series={series}
+                bg={theme.posterFallbackBg}
+                ariaLabel={isNew ? `${showAccessibleName(series)}, new episodes` : undefined}
+              >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
                   <Text
                     strong
@@ -72,16 +96,15 @@ export function ContinueWatching({ shows, order, onOrderChange, theme, go }: Pro
                   >
                     {showName(series)}
                   </Text>
+                  {isNew && (
+                    // `processing`: the theme's info color (a ConfigProvider token), apart from
+                    // the green Airing tag
+                    <Tag color="processing" style={SMALL_TAG}>
+                      New episodes
+                    </Tag>
+                  )}
                   {series.status === 'Returning Series' && (
-                    <Tag
-                      color={STATUSES['Returning Series'].tag}
-                      style={{
-                        fontSize: FONT.micro,
-                        margin: 0,
-                        lineHeight: '16px',
-                        padding: '0 4px',
-                      }}
-                    >
+                    <Tag color={STATUSES['Returning Series'].tag} style={SMALL_TAG}>
                       {STATUSES['Returning Series'].short}
                     </Tag>
                   )}

@@ -6,7 +6,7 @@ import {
   content,
   GOOD_POSTER,
   descriptionValue,
-  fallbackIcon,
+  posterPlaceholder,
   isMarkedNode,
   markNode,
   row,
@@ -32,7 +32,7 @@ test.describe('Show Detail unknown values', () => {
     await expect(page.locator('body')).not.toContainText('N/A')
     await expect(page.locator('body')).not.toContainText(/\b0\.0\b/)
     await expect(heroImg(page)).toHaveCount(0) // empty poster
-    await expect(fallbackIcon(content(page)).first()).toBeVisible()
+    await expect(posterPlaceholder(content(page)).first()).toBeVisible()
   })
 
   test('fractional season count and zero runtime render "–"', async ({ page }) => {
@@ -79,7 +79,7 @@ test('stat tiles never overflow or clip their value at in-between widths', async
 test('poster fallback is per URL across client-side navigation', async ({ page }) => {
   await page.goto('/shows/1') // broken poster
   await expect(page.getByText('Alpha').first()).toBeVisible()
-  await expect(fallbackIcon(content(page)).first()).toBeVisible()
+  await expect(posterPlaceholder(content(page)).first()).toBeVisible()
   await expect(heroImg(page)).toHaveCount(0)
 
   await spaNavigate(page, '/shows/5') // same component instance, good poster
@@ -142,7 +142,7 @@ test.describe('More like this', () => {
     await expect(items(page).nth(1)).toHaveAccessibleName(/^Loose, /)
     await expect(items(page).nth(0)).toHaveAttribute('href', '/shows/2')
     await expect(items(page).nth(1).locator('img')).toHaveCount(0)
-    await expect(fallbackIcon(items(page).nth(1))).toBeVisible()
+    await expect(posterPlaceholder(items(page).nth(1))).toBeVisible()
     await expect(items(page).nth(1)).toContainText('9.9')
   })
 
@@ -392,7 +392,7 @@ test.describe('Poster tint', () => {
 test('a broken poster → no tint', async ({ page }) => {
   await page.goto('/shows/1') // Alpha: BROKEN_POSTER
   await expect(page.locator('#show-hero')).toBeVisible()
-  await expect(fallbackIcon(page.locator('#show-hero')).first()).toBeVisible()
+  await expect(posterPlaceholder(page.locator('#show-hero')).first()).toBeVisible()
   await expect(page.locator('#show-hero')).not.toHaveAttribute('data-tinted', 'true')
 })
 

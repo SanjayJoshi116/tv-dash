@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { FilterBar } from './FilterBar'
-import { DEFAULT_FILTERS } from '../utils/showFilters'
+import { DEFAULT_FILTERS, type FacetCounts } from '../utils/showFilters'
 import { makeSeries } from '../utils/series.fixture'
 import { stubMatchMedia } from '../hooks/matchMedia.fixture'
 import type { Filters } from '../types/filters'
@@ -158,5 +158,68 @@ describe('search: did you mean', () => {
     type('fractoin')
     // No suggestion at all for this text, so no dropdown to wait for
     expect(dymOption()).toBeUndefined()
+  })
+})
+
+describe('facet option counts', () => {
+  const openGenres = () => {
+    const input = document.getElementById('shows-genre-filter')!
+    fireEvent.mouseDown(input.closest('.ant-select-selector')!)
+  }
+  const option = (name: string) =>
+    [...document.querySelectorAll<HTMLElement>('.ant-select-item-option')].find((o) =>
+      o.textContent?.startsWith(name)
+    )!
+  const counted = (counts: FacetCounts | null, onChange = vi.fn(), search = '') =>
+    render(
+      <FilterBar
+        data={data}
+        filters={{ ...DEFAULT_FILTERS, search }}
+        onChange={onChange}
+        resultCount={2}
+        onExport={() => {}}
+        counts={counts}
+      />
+    )
+  const empty = new Map<string, number>()
+
+  it('options show their counts; a 0 option is dimmed and still selectable', async () => {
+    stubMatchMedia(true)
+    const onChange = vi.fn()
+    counted(
+      { genres: new Map([['Drama', 1]]), statuses: empty, languages: empty, networks: empty },
+      onChange
+    )
+    openGenres()
+    await waitFor(() => expect(option('Drama')).toBeTruthy())
+    expect(option('Drama').textContent).toBe('Drama · 1')
+    const crime = option('Crime')
+    expect(crime.textContent).toBe('Crime · 0')
+    expect(crime.querySelector('.ant-typography-secondary')).toBeTruthy()
+    expect(crime.getAttribute('aria-disabled')).not.toBe('true')
+    fireEvent.click(crime)
+    expect(onChange).toHaveBeenCalledWith({ ...DEFAULT_FILTERS, genres: ['Crime'] })
+  })
+
+  it('a search is active: a 0 shows no number (it may still list close matches)', async () => {
+    stubMatchMedia(true)
+    counted(
+      { genres: new Map([['Drama', 1]]), statuses: empty, languages: empty, networks: empty },
+      vi.fn(),
+      'harbr'
+    )
+    openGenres()
+    await waitFor(() => expect(option('Drama')).toBeTruthy())
+    expect(option('Drama').textContent).toBe('Drama · 1')
+    expect(option('Crime').textContent).toBe('Crime')
+    expect(option('Crime').querySelector('.ant-typography-secondary')).toBeNull()
+  })
+
+  it('no counts → plain labels', async () => {
+    stubMatchMedia(true)
+    counted(null)
+    openGenres()
+    await waitFor(() => expect(option('Drama')).toBeTruthy())
+    expect(option('Drama').textContent).toBe('Drama')
   })
 })

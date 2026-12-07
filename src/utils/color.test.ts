@@ -5,6 +5,7 @@ import {
   deltaE,
   hexToHsl,
   hexToLab,
+  mixColors,
   withAlpha,
   hslToHex,
   parseHex,
@@ -176,5 +177,24 @@ describe('paletteAt', () => {
       '#000002',
     ])
     expect(paletteAt(palette, -1)).toBe('#000003')
+  })
+})
+
+describe('mixColors', () => {
+  it('returns the endpoints at 0 and 1 (clamped beyond)', () => {
+    expect(mixColors('#ff0000', '#0000ff', 0)).toBe('#ff0000')
+    expect(mixColors('#ff0000', '#0000ff', 1)).toBe('#0000ff')
+    expect(mixColors('#ff0000', '#0000ff', -1)).toBe('#ff0000')
+    expect(mixColors('#ff0000', '#0000ff', 2)).toBe('#0000ff')
+  })
+
+  it('blends per channel at the midpoint (short hex too)', () => {
+    expect(mixColors('#000000', '#ffffff', 0.5)).toBe('#808080')
+    expect(mixColors('#f00', '#00f', 0.5)).toBe('#800080')
+  })
+
+  it('invalid hex → null', () => {
+    expect(mixColors('red', '#000000', 0.5)).toBeNull()
+    expect(mixColors('#000000', '#12345', 0.5)).toBeNull()
   })
 })

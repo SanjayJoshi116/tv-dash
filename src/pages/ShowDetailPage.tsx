@@ -23,7 +23,6 @@ import {
   PlayCircleOutlined,
   StarFilled,
   TrophyOutlined,
-  VideoCameraOutlined,
 } from '@ant-design/icons'
 import { readyData, useShow, useTvData } from '../context/useTvDataContext'
 import { getTvIndex } from '../utils/tvIndex'
@@ -61,6 +60,7 @@ import { FilterLink } from '../components/FilterLink'
 import { showsLink } from '../utils/showsLink'
 import { ShowLink } from '../components/ShowLink'
 import { PosterThumb } from '../components/PosterThumb'
+import { PosterPlaceholder } from '../components/PosterPlaceholder'
 import { WatchOrderNav } from './showDetail/WatchOrderNav'
 import { PersonalCard } from './showDetail/PersonalCard'
 import { heroLayout } from './showDetail/heroLayout'
@@ -323,33 +323,22 @@ export function ShowDetailPage() {
                 }}
               />
             ) : (
-              <div
+              <PosterPlaceholder
                 key={series.tvId}
-                data-morph="hero"
+                morph="hero"
+                series={series}
+                size={56}
+                bg={theme.posterFallbackBg}
                 style={{
                   viewTransitionName: POSTER_MORPH_NAME,
                   width: hero.posterWidth,
                   maxWidth: 280,
                   aspectRatio: '2/3',
                   borderRadius: 12,
-                  background: theme.posterFallbackBg,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 12,
                   flexShrink: 0,
                   border: `1px solid ${theme.borderColor}`,
                 }}
-              >
-                <VideoCameraOutlined style={{ fontSize: 48, opacity: 0.4 }} />
-                <Text
-                  type="secondary"
-                  style={{ fontSize: FONT.small, textAlign: 'center', padding: '0 12px' }}
-                >
-                  No Poster
-                </Text>
-              </div>
+              />
             )}
 
             <div style={{ flex: 1, minWidth: 0 }}>

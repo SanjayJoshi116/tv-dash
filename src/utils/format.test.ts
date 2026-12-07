@@ -13,10 +13,12 @@ import {
   formatRating,
   formatRuntime,
   isIsoDate,
+  posterInitials,
   relativeTime,
   truncate,
 } from './format'
 import { isoDate, tvId } from './series.fixture'
+import { showName } from './derive'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -234,5 +236,46 @@ describe('describeChange', () => {
   })
   it('nothing changed → "No changes"', () => {
     expect(describeChange({ added: [], updated: [], removed: [] })).toBe('No changes')
+  })
+})
+
+describe('posterInitials', () => {
+  it('two words → two initials, upper-cased', () => {
+    expect(posterInitials('Harbor Lights', 2)).toBe('HL')
+    expect(posterInitials('  breaking   bad  ', 2)).toBe('BB')
+  })
+
+  it('skips a leading article only when more words follow', () => {
+    expect(posterInitials('The Long Night', 2)).toBe('LN')
+    expect(posterInitials('A Very English Scandal', 2)).toBe('VE')
+    expect(posterInitials('an idea', 2)).toBe('I')
+    expect(posterInitials('The', 2)).toBe('T')
+  })
+
+  it('a single word → one initial; max 1 → one initial', () => {
+    expect(posterInitials('Severance', 2)).toBe('S')
+    expect(posterInitials('Harbor Lights', 1)).toBe('H')
+  })
+
+  it('first grapheme: accented and CJK names', () => {
+    expect(posterInitials('élite Squad', 2)).toBe('ÉS')
+    expect(posterInitials('Élite', 2)).toBe('É') // combining accent stays with its letter
+    expect(posterInitials('進撃の巨人', 2)).toBe('進')
+  })
+
+  it('a blank name reads as the "Untitled show" from showName', () => {
+    expect(posterInitials(showName({ name: '' }), 2)).toBe('US')
+  })
+
+  it('without Intl.Segmenter (Firefox < 125): the first code point, no throw', async () => {
+    // Intl's members are non-enumerable: inherit them, shadow only Segmenter
+    vi.stubGlobal(
+      'Intl',
+      Object.assign(Object.create(Intl) as typeof Intl, { Segmenter: undefined })
+    )
+    vi.resetModules() // a fresh module: the segmenter is created (or not) on first use
+    const { posterInitials: fresh } = await import('./format')
+    expect(fresh('Harbor Lights', 2)).toBe('HL')
+    expect(fresh('進撃の巨人', 2)).toBe('進')
   })
 })

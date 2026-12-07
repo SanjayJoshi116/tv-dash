@@ -1,5 +1,82 @@
 # Changelog
 
+## [0.4.232] — 2026-12-07
+
+`/code-review` fixes for 0.4.226–0.4.231. **Verified locally** 2026-12-07, for 0.4.226–0.4.232 (targeted): vitest 16 files / 411 tests green (`showFilters`, `FilterBar`, `ShowsPage`, `color`, `format`, `colors`, `PosterThumb`, `picker`, `WatchPicker`, `progress`, `ContinueWatching`, `DashboardPage`, `ShowDetailPage`, `derive`, `src/demo`); `npm run lint`, `tsc -b`, format check green. e2e `shows`, `dashboard`, `show-detail`, `quick-switcher`, `reduced-motion`, `data-source`: first run 126 / 134 — 8 failures from these changes, not flakes: `pickOption` matched exact option text (options now carry a count, "Japanese · 1") and 5 assertions read `textContent`, which now includes the poster placeholder's `aria-hidden` initials ("UUnknowny"). Fixed in the tests (`pickOption` accepts a ` · n` suffix; new `shownTexts()` drops aria-hidden parts); `shows` + `quick-switcher` rerun 63 / 63. Not run: `npm run e2e:visual` (no baselines yet) and `npm run screenshots`.
+
+### Fixed
+
+- Poster initials no longer crash pages on Firefox 115–124 (a build target): without `Intl.Segmenter` the first code point is used
+- Shows filter options under a search: an option that matches nothing exactly shows no number (choosing it may still list close matches) instead of a misleading "· 0"
+- Demo library: the show given new episodes is (or becomes) a Returning Series, so a long-ended show never gets a last-month episode
+- A test file that didn't parse (`format.test.ts`) and a test type error (`FilterBar.test.tsx`), which failed `tsc -b`, lint and vitest; unformatted new code (`format:check`)
+
+### Changed
+
+- e2e: `pickOption` accepts an option carrying a count ("Japanese · 1"); `shownTexts()` reads a row's text without the poster placeholder's `aria-hidden` initials (Shows card, quick switcher)
+- The poster initials' size is recorded as an allowed exception to the `FONT` scale (artwork scaled with the poster box)
+
+## [0.4.231] — 2026-12-07
+
+`/simplify` fixes for 0.4.226–0.4.230 (four review angles: reuse, simplification, efficiency, altitude). Verified with 0.4.232 (targeted).
+
+### Changed
+
+- Filter option counts: one `filterShows` pass reused for every facet with nothing selected (1 pass instead of 4 with no facet filter); All-mode genre counts come from the list itself, so they can't drift from it; counted with `totalsBy` (`derive.ts`, `sumBy`'s unranked Map)
+- Poster placeholder color math moved to `utils/color.ts` (`readableTextOnAll`, `tintWithContrast`), results cached per tint; `posterPlaceholderColors` only picks the genre's color
+- Continue Watching's pool is `continueCandidates` (`showFilters.ts`), shared by the list and its "new episodes" count; single-use label / color constants inlined
+- e2e: the demo-shot plumbing reuses `withThemeParam`; `Shot.title` replaces the `both()` / `headerSettled` helpers; `openSelect` / `selectOptions` helpers in `fixtures.ts`
+
+## [0.4.230] — 2026-12-07
+
+`continue-new-episodes`: Continue Watching explains a re-opened show. The skeleton / header-height look and the README screenshot retake are still open. Verified with 0.4.232 (targeted).
+
+### Added
+
+- Continue Watching: a "New episodes" tag on a show whose last episode aired after you last watched it (both dates known), also in its accessible name; the header says how many in-progress shows have new episodes ("· 2 with new episodes", counted beyond the listed ones, dropped shows left out; nothing at 0) (`hasNewEpisodes` in `utils/progress.ts`)
+- The demo library has an in-progress show with new episodes, so the public demo shows the tag
+
+### Changed
+
+- Continue Watching's small tags use padding longhands
+
+## [0.4.229] — 2026-12-07
+
+`picker-time-budget`: "What should I watch?" gets a time control. Verified with 0.4.232 (targeted); the phone-width look is still open.
+
+### Added
+
+- "What should I watch?": a time control (Any time · 30m · 1h · An evening) for the open dialog only, never saved. With a budget, shows whose episodes fit it are more likely (×4), an unknown runtime is neutral, longer episodes less likely (×0.25), and a fitting show you can finish within the budget twice as likely again; nothing is excluded. Changing it draws a new suggestion (`budgetWeight` in `utils/picker.ts`)
+
+## [0.4.228] — 2026-12-07
+
+`demo-visual-regression`: an opt-in visual regression suite over the demo build (tooling, no app change). Not run yet: the baselines are not generated, and the "it bites" proof and the README-shots pixel check are still open (lint, `tsc` and the e2e list checked with 0.4.232).
+
+### Added
+
+- `npm run e2e:visual` (local, opt-in): Playwright `toHaveScreenshot()` over the demo build: Dashboard, Shows grid, Shows table, Show Detail and the four Statistics tabs, at 1440 × 900 and 390 × 844, in Default Dark and Default Light (32 images, zero pixel tolerance), against per-platform baselines in `e2e/__visual__/`; `-- --update-snapshots` approves a deliberate change
+
+### Changed
+
+- The README screenshot plumbing (fixed clock, settled waits, themed visit) moved to a shared `e2e/shots.ts` used by both `readme.shots.ts` and the new `pages.visual.ts`
+
+## [0.4.227] — 2026-12-07
+
+`poster-initials-fallback`: a show without a usable poster shows its initials over a genre-tinted gradient instead of a camera icon; posters fade in. Verified with 0.4.232 (targeted); the dev look-over and the README screenshot retake are still open.
+
+### Changed
+
+- Poster placeholder (every thumbnail and Show Detail's hero): the show's initials (a leading The / A / An skipped; one letter on the Quick switcher's small thumbnails) over a gradient tinted by its first genre's theme chart color, plain background without a known genre; the letters are decorative (`aria-hidden`), ≥ 3:1 on both gradient stops in every built-in theme. Replaces the dim camera icon and the hero's "No Poster" text
+- Poster images fade in once loaded (at once under reduced motion; a cached image never stays hidden) and decode asynchronously
+
+## [0.4.226] — 2026-12-07
+
+`filter-option-counts`: the Shows facet filters show how many shows each option would match. Verified with 0.4.232 (targeted).
+
+### Added
+
+- Shows: each Genre, Status, Language and Network option shows how many shows it would match given the other active filters ("Drama · 42"); genres follow the match mode (All / Any); a 0 option is dimmed but still selectable (with a search active it shows no number, since it may still list close matches); no counts while the results are close matches or while a big file is still loading (`facetCounts` in `utils/showFilters.ts`)
+
 ## [0.4.225] — 2026-12-07
 
 `demo-screenshots`: the README images can be retaken from the demo build in one command (tooling, no app change). **Verified locally** 2026-12-07: `npx playwright test --list` (the `npm run e2e` config) lists no `*.shots.ts` (359 tests). `npm run screenshots` 6 / 6 (~24 s after the build); two consecutive runs pixel-identical on all six (PIL diff). Two waits fixed on the way: the Dashboard / theme-light / mobile shots waited for charts (the Dashboard's first screen has none) → settled show links; show-detail matched the header title while the page was still a skeleton → waits for the overview text. The six `docs/screenshots/*.png` retaken (1440 × 900, mobile 390 × 844) and reviewed by eye. Lint, e2e `tsc` and format check green. **Targeted rerun** 2026-12-07 over all of 0.4.221–0.4.225: vitest 10 files / 311 tests green (`colors.test.ts`, `src/demo`, `tvDataStore{,.demo,.partial}.test.ts`, `parseCsvAsync` / `parseSeriesCsv` / worker tests, `DashboardPage.test.tsx`); e2e `data-source.spec` 11 / 12: "a picked file replaces the shows in place…" timed out once at the file-chooser wait under parallel load, 3 / 3 alone (`--repeat-each=3`; logged in `BUG_BACKLOG.md`).

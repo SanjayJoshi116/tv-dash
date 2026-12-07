@@ -1,4 +1,12 @@
-import { test, expect, quickSwitcherInput as input, row, type Page, stableBox } from './fixtures'
+import {
+  test,
+  expect,
+  quickSwitcherInput as input,
+  row,
+  shownTexts,
+  type Page,
+  stableBox,
+} from './fixtures'
 import { csv } from '../src/utils/parseSeriesCsv.fixture'
 
 // Ctrl/⌘ K quick switcher: recent shows, grouped matches, where each result leads.
@@ -12,6 +20,8 @@ test.use({
 })
 
 const options = (page: Page) => page.getByRole('listbox', { name: 'Results' }).getByRole('option')
+// Option texts without the poster placeholder's (aria-hidden) initials — every row here is posterless
+const optionTexts = (page: Page) => shownTexts(options(page))
 const open = async (page: Page) => {
   await page.keyboard.press('ControlOrMeta+k')
   await expect(input(page)).toBeFocused()
@@ -21,12 +31,9 @@ test('empty field lists the most recently watched shows', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByText('Highlights')).toBeVisible()
   await open(page)
-  await expect(options(page)).toHaveText([
-    'Better Call Saul',
-    '<b>Bold</b>',
-    'Pokémon',
-    'Breaking Bad',
-  ])
+  await expect
+    .poll(() => optionTexts(page))
+    .toEqual(['Better Call Saul', '<b>Bold</b>', 'Pokémon', 'Breaking Bad'])
 })
 
 test('accent-insensitive show match → Enter opens the show and closes the switcher', async ({
@@ -35,7 +42,7 @@ test('accent-insensitive show match → Enter opens the show and closes the swit
   await page.goto('/')
   await open(page)
   await input(page).fill('pokemon')
-  await expect(options(page).first()).toHaveText('Pokémon')
+  await expect.poll(async () => (await optionTexts(page))[0]).toBe('Pokémon')
   await expect(options(page).last()).toHaveText("Search all shows for 'pokemon'")
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/shows\/2$/)
@@ -84,7 +91,7 @@ test('an exact name match → no "Did you mean"', async ({ page }) => {
   await page.goto('/')
   await open(page)
   await input(page).fill('breaking')
-  await expect(options(page).first()).toHaveText('Breaking Bad')
+  await expect.poll(async () => (await optionTexts(page))[0]).toBe('Breaking Bad')
   await expect(page.getByRole('listbox', { name: 'Results' })).not.toContainText('Did you mean')
 })
 
@@ -92,7 +99,7 @@ test('show names render as text, not markup', async ({ page }) => {
   await page.goto('/')
   await open(page)
   await input(page).fill('bold')
-  await expect(options(page).first()).toHaveText('<b>Bold</b>')
+  await expect.poll(async () => (await optionTexts(page))[0]).toBe('<b>Bold</b>')
   await expect(page.getByRole('listbox', { name: 'Results' }).locator('b')).toHaveCount(0)
 })
 

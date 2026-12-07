@@ -13,7 +13,7 @@ interface ShowRowCardProps {
   thumb?: { width: number; height: number; iconSize: number }
   header?: ReactNode
   // Defaults to showAccessibleName; Highlights prefix it with the highlight ("Top Rated: …")
-  ariaLabel?: string
+  ariaLabel?: string | undefined
   style?: CSSProperties
   padding?: number
 }

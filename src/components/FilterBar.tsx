@@ -53,11 +53,33 @@ import {
   hasActiveFilters,
   normalizeSortDir,
   searchActive,
+  type FacetCounts,
 } from '../utils/showFilters'
 
 const { Text } = Typography
 
 const MORE_FILTERS_PANEL_ID = 'shows-more-filters-panel'
+
+// A facet Select's dropdown option with its count ("Drama · 42"); 0 is dimmed, never disabled (a
+// selected option must stay removable). With a search active a 0 shows no number (picking it may
+// still list close matches, the typo fallback). No counts → no prop (the plain label). The
+// option's `label` stays the plain name, so chips and the a11y list read as before. Spread onto
+// the Select
+function countedOptions(counts: ReadonlyMap<string, number> | undefined, searching: boolean) {
+  if (!counts) return {}
+  return {
+    optionRender: (option: { label?: ReactNode; value?: string | number | null }) => {
+      const n = option.value != null ? (counts.get(String(option.value)) ?? 0) : 0
+      if (n === 0 && searching) return option.label
+      const text = (
+        <>
+          {option.label} · {formatCount(n)}
+        </>
+      )
+      return n === 0 ? <Text type="secondary">{text}</Text> : text
+    },
+  }
+}
 
 // replace: update the current history entry instead of adding one (search typing)
 export interface FilterChangeOptions {
@@ -85,6 +107,9 @@ interface Props {
   onOpenShow?: ((tvId: TvId) => void) | undefined
   // Only a big file's first rows are in (progressive first paint): no library total, no export yet
   partial?: boolean
+  // How many shows each genre / status / language / network option would match (facetCounts);
+  // null / absent = no counts (partial rows, close matches)
+  counts?: FacetCounts | null
 }
 
 export function FilterBar({
@@ -99,7 +124,10 @@ export function FilterBar({
   actions,
   onOpenShow,
   partial = false,
+  counts = null,
 }: Props) {
+  // A 0 count under a search shows no number (countedOptions)
+  const searching = searchActive(filters)
   const genreOptions = useMemo(
     () => uniqueGenres(data).map((g) => ({ label: g, value: g })),
     [data]
@@ -313,6 +341,7 @@ export function FilterBar({
       value={filters.genres}
       onChange={(genres) => onChange({ ...filters, genres })}
       options={genreOptions}
+      {...countedOptions(counts?.genres, searching)}
       maxTagCount="responsive"
       allowClear
     />
@@ -328,6 +357,7 @@ export function FilterBar({
       onChange={(statuses) => onChange({ ...filters, statuses })}
       allowClear
       options={statusOptions}
+      {...countedOptions(counts?.statuses, searching)}
       maxTagCount="responsive"
     />
   )
@@ -399,6 +429,7 @@ export function FilterBar({
       value={filters.languages}
       onChange={(languages) => onChange({ ...filters, languages })}
       options={languageOptions}
+      {...countedOptions(counts?.languages, searching)}
       optionFilterProp="label"
       maxTagCount="responsive"
       allowClear
@@ -415,6 +446,7 @@ export function FilterBar({
       value={filters.networks}
       onChange={(networks) => onChange({ ...filters, networks })}
       options={networkOptions}
+      {...countedOptions(counts?.networks, searching)}
       maxTagCount="responsive"
       allowClear
     />

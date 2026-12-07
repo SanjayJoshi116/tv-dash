@@ -26,6 +26,7 @@ import {
 import { useSuspendShortcuts } from '../../hooks/useShortcutsSuspended'
 import { PosterThumb } from '../../components/PosterThumb'
 import { FONT } from '../../constants/layout'
+import { PICKER_BUDGET_OPTIONS } from '../../constants/labels'
 import type { Go } from '../../routes/useGo'
 import { showPath } from '../../routes/paths'
 
@@ -159,7 +160,14 @@ function PickerBody({
     const next = normalizePickerOptions(data, requested, isFavorite)
     setOptions(next)
     setCurrent(
-      pickWeighted(pickerCandidates(data, next, isFavorite), mean, Math.random, current, isFavorite)
+      pickWeighted(
+        pickerCandidates(data, next, isFavorite),
+        mean,
+        Math.random,
+        current,
+        isFavorite,
+        next.budget
+      )
     )
   }
   const toggleGenre = (g: string, on: boolean) =>
@@ -189,6 +197,15 @@ function PickerBody({
         value={options.mode}
         onChange={(mode) => restrict(withPickerMode(data, options, mode, isFavorite))}
         options={MODE_OPTIONS}
+      />
+      {/* Shifts the odds toward shows that fit the time (never excludes one); not saved */}
+      <Segmented
+        id="picker-budget"
+        aria-label="Time I have"
+        block
+        value={options.budget}
+        onChange={(budget) => restrict({ ...options, budget })}
+        options={PICKER_BUDGET_OPTIONS}
       />
       {hasFavorites && (
         <Button
@@ -252,7 +269,9 @@ function PickerBody({
           // With no current pick (the choices changed under it), one candidate is enough
           disabled={candidates.length < (current ? 2 : 1)}
           onClick={() =>
-            setCurrent(pickWeighted(candidates, mean, Math.random, current, isFavorite))
+            setCurrent(
+              pickWeighted(candidates, mean, Math.random, current, isFavorite, options.budget)
+            )
           }
         >
           Pick again

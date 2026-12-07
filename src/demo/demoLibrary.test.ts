@@ -5,7 +5,7 @@ import { DEMO_COUNT, DEMO_SEED, FAMOUS_TITLES, generateDemoShows } from './demoL
 import { toCsvRow } from './csvRecord'
 import { parseSeriesCsv } from '../utils/parseSeriesCsv'
 import { csv } from '../utils/parseSeriesCsv.fixture'
-import { progressOf } from '../utils/progress'
+import { hasNewEpisodes, progressOf } from '../utils/progress'
 
 describe('generateDemoShows', () => {
   const records = generateDemoShows(DEMO_SEED, DEMO_COUNT)
@@ -42,6 +42,12 @@ describe('generateDemoShows', () => {
 
   it('at least 8 shows in progress', () => {
     expect(rows.filter((s) => progressOf(s) === 'inProgress').length).toBeGreaterThanOrEqual(8)
+  })
+
+  it('at least one in-progress show has new episodes (Continue Watching tag), still running', () => {
+    const fresh = rows.filter((s) => progressOf(s) === 'inProgress' && hasNewEpisodes(s))
+    expect(fresh.length).toBeGreaterThanOrEqual(1)
+    expect(fresh.some((s) => s.status === 'Returning Series')).toBe(true)
   })
 
   it('Last Watched known on ≥ 20 rows, non-decreasing in row order where known', () => {

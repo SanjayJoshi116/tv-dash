@@ -6,6 +6,7 @@ import {
   compareDescNullsLast,
   recentFirst,
   showName,
+  totalsBy,
   uniqueGenres,
   yearBounds,
 } from './derive'
@@ -132,12 +133,16 @@ function parseRange(raw: unknown, kind: 'rating' | 'years'): Range | null {
 // slice so "least time left" picks the right shows. Ties (and the default order) by share watched;
 // unknown runtime goes last under leastTime. Never mutates.
 export type ContinueOrder = 'mostWatched' | 'leastTime'
+
+// Every show Continue Watching could list (before order + limit) — also its "new episodes" count
+export const continueCandidates = (data: TvData): TvSeriesView[] =>
+  getTvIndex(data).views.filter((v) => v.progressState === 'inProgress')
+
 export function continueWatching(data: TvData, order: ContinueOrder, n: number): TvData {
   // In progress ⇒ totalEpisodes > 0, so progress is never null here
   const byWatched = (a: TvSeriesView, b: TvSeriesView) =>
     compareDescNullsLast(a.progress, b.progress)
-  return getTvIndex(data)
-    .views.filter((v) => v.progressState === 'inProgress')
+  return continueCandidates(data)
     .sort(
       order === 'leastTime'
         ? (a, b) => compareAscNullsLast(a.remainingMinutes, b.remainingMinutes) || byWatched(a, b)
@@ -471,6 +476,38 @@ export function filterShows(
   }
 
   return result
+}
+
+// ── Facet counts ─────────────────────────────────────────────────────────────────────────────
+// How many shows each genre / status / language / network option would leave in the list, given
+// every other active filter (FilterBar's option counts). Each facet re-runs filterShows with its
+// own selection cleared, so a count always agrees with the list it predicts (a facet with nothing
+// selected reuses the full result). Genres follow the match mode: All → a show counts for g when it
+// has every selected genre and g, i.e. counted over the result itself; Any → when it has g. A show
+// counts once per network / genre. Options absent from a map count 0.
+export interface FacetCounts {
+  genres: ReadonlyMap<string, number>
+  statuses: ReadonlyMap<string, number>
+  languages: ReadonlyMap<string, number>
+  networks: ReadonlyMap<string, number>
+}
+
+export function facetCounts(
+  data: TvData,
+  filters: Filters,
+  index?: ReadonlyMap<TvSeries, string>,
+  personal?: PersonalData
+): FacetCounts {
+  const all = filterShows(data, filters, index, personal)
+  // The list with one facet cleared — the full result when that facet has nothing selected
+  const without = (facet: 'genres' | 'statuses' | 'languages' | 'networks') =>
+    filters[facet].length ? filterShows(data, { ...filters, [facet]: [] }, index, personal) : all
+  return {
+    genres: totalsBy(filters.genreMode === 'all' ? all : without('genres'), (s) => s.genres),
+    statuses: totalsBy(without('statuses'), (s) => s.status),
+    languages: totalsBy(without('languages'), (s) => s.language),
+    networks: totalsBy(without('networks'), (s) => s.networks),
+  }
 }
 
 // Sort in the chosen direction: unknown values last either way, ties in input order (stable sort);

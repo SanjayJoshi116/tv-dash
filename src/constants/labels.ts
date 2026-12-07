@@ -1,5 +1,7 @@
 import type { GenreMode, Progress, SortKey } from '../types/filters'
 import type { MineFilter } from '../types/personal'
+import type { PickerBudget } from '../utils/picker'
+import { formatDuration } from '../utils/format'
 
 // User-facing option labels and copy: menus, filter chips, stat tile info
 
@@ -58,4 +60,12 @@ export const MINE_OPTIONS = (Object.keys(MINE_LABELS) as MineFilter[]).map((valu
 export const GENRE_MODE_OPTIONS: { label: string; value: GenreMode }[] = [
   { label: 'All genres', value: 'all' },
   { label: 'Any genre', value: 'any' },
+]
+
+// "What should I watch?" time control (WatchPicker): Any time · 30m · 1h · An evening (3 hours)
+export const PICKER_BUDGET_OPTIONS: { label: string; value: PickerBudget }[] = [
+  { label: 'Any time', value: 'any' },
+  { label: formatDuration(30), value: 30 },
+  { label: formatDuration(60), value: 60 },
+  { label: 'An evening', value: 180 },
 ]

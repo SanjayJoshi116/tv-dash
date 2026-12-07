@@ -26,6 +26,20 @@ export function withAlpha(color: string, alpha: number): string {
   return rgb ? `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha})` : color
 }
 
+// `a` blended toward `b` by `t` (0 → a, 1 → b, clamped), per RGB channel — an opaque color, so a
+// contrast against it is testable (unlike an alpha tint over an unknown parent). Invalid hex → null
+export function mixColors(a: string, b: string, t: number): string | null {
+  const ra = parseHex(a)
+  const rb = parseHex(b)
+  if (!ra || !rb) return null
+  const k = Math.min(1, Math.max(0, t))
+  return rgbToHex([
+    ra[0] + (rb[0] - ra[0]) * k,
+    ra[1] + (rb[1] - ra[1]) * k,
+    ra[2] + (rb[2] - ra[2]) * k,
+  ])
+}
+
 export function rgbToHex([r, g, b]: Rgb): string {
   return (
     '#' +
@@ -148,6 +162,42 @@ export function withContrast(color: string, backgrounds: readonly string[], min:
     const c = parseHex(hex)
     if (!c || bgRgbs.every((b) => contrastRgb(c, b) >= min) || light <= 0 || light >= 1) return hex
   }
+}
+
+// White or black, whichever has the higher minimum contrast over every background (a gradient's
+// stops); with that minimum. Non-hex input → white at 0
+const WHITE: Rgb = [255, 255, 255]
+const BLACK: Rgb = [0, 0, 0]
+export function readableTextOnAll(backgrounds: readonly string[]): {
+  text: '#ffffff' | '#000000'
+  contrast: number
+} {
+  const rgbs = backgrounds.map(parseHex)
+  if (!rgbs.length || rgbs.some((c) => c == null)) return { text: '#ffffff', contrast: 0 }
+  const min = (t: Rgb) => Math.min(...rgbs.map((c) => (c ? contrastRgb(t, c) : 0)))
+  const white = min(WHITE)
+  const black = min(BLACK)
+  return white >= black
+    ? { text: '#ffffff', contrast: white }
+    : { text: '#000000', contrast: black }
+}
+
+// A gradient from `tint` mixed into `bg` (share `maxShare`) to `bg`, with the share backed off in 5%
+// steps until white or black text reaches `min` contrast on both stops; none does (or non-hex
+// input) → the plain `bg`. Opaque stops, so the contrast is exact (unlike an alpha tint)
+export function tintWithContrast(
+  bg: string,
+  tint: string,
+  maxShare: number,
+  min: number
+): { from: string; to: string; text: '#ffffff' | '#000000' } {
+  for (let step = Math.round(maxShare * 20); step > 0; step--) {
+    const from = mixColors(bg, tint, step / 20)
+    if (from == null) break
+    const { text, contrast } = readableTextOnAll([from, bg])
+    if (contrast >= min) return { from, to: bg, text }
+  }
+  return { from: bg, to: bg, text: readableTextOn(bg) }
 }
 
 // Text color for a solid background: white when it reaches AA (4.5:1), else black — one of the

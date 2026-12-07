@@ -158,6 +158,8 @@ export const TEST_CSV = csv(
     rating: '7.0',
     episodesWatched: '5',
     totalEpisodes: '10',
+    // Last watched before its last episode aired (2016-01-01): "New episodes" on Continue Watching
+    lastWatched: '2015-06-01',
   }),
   row({
     id: 4,
@@ -211,7 +213,7 @@ async function serveFixtures(page: Page, body: string | null) {
 
 // `theme` option: every page.goto gets `?theme=<name>` (the URL override — applied for that load,
 // never saved), so a test runs in a theme without driving the selector or touching storage.
-function withThemeParam(url: string, theme: string): string {
+export function withThemeParam(url: string, theme: string): string {
   const hashAt = url.indexOf('#')
   const [base, hash] = hashAt < 0 ? [url, ''] : [url.slice(0, hashAt), url.slice(hashAt)]
   return `${base}${base.includes('?') ? '&' : '?'}theme=${encodeURIComponent(theme)}${hash}`
@@ -284,6 +286,17 @@ export const bottomNav = (page: Page): Locator =>
 // A label as a literal RegExp fragment — never interpolate a label into a RegExp raw
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 export const exactText = (text: string): RegExp => new RegExp(`^${escapeRegExp(text)}$`)
+
+// Each element's text without its aria-hidden parts (e.g. a poster placeholder's initials): what a
+// reader sees as the item's name. Poll it: `expect.poll(() => shownTexts(rows)).toEqual([…])`
+export const shownTexts = (locator: Locator): Promise<string[]> =>
+  locator.evaluateAll((els) =>
+    els.map((el) => {
+      const copy = el.cloneNode(true) as HTMLElement
+      copy.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove())
+      return copy.textContent ?? ''
+    })
+  )
 
 // Show cards / rows in the page content: links to /shows/<id> (ShowLink) — tag / bar links go to
 // /shows?… and don't match. Their accessible name starts with the show name ("Alpha, 2015, rated …")
@@ -364,11 +377,15 @@ export const continueSection = (page: Page): Locator =>
 // antd Select by its input id; pickOption opens it, clicks the exact option and closes the dropdown
 export const selectById = (page: Page, id: string): Locator =>
   page.locator('.ant-select', { has: page.locator(`#${id}`) })
+// Opens an antd Select's dropdown; `selectOptions` = the open dropdown's options
+export const openSelect = (page: Page, id: string): Promise<void> =>
+  selectById(page, id).locator('.ant-select-selector').click()
+export const selectOptions = (page: Page, hasText?: string | RegExp): Locator =>
+  page.locator('.ant-select-dropdown:visible .ant-select-item-option', hasText ? { hasText } : {})
+// The option by its name — exact, with or without a facet count ("Drama · 42", Shows filters)
 export async function pickOption(page: Page, id: string, option: string): Promise<void> {
-  await selectById(page, id).locator('.ant-select-selector').click()
-  await page
-    .locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: exactText(option) })
-    .click()
+  await openSelect(page, id)
+  await selectOptions(page, new RegExp(`^${escapeRegExp(option)}( · [0-9,]+)?$`)).click()
   await page.keyboard.press('Escape')
 }
 
@@ -523,7 +540,9 @@ export async function holdRoute(page: Page, url: string): Promise<() => void> {
   })
   return release
 }
-export const fallbackIcon = (scope: Locator): Locator => scope.locator('.anticon-video-camera')
+// A missing / broken poster's initials placeholder (PosterPlaceholder)
+export const posterPlaceholder = (scope: Locator): Locator =>
+  scope.locator('[data-poster-placeholder]')
 
 // ── DOM-change recorder (v0.4.167) ──────────────────────────────────────────────────────────
 // Records `read()` (run in the page) on every DOM change from before the app loads, keeping a value

@@ -47,7 +47,8 @@ import {
   sectionLimit,
 } from './dashboard/sections'
 import { CustomizeDrawer } from './dashboard/CustomizeDrawer'
-import { continueWatching, type ContinueOrder } from '../utils/showFilters'
+import { continueCandidates, continueWatching, type ContinueOrder } from '../utils/showFilters'
+import { hasNewEpisodes } from '../utils/progress'
 import { getTvIndex } from '../utils/tvIndex'
 import { StatCard } from '../components/StatCard'
 import { DataGate } from '../components/DataGate'
@@ -143,6 +144,11 @@ function DashboardContent({ data, refetch }: { data: TvData; refetch: () => void
   const inProgress = useMemo(
     () => continueWatching(toWatch, continueOrder, sectionLimit('continue')),
     [toWatch, continueOrder]
+  )
+  // Header count: every kept in-progress show with new episodes, not only the listed ones
+  const newEpisodesCount = useMemo(
+    () => continueCandidates(toWatch).filter((v) => hasNewEpisodes(v.show)).length,
+    [toWatch]
   )
 
   const notStarted = useMemo(
@@ -281,6 +287,7 @@ function DashboardContent({ data, refetch }: { data: TvData; refetch: () => void
           onOrderChange={setContinueOrder}
           theme={theme}
           go={go}
+          newCount={newEpisodesCount}
         />
       ) : null,
     recent: <RecentlyWatched shows={recentlyWatched} theme={theme} />,

@@ -1,11 +1,16 @@
 import type { TvSeries, TvData } from '../types/series'
 import { avgRating, rankedValues } from './derive'
 import { getTvIndex } from './tvIndex'
+import { minutesLeft } from './progress'
 
 // "What should I watch?" — pure: candidate pool, weights, one weighted draw (RNG injected).
 
 // continue = in progress, start = not started; completed shows are never candidates
 export type PickerMode = 'either' | 'continue' | 'start'
+
+// Minutes the user has (the dialog's time control); 'any' = no budget. Never saved
+export const PICKER_BUDGETS = ['any', 30, 60, 180] as const
+export type PickerBudget = (typeof PICKER_BUDGETS)[number]
 
 export interface PickerOptions {
   mode: PickerMode
@@ -13,12 +18,15 @@ export interface PickerOptions {
   genres: readonly string[]
   // Only the user's favorites (personal data)
   favoritesOnly: boolean
+  // Shifts the odds toward shows that fit (budgetWeight); never removes a candidate
+  budget: PickerBudget
 }
 
 export const DEFAULT_PICKER_OPTIONS: PickerOptions = {
   mode: 'either',
   genres: [],
   favoritesOnly: false,
+  budget: 'any',
 }
 
 // Whether a show is one of the user's favorites — injected (like the RNG), so this module stays
@@ -97,11 +105,31 @@ export function withPickerMode(
   return normalizePickerOptions(data, { ...options, mode }, isFavorite)
 }
 
+// Time budget factors: a weight, not a filter (about half the real library has no runtime, so a
+// filter would be inconsistent and could empty a narrowed pool) — nothing ever reaches 0
+export const BUDGET_FIT_WEIGHT = 4 // episode runtime ≤ budget
+export const BUDGET_UNKNOWN_WEIGHT = 1 // runtime unknown: neutral
+export const BUDGET_LONG_WEIGHT = 0.25 // episode runtime > budget
+export const BUDGET_FINISH_WEIGHT = 2 // on top of a fit: what's left (known) fits the budget too
+
+export function budgetWeight(s: TvSeries, budget: PickerBudget): number {
+  if (budget === 'any') return 1
+  if (s.episodeRuntime == null) return BUDGET_UNKNOWN_WEIGHT
+  if (s.episodeRuntime > budget) return BUDGET_LONG_WEIGHT
+  const left = minutesLeft(s)
+  return BUDGET_FIT_WEIGHT * (left != null && left <= budget ? BUDGET_FINISH_WEIGHT : 1)
+}
+
 // 1 + (rating above 5)²: a 9.0 show is ~5× as likely as a 6.0, low ratings stay possible;
-// unknown rating = the library mean; a favorite counts FAVORITE_WEIGHT times
-export function pickerWeight(s: TvSeries, mean: number, favorite = false): number {
+// unknown rating = the library mean; a favorite counts FAVORITE_WEIGHT times; × budgetWeight
+export function pickerWeight(
+  s: TvSeries,
+  mean: number,
+  favorite = false,
+  budget: PickerBudget = 'any'
+): number {
   const above = Math.max(0, (s.voteAverage ?? mean) - 5)
-  return (1 + above * above) * (favorite ? FAVORITE_WEIGHT : 1)
+  return (1 + above * above) * (favorite ? FAVORITE_WEIGHT : 1) * budgetWeight(s, budget)
 }
 
 // One weighted draw. `exclude` (the current suggestion) is skipped while there's an alternative,
@@ -111,12 +139,13 @@ export function pickWeighted(
   mean: number,
   random: () => number = Math.random,
   exclude?: TvSeries | null,
-  isFavorite: IsFavorite = noFavorites
+  isFavorite: IsFavorite = noFavorites,
+  budget: PickerBudget = 'any'
 ): TvSeries | null {
   const pool =
     exclude && candidates.length > 1 ? candidates.filter((s) => s !== exclude) : candidates
   if (!pool.length) return null
-  const weights = pool.map((s) => pickerWeight(s, mean, isFavorite(s)))
+  const weights = pool.map((s) => pickerWeight(s, mean, isFavorite(s), budget))
   let target = random() * weights.reduce((sum, w) => sum + w, 0)
   for (let i = 0; i < pool.length; i++) {
     target -= weights[i] ?? 0

@@ -480,13 +480,38 @@ function capDates({ record, state }: Generated, watched: string) {
     record['Last Episode Air Date'] = watched
 }
 
+// Continue Watching's "New episodes" tag needs an in-progress show whose last episode aired after
+// it was last watched: the most recent dated, aired, in-progress show watched before DEMO_TODAY —
+// a Returning Series one when there is one, else it becomes Returning Series, so the dates stay
+// believable (a still-running show) — gets its last episode the day after (≤ DEMO_TODAY, after its
+// premiere). No RNG draw, so the rest of the seeded output is unchanged
+function withNewEpisodes(shows: readonly Generated[]) {
+  const candidates = shows.filter((show) => {
+    const watched = show.record['Last Watched']
+    return (
+      show.state === 'inProgress' &&
+      typeof watched === 'string' &&
+      watched < DEMO_TODAY &&
+      typeof show.record['Last Episode Air Date'] === 'string'
+    )
+  })
+  const show =
+    candidates.findLast((s) => s.record.Status === 'Returning Series') ?? candidates.at(-1)
+  const watched = show?.record['Last Watched']
+  const last = show?.record['Last Episode Air Date']
+  if (!show || typeof watched !== 'string' || typeof last !== 'string') return
+  show.record.Status = 'Returning Series'
+  if (last <= watched) show.record['Last Episode Air Date'] = isoOf(dayOf(watched) + 1)
+}
+
 /**
  * `count` fictional shows as header-keyed records, in watch order (last = most recently watched),
  * TV IDs from 1000. Up to 12 in progress and ~25 not started (a FINISHED_GENRES show is always
  * completed, a Planned / Pilot one never started, whatever its slot); not-started shows sort into
  * the first half, so the last 40 rows are all watched and carry Last Watched dates stepping back
  * from DEMO_TODAY (non-decreasing in row order), never before the show's premiere (or a completed
- * show's last episode). `reserved`: names already taken (the hand-written anchors).
+ * show's last episode); one dated in-progress show has new episodes (withNewEpisodes).
+ * `reserved`: names already taken (the hand-written anchors).
  */
 export function generateDemoShows(
   seed: number,
@@ -533,5 +558,6 @@ export function generateDemoShows(
     date = daysBefore(date, rng.int(1, 9))
     dated++
   }
+  withNewEpisodes(shows)
   return shows.map((s) => s.record)
 }

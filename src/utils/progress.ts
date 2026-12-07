@@ -35,3 +35,12 @@ export function episodesLeft(s: TvSeries): number {
 export function minutesLeft(s: TvSeries): number | null {
   return s.episodeRuntime == null ? null : episodesLeft(s) * s.episodeRuntime
 }
+
+// The last episode aired after the user last watched (a finished show re-opened by Refresh All
+// raising its Total Episodes). Both dates known; ISO dates compare as strings; the same day is not
+// new (it may have been watched that day). Continue Watching's "New episodes" tag + header count
+export function hasNewEpisodes(s: TvSeries): boolean {
+  return (
+    s.lastWatched != null && s.lastEpisodeAirDate != null && s.lastEpisodeAirDate > s.lastWatched
+  )
+}

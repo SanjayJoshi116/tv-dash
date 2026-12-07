@@ -39,7 +39,7 @@ Lean rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md
 ## Shared helpers (`src/constants/{layout,colors,labels}.ts`, `src/utils/derive.ts`)
 
 - Display formatting: `utils/format.ts` (pinned `en-US`; never a bare `toLocaleString`). Counts in labels: `countLabel(n, [one, many])`. Ratings: `formatRating(v)` (never `toFixed`) and `<RatingBadge>`. Names: `showName(s)`, marks `personalMarks`. Progress: `getTvIndex(data).view(s)`; without an index, only `utils/progress.ts`. Statuses: `STATUSES` + helpers; a status tag is `<StatusTag>`.
-- Cards: `cardStyle(theme)` / `cardShadow(theme)` (`theme.card`). Spacing: `SECTION_GAP`, `SPACING`, Row gutters `GUTTER.outer` / `GUTTER.inner` (lint-fenced). Font sizes: `FONT` (lint-fenced on the scale); chart axis ticks use `FONT.caption`.
+- Cards: `cardStyle(theme)` / `cardShadow(theme)` (`theme.card`). Spacing: `SECTION_GAP`, `SPACING`, Row gutters `GUTTER.outer` / `GUTTER.inner` (lint-fenced). Font sizes: `FONT` (lint-fenced); chart axis ticks use `FONT.caption`.
 - **Never index a plain object with a CSV string.** CSV-keyed runtime maps are `Map`s; `lookup()` (own-key) + `Object.create(null)` only for static config and persisted records. Counts / weighted sums: `countBy` / `sumBy` / `summarize`. Distributions return `Bucket` rows; chart `dataKey`s use `BUCKET_KEYS`.
 - Dates: `YYYY-MM-DD`, parsed as UTC, shown with `formatDate`.
 - Last CSV rows = most recently watched: "recent" = `recentFirst()` (row order, not Last Watched).
@@ -100,7 +100,7 @@ Lean rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md
 - Data-layer tests drive `createTvDataStore()` directly (no React) and wait with `store.whenIdle()`, never a fixed sleep.
 - A hand-rolled `matchMedia` stub calls `resetBreakpointStores()`. Test-only helpers (`whenIdle`: `TestableTvDataStore` only) stay out of app code (lint-fenced).
 - Add no more full-`<App />` renders (`App.test.tsx`: run it around root refactors).
-- E2E: import `test` / `expect` from `e2e/fixtures.ts` and reuse its helpers (`newTab()` for a second tab, `stable*` for DOM reads). Add cases to `TEST_CSV`, never new CSV strings.
+- E2E: import `test` / `expect` from `e2e/fixtures.ts` and reuse its helpers (`newTab()` for a second tab, `stable*` / `shownTexts` for DOM reads). Add cases to `TEST_CSV`, never new CSV strings.
 
 ## Lock file / versions
 
@@ -117,7 +117,7 @@ Lean rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md
 ## Commands
 
 ```bash
-npm run dev | dev:lan | preview:lan | build | build:pages | build:demo | analyze   # → reports/
+npm run dev | dev:lan | preview:lan | build | build:pages | build:demo | analyze # → reports/
 npm run test | test:coverage | lint | format | format:check | e2e | e2e:pwa | e2e:subpath
-npm run test:gen | bench | screenshots   # local only
+npm run test:gen | bench | screenshots | e2e:visual # local only
 ```

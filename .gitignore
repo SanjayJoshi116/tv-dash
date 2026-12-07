@@ -10,7 +10,8 @@ node_modules/
 dist/
 # sub-path build used by npm run e2e:subpath
 dist-sub/
-# demo build used by npm run screenshots
+# demo build used by npm run screenshots / npm run e2e:visual (its baselines, e2e/__visual__/, are
+# committed; failed comparisons write their actual / diff images to test-results/)
 dist-shots/
 coverage/
 *.tsbuildinfo

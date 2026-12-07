@@ -5,14 +5,17 @@ import {
   content,
   isMarkedNode,
   markNode,
+  openSelect,
   pickOption,
   row,
   scrollContent,
   seedSettings,
   selectById,
+  selectOptions,
   showCardOrder,
   showCards,
   showLinkNamed,
+  shownTexts,
   storedSettings,
   type Page,
   stableTexts,
@@ -23,7 +26,8 @@ import { csv } from '../src/utils/parseSeriesCsv.fixture'
 test('show card with unknown year / rating shows "–", no 0.0 or N/A', async ({ page }) => {
   await page.goto('/shows')
   const card = showLinkNamed(page, 'Unknowny').first()
-  await expect(card).toContainText(/^\s*Unknowny\s*–\s*·/) // textContent: no spaces between elements
+  // textContent without the placeholder's aria-hidden initials: no spaces between elements
+  await expect.poll(async () => (await shownTexts(card))[0]).toMatch(/^\s*Unknowny\s*–\s*·/)
   await expect(card).not.toContainText(/\b0\.0\b/)
   await expect(card).not.toContainText('N/A')
 })
@@ -36,6 +40,19 @@ test('search narrows the grid', async ({ page }) => {
   const cards = showCards(page)
   await expect(cards).toHaveCount(1)
   await expect(cards.first()).toHaveAttribute('aria-label', /Fraction/)
+})
+
+// TEST_CSV: every show is Drama + Ended (a status choice changes no count), so the progress filter
+// narrows instead — Alpha, Fraction, Newbie are in progress
+test('filter options show how many shows they match, given the other filters', async ({ page }) => {
+  await page.goto('/shows')
+  const dramaOption = selectOptions(page, /^Drama · /)
+  await openSelect(page, 'shows-genre-filter')
+  await expect(dramaOption).toHaveText('Drama · 6')
+  await page.keyboard.press('Escape')
+  await pickOption(page, 'shows-progress-filter', 'In progress')
+  await openSelect(page, 'shows-genre-filter')
+  await expect(dramaOption).toHaveText('Drama · 3')
 })
 
 test('form fields have ids', async ({ page }) => {

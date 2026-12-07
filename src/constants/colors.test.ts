@@ -2,8 +2,10 @@ import { describe, it, expect } from 'vitest'
 import {
   COMMON_GENRES,
   FIXED_RATING_SCALE,
+  POSTER_TEXT_CONTRAST,
   STATUSES,
   completionColor,
+  posterPlaceholderColors,
   genreTagColor,
   isUnairedStatus,
   ratingColor,
@@ -210,4 +212,34 @@ describe('palette collisions', () => {
       expect(close, close.join('; ')).toEqual([])
     }
   )
+})
+
+// Poster placeholder initials stay readable on both gradient stops in every built-in theme, for
+// every chart color (= every genre tint)
+describe('poster placeholder colors', () => {
+  it.each(THEME_NAMES)('%s: initials ≥ 3:1 on both stops for every chart color', (name) => {
+    const theme = THEMES[name]
+    for (const genre of KNOWN_GENRES.slice(0, theme.chartColors.length)) {
+      const c = posterPlaceholderColors([genre], theme.chartColors, theme.posterFallbackBg)
+      expect(c.to).toBe(theme.posterFallbackBg)
+      expect(contrastRatio(c.text, c.from), `${name} ${genre}`).toBeGreaterThanOrEqual(
+        POSTER_TEXT_CONTRAST
+      )
+      expect(contrastRatio(c.text, c.to), `${name} ${genre}`).toBeGreaterThanOrEqual(
+        POSTER_TEXT_CONTRAST
+      )
+    }
+  })
+
+  it('tints by the first known genre; no known genre → the plain background', () => {
+    const theme = THEMES[THEME_NAMES[0]]
+    const bg = theme.posterFallbackBg
+    expect(posterPlaceholderColors(['Telenovela', 'Drama'], theme.chartColors, bg)).toEqual(
+      posterPlaceholderColors(['Drama'], theme.chartColors, bg)
+    )
+    expect(posterPlaceholderColors(['Drama'], theme.chartColors, bg).from).not.toBe(bg)
+    const plain = posterPlaceholderColors(['Telenovela'], theme.chartColors, bg)
+    expect(plain.from).toBe(bg)
+    expect(plain.to).toBe(bg)
+  })
 })

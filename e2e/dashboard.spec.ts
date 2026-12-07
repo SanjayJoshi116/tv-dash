@@ -3,7 +3,7 @@ import {
   expect,
   content,
   CSV_GLOB,
-  fallbackIcon,
+  posterPlaceholder,
   SHOW_LINK,
   showLinkNamed,
   row,
@@ -84,7 +84,7 @@ test.describe('CSV warning banner', () => {
       })
       await page.goto('/shows')
       const tracked = showLinkNamed(page, 'Tracked')
-      await expect(fallbackIcon(tracked)).toHaveCount(1)
+      await expect(posterPlaceholder(tracked)).toHaveCount(1)
       await expect(tracked.locator('img')).toHaveCount(0)
       await expect(showLinkNamed(page, 'Alpha').locator('img')).toHaveCount(1) // TMDB poster still loads
       const banner = page.locator('#csv-warnings')
@@ -108,7 +108,7 @@ test.describe('Dashboard highlights', () => {
     await expect(most).toBeVisible()
     await expect(top).toContainText('9.1 rating')
     await expect(newest).toContainText('2024')
-    await expect(fallbackIcon(top)).toHaveCount(1) // broken poster
+    await expect(posterPlaceholder(top)).toHaveCount(1) // broken poster
     await expect(top.locator('img')).toHaveCount(0)
     await expect(most.locator('img')).toHaveCount(1) // good poster
     await expect(top).toHaveAttribute('href', '/shows/4')
@@ -159,6 +159,21 @@ test('Not Started list: unknowns show "–", rated shows first, no N/A', async (
   await expect(content(page)).not.toContainText('N/A')
 })
 
+// TEST_CSV: Fraction (in progress) was last watched before its last episode aired; Newbie after;
+// Alpha has no Last Watched date
+test('Continue Watching marks a show with new episodes and counts them in the header', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await expect(page.locator('#continue-new-count')).toHaveText('· 1 with new episodes')
+  const fraction = showLinkNamed(content(page), 'Fraction').filter({ hasText: 'New episodes' })
+  await expect(fraction).toHaveCount(1)
+  await expect(fraction).toHaveAttribute('aria-label', /, new episodes$/)
+  await expect(
+    showLinkNamed(content(page), 'Newbie').filter({ hasText: 'New episodes' })
+  ).toHaveCount(0)
+})
+
 test.describe('What should I watch?', () => {
   const dialog = (page: Page) => page.getByRole('dialog', { name: 'What should I watch?' })
   const suggestion = (page: Page) => page.locator('#picker-suggestion h4')
@@ -182,6 +197,21 @@ test.describe('What should I watch?', () => {
     await dialog(page).getByRole('button', { name: 'Sci-Fi & Fantasy' }).click()
     await expect(suggestion(page)).toHaveText('Alpha') // the only in-progress Sci-Fi & Fantasy show
     await expect(page.locator('#picker-again')).toBeDisabled()
+  })
+
+  test('time budget: 30m still suggests a show; not kept after closing', async ({ page }) => {
+    await openPicker(page)
+    const budget = page.locator('#picker-budget')
+    const selected = budget.locator('.ant-segmented-item-selected')
+    await expect(selected).toHaveText('Any time')
+    await budget.getByText('30m').click()
+    await expect(selected).toHaveText('30m')
+    await expect(suggestion(page)).toHaveText(/\S/)
+    await page.keyboard.press('Escape')
+    await expect(dialog(page)).toBeHidden()
+    await page.locator('#open-watch-picker').click()
+    await expect(dialog(page)).toBeVisible()
+    await expect(selected).toHaveText('Any time')
   })
 
   test('Open show closes the dialog and opens the show', async ({ page }) => {

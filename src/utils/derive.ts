@@ -166,6 +166,15 @@ export function sumBy(
   weight: (s: TvSeries) => number,
   n?: number
 ): Bucket<string>[] {
+  return rank(totalsBy(data, keys, weight), n)
+}
+
+// sumBy's totals, unranked (a lookup by key — e.g. Shows' facet option counts)
+export function totalsBy(
+  data: TvData,
+  keys: KeyPick,
+  weight: (s: TvSeries) => number = () => 1
+): Map<string, number> {
   const totals = new Map<string, number>()
   for (const s of data) {
     const w = weight(s)
@@ -175,7 +184,7 @@ export function sumBy(
     for (const key of typeof k === 'string' ? [k] : new Set(k))
       totals.set(key, (totals.get(key) ?? 0) + w)
   }
-  return rank(totals, n)
+  return totals
 }
 
 // Shows per key: sumBy with weight 1

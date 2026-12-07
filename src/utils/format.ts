@@ -124,6 +124,29 @@ export function truncate(s: string, max = 20): string {
   return chars.length > limit ? chars.slice(0, limit - 2).join('') + '…' : s
 }
 
+// A poster placeholder's initials: the first grapheme of up to `max` words (whitespace-split), a
+// leading The / A / An skipped when more words follow, upper-cased in LOCALE. Graphemes, not code
+// units, so "Élite" → "É" and CJK / emoji stay whole. Pass the displayed name (`showName(s)`), so a
+// blank name reads "Untitled show" → "US". Without Intl.Segmenter (Firefox < 125, still a build
+// target): the first code point, so a combining accent may be dropped but nothing throws
+let graphemes: Intl.Segmenter | null | undefined
+const firstGrapheme = (w: string): string => {
+  graphemes ??=
+    typeof Intl.Segmenter === 'function'
+      ? new Intl.Segmenter(LOCALE, { granularity: 'grapheme' })
+      : null
+  return graphemes
+    ? (graphemes.segment(w)[Symbol.iterator]().next().value?.segment ?? '')
+    : (Array.from(w)[0] ?? '')
+}
+const ARTICLES = new Set(['the', 'a', 'an'])
+export function posterInitials(name: string, max: number): string {
+  let words = name.trim().split(/\s+/).filter(Boolean)
+  if (words.length > 1 && ARTICLES.has(words[0]?.toLocaleLowerCase(LOCALE) ?? ''))
+    words = words.slice(1)
+  return words.slice(0, Math.max(0, max)).map(firstGrapheme).join('').toLocaleUpperCase(LOCALE)
+}
+
 // A real YYYY-MM-DD calendar date (UTC; 2021-02-30 doesn't round-trip). The one date rule: the
 // parser's `date` column kind uses it, so an IsoDate is always valid
 export function isIsoDate(s: string): s is IsoDate {

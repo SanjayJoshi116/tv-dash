@@ -14,6 +14,8 @@ export const MOTION = {
   navProgressWidth: 'width 4s cubic-bezier(0.1, 0.6, 0.2, 1)',
   // Donut legend fading in once the pie's own animation ends
   pieLegendFade: 'opacity 0.3s',
+  // A poster image fading in once loaded (PosterThumb)
+  posterFade: 'opacity 0.3s ease',
 } as const
 
 export const TIMING = {

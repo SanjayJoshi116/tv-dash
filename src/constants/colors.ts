@@ -1,5 +1,6 @@
-import { KNOWN_STATUSES, type KnownStatus, type TvGenre } from '../types/series'
+import { KNOWN_GENRES, KNOWN_STATUSES, type KnownStatus, type TvGenre } from '../types/series'
 import { lookup } from '../utils/lookup'
+import { paletteAt, readableTextOn, tintWithContrast } from '../utils/color'
 import type { Theme, Tier } from '../types/theme'
 
 // Semantic color tables and tier math: genres, rating / completion tiers, statuses
@@ -203,4 +204,34 @@ export function sortStatuses(statuses: Iterable<string>): string[] {
     return i === -1 ? KNOWN_STATUSES.length : i
   }
   return Array.from(new Set(statuses)).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
+}
+
+// ── Poster placeholder ───────────────────────────────────────────────────────────────────────
+// A show without a poster: initials over a gradient from its first known genre's chart color
+// (KNOWN_GENRES order → stable across libraries) toward the placeholder background — opaque stops,
+// the tint backed off until the initials reach POSTER_TEXT_CONTRAST on both (tintWithContrast).
+// No known genre (or a non-hex color) → the plain background. Cached per (tint, background): a
+// theme has ~10 distinct results, drawn on every placeholder card.
+const POSTER_TINT = 0.45
+export const POSTER_TEXT_CONTRAST = 3 // large decorative text
+type PosterPlaceholderColors = ReturnType<typeof tintWithContrast>
+
+const KNOWN_GENRE_INDEX = new Map<string, number>(KNOWN_GENRES.map((g, i) => [g, i]))
+const placeholderCache = new Map<string, PosterPlaceholderColors>()
+
+export function posterPlaceholderColors(
+  genres: readonly string[],
+  chartColors: Theme['chartColors'],
+  bg: string
+): PosterPlaceholderColors {
+  const i = genres.map((g) => KNOWN_GENRE_INDEX.get(g)).find((x) => x !== undefined)
+  if (i === undefined) return { from: bg, to: bg, text: readableTextOn(bg) }
+  const tint = paletteAt(chartColors, i)
+  const key = `${tint}|${bg}`
+  let colors = placeholderCache.get(key)
+  if (!colors) {
+    colors = tintWithContrast(bg, tint, POSTER_TINT, POSTER_TEXT_CONTRAST)
+    placeholderCache.set(key, colors)
+  }
+  return colors
 }

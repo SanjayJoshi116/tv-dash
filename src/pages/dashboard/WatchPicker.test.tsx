@@ -1,0 +1,56 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { WatchPicker } from './WatchPicker'
+import { makeSeries } from '../../utils/series.fixture'
+import { stubMatchMedia } from '../../hooks/matchMedia.fixture'
+import { THEMES } from '../../themes'
+import { FIXED_RATING_SCALE } from '../../constants/colors'
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+// Two not-started shows, so a new draw always changes the suggestion
+const data = [
+  makeSeries({ tvId: 1, name: 'Short One', episodesWatched: 0, episodeRuntime: 25 }),
+  makeSeries({ tvId: 2, name: 'Long One', episodesWatched: 0, episodeRuntime: 60 }),
+]
+
+const picker = () => (
+  <WatchPicker
+    open
+    onClose={() => {}}
+    data={data}
+    theme={THEMES['Default Dark']}
+    ratingScale={FIXED_RATING_SCALE}
+    go={vi.fn()}
+  />
+)
+
+const budget = () => document.getElementById('picker-budget')
+const selectedBudget = () =>
+  budget()?.querySelector('.ant-segmented-item-selected')?.textContent ?? null
+const suggestion = () => document.querySelector('#picker-suggestion h4')?.textContent ?? null
+
+describe('WatchPicker time budget', () => {
+  it('is present and starts at Any time', () => {
+    stubMatchMedia(false)
+    render(picker())
+    expect(budget()).toBeTruthy()
+    expect(budget()?.getAttribute('aria-label')).toBe('Time I have')
+    expect(selectedBudget()).toBe('Any time')
+  })
+
+  it('a change selects it and draws again', () => {
+    stubMatchMedia(false)
+    render(picker())
+    const before = suggestion()
+    expect(before).toBeTruthy()
+    fireEvent.click(screen.getByText('30m'))
+    expect(selectedBudget()).toBe('30m')
+    expect(suggestion()).toBeTruthy()
+    expect(suggestion()).not.toBe(before)
+  })
+})

@@ -18,6 +18,7 @@ import {
   filtersFromParams,
   filtersToParams,
   extraFilterCount,
+  facetCounts,
   hasActiveFilters,
   searchActive,
   parseFilters,
@@ -970,5 +971,109 @@ describe('searchActive', () => {
       expect(hasActiveFilters(f), search).toBe(false)
     }
     expect(searchActive({ ...DEFAULT_FILTERS, search: 'pokémon' })).toBe(true)
+  })
+})
+
+describe('facetCounts', () => {
+  let id = 9000
+  const show = (o: Parameters<typeof makeSeries>[0]) => makeSeries({ tvId: id++, ...o })
+  const lib: TvData = [
+    show({
+      name: 'Alpha',
+      genres: ['Crime', 'Mystery'],
+      status: 'Ended',
+      language: 'en',
+      networks: ['HBO'],
+    }),
+    show({
+      name: 'Bravo',
+      genres: ['Crime'],
+      status: 'Ended',
+      language: 'ja',
+      networks: ['Netflix'],
+    }),
+    show({
+      name: 'Charlie',
+      genres: ['Mystery', 'Drama'],
+      status: 'Returning Series',
+      language: 'ja',
+      networks: ['HBO', 'Netflix'],
+    }),
+    show({
+      name: 'Delta',
+      genres: ['Drama'],
+      status: 'Ended',
+      language: 'en',
+      networks: ['Netflix'],
+    }),
+    show({
+      name: 'Echo',
+      genres: ['Crime', 'Mystery', 'Drama'],
+      status: 'Canceled',
+      language: null,
+      networks: [],
+    }),
+  ]
+  const counts = (f: Partial<Filters> = {}) => facetCounts(lib, filters(f), buildSearchIndex(lib))
+  const obj = (m: ReadonlyMap<string, number>) => Object.fromEntries(m)
+
+  it('counts every option with no filter', () => {
+    const c = counts()
+    expect(obj(c.genres)).toEqual({ Crime: 3, Mystery: 3, Drama: 3 })
+    expect(obj(c.statuses)).toEqual({ Ended: 3, 'Returning Series': 1, Canceled: 1 })
+    expect(obj(c.languages)).toEqual({ en: 2, ja: 2 })
+  })
+
+  it('a facet ignores its own selection', () => {
+    expect(obj(counts({ networks: ['HBO'] }).networks)).toEqual({ HBO: 2, Netflix: 3 })
+    expect(counts({ statuses: ['Ended'] }).statuses.get('Canceled')).toBe(1)
+  })
+
+  it('other filters narrow the counts', () => {
+    const c = counts({ statuses: ['Ended'] })
+    expect(obj(c.languages)).toEqual({ en: 2, ja: 1 })
+    expect(c.genres.get('Mystery')).toBe(1)
+  })
+
+  it('All mode counts the combination, Any mode the genre', () => {
+    expect(obj(counts({ genres: ['Crime'] }).genres)).toEqual({ Crime: 3, Mystery: 2, Drama: 1 })
+    expect(obj(counts({ genres: ['Crime'], genreMode: 'any' }).genres)).toEqual({
+      Crime: 3,
+      Mystery: 3,
+      Drama: 3,
+    })
+  })
+
+  it('a multi-network show counts toward each network', () => {
+    expect(obj(counts().networks)).toEqual({ HBO: 2, Netflix: 3 })
+  })
+
+  it('includes the search', () => {
+    expect(obj(counts({ search: 'charlie' }).languages)).toEqual({ ja: 1 })
+  })
+
+  it('every option count equals the list with that option chosen', () => {
+    const bases: Partial<Filters>[] = [
+      {},
+      { statuses: ['Ended'] },
+      { genres: ['Mystery'] },
+      { genres: ['Crime'], genreMode: 'any' },
+      { networks: ['Netflix'], languages: ['ja'] },
+    ]
+    const sets = buildFilterSets(lib)
+    for (const base of bases) {
+      const c = counts(base)
+      const listLen = (f: Partial<Filters>) =>
+        filterShows(lib, filters({ ...base, ...f }), buildSearchIndex(lib)).length
+      for (const s of sets.statuses) expect(c.statuses.get(s) ?? 0).toBe(listLen({ statuses: [s] }))
+      for (const l of sets.languages)
+        expect(c.languages.get(l) ?? 0).toBe(listLen({ languages: [l] }))
+      for (const n of sets.networks) expect(c.networks.get(n) ?? 0).toBe(listLen({ networks: [n] }))
+      for (const g of sets.genres) {
+        const current = base.genres ?? []
+        const genres = base.genreMode === 'any' ? [g] : [...new Set([...current, g])]
+        expect(c.genres.get(g) ?? 0).toBe(listLen({ genres }))
+      }
+    }
   })
 })
