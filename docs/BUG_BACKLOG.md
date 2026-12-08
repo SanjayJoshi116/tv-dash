@@ -2,7 +2,7 @@
 
 ## Open
 
-_Last updated 2026-12-07 (v0.4.242: CI bundle budget for `index` re-measured; v0.4.241: the 10 entries from the `/code-review` of 0.4.233–0.4.240 and the 4 found in the verification of 0.4.226–0.4.240 fixed; `custom-theme` load one-off seen again)._ Bugs found in ideas passes, OpenSpec proposals, reviews and test runs, not fixed yet; an item with a planned fix points to its `IDEAS.md` entry. Each release's verification (test counts, reruns, flakes seen) is in [CHANGELOG.md](../CHANGELOG.md); the fixes are listed below by version. Contrast ratios are WCAG relative-luminance values against the theme's `contentBg` unless stated.
+_Last updated 2026-12-08 (v0.4.243: `personal.spec.ts` export test `test.slow()`; v0.4.242: CI bundle budget for `index` re-measured; v0.4.241: the 10 entries from the `/code-review` of 0.4.233–0.4.240 and the 4 found in the verification of 0.4.226–0.4.240 fixed; `custom-theme` load one-off seen again)._ Bugs found in ideas passes, OpenSpec proposals, reviews and test runs, not fixed yet; an item with a planned fix points to its `IDEAS.md` entry. Each release's verification (test counts, reruns, flakes seen) is in [CHANGELOG.md](../CHANGELOG.md); the fixes are listed below by version. Contrast ratios are WCAG relative-luminance values against the theme's `contentBg` unless stated.
 
 - [ ] e2e `data-source` "a picked file replaces the shows in place, is named in the panel and survives a reload" — timed out once in the targeted run for 0.4.221–0.4.225 (2026-12-07, 11 / 12; already `test.slow()`) at `openViaPanel`'s `waitForEvent('filechooser')` while the spec's other tests ran in parallel; 3 / 3 alone (`--repeat-each=3`). The changes touched no file-picker code. Second occurrence: check whether the Data panel's open button is clickable before the chooser wait starts
 - [ ] e2e `shows.spec` "saved views" — times out under parallel load: "delete with confirmation" once in 2026-12-04's affected-spec run (0.4.169, 3 / 3 alone), and again on 2026-12-05 as the only failure (100 / 101) of the targeted run for 0.4.196–0.4.200 (green alone; the changes touched no saved-views code). Two occurrences: look for a wait on an animation or a fixed timeout in the spec before raising its timeout
@@ -17,6 +17,10 @@ _Last updated 2026-12-07 (v0.4.242: CI bundle budget for `index` re-measured; v0
 - [ ] e2e `personal.spec` "notes in IndexedDB › old-format notes are moved: shown, exported, and gone from localStorage" — `toHaveValue` failed once under parallel load (2026-12-06, 0.4.220, 4 specs, 98 / 99); 1 / 1 alone. Notes migration, untouched by `page-links-transition`; cause uncaptured
 - [ ] e2e `quick-switcher.spec` "an exact name match → no "Did you mean"" — failed once under parallel load (2026-12-06, 0.4.220, 5 targeted specs, 74 / 75); 1 / 1 alone. Keyboard + typing only, no click path, so not from `page-links-transition`; the error was lost to the rerun (cause uncaptured)
 - [ ] e2e `shows-url.spec` "a single-status link from an earlier version still works; a stale status is dropped alone" — timed out once under parallel load (2026-12-05, 0.4.209, `data-source` + `shows-url` run), green alone; the change touched only partial-data paths it doesn't reach. Watch for a second occurrence
+
+## Fixed in 0.4.243
+
+- CI red on 0.4.242: e2e `personal.spec.ts` "export → delete → import" hit the 30 s test limit (no download event in time; retry: favorite still on when the limit ran out). Trace of a local repro: navigation 18 s on a loaded dev server, the whole test ~37 s. No app bug found; the test now runs under `test.slow()` like its siblings
 
 ## Fixed in 0.4.242
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.243] — 2026-12-08
+
+CI fix: one e2e test ran past the 30 s limit. No app change.
+
+### Fixed
+
+- CI e2e failed on the push of 0.4.242: `personal.spec.ts` "export → delete → import restores; a wrong file is refused" timed out waiting for the download, and its retry timed out on the favorite check after delete (370 passed, 1 skipped). Repro locally with `--repeat-each=10 --workers=5`: 7 of 10 failed. The trace shows the test running out of time, not an app bug: navigation 18 s and the favorite click 7 s, ~37 s in all, and the failing expect ran only 14 ms before the test was stopped. The test now runs under `test.slow()` (90 s), like the other heavy tests in the file. After the change: the test alone, 1 run, passed (38.3 s, dev server included); not repeated under parallel load
+
 ## [0.4.242] — 2026-12-07
 
 CI fix: the `index` chunk outgrew its bundle budget. No app change.

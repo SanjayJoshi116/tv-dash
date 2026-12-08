@@ -128,6 +128,9 @@ test('notes typed and left at once are kept; ?reset keeps personal data', async 
 })
 
 test('export → delete → import restores; a wrong file is refused', async ({ page }) => {
+  // Timed out in the full CI run (2026-12-08); ~37 s locally with 5 parallel copies (navigation
+  // alone 18 s) against the 30 s limit
+  test.slow()
   await page.goto('/shows/1')
   await favorite(page).click()
   await page.locator('#personal-notes').fill('mine')
