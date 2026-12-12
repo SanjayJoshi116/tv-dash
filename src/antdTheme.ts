@@ -1,7 +1,14 @@
 import { theme as antTheme, type ThemeConfig } from 'antd'
 import type { Theme } from './types/theme'
-import { AA_TEXT_CONTRAST, contrastRatio, readableTextOn, withContrast } from './utils/color'
+import {
+  AA_TEXT_CONTRAST,
+  contrastRatio,
+  mixColors,
+  readableTextOn,
+  withContrast,
+} from './utils/color'
 import { statusAvoidColors, statusColor, statusFloor } from './constants/colors'
+import { heroTextBase } from './utils/posterColor'
 
 // antd ConfigProvider theme for a dashboard Theme. Pure, so the theme contract test checks what
 // antd actually renders.
@@ -13,6 +20,9 @@ import { statusAvoidColors, statusColor, statusFloor } from './constants/colors'
 // - colorLink (every <a> and type="link" Button — antd's fixed blue otherwise, ≈ 3.5:1 on dark
 //   surfaces): the rendered primary, lightness-shifted until ≥ 4.5:1 on the page (contentBg) and
 //   on the card / table surface (rendered colorBgContainer)
+// - dark Menu (the sidebar on dark themes) item text: antd derives it from colorTextLightSolid
+//   (65 % alpha idle, solid on hover), which is black where white fails on the primary — black
+//   on the dark Sider. The theme's text instead, ≥ 4.5:1 on headerBg (the Sider background)
 // - motion off under reduced motion (Tabs ink bar, Select dropdown, Spin…)
 export function antdThemeConfig(theme: Theme, reducedMotion: boolean): ThemeConfig {
   const algorithm = theme.isDark ? antTheme.darkAlgorithm : antTheme.defaultAlgorithm
@@ -20,6 +30,18 @@ export function antdThemeConfig(theme: Theme, reducedMotion: boolean): ThemeConf
   return {
     algorithm,
     token: { ...theme.token, motion: !reducedMotion, colorTextLightSolid, colorLink },
+    ...(theme.isDark && { components: { Menu: darkMenuColors(theme) } }),
+  }
+}
+
+// Dark Menu item text on the Sider (headerBg): idle a little dimmer than hover, both ≥ 4.5:1.
+// Cheap (no token derivation), so not in the derived-colors cache
+function darkMenuColors(theme: Theme) {
+  const text = withContrast(heroTextBase(theme), [theme.headerBg], AA_TEXT_CONTRAST)
+  const idle = mixColors(text, theme.headerBg, 0.3) ?? text
+  return {
+    darkItemColor: withContrast(idle, [theme.headerBg], AA_TEXT_CONTRAST),
+    darkItemHoverColor: text,
   }
 }
 

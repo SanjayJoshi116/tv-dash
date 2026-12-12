@@ -11,11 +11,13 @@ import {
   saveTheme,
   selectedTheme,
   selectOptions,
+  sidebarItem,
   stillNoReload,
   themeSelect,
 } from './fixtures'
 import { THEMES } from '../src/themes'
 import { SETTINGS_KEY } from '../src/utils/settings'
+import { contrast } from '../src/utils/contrast.fixture'
 
 // contentBg as the computed rgb() string
 const BG = {
@@ -197,4 +199,22 @@ test('the theme selector previews each theme: its background with its chart colo
   }
   await expect(options.filter({ hasText: 'System' }).locator('.theme-swatch')).toHaveCount(1)
   await expect(options.filter({ hasText: 'Custom' }).locator('.theme-swatch')).toHaveCount(1)
+})
+
+// A dark theme whose primary-button text is black: antd's dark Menu drew the sidebar items in that
+// black on the dark Sider until antdThemeConfig set the Menu's own item colors (every theme: the
+// contract in themes.test.ts; this checks the config reaches the rendered sidebar)
+test.describe('High Contrast sidebar', () => {
+  test.use({ theme: 'High Contrast' })
+  test('unselected items are readable, idle and hovered', async ({ page }) => {
+    await page.goto('/')
+    const item = sidebarItem(page, 'Statistics')
+    await expect(item).toBeVisible()
+    const siderBg = rgb(THEMES['High Contrast'].headerBg)
+    const textContrast = async () =>
+      contrast(await item.evaluate((el) => getComputedStyle(el).color), siderBg)
+    expect(await textContrast()).toBeGreaterThanOrEqual(4.5)
+    await item.hover()
+    await expect.poll(textContrast).toBeGreaterThanOrEqual(4.5)
+  })
 })

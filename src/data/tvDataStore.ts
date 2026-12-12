@@ -32,7 +32,7 @@ import {
   type Timed,
 } from '../utils/loadTiming'
 import type { Validators } from '../utils/csvFetch'
-import { createCsvResource, type CsvLoaded } from '../utils/csvResource'
+import { createCsvResource, type CsvLoaded, type RefreshOutcome } from '../utils/csvResource'
 import { holdReason } from '../utils/shrinkGuard'
 import { showsSavedCopy, transition } from './sourcePhase'
 import { consumeLaunchParam, listenForLaunches } from './launchSource'
@@ -380,10 +380,8 @@ export function createTvDataStore(): TestableTvDataStore {
       })
     },
     // Still showing the unconfirmed saved copy → say it may be out of date (stale)
-    onRefreshFailed: () => {
-      logStep({ action: 'refresh', outcome: 'failed' })
-      set({ source: transition(fields.source, 'check-failed') })
-    },
+    // (logged by refresh(), with its duration — every refresh goes through it)
+    onRefreshFailed: () => set({ source: transition(fields.source, 'check-failed') }),
     onRefreshingChange: (refreshing) => set({ refreshing }),
   })
 
@@ -522,7 +520,8 @@ export function createTvDataStore(): TestableTvDataStore {
 
   // Background reload (header Refresh data): never touches loading / error / data until it succeeds —
   // a failure keeps the current data (resolves false). Only for the site's CSV.
-  let loggedRefresh: Promise<boolean> | null = null
+  // The running refresh (shared by concurrent callers) and its applied-or-not answer
+  let shared: { outcome: Promise<RefreshOutcome>; applied: Promise<boolean> } | null = null
   const refresh = (): Promise<boolean> => {
     // Nothing loaded yet (the boot / a full load is still running — a remembered file being parsed
     // must not be overtaken by the site's text, published as fresh while loading), or partial rows
@@ -531,14 +530,12 @@ export function createTvDataStore(): TestableTvDataStore {
       return Promise.resolve(false)
     // The resource shares a running refresh (the same promise): logged once, when it settles
     const p = resource.refresh()
-    if (p !== loggedRefresh) {
-      loggedRefresh = p
+    if (p !== shared?.outcome) {
+      shared = { outcome: p, applied: p.then((outcome) => outcome === 'ok') }
       const start = now()
-      void p.then((ok) =>
-        logStep({ action: 'refresh', outcome: ok ? 'ok' : 'not-applied', ms: now() - start })
-      )
+      void p.then((outcome) => logStep({ action: 'refresh', outcome, ms: now() - start }))
     }
-    return p
+    return shared.applied
   }
 
   // The site's CSV: the saved copy first (instant paint, then a background check), else the full

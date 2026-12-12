@@ -75,3 +75,26 @@ describe('notesStore', () => {
     expect(await writeNotes([])).toBe(true)
   })
 })
+
+// A busy browser: the open answers only after the CSV cache's 1 s default
+it('an open slower than 1 s still reads the stored notes (the notes database waits longer)', async () => {
+  expect(await writeNote(7, { text: 'kept', updatedAt: 1 })).toBe(true)
+  const real = globalThis.indexedDB
+  vi.stubGlobal('indexedDB', {
+    open: (name: string, version?: number) => {
+      const slow: Record<string, unknown> = {}
+      setTimeout(() => {
+        const req = real.open(name, version)
+        const relay = (event: 'onupgradeneeded' | 'onsuccess' | 'onerror') => () => {
+          slow.result = req.result
+          ;(slow[event] as (() => void) | undefined)?.()
+        }
+        req.onupgradeneeded = relay('onupgradeneeded')
+        req.onsuccess = relay('onsuccess')
+        req.onerror = relay('onerror')
+      }, 1500)
+      return slow
+    },
+  })
+  expect(await readAllNotes()).toEqual({ '7': { text: 'kept', updatedAt: 1 } })
+})

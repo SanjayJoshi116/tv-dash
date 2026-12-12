@@ -20,7 +20,8 @@ export const suiteReporter = (suite: string): ReporterDescription[] | 'list' =>
       ]
     : 'list'
 
-export default defineConfig({
+// What the other configs (pwa, subpath, screenshots) build on: everything but the dev-server warm-up
+export const shared = defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
@@ -47,3 +48,6 @@ export default defineConfig({
     timeout: 60_000,
   },
 })
+
+// Compiles every page on the dev server before the first test (runs once webServer is up)
+export default defineConfig({ ...shared, globalSetup: './e2e/global-setup.ts' })

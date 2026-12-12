@@ -717,6 +717,9 @@ test.describe('saved views', () => {
   })
 
   test('delete with confirmation; gone after a reload', async ({ page }) => {
+    // Timed out twice under parallel load (2026-12-04, 2026-12-05; ~18 s in a full run): two page
+    // loads, like its slow siblings
+    test.slow()
     await seedSettings(page, { filterPresets: [{ name: 'To start', filters: TO_START }] })
     await page.goto('/shows')
     await views(page).getByRole('button', { name: 'Delete view To start' }).click()

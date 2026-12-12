@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
-import base, { suiteReporter } from './playwright.config'
+import { shared as base, suiteReporter } from './playwright.config'
 
 // `npm run e2e:subpath`: e2e/subpath.spec.ts against a production build with base `/sub/`
 // (as for GitHub Pages at /<repo>/). Separate from playwright.config.ts so ordinary e2e runs never

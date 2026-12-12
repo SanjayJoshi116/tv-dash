@@ -8,7 +8,15 @@ import { parseNotesById, type NotesById, type StoredNote } from './personal'
 // csvCache.ts.
 
 const STORE = 'notes'
-const DB: IdbSpec = { name: NOTES_DB_NAME, version: 1, stores: [STORE] }
+// A null read at start makes the visit keep notes in localStorage, showing the ones stored here as
+// empty — so a busy browser gets longer to open this database than the CSV cache's default
+const NOTES_OPEN_TIMEOUT_MS = 3000
+const DB: IdbSpec = {
+  name: NOTES_DB_NAME,
+  version: 1,
+  stores: [STORE],
+  openTimeoutMs: NOTES_OPEN_TIMEOUT_MS,
+}
 
 // Every stored note (malformed records skipped, as parseNotesById does for any untrusted value), or
 // null when IndexedDB is unavailable

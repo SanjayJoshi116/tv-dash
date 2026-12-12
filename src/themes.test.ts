@@ -14,7 +14,7 @@ import { CUSTOM_THEME, THEME_NAMES, type Theme } from './types/theme'
 import { buildCustomTheme } from './customTheme'
 import { antdThemeConfig } from './antdTheme'
 import { theme as antTheme } from 'antd'
-import { contrast } from './utils/contrast.fixture'
+import { composite, contrast } from './utils/contrast.fixture'
 
 const DARK = { dark: true, moreContrast: false }
 const LIGHT = { dark: false, moreContrast: false }
@@ -208,6 +208,21 @@ describe.each(CONTRACT_CASES)('theme contract: %s', (label, theme) => {
     const rendered = antTheme.getDesignToken(antdThemeConfig(theme, false))
     expect(contrast(rendered.colorLink, theme.contentBg)).toBeGreaterThanOrEqual(4.5)
     expect(contrast(rendered.colorLink, rendered.colorBgContainer)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  // The sidebar Menu on the Sider (headerBg): dark themes use a dark Menu, whose item text antd
+  // derives from colorTextLightSolid unless antdThemeConfig sets it; light themes a light Menu
+  // (colorText, translucent — composited over headerBg)
+  it('sidebar Menu item text ≥ 4.5:1 on headerBg, idle and hovered (AA text)', () => {
+    const config = antdThemeConfig(theme, false)
+    const menu = config.components?.Menu
+    const items = theme.isDark
+      ? [menu?.darkItemColor, menu?.darkItemHoverColor]
+      : [antTheme.getDesignToken(config).colorText]
+    for (const color of items) {
+      if (typeof color !== 'string') throw new Error(`no sidebar item color: ${String(color)}`)
+      expect(contrast(composite(color, theme.headerBg), theme.headerBg)).toBeGreaterThanOrEqual(4.5)
+    }
   })
 
   it('has exactly 10 distinct chart colors', () => {

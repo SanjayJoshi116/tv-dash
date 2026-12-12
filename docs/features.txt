@@ -1,5 +1,5 @@
 TV Dashboard — Feature List
-Version 0.4.243
+Version 0.4.244
 
 ═══════════════════════════════════════
 DASHBOARD PAGE
@@ -172,7 +172,8 @@ SHOW DETAIL PAGE
 - "Your take" card: favorite, your own rating (½–5 stars, shown as 1–10
   next to TMDB's), dropped, notes — saved in this browser (never in the
   CSV), synced across open tabs, not cleared by ?reset. Notes are kept in
-  IndexedDB (no size squeeze); a note that can't be saved says so
+  IndexedDB (no size squeeze; a slow start gets a few seconds, so saved
+  notes don't show up empty); a note that can't be saved says so
 - A dropped show says so: a "Dropped" tag in the hero next to the status
   and "Dropped at N %" (current completion) first in Watch History, with
   Time left / Next kept below it, smaller; live as the switch toggles
@@ -381,7 +382,8 @@ THEMES
   already correct on first paint (screenshots, side-by-side compares)
 - All theme colors via Theme object — no hardcoded dark/light values
 - Every theme's chart colors and chart text meet WCAG AA contrast on its
-  background (checked by a test)
+  background, and sidebar menu text 4.5:1 on the sidebar, idle and
+  hovered (checked by a test)
 - Rating / completion colors (good / medium / poor) and the rating star
   come from each theme — Dracula uses its own green / yellow / red,
   Default Light darker readable shades; rating badge text meets 4.5:1
@@ -548,7 +550,7 @@ HEADER
   "followed" when the browser kept access) — one click opens one again;
   cleared by a reset
 - Data panel → Copy diagnostics: app version, browser, data source and
-  the last 50 loading steps (outcome, duration, sizes) for a bug report —
+  the last 50 loading steps (one line each: outcome, duration, sizes) for a bug report —
   no show data, titles, TV IDs or file names; ?debug=store also logs the
   steps to the browser console
 - Dev server: ?data=demo shows a built-in demo library for that visit; ?data=demo-edge adds a skipped record and one row per notice reason (the warning banner)
@@ -590,8 +592,8 @@ KEYBOARD SHORTCUTS
 - t: next theme in the selector's order (System → Default Dark →
   Default Light → Dracula → High Contrast → OLED Black → Nord →
   Solarized Light → Custom), saved like a selector change
-- ?: cheat-sheet dialog listing every shortcut; Escape closes it and
-  returns focus; other shortcuts are off while it's open; page-only keys
+- ?: cheat-sheet dialog listing every shortcut; Escape closes it (even
+  while it is still opening) and returns focus; other shortcuts are off while it's open; page-only keys
   are listed in their own group (Show Detail page)
 - [ / ] on Show Detail: show watched before / after (nothing at either
   end; AltGr layouts use the on-page links)

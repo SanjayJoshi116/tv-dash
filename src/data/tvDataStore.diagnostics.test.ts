@@ -62,3 +62,20 @@ it('a failed full load logs its stage, not its message', async () => {
   expect(text).toMatch(/load · failed:http/)
   expect(text).not.toContain('Not Found')
 })
+
+it('a failed refresh is logged once, as failed, with its duration', async () => {
+  withIdb()
+  vi.stubGlobal('BroadcastChannel', undefined)
+  stubFetch(fakeResponse(csv(VALID_ROW)), fakeResponse('nope', { status: 500 }))
+  store.start()
+  await vi.waitFor(() => expect(store.getSnapshot().status).toBe('ready'))
+  expect(await store.getSnapshot().refresh()).toBe(false)
+  await store.whenIdle()
+  const steps = store
+    .getSnapshot()
+    .diagnostics()
+    .split('\n')
+    .filter((line) => line.includes('refresh ·'))
+  expect(steps).toHaveLength(1)
+  expect(steps[0]).toMatch(/refresh · failed · \d+ ms/)
+})

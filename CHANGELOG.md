@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.4.244] — 2026-12-12
+
+`fix-bug-backlog`: the 7 entries left open by the backlog feasibility pass of 2026-12-12, fixed. The open list is empty.
+
+### Fixed
+
+- Sidebar items unreadable on High Contrast, Dracula and Nord, and on a Custom dark theme with a pale accent. antd's dark Menu draws item text in `colorTextLightSolid` (65 % alpha idle, solid on hover), which `antdThemeConfig` sets to black where white fails on the primary. That made black text on the dark Sider. `antdThemeConfig` now sets the Menu's `darkItemColor` / `darkItemHoverColor` from the theme's text, ≥ 4.5:1 on `headerBg`. Theme contract test: sidebar item text ≥ 4.5:1 on `headerBg` (idle + hover; light themes: antd's `colorText` composited). New e2e check in `theme.spec` on High Contrast (computed color, idle + hovered; every theme is covered by the contract).
+- `?` cheat sheet: Escape pressed during the open animation did nothing, because antd moves focus inside only after the animation. The body now takes focus as the sheet opens, and focus still returns to where it was on close.
+- Copy diagnostics: a failed refresh was logged twice (`refresh · failed` + `refresh · not-applied`). It is now one line, `refresh · ok / failed / superseded`, with its duration: `csvResource.refresh()` resolves that outcome (`RefreshOutcome`) and the store logs it, then maps it to its `true` / `false`.
+- Notes could show up empty for a whole visit when IndexedDB took longer than the 1 s open timeout (seen as the `personal.spec` "notes typed and left at once are kept" one-off under load). The notes database now gets 3 s to open (`IdbSpec.openTimeoutMs` in `idb.ts`; the CSV cache keeps 1 s) before the visit falls back to localStorage.
+- e2e: saved views "delete with confirmation" runs under `test.slow()`. The console-error guard ignores `net::ERR_NETWORK_CHANGED` (a host network change). A new `e2e/global-setup.ts` visits every page once before the workers start (`/` first, then the rest in parallel, with the fixture routes), so the first tests no longer hit a cold dev server. Only the main config runs it: the pwa / subpath / screenshots configs build on its exported `shared` config.
+
+**Verified locally** 2026-12-12 (targeted):
+- vitest `related` over the 5 changed app files: 50 files, 927 / 927.
+- Each new test proven to bite against the old code:
+  - theme contract: 9 dark cases fail without the Menu tokens;
+  - diagnostics: 2 refresh lines on the old store;
+  - e2e "Escape right after ?": fails without the focus fix;
+  - e2e sidebar check: 3 / 3 fail without it.
+- `notesStore` + provider tests: 26 / 26 (before `/simplify`; the slow-open test now checks a 1.5 s open, and it fails at the old 1 s timeout).
+- `npm run lint` (eslint + e2e `tsc`), `tsc -b`, prettier on `src` / `e2e` / configs: green.
+- e2e `shortcuts`, `shows`, `personal`, `theme`, `custom-theme`, `cross-navigation`, `dashboard` (with the warm-up): 151 / 152. The one failure, `personal` "Your take keys: f and 4 persist…" (a `.ant-message` toast check; marks, untouched), passed 3 / 3 alone (`--repeat-each=3`).
+- An earlier `shortcuts` run without the warm-up: "/ from Dashboard opens Shows…" failed once, 3 / 3 alone.
+- `npm run e2e:visual`: 32 / 32, no baseline change.
+- After `/simplify`, run one after another: vitest over the changed files' tests (`themes`, `color`, `tvDataStore` ×7, `csvResource`, `notesStore`, `ShortcutsHelp`, `PersonalProvider` ×2, no file parallelism): 14 files, 634 / 634; then e2e `shortcuts`, `shows`, `theme` (`--workers=1`, with the warm-up): 89 / 89. Not rerun after `/simplify`: lint, `tsc`, prettier, e2e `personal` / `custom-theme` / `cross-navigation` / `dashboard`, pwa / subpath.
+- `/code-review` (high) and `/security-review` over the working tree: no findings.
+
+### Changed (`/simplify` of the above, before commit)
+
+- Refresh outcome: the store's `refreshFailed` flag became `csvResource.refresh()` resolving `'ok' | 'failed' | 'superseded'`. Concurrent callers still share one promise.
+- Notes: the `readAllNotesPatiently` retry wrapper became a longer open timeout for the notes database alone. A retry queued its opens behind the first one anyway, and it also retried failures that can't recover.
+- `darkMenuColors` moved out of the derived-colors cache (cheap, no token derivation) and uses `heroTextBase`. The alpha composite for tests moved to `contrast.fixture.ts` (`composite`). The sidebar e2e check runs on one theme through the `theme` option and `sidebarItem`. The warm-up reuses `serveFixtures`.
+- Skipped from the review:
+  - Scoping `colorTextLightSolid` to the components on the primary fill: the root cause, but a wider behavior change. Logged as the Tooltip entry in `BUG_BACKLOG.md`.
+  - A shared focus-on-open hook for all five Modals.
+  - Folding `e2e/show-detail.spec.ts` `parseCss` and `posterColor.test.ts` into `composite`.
+
+### Docs
+
+- OpenSpec: `fix-bug-backlog` delta specs synced into `builtin-themes`, `keyboard-shortcuts`, `load-timing` and `personal-data` (`openspec validate --specs --strict` 58 / 58); change archived as `2026-12-12-fix-bug-backlog`, none open. After `/simplify`, the `personal-data` "slow storage start" requirement says the notes storage gets a longer wait instead of retries.
+- `CLAUDE.md`: two rules (antd colors derived from `colorTextLightSolid` get their own tokens; a new page also goes in e2e `WARM_PATHS`), wording trimmed back under 12 KB (it was 12.4 KB). `README.md`: sidebar contrast in the theme contract, the e2e warm-up and network-blip guard. `docs/features.txt`: cheat sheet Escape, sidebar contrast, notes on a slow start, one diagnostics line per step. `docs/Claude_History.md`: the Menu-token cause, the notes open timeout, the refresh log outcomes. `.gitignore`: no change (the warm-up writes no files).
+
 ## [0.4.243] — 2026-12-08
 
 CI fix: one e2e test ran past the 30 s limit. No app change.

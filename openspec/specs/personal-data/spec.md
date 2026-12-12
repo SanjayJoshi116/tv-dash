@@ -201,3 +201,13 @@ When there is no backup or the last one is more than 30 days old, and at least 1
 - **WHEN** the last backup was 10 days ago
 - **THEN** no notice is shown, whatever the number of changes
 
+### Requirement: Saved notes survive a slow storage start
+When the browser storage that holds notes is slow to open, Show Detail SHALL wait a few seconds for it before treating it as unavailable, so notes saved earlier are shown rather than an empty field. Only when the storage stays unavailable SHALL the visit fall back to keeping notes where it can for that visit.
+
+#### Scenario: Slow first open
+- **WHEN** the user saved a note on a show, and on the next visit the notes storage takes longer than the usual open time but opens within a few seconds
+- **THEN** the show's notes field shows the saved note
+
+#### Scenario: Storage unavailable
+- **WHEN** the notes storage never opens during the visit
+- **THEN** the notes field becomes usable after the wait, and nothing stored earlier is deleted

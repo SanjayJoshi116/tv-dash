@@ -123,6 +123,20 @@ test('? opens the cheat sheet; Escape closes it and restores focus; shortcuts ar
   await expect(collapse).toBeFocused()
 })
 
+test('Escape right after ? closes the cheat sheet, mid open animation, and restores focus', async ({
+  page,
+}) => {
+  await open(page, '/', dashboardReady)
+  const collapse = page.getByRole('button', { name: 'Collapse sidebar' })
+  await collapse.focus()
+
+  // No wait for the animation: the sheet takes focus as it opens
+  await page.keyboard.press('?')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeHidden()
+  await expect(collapse).toBeFocused()
+})
+
 test('/ on Shows while its data is still loading focuses the search once it appears', async ({
   page,
 }) => {

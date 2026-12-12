@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
-import base from './playwright.config'
+import { shared as base } from './playwright.config'
 
 // `npm run screenshots` (local only, never in CI): retakes the README images (docs/screenshots/)
 // from the demo build — the `build:demo` steps that change what's served (base `/tv-dash/`, the demo

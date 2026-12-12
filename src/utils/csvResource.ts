@@ -9,6 +9,10 @@ import { errorMessage } from './errorMessage'
 import { RETRY_DELAYS_MS, isTransient, timeoutSignal, waitUnlessAborted } from './retry'
 import { fetchTimer, timedParse, type FetchTiming } from './loadTiming'
 
+// How a background refresh ended: applied, failed (the current data stays), or superseded by a
+// newer load / cancel / dispose
+export type RefreshOutcome = 'ok' | 'failed' | 'superseded'
+
 // A successful load or refresh. `parsed: null` = the text is the current one (a 304, or a 200 with
 // the same text) — nothing was parsed, the data stays the same object.
 export interface CsvLoaded<T> {
@@ -49,7 +53,7 @@ export interface CsvResource {
   load: () => void
   // Background reload with the current validators; one at a time (a second call shares the first);
   // resolves true once onLoaded ran, false on failure / superseded / disposed
-  refresh: () => Promise<boolean>
+  refresh: () => Promise<RefreshOutcome>
   // Abort the running load and refresh (their late answers become stale)
   cancel: () => void
   // The current text + validators came from elsewhere (the saved copy): refresh revalidates them
@@ -83,7 +87,7 @@ export function createCsvResource<T, P = never>(options: CsvResourceOptions<T, P
   // The running full load's controller; an answer is stale once this no longer points at it
   let loadController: AbortController | null = null
   // The running refresh (stale when replaced / nulled); a second refresh shares its promise
-  let running: { controller: AbortController; promise: Promise<boolean> } | null = null
+  let running: { controller: AbortController; promise: Promise<RefreshOutcome> } | null = null
   // The text behind the current data (an unchanged text isn't parsed again — the data keeps its
   // identity) and its validators, recorded only after a successful parse
   let lastText: string | null = null
@@ -195,9 +199,9 @@ export function createCsvResource<T, P = never>(options: CsvResourceOptions<T, P
 
   // Background reload: `no-store` (past the HTTP cache) with our own validators — "not modified" only
   // confirms the current text (nothing parsed). Not retried: the next tab return / Refresh data covers
-  // a failed refresh.
-  const refresh = (): Promise<boolean> => {
-    if (disposed) return Promise.resolve(false)
+  // a failed refresh. Resolves how it ended: applied, failed, or superseded (stale / disposed).
+  const refresh = (): Promise<RefreshOutcome> => {
+    if (disposed) return Promise.resolve('superseded')
     if (running) return running.promise
     const controller = new AbortController()
     const isStale = () => disposed || running?.controller !== controller
@@ -226,9 +230,11 @@ export function createCsvResource<T, P = never>(options: CsvResourceOptions<T, P
         return true
       })
       .catch(() => false)
-      .then((ok) => {
-        if (!ok && !isStale()) options.onRefreshFailed?.()
-        return ok
+      .then((ok): RefreshOutcome => {
+        if (ok) return 'ok'
+        if (isStale()) return 'superseded'
+        options.onRefreshFailed?.()
+        return 'failed'
       })
       .finally(() => {
         timeout.clear()

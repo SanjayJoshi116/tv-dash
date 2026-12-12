@@ -199,7 +199,7 @@ export const CSV_GLOB = `**/${CSV_FILE}`
 
 // Fixture routes: `body` for tv_series.csv (null = real file) + the good and broken posters (any
 // rendition). A spec's own later route on the TMDB host takes precedence (Playwright: newest first)
-async function serveFixtures(page: Page, body: string | null) {
+export async function serveFixtures(page: Page, body: string | null) {
   if (body != null)
     await page.route(CSV_GLOB, (r) => r.fulfill({ status: 200, contentType: 'text/csv', body }))
   const cors = { 'Access-Control-Allow-Origin': '*' }
@@ -224,6 +224,10 @@ function applyTheme(page: Page, theme: string | null) {
   page.goto = (url, options) => goto(withThemeParam(url, theme), options)
 }
 
+// The host's network adapter changed mid-request (Windows, Wi-Fi / VPN switches): never app-caused,
+// so it doesn't fail whichever test happened to be running. Every other console error still does
+const HOST_NETWORK_BLIP = /net::ERR_NETWORK_CHANGED/
+
 // `newTab()`: another page in the same browser context (shares localStorage, gets `storage`
 // events) with the same fixture routes and console-error check as `page`.
 export const test = base.extend<{
@@ -240,7 +244,7 @@ export const test = base.extend<{
     async ({ allowConsoleErrors }, use) => {
       const errors: string[] = []
       const record = (text: string) => {
-        if (!allowConsoleErrors?.test(text)) errors.push(text)
+        if (!allowConsoleErrors?.test(text) && !HOST_NETWORK_BLIP.test(text)) errors.push(text)
       }
       await use((page) => {
         page.on('console', (m) => {

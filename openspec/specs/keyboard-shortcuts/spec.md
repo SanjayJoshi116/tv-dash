@@ -42,11 +42,15 @@ Pressing `t` SHALL switch to the next option of the theme selector (wrapping fro
 - **THEN** the next theme in the selector's order becomes active and is restored on reload
 
 ### Requirement: Shortcut cheat sheet
-Pressing `?` SHALL open a dialog listing every global shortcut and its action. The dialog SHALL close on Escape and return focus to where it was. While the dialog is open, other shortcuts SHALL NOT fire.
+Pressing `?` SHALL open a dialog listing every global shortcut and its action. The dialog SHALL close on Escape from the moment it opens, including while its opening animation runs, and return focus to where it was. While the dialog is open, other shortcuts SHALL NOT fire.
 
 #### Scenario: Open and close
 - **WHEN** the user presses `?` and then Escape
 - **THEN** the shortcut list is shown, then closed with focus restored
+
+#### Scenario: Escape right after opening
+- **WHEN** the user presses `?` and then Escape at once, before the dialog finished appearing
+- **THEN** the dialog closes and focus returns to where it was
 
 ### Requirement: Cheat sheet lists page-specific shortcuts
 The shortcut cheat sheet SHALL list shortcuts that work only on one page in a separate group named after that page, in addition to the shortcuts that work everywhere.
