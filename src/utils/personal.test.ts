@@ -159,8 +159,13 @@ describe('matchesMine', () => {
     expect([a, b, c].filter((s) => matchesMine(data, s, 'dropped'))).toEqual([b])
   })
 
+  it('notDropped keeps shows with no entry and leaves out dropped ones', () => {
+    expect([a, b, c].filter((s) => matchesMine(data, s, 'notDropped'))).toEqual([a, c])
+  })
+
   it('isMineFilter rejects anything else', () => {
     expect(isMineFilter('favorites')).toBe(true)
+    expect(isMineFilter('notDropped')).toBe(true)
     expect(isMineFilter('constructor')).toBe(false)
     expect(isMineFilter(null)).toBe(false)
   })

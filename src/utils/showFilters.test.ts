@@ -895,6 +895,18 @@ describe('mine filter (personal data)', () => {
     expect(runMine(null)).toEqual(['A', 'B'])
   })
 
+  it('notDropped: shows with no entry stay, dropped ones go', () => {
+    const c = baseSeries({ tvId: 3, name: 'C' })
+    expect(
+      filterAndSortShows(
+        [a, b, c],
+        filters({ mine: 'notDropped' }),
+        buildSearchIndex([a, b, c]),
+        personal
+      ).shows.map((s) => s.name)
+    ).toEqual(['A', 'C'])
+  })
+
   it('without personal data nothing matches an active Mine filter', () => {
     expect(
       filterAndSortShows(
@@ -905,17 +917,29 @@ describe('mine filter (personal data)', () => {
     ).toEqual([])
   })
 
+  it('without personal data notDropped keeps every row (nothing is marked)', () => {
+    expect(
+      filterAndSortShows(
+        [a, b],
+        filters({ mine: 'notDropped' }),
+        buildSearchIndex([a, b])
+      ).shows.map((s) => s.name)
+    ).toEqual(['A', 'B'])
+  })
+
   it('parseFilters: missing (older saved filters) / unknown / inherited → null', () => {
     expect(parseFilters({}).mine).toBeNull()
     expect(parseFilters({ mine: 'nope' }).mine).toBeNull()
     expect(parseFilters({ mine: 'constructor' }).mine).toBeNull()
     expect(parseFilters({ mine: 'rated' }).mine).toBe('rated')
+    expect(parseFilters({ mine: 'notDropped' }).mine).toBe('notDropped')
   })
 
   it('URL round trip; counts as an extra filter', () => {
     const p = filtersToParams(filters({ mine: 'favorites' }), 1, DEFAULT_PAGE_SIZE)
     expect(p.get('mine')).toBe('favorites')
     expect(filtersFromParams(p)?.mine).toBe('favorites')
+    expect(filtersFromParams(new URLSearchParams('mine=notDropped'))?.mine).toBe('notDropped')
     expect(filtersFromParams(new URLSearchParams('mine=bogus'))?.mine).toBeNull()
     expect(filtersToParams(filters(), 1, DEFAULT_PAGE_SIZE).has('mine')).toBe(false)
     expect(extraFilterCount(filters({ mine: 'dropped' }))).toBe(1)

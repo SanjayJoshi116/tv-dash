@@ -3,9 +3,9 @@ import {
   expect,
   content,
   CSV_GLOB,
-  exactText,
   NOT_A_LIBRARY_CSV,
   pickOption,
+  removeFilterChip,
   row,
   selectById,
   showCards,
@@ -102,10 +102,7 @@ test('several statuses: one `status` param each, any of them listed; removing a 
   await pickOption(page, 'shows-status-filter', 'Returning Series')
   await expect(page).toHaveURL(/\?genre=Drama&status=Ended&status=Returning\+Series$/)
   await expect(content(page)).toContainText('20 of 60 shows')
-  const endedChip = content(page)
-    .locator('.ant-tag:has(.ant-tag-close-icon)')
-    .filter({ hasText: exactText('Ended') })
-  await endedChip.locator('.ant-tag-close-icon').click()
+  await removeFilterChip(page, 'Ended')
   await expect(page).toHaveURL(/\?genre=Drama&status=Returning\+Series$/)
   await expect(content(page)).toContainText('10 of 60 shows')
 })

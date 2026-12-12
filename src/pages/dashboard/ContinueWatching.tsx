@@ -70,7 +70,7 @@ export function ContinueWatching({ shows, order, onOrderChange, theme, go, newCo
           type="link"
           size="small"
           style={{ padding: 0 }}
-          onClick={() => go(showsLink({ progress: 'inProgress' }))}
+          onClick={() => go(showsLink({ progress: 'inProgress', mine: 'notDropped' }))}
         >
           View all
         </Button>

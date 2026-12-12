@@ -32,4 +32,4 @@ export interface BackupRecord {
   persistAsked: boolean
 }
 
-export type MineFilter = 'favorites' | 'rated' | 'dropped'
+export type MineFilter = 'favorites' | 'rated' | 'dropped' | 'notDropped'

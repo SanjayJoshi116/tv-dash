@@ -194,13 +194,31 @@ describe.each(CONTRACT_CASES)('theme contract: %s', (label, theme) => {
     expect(contrast(theme.token.colorPrimary, theme.contentBg)).toBeGreaterThanOrEqual(3)
   })
 
-  // What antd renders: the dark algorithm shifts colorPrimary, and primary-button text is
-  // colorTextLightSolid — antdThemeConfig must keep it ≥ 4.5:1 on that rendered primary
-  it('primary-button text ≥ 4.5:1 on the primary antd renders (AA text)', () => {
+  // What antd renders: the dark algorithm shifts colorPrimary. Text on that fill (primary Button,
+  // primary-filled Badge counts, Switch labels, the dark Menu's selected item) comes from the
+  // component settings — antdThemeConfig must keep each ≥ 4.5:1 on the rendered primary
+  it('text on the primary fill ≥ 4.5:1 on the primary antd renders (AA text)', () => {
+    const config = antdThemeConfig(theme, false)
+    const { colorPrimary } = antTheme.getDesignToken(config)
+    const c = config.components
+    const colors = [
+      c?.Button?.primaryColor,
+      c?.Badge?.colorTextLightSolid,
+      c?.Switch?.colorTextLightSolid,
+      ...(theme.isDark ? [c?.Menu?.darkItemSelectedColor] : []),
+    ]
+    for (const color of colors) {
+      if (typeof color !== 'string') throw new Error(`no on-primary color: ${String(color)}`)
+      expect(contrast(color, colorPrimary)).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  // antd Tooltips: tooltipColor (the global colorTextLightSolid) on colorBgSpotlight (translucent
+  // on light themes — composited over the page)
+  it('Tooltip text ≥ 4.5:1 on the rendered spotlight background (AA text)', () => {
     const rendered = antTheme.getDesignToken(antdThemeConfig(theme, false))
-    expect(contrast(rendered.colorTextLightSolid, rendered.colorPrimary)).toBeGreaterThanOrEqual(
-      4.5
-    )
+    const bg = composite(rendered.colorBgSpotlight, theme.contentBg)
+    expect(contrast(rendered.colorTextLightSolid, bg)).toBeGreaterThanOrEqual(4.5)
   })
 
   // Links (show names in the table, Reset filters…) sit on the page and on cards / tables
@@ -211,7 +229,7 @@ describe.each(CONTRACT_CASES)('theme contract: %s', (label, theme) => {
   })
 
   // The sidebar Menu on the Sider (headerBg): dark themes use a dark Menu, whose item text antd
-  // derives from colorTextLightSolid unless antdThemeConfig sets it; light themes a light Menu
+  // derives from colorTextLightSolid (white) unless antdThemeConfig sets it; light themes a light Menu
   // (colorText, translucent — composited over headerBg)
   it('sidebar Menu item text ≥ 4.5:1 on headerBg, idle and hovered (AA text)', () => {
     const config = antdThemeConfig(theme, false)

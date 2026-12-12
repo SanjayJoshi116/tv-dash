@@ -25,7 +25,7 @@ export type ShowsLinkInput = {
   // ISO code (TvSeries.language)
   language?: string
   q?: string
-  // One of three literals (personal-data filter) — never CSV text
+  // A MineFilter literal (personal-data filter) — never CSV text
   mine?: MineFilter
   progress?: Exclude<Progress, 'all'>
   // Numbers only (from the data's own years / rating bands); validated again when Shows reads them

@@ -1,5 +1,89 @@
 # Changelog
 
+## [0.4.248] — 2026-12-12
+
+The 0.4.241 behavior gets specs, unit tests and a lint fence (`cover-0-4-241-behavior`). No app behavior change.
+
+### Added
+
+- Specs: `personal-data` "An imported export counts as a backup", `watch-picker` "Time budget fits a phone", `stat-tiles` "Dashboard tiles fit a phone".
+- Unit tests: `WatchPicker.test.tsx` (time labels on a phone vs desktop), `DashboardPage.test.tsx` (compact tiles on a phone: full value on hover; regular on desktop), new `ShowCard.test.tsx` (rating badge wrapper absolute, top + right; none when unrated). `stubMatchMedia` (`hooks/matchMedia.fixture.ts`) takes `{ width }`: `min-width` / `max-width` queries answer for that width, so a test can be a phone (xs only).
+- Test plumbing: `stubMatchMedia` also has `resize(px)`; `useBreakpoints.test.ts`'s own width fake now uses it. e2e `filterChip` / `removeFilterChip` (`e2e/fixtures.ts`) replace three copies of the chip selectors (`personal`, `progress-filter`, `shows-url`).
+- Lint: `no-restricted-syntax` (in `LAYOUT_SYNTAX`) forbids `style` on an antd `Badge` whose `count` is a JSX element — Badge hands that `style` to the count, which is how the card's rating badge lost its corner.
+
+**Verified locally** 2026-12-12: in the 0.4.246 run (1424 / 1424, `tsc -b`, `npm run lint` clean). Each new test fails with its fix undone: picker desktop labels on a phone, `compact={false}` on the Dashboard tiles, the rating wrapper's `position` / `top` / `right` dropped (3 failed, the desktop / unrated cases still passed); code restored. The Badge fence flags `<Badge count={<span/>} style={…} />` and not a number `count` with `style`. `openspec validate --strict`: valid.
+
+### Docs
+
+- `docs/Claude_History.md` (0.4.241 notes point to the specs / tests; the fence; the `width` stub; a 0.4.246–0.4.248 note: `NO_PERSONAL`, the newline strip, the e2e page-change read), `docs/features.txt` header, `docs/IDEAS.md` (two follow-ups removed, "Last updated"), `docs/BUG_BACKLOG.md` "Last updated".
+- `CLAUDE.md`: tests use `stubMatchMedia` for the viewport (`{ width }` for a phone), e2e reuses `removeFilterChip`, `parseSeriesCsv` strips the BOM and leading empty lines first; a few rules reworded shorter to stay under 12 KB.
+
+### Review (0.4.246–0.4.248)
+
+- `/simplify` (4 reviewers): 12 fixes applied (listed under each version); skipped: `ShowCard.test` null-check style, merging two `notDropped` filter tests, making width the only `stubMatchMedia` model (would change every existing caller).
+- `/code-review` (high): no findings. `/security-review`: no findings (`isMineFilter` still rejects prototype keys; no CSV text reaches a URL; the header change gives a blank header no new mapping).
+- OpenSpec: the three changes' delta specs synced into `personal-data`, `shows-filters`, `csv-headers`, `stat-tiles`, `watch-picker` (`openspec validate --specs --strict`: 58 / 58), changes archived under `openspec/changes/archive/2026-12-12-*`.
+
+## [0.4.247] — 2026-12-12
+
+A file with a CRLF empty line before LF rows loads again (`csv-leading-mixed-newlines`).
+
+### Fixed
+
+- A data file whose leading empty line ended in CRLF while its header and rows ended in LF (or the reverse) failed with "missing required columns": Papa guesses the line ending from the first break it sees, took CRLF, and read the whole file as one header line (`"\r\nA,B\n1,2\n"` → fields `["A","B\n1","2\n"]`, 0 rows). `parseSeriesCsv` now drops leading line breaks after the BOM, before Papa sees the text, so it guesses from the header and rows; the header pre-scan's own strip is gone. Text, Blob and worker paths all go through it. Warnings say `record N`, so none moves. `transformHeader`'s empty-header guard (for the leading empty line Papa used to pass through) is gone.
+
+**Verified locally** 2026-12-12: in the 0.4.246 run (1424 / 1424, `tsc -b`, lint). Without the strip, both new tests fail (`parseSeriesCsv.test.ts` mixed endings, `parseCsvAsync.test.ts` CRLF empty line before a Blob); with it they pass.
+
+### Docs
+
+- `README.md`, `docs/features.txt` (header matching), `docs/IDEAS.md` (follow-up removed, "Last updated"), `docs/BUG_BACKLOG.md` "Last updated".
+
+## [0.4.246] — 2026-12-12
+
+Dashboard "View all" lists now match their cards: dropped shows stay out (`view-all-hides-dropped`).
+
+### Added
+
+- Shows → More filters → **Mine: Not dropped** — every show you haven't marked dropped, including shows with no personal entry. In the URL (`mine=notDropped`), saved views and the filter count like the other Mine values; without personal data it keeps every row (nothing is marked). An older build reading `mine=notDropped` falls back to no Mine filter.
+
+### Fixed
+
+- Continue Watching and Not Started "View all" opened Shows filtered only by progress, so dropped shows the cards leave out came back. Both now add Mine → Not dropped (`showsLink({ progress, mine: 'notDropped' })`); the "Not dropped" chip shows and one click removes it.
+
+### Changed (simplify)
+
+- `filterShows` defaults `personal` to the shared `NO_PERSONAL` (`utils/personal.ts`, also used by `ChartsSection`) instead of special-casing a missing value: `matchesMine` alone decides what each Mine value means with nothing marked. `MINE_FILTERS` is keyed by `MineFilter`, so a value left out fails to compile.
+
+**Verified locally** 2026-12-12 (targeted, one pass for 0.4.246–0.4.248):
+- vitest, one run over every changed test file + `related` for the changed sources (0.4.246–0.4.248 together): 74 files, 1424 / 1424.
+- `tsc -b`: green (after fixing two `noUncheckedIndexedAccess` errors in the `stubMatchMedia` width check). `npm run lint` (eslint src + e2e, e2e tsc): green.
+- e2e `personal`, `progress-filter`, `shows-url`: 39 / 39. The new View all step first failed (strict mode: the Dashboard's Fraction card was still in the DOM during the page change); it now waits for the Shows "Not dropped" chip, then passed 3 / 3 with `--repeat-each=3`.
+- Not run: full vitest suite, other e2e specs, pwa / subpath, `e2e:visual`.
+
+### Docs
+
+- `README.md`, `docs/features.txt` (Mine filter, View all), `docs/IDEAS.md` (follow-up removed, "Last updated"), `docs/BUG_BACKLOG.md` "Last updated".
+
+## [0.4.245] — 2026-12-12
+
+The last open BUG_BACKLOG entry fixed: antd Tooltip text unreadable on High Contrast, Dracula and Nord. The open list is empty.
+
+### Fixed
+
+- antd Tooltips (chart actions, Refresh data, collapsed sidebar labels, stat tiles, status tags) drew black text on their dark background on High Contrast (2.09:1), Dracula (3.34:1) and Nord (4.11:1); Spin text and the dark Menu's group titles / disabled items too. Cause: `antdThemeConfig` set the **global** `colorTextLightSolid` to black where white fails on the primary, and antd draws all of these with it. It now stays antd's white; the black (`onPrimary`) goes only to the components that draw text on the primary fill: Button `primaryColor`, Badge and Switch `colorTextLightSolid`, the dark Menu's `darkItemSelectedColor`. Theme contract: "text on the primary fill" (each of those ≥ 4.5:1 on the rendered primary) and "Tooltip text" (≥ 4.5:1 on the rendered `colorBgSpotlight`, composited on the page).
+
+**Verified locally** 2026-12-12 (targeted):
+- `themes.test.ts`: 430 / 430. The Tooltip row bites: 7 cases fail with the old global black.
+- vitest `related` over `src/antdTheme.ts`: 37 files, 761 / 761.
+- `tsc -b`, eslint + prettier on the two changed files: green.
+- e2e `custom-theme`, `theme` (selected sidebar item, High Contrast sidebar): 27 / 27.
+- Not run: full lint, e2e `dashboard` / `shows` / pwa / subpath, `e2e:visual` (tooltip and badge text change color on four themes; no baseline shows an open tooltip).
+
+### Docs
+
+- `CLAUDE.md`: the antd rule says text on the primary fill gets per-component tokens, never the global `colorTextLightSolid`. `README.md`, `docs/features.txt`, `docs/Claude_History.md` (the root cause), `docs/BUG_BACKLOG.md` (→ Fixed in 0.4.245, open list empty), `docs/IDEAS.md` "Last updated".
+- `docs/IDEAS.md` open follow-ups, feasibility pass: 4 kept and rechecked against the code, 7 removed (reasons in its update log). Improvement Ideas: the chartTable split removed (the `src/components/` section closes), auto-backup to a file kept with a decision date.
+
 ## [0.4.244] — 2026-12-12
 
 `fix-bug-backlog`: the 7 entries left open by the backlog feasibility pass of 2026-12-12, fixed. The open list is empty.
@@ -39,7 +123,7 @@
 
 ### Docs
 
-- OpenSpec: `fix-bug-backlog` delta specs synced into `builtin-themes`, `keyboard-shortcuts`, `load-timing` and `personal-data` (`openspec validate --specs --strict` 58 / 58); change archived as `2026-12-12-fix-bug-backlog`, none open. After `/simplify`, the `personal-data` "slow storage start" requirement says the notes storage gets a longer wait instead of retries.
+- OpenSpec: `fix-bug-backlog` delta specs synced into `builtin-themes`, `keyboard-shortcuts`, `load-timing` and `personal-data` (`openspec validate --specs --strict` 58 / 58); change archived as `2026-12-12-fix-bug-backlog`, none open. After `/simplify`, the `personal-data` "slow storage start" requirement says the notes storage gets a longer wait instead of retries. `docs/IDEAS.md`: the open ideas moved to the top; the "Last updated" log now sits last, under `## Update log`; closed sections and empty priority headings listed under a new `## Done`. `docs/BUG_BACKLOG.md` likewise: the open list first, the fixed blocks under `## Done` (`### Fixed in …`), the "Last updated" log last under `## Update log`.
 - `CLAUDE.md`: two rules (antd colors derived from `colorTextLightSolid` get their own tokens; a new page also goes in e2e `WARM_PATHS`), wording trimmed back under 12 KB (it was 12.4 KB). `README.md`: sidebar contrast in the theme contract, the e2e warm-up and network-blip guard. `docs/features.txt`: cheat sheet Escape, sidebar contrast, notes on a slow start, one diagnostics line per step. `docs/Claude_History.md`: the Menu-token cause, the notes open timeout, the refresh log outcomes. `.gitignore`: no change (the warm-up writes no files).
 
 ## [0.4.243] — 2026-12-08

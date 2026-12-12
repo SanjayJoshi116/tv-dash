@@ -132,11 +132,10 @@ function resolveHeaderRow(chunk: string): string[] | null {
 const HEADER_SCAN_MAX_CHARS = 64 * 1024
 
 // Only the text resolveHeaderRow needs, so the pre-scan never splits the whole file (Papa's no-quotes
-// fast path splits all of it before applying `preview`). Leading empty lines are dropped, as Papa's
-// `skipEmptyLines` drops them before the real header — otherwise row 1 would be [''] and column 0
-// would be renamed ''. Up to the first line break when no quote comes before it, else a bounded prefix
-function firstRecordText(chunk: string): string {
-  const text = chunk.replace(/^(?:\r\n|\r|\n)+/, '')
+// fast path splits all of it before applying `preview`). The chunk starts at the header: parseSeriesCsv
+// drops leading empty lines first (stripLeadingNewlines). Up to the first line break when no quote
+// comes before it, else a bounded prefix
+function firstRecordText(text: string): string {
   const end = text.search(/[\r\n]/)
   const line = end < 0 ? text : text.slice(0, end)
   return line.includes('"') ? text.slice(0, HEADER_SCAN_MAX_CHARS) : line
@@ -417,7 +416,7 @@ export function parseSeriesCsv(
   onProgress?: (fraction: number) => void,
   onPartial?: (rows: TvSeries[]) => void
 ): { rows: TvData; warnings: CsvWarning[] } {
-  const input = stripBom(text)
+  const input = stripLeadingNewlines(stripBom(text))
   const acc = createAccumulator()
   let fields: string[] = []
   let index = 0
@@ -430,11 +429,8 @@ export function parseSeriesCsv(
     beforeFirstChunk: (chunk) => {
       resolved = resolveHeaderRow(chunk)
     },
-    // An empty header stays empty: Papa passes a leading empty line through here too and skips it only
-    // when it comes back empty (a resolved name there would make that line the header). A genuinely
-    // blank column resolves to '' or an ignored name anyway — nothing reads either
-    transformHeader: (header, i) =>
-      header === '' ? '' : (resolved?.[i] ?? canonicalHeader(header)),
+    // A blank column resolves to '' or an ignored name; nothing reads either
+    transformHeader: (header, i) => resolved?.[i] ?? canonicalHeader(header),
     step: (results, parser) => {
       if (fatal) return
       try {
@@ -468,6 +464,11 @@ const PAPA_OPTIONS = { header: true, skipEmptyLines: true, delimiter: ',' } as c
 
 // A UTF-8 BOM (Excel, our own export) would otherwise stick to the first header ('TV ID')
 const stripBom = (text: string) => (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text)
+
+// Empty lines before the header, whatever their line endings (0.4.247): Papa guesses the line ending
+// from the first break it sees, so a CRLF empty line before LF rows read the whole file as one header
+// line. Dropped here, Papa guesses from the header and rows. Warnings say `record N`, so none moves
+const stripLeadingNewlines = (text: string) => text.replace(/^(?:\r\n|\r|\n)+/, '')
 
 // The row / warning rules. Field-count warnings and row warnings are kept in two lists and joined
 // field-count first — the order the warnings have always had (they're listed, copied and hashed for

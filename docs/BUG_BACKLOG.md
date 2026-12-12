@@ -2,11 +2,16 @@
 
 ## Open
 
-_Last updated 2026-12-12 (v0.4.244: the 7 entries left by the feasibility pass fixed; one found in its `/simplify` review (antd Tooltip text, same cause as the sidebar); `/code-review` + `/security-review`: none; before that, the feasibility pass: 6 entries removed — 4 single uncaptured e2e one-offs not seen again in the 13-spec run of 0.4.241, the Dashboard dropped-shows View all gap (a feature, kept in `IDEAS.md`) and the progressive-paint rating tiers (files ≥ 5 000 rows only; the library is ~170); the High Contrast sidebar entry widened to Dracula / Nord; v0.4.243: `personal.spec.ts` export test `test.slow()`; v0.4.242: CI bundle budget for `index` re-measured; v0.4.241: the 10 entries from the `/code-review` of 0.4.233–0.4.240 and the 4 found in the verification of 0.4.226–0.4.240 fixed; `custom-theme` load one-off seen again)._ Bugs found in ideas passes, OpenSpec proposals, reviews and test runs, not fixed yet; an item with a planned fix points to its `IDEAS.md` entry. Each release's verification (test counts, reruns, flakes seen) is in [CHANGELOG.md](../CHANGELOG.md); the fixes are listed below by version. Contrast ratios are WCAG relative-luminance values against the theme's `contentBg` unless stated.
 
-- [ ] antd Tooltip text on High Contrast, Dracula, Nord (and Solarized Light / pale Custom accents): `antdThemeConfig` sets the **global** `colorTextLightSolid` to black where white fails on the primary, and antd also uses it for `tooltipColor` on `colorBgSpotlight`. Measured 2026-12-12: High Contrast `#000` on `#424242` 2.09:1, Dracula 3.34:1, Nord 4.11:1. Hits every antd `Tooltip` (chart actions, Refresh data, collapsed sidebar labels, stat tiles, status tags), and also Badge / Avatar / Image preview / Spin text, Menu `darkGroupTitleColor` / `darkItemDisabledColor`. Root fix: leave the global token at antd's white, and set the black only on components that draw text on the primary fill (Button primary, Radio solid, Steps, checkable Tag, DatePicker selected cell, Menu `darkItemSelectedColor`). Then `darkMenuColors` may shrink. Add a contract row: `tooltipColor` ≥ 4.5:1 on the rendered `colorBgSpotlight`. Found 2026-12-12 in the `/simplify` altitude review of 0.4.244
+## Done
 
-## Fixed in 0.4.244
+Fixed entries per version, newest first. The verification is in `CHANGELOG.md`.
+
+### Fixed in 0.4.245
+
+- antd Tooltip text on High Contrast, Dracula, Nord (2.09 / 3.34 / 4.11:1), plus Spin / Avatar / dark Menu group titles: the global `colorTextLightSolid` was black where white fails on the primary. It stays antd's white; the black goes only to Button `primaryColor`, Badge / Switch and the dark Menu's selected item. Contract rows: text on the primary fill and Tooltip text, each ≥ 4.5:1.
+
+### Fixed in 0.4.244
 
 From the feasibility pass of 2026-12-12 (`fix-bug-backlog`).
 
@@ -18,15 +23,15 @@ From the feasibility pass of 2026-12-12 (`fix-bug-backlog`).
 - e2e `theme` / `custom-theme` one-offs: (a) `net::ERR_NETWORK_CHANGED` is ignored by the console guard. (b) The `pickTheme` one-off had no captured cause; its trace is kept on failure (`retain-on-failure`), so log it again with the trace if it repeats.
 - e2e cold dev server (`cross-navigation`, `dashboard` banner): `e2e/global-setup.ts` warms every page before the first test. Both specs passed in the 0.4.244 run.
 
-## Fixed in 0.4.243
+### Fixed in 0.4.243
 
 - CI red on 0.4.242: e2e `personal.spec.ts` "export → delete → import" hit the 30 s test limit (no download event in time; retry: favorite still on when the limit ran out). Trace of a local repro: navigation 18 s on a loaded dev server, the whole test ~37 s. No app bug found; the test now runs under `test.slow()` like its siblings
 
-## Fixed in 0.4.242
+### Fixed in 0.4.242
 
 - CI red on 0.4.241: bundle budget, `index` 380.2 kB gzip vs 379.8 — the 10 % headroom used up by the features since the last measurement (no new dependency); budget re-measured from the CI figure (428,314 B). What grew `index` was not broken down
 
-## Fixed in 0.4.241
+### Fixed in 0.4.241
 
 Found by the `/code-review` of the uncommitted 0.4.233–0.4.240 working tree (before commit).
 
@@ -48,7 +53,7 @@ Found in the verification of 0.4.226–0.4.240 (screenshots, 2026-12-07):
 - Dashboard stat row on a phone: values wrapped inside the tile ("3,289" / "h"); the tiles are `compact` on `xs` (as on Statistics), and so is the skeleton's stat row
 - `e2e:visual`: the four Statistics tab shots showed the same first screen at both viewports (the charts are below the fold); they are taken with the tab bar scrolled to the top of the content
 
-## Fixed in 0.4.220
+### Fixed in 0.4.220
 
 - CI red on 0.4.219: `format:check` found 3 unformatted files (`RouteErrors.tsx`, `posterMorph.test.ts`, `viewTransitions.test.ts`), so the later steps never ran; formatted, and lint / build / bundle budget checked locally
 - ShowLink to the show already open (since 0.4.216): a plain click (e.g. the quick switcher's recent show on its own page) cross-faded to the same page, against the "Same page" scenario, and stripped the still-mounted hero's morph name for the rest of its life; it now does nothing. Found by `/code-review`
@@ -56,12 +61,12 @@ Found in the verification of 0.4.226–0.4.240 (screenshots, 2026-12-07):
 - Statistics' Most-Watched Show tile opened its show through a raw `<Link>` (no prefetch, against the `ShowLink` rule): StatCard `showId` → `<ShowLink>`. Found by `/simplify`
 - Page transitions (0.4.216): StatCard (Dashboard → Shows), ShowTable's name link, WatchOrderNav (show → show), Show Detail's not-found "Did you mean", NotFoundPage and the quick switcher's page rows swapped pages instantly, against the `motion-preferences` "Page transitions" requirement. The show links are `ShowLink`s (`plain={false}` keeps the link look), StatCard / NotFoundPage pass `viewTransition={!reducedMotion}`, a plain click on a quick-switcher page row goes through `useGo` (a row for the current page stays instant). Found by the 0.4.217 `/simplify` altitude review
 
-## Fixed in 0.4.219
+### Fixed in 0.4.219
 
 - Quick switcher spec drift (0.4.218): the `quick-switcher-commands` delta spec listed every Statistics chart group, Overview included; it now excepts the default group (the Statistics page itself), fixed before the archive
 - Unit `KeptPage.render.test.tsx` timed out under a loaded parallel run (1 s `waitFor` default for the lazy Shows page; 4 / 4 alone); `setup()` waits up to 10 s
 
-## Fixed in 0.4.218
+### Fixed in 0.4.218
 
 - First Back from a show returned a freshly mounted list (0.4.215): the outlet's page was swapped for a new kept copy on the first open, resetting non-URL state (Continue order, More filters, the focused card)
 - A render / code-load error in a kept page replaced the whole shell with the recovery screen (0.4.215); now the in-layout page error
@@ -72,30 +77,30 @@ Found in the verification of 0.4.226–0.4.240 (screenshots, 2026-12-07):
 - Cheat sheet's quick-switcher label out of date; `CLAUDE.md` pointed `pageLink` / the URL codecs at the wrong files
 - An interrupted page transition logged an unhandled AbortError (0.4.216; found by the 0.4.218 e2e run). The e2e risk noted for the hidden kept list (CSS locators over `#app-content`) and motion-on specs did not show in the targeted run
 
-## Fixed in 0.4.217
+### Fixed in 0.4.217
 
 - The e2e type check (`tsc -p tsconfig.e2e.json`) failed since 0.4.210: `utils/pageTitle.ts` imported the page table, pulling every page into the e2e program
 
-## Fixed in 0.4.209
+### Fixed in 0.4.209
 
 - "Use the site's data": a reload within the Undo window brought the file back (the forget waited for the offer to close)
 - Progressive first paint: Shows dropped URL filters / clamped the page against the first rows, exported only the first rows and showed them as the total; the tab title said "Show not found"; a cancelled site load could leave partial rows up for good; another tab's saved copy could be taken over a remembered file's partial rows
 - A CSV opened from the OS that couldn't be used was dropped silently; spreadsheet cells couldn't be pasted; a paste into antd Select's search box opened as a CSV; a Recent-list handle that can't be stored threw an uncaught error
 - Found verifying 0.4.204–0.4.208: a Refresh during a remembered file's boot published the site's text as fresh (0.4.206); a second toast holder in the Data panel (duplicate React key)
 
-## Fixed in 0.4.195
+### Fixed in 0.4.195
 
 - [x] e2e `custom-theme` "an accent applies live and survives a reload" (CI on 0.4.194, 2026-12-05, failed on retry too): the expected Menu color was read mid-transition (189,31,71 / 191,30,68 vs the final 194,28,64) — the "turned red" poll passes during antd's background-color transition. `menuBg` now reads through `stableList` (settled), `{ once: true }` inside the poll
 
-## Fixed in 0.4.194
+### Fixed in 0.4.194
 
 - [x] Public demo not deployed after the 0.4.185–0.4.193 push — the Pages run failed at `configure-pages` (repo Pages setting off); Pages turned on (Source: GitHub Actions) and a manual run deployed it. Live at <https://sanjayjoshi116.github.io/tv-dash/>
 
-## Fixed in 0.4.193
+### Fixed in 0.4.193
 
 - [x] CI bundle budget — `insights` and `StatisticsPage` over budget after the 0.4.189 Recharts 3 upgrade (its Redux Toolkit / Immer state layer), which never re-measured them; both re-measured (measured + 10 %)
 
-## Fixed in 0.4.192
+### Fixed in 0.4.192
 
 - [x] Import — same-day ties followed file order while Netflix / Trakt list the newest first: the wrong season became the one in progress, and shows watched on one day were written in reverse order. Parsers now return events oldest first
 - [x] Import — older history over a saved show replaced its newer Last Watched and moved the row to the end; the later date and the row's place now stay
@@ -105,62 +110,62 @@ Found in the verification of 0.4.226–0.4.240 (screenshots, 2026-12-07):
 - [x] Generator window Saved column keyed by the raw TV ID cell instead of `row_id` (pre-existing)
 - [x] `src/themes.ts` failed `format:check` (CI) after 0.4.189 added `.ts` to its import — reformatted (verification)
 
-## Fixed in 0.4.190
+### Fixed in 0.4.190
 
 - [x] Parser — an `N/A` poster cell (older generator rows) raised an "unsafe-poster" notice, while every other column reads `N/A` as unknown: `posterDropped` now uses the same blank / `N/A` rule (`optStr`)
 - [x] Generator — Total Episodes came from TMDB's show-level `number_of_episodes`, which can lag a new season or be wrong (a 1 for a six-episode miniseries) while Episodes Watched counts season episodes → "episodes watched exceed total episodes". Now raised to the sum of the real seasons' episode counts (`core.total_episodes`)
 
-## Fixed by 0.4.181–0.4.187 (closed 2026-12-05, found already fixed while removing duplicates)
+### Fixed by 0.4.181–0.4.187 (closed 2026-12-05, found already fixed while removing duplicates)
 
 - [x] Build copied everything in `public/` into `dist/`, including personal leftovers, so deploying `dist/` as-is published them (found 2026-11-25). Fixed in parts: 0.4.181 `csv-backups` drops `public/backups/` from the build (`dropCsvBackups`, the build fails if any remain), 0.4.184 also drops `*.bak` and save temp files; how the CSV gets deployed was settled by 0.4.187 `demo-deploy` (the Pages build writes the demo set over `tv_series.csv`). A plain `npm run build` still copies your own `tv_series.csv`: by design, the app fetches it from there
 
-## Fixed in 0.4.177
+### Fixed in 0.4.177
 
 - [x] Generator `CsvStore.update` — updating an existing show rewrote the row in place, so a re-watched show never reached "Recently Watched" / `recentFirst` (row order is the watch history). An updated row now moves to the end; "Keep position" in the season panel / `add --keep-position` keeps it for metadata-only fixes (`rewatch-moves-row`)
 
-## Fixed in 0.4.174
+### Fixed in 0.4.174
 
 - [x] `tools/series-search.py` `CsvStore` (pre-existing, found by the 0.4.174 `/code-review`): `load` without `newline=""` rewrote line breaks inside quoted fields on every save; `append` wrote in place (no temp file + `os.replace`, against the CLAUDE.md rule) and crashed on a bare relative path — fixed, with pytest cases for each
 - [x] `npm run analyze` (0.4.172) wrote its bundle treemap to `stats.html` at the repo root; the dev server answered the `/stats` route with it, so 62 e2e tests on the Statistics page (and theme / title tests that open it) saw "Rollup Visualizer". Found in the 0.4.170–0.4.174 verification run; the treemap now goes to `reports/bundle-stats.html` (gitignored) and the 62 passed on rerun
 
-## Fixed in 0.4.167
+### Fixed in 0.4.167
 
 - [x] e2e `skeletons` "Dashboard: the first stat tile appears where its placeholder was" — failed twice in a row under parallel load (2026-12-04): one-shot `boundingBox()` reads → `stableBox` (passed both full runs 2026-12-04); `personal.spec` My-rating order read the cards once → `showCardOrder` (retrying)
 
-## Fixed in 0.4.164
+### Fixed in 0.4.164
 
 - [x] CI — `node-version: 20` was past end-of-life (April 2026): CI and local now use Node 24 (`.nvmrc`, `engines`), the lock is written with npm 11 (`node-24-ci`)
 
-## Fixed in 0.4.159
+### Fixed in 0.4.159
 
 - [x] `ShowDetailPage` — completion above 100 % for over-watched rows (Farming Life 24 / 13, Spartacus 6 / 1): Show Detail and the Shows table read the clamped `progressShare` since 0.4.154 (`series-view`), so they show 100 %; the parser notice stays
 - [x] Show Detail — a show with an unknown total (0) but episodes watched was Completed yet read 0 % with a danger-tier bar: `progressShare` now gives 1 for it
 - [x] `episodesLeft` — a negative, hand-edited watched count gave more episodes (and time) left than the show has (-2 of 8 → 10); the watched count is clamped at 0
 
-## Fixed in 0.4.153
+### Fixed in 0.4.153
 
 Found by the code review of 0.4.148–0.4.152.
 
 - [x] `parseSeriesCsv` `toSeries` — a TV ID above 2^53 passed `Number.isInteger` and loaded, but `parseTvId` (Show Detail route, personal data, notes channel) takes safe integers only: the show couldn't be opened and its marks were dropped on reload — the parser now skips it as `invalid-id`
 - [x] `parseSeriesCsv` date kind / `bad-date` notice — read the cell without `unguardCell`, so an older export's `'-2021` showed its apostrophe in the notice detail
 
-## Fixed in 0.4.142
+### Fixed in 0.4.142
 
 - [x] Default Dark / OLED Black — colors with different meanings were identical: poor-rating red = Canceled status red (ΔE 0), medium-rating amber and the rating star = Comedy genre gold (ΔE 0), good-rating green ≈ Returning Series green (ΔE 8.8) — tiers + star retuned (`#4eb031` / `#fbb84d` / `#e5413f`), a test keeps every status / common-genre / tier / star pair ΔE ≥ 15 in every theme (`palette-collision-check`)
 
-## Fixed in 0.4.139
+### Fixed in 0.4.139
 
 - [x] Every theme — good / medium / poor tier colors were told apart only by hue (Default Light / Solarized pairs ≈ 1.0:1 in luminance), unreadable with red-green color blindness or in grayscale — fills retuned in lightness, every pair ≥ 1.4:1, contract-tested (`colorblind-safe-tiers`)
 
-## Fixed in 0.4.138
+### Fixed in 0.4.138
 
 - [x] `ShowCard` — the Returning Series badge ("Ongoing") put `#fff` on `#52c41a` (~2.3:1, below 4.5:1), and the Dashboard Continue Watching tag said "New eps" for every unfinished Returning Series whether or not anything new aired — both now read "Airing", badge text `onHex` (`#141414`, 8.1:1) (`status-labels`)
 
-## Fixed in 0.4.135
+### Fixed in 0.4.135
 
 - [x] `constants/colors.ts` `GENRE_COLORS` — Crime (26 shows) and Documentary / Family / Kids / War & Politics / Reality render as grey `default`; 6 entries are TMDB movie genres that never occur — now TMDB's 16 TV genres, every one colored (Crime magenta, Action & Adventure orange instead of Canceled's red); movie-only entries dropped (`tv-genre-colors`)
 
-## Fixed in 0.4.132
+### Fixed in 0.4.132
 
 Found by the code review of 0.4.125–0.4.131.
 
@@ -170,7 +175,7 @@ Found by the code review of 0.4.125–0.4.131.
 - [x] Quick switcher show rows (and Did you mean) opened shows from a plain div, not a `ShowLink` (no new tab / copy link / prefetch)
 - [x] The header pre-scan ran Papa over the whole text (its no-quotes fast path splits everything before `preview: 1`); it now reads only the first record
 
-## Fixed in 0.4.124
+### Fixed in 0.4.124
 
 Found while verifying 0.4.120–0.4.124.
 
@@ -178,11 +183,11 @@ Found while verifying 0.4.120–0.4.124.
 - [x] Statistics Top Genre tile vs the genre-share insight — on a watch-time tie they could name different genres (first-seen vs alphabetical); both use `sumBy` and the alphabetical tie rule now (0.4.123)
 - [x] Chart tooltips read "1 shows" and counts in labels weren't grouped ("1234 shows"); the Top 10 by Watch Time axis read "312h" next to a "13d 0h" tooltip (0.4.122)
 
-## Fixed in 0.4.114
+### Fixed in 0.4.114
 
 - [x] `utils/a11y.ts` `activateOnKey` — holding Enter fired the action repeatedly, and Space fired on press. Now `{ onKeyDown, onKeyUp }`: Enter once (repeats ignored), Space on release with its keydown default-prevented (no caller yet, so nothing visible changes) (IDEAS → Utils P2, `activate-on-key-repeat`)
 
-## Fixed in 0.4.111
+### Fixed in 0.4.111
 
 Found in the first test run and the code review of 0.4.104–0.4.111 (all introduced by those changes unless marked).
 
@@ -197,7 +202,7 @@ Found in the first test run and the code review of 0.4.104–0.4.111 (all introd
 - [x] `formatDate` (pre-existing) — loose dates such as `2021-5-3` were parsed in local time and showed the day before east of UTC; only strict `YYYY-MM-DD` is shown now, else `–`
 - [x] `tools/series-search.py` (pre-existing) — adding a season never refreshed Total Episodes / Seasons / Status / Last Episode Air Date, leaving rows that read "episodes watched exceed total episodes"
 
-## Fixed in 0.4.95
+### Fixed in 0.4.95
 
 Found in the first test run of 0.4.89–0.4.95 (all in tests, none in the app), and in the code review that followed (the first two are app bugs introduced in 0.4.93).
 
@@ -209,7 +214,7 @@ Found in the first test run of 0.4.89–0.4.95 (all in tests, none in the app), 
 - [x] `tvDataStore.test.ts` "a real File is remembered as its Blob" — the store tests run in jsdom, and Node's structured clone (inside fake-indexeddb) turns jsdom's `File` / `Blob` into a plain object, so the remembered entry read back as invalid. The test opens a Node `File` (`node:buffer`); browsers store a `File` as is
 - [x] `tvDataStore.test.ts` "a file still being read when the user switches back" — since a local file is read inside the parse (v0.4.94) the read starts a tick later; the test waits for it before switching
 
-## Fixed in 0.4.87
+### Fixed in 0.4.87
 
 Found in the code review of the 0.4.79–0.4.87 working tree (before commit).
 
@@ -220,15 +225,15 @@ Found in the code review of the 0.4.79–0.4.87 working tree (before commit).
 - [x] `useDebouncedSave` built its facade in `useMemo` (CLAUDE.md refs rule); `StatisticsSkeleton` imported from `utils/` (skeleton import rule)
 - [x] e2e `skeletons` "Shows: the first poster cell appears where its placeholder was" — `boundingBox()` of the first card returned `null` right after `toBeVisible()` once in a full run (2026-12-01, 0.4.77 pass); passed on rerun. Likely the card re-rendered / detached between the two calls (same first-load remount as the item above). Read the box with a retrying `expect.poll`, or fix the remount (IDEAS → Outside `src/` P2 "e2e list reads that wait") — failed in both 0.4.87 verification runs; the test now reads both boxes through a retrying `expect.poll`
 
-## Fixed in 0.4.84
+### Fixed in 0.4.84
 
 - [x] `ShowsSkeleton` / `StatisticsSkeleton` — on first load the skeleton grid can flash 1 column: the route's `HydrateFallback` skeleton is replaced by `DataGate`'s once the page code arrives, and `Grid.useBreakpoint()` is empty on that remount's first render (found 2026-12-01 via a flaky `skeletons` e2e, test fixed to keep the polled value) — fixed by `useBreakpoints` (`extract-ui-hooks`): breakpoints come from synchronous media queries, so the first render already has the right column count; e2e `skeletons` samples every frame
 
-## Fixed in 0.4.79
+### Fixed in 0.4.79
 
 - [x] `useTvDataSource` — **verify:** on SPA hosts (and possibly Vite dev) a missing `/tv_series.csv` returns `200` + `index.html`, reported as a confusing "missing columns" error (IDEAS → Hooks P1) — confirmed for Vite dev / preview too (`htmlFallbackMiddleware`); a web page is now classified as "not found" (`harden-csv-fetch`)
 
-## Fixed in 0.4.78
+### Fixed in 0.4.78
 
 Found in the code review of the 0.4.77 working tree.
 
@@ -241,7 +246,7 @@ Found in the code review of the 0.4.77 working tree.
 - [x] PWA — the `tvdash-data` CSV cache from older service workers was never deleted
 - [x] e2e `data-source` "an unusable file…" — timed out under a full run (21 MB upload ~29s of 30s)
 
-## Fixed in 0.4.77
+### Fixed in 0.4.77
 
 Found in the 0.4.72–0.4.76 verification pass and its code review.
 
@@ -253,21 +258,21 @@ Found in the 0.4.72–0.4.76 verification pass and its code review.
 - [x] e2e `dashboard` customizable layout — expected order included Favorites, which renders nothing without favorites (5 tests)
 - [x] e2e `personal` My rating sort — names read before the cards rendered
 
-## Fixed in 0.4.74
+### Fixed in 0.4.74
 
 - [x] Personal notes — a note that couldn't be stored (localStorage full / blocked) was dropped silently and gone after a reload; now reported ("Couldn't save your note") and notes live in IndexedDB
 
-## Fixed in 0.4.71
+### Fixed in 0.4.71
 
 Found while implementing the personal notes (never released).
 
 - [x] `PersonalProvider` — a note typed less than 500 ms before closing / reloading the tab was lost (the debounced save only flushed on React unmount, which an unload never runs) — now also flushed on `pagehide`
 
-## Fixed in 0.4.66
+### Fixed in 0.4.66
 
 - [x] `useTvData` — `HTTP 404: ` with a trailing colon when `statusText` is empty (HTTP/2); the timeout message blamed a missing file, which actually fails fast with a 404 — errors are now classified by cause with their own copy (`utils/dataError.ts`)
 
-## Fixed in 0.4.65
+### Fixed in 0.4.65
 
 Simplify + code review of 0.4.61–0.4.63.
 
@@ -279,7 +284,7 @@ Simplify + code review of 0.4.61–0.4.63.
 - [x] `ThemeToggle` — Custom preview rebuilt on every accent-picker pointer move
 - [x] `FilterBar` — the phone filters drawer reopened after a rotation round trip
 
-## Fixed in 0.4.64
+### Fixed in 0.4.64
 
 Simplify + code review of 0.4.56–0.4.60.
 
@@ -290,15 +295,15 @@ Simplify + code review of 0.4.56–0.4.60.
 - [x] Rating vs Popularity table / tooltip — raw float rating instead of `formatRating`
 - [x] `STATS_BAR_COLUMNS` — 6 compact tiles at `xl` fell below the ~170px minimum
 
-## Fixed in 0.4.60
+### Fixed in 0.4.60
 
 - [x] `StatCard` — tint built as `${color}40` / `${color}22` breaks on non-6-digit colors. **Real path:** Avg Rating falls back to `theme.chartText` (`#ccc` in Default Dark) when no show is rated → `#ccc40` is invalid, border/badge background dropped (IDEAS → Components "Robust tint colors") — fixed: `withAlpha` builds `rgba()` from 3- or 6-digit hex
 
-## Fixed in 0.4.56
+### Fixed in 0.4.56
 
 - [x] `ChartsSection` / Dashboard Ratings chart — Recharts tooltips use the default white box + grey cursor in Default Dark / Dracula (no `contentStyle`) — `tooltipProps(theme)` on every chart tooltip
 
-## Fixed in 0.4.55 (2026-11-30)
+### Fixed in 0.4.55 (2026-11-30)
 
 Code review of 0.4.48–0.4.54.
 
@@ -310,7 +315,7 @@ Code review of 0.4.48–0.4.54.
 - [x] Shows Export CSV right after a filter change could save the previous result (deferred filters); the file is now built from the current filters at click time
 - [x] Blank show names: cards / Dashboard rows used `series.name` (empty label + empty `aria-label` on a focusable card) — now `showName(series)` (`Untitled show`)
 
-## Fixed in 0.4.47 (2026-11-28)
+### Fixed in 0.4.47 (2026-11-28)
 
 Code review of 0.4.38–0.4.46:
 
@@ -321,14 +326,14 @@ Code review of 0.4.38–0.4.46:
 - [x] Blank show names — Show Detail title / poster alt / More like this showed an empty string; Name sort put them first instead of under "Untitled show"
 - [x] FilterBar chip keys could collide with a CSV value; Statistics tab-switch scroll entries bypassed the 50-entry cap
 
-## Fixed in 0.4.46 (2026-11-28)
+### Fixed in 0.4.46 (2026-11-28)
 
 Browser checks of `add-more-shows-filters` / `add-shows-table-view` (task 4.1):
 
 - [x] Links (Shows table names, Reset filters, every `<a>`) used antd's fixed blue — ≈ 3.5:1 on dark card surfaces (High Contrast, OLED Black, Default Dark…); now `colorLink` from the theme's primary, ≥ 4.5:1 on page and card (contract-tested)
 - [x] FilterBar at 1280px with the sidebar open — the one-row layout (`xl`) truncated the sort select ("Recently …") and the genre-match switch; one row only from `xxl`
 
-## Fixed in 0.4.37 (2026-11-27)
+### Fixed in 0.4.37 (2026-11-27)
 
 Code review of 0.4.31–0.4.37:
 
@@ -339,21 +344,21 @@ Code review of 0.4.31–0.4.37:
 - [x] `parseFilters` — repeated `?genre=` values weren't deduped (duplicate React keys)
 - [x] e2e `fixtures.ts` — option / label text was interpolated into a `RegExp` unescaped (`exactText`)
 
-## Fixed in 0.4.35 (2026-11-25)
+### Fixed in 0.4.35 (2026-11-25)
 
 - [x] Show Detail / Dashboard — genre, status, network, creator, actor and keyword tags and the Top Genres / Watch Status bars were dead text: finding related shows meant going to Shows and retyping. They're links to the filtered Shows list now (`add-cross-navigation-links`)
 
-## Fixed in 0.4.34 (2026-11-25)
+### Fixed in 0.4.34 (2026-11-25)
 
 - [x] Dashboard — Not Started "View all" opened the whole unfiltered catalogue, and Continue Watching had no way to see more than its top 6 (both open the progress-filtered Shows list now)
 - [x] Shows — a filter combination with no results ("No shows match your filters") had no way out but the Reset link in the filter card ("Clear filters" button, keeps the sort)
 
-## Fixed in 0.4.33 (2026-11-25)
+### Fixed in 0.4.33 (2026-11-25)
 
 - [x] Shows → Show Detail → Back landed on page 1 at the top, with filters only from localStorage (not in the URL: no shareable view, Back couldn't undo a filter). Shows state is in the URL now and `Content` scroll is restored per history entry on Back / Forward (`shows-url-state`)
 - [x] e2e `spaNavigate` pushed `{}` history state, so every entry it made shared the initial entry's `'default'` key (found while adding per-entry scroll restore)
 
-## Fixed in 0.4.30 (2026-11-25)
+### Fixed in 0.4.30 (2026-11-25)
 
 Code review of 0.4.24–0.4.29:
 
@@ -366,12 +371,12 @@ Code review of 0.4.24–0.4.29:
 - [x] Header — Custom's picker + base switch + select overflowed the header on 320–360px phones (now a "Customize" popover below `md`)
 - [x] Accent presets — `#6366f1` listed twice
 
-## Fixed in 0.4.24 (2026-11-25)
+### Fixed in 0.4.24 (2026-11-25)
 
 - [x] Navigation — moving to a page whose code wasn't loaded yet swapped the current page for a full-content spinner (`Suspense` fallback); the current page now stays with a progress bar (`NavProgress`, data router)
 - [x] Data router migration — React Router's error boundary only renders the `errorElement` for `error !== undefined`, so a page doing `throw undefined` escaped to the full-app recovery screen. Found by the spike's e2e before release; `UndefinedThrowGuard` keeps it in the layout
 
-## Fixed in 0.4.23 (2026-11-25)
+### Fixed in 0.4.23 (2026-11-25)
 
 - [x] `index.html` — favicon `<link rel="icon" href="/tv.svg">` pointed at a file that didn't exist — `public/tv.svg` added (indigo TV, also the source of the PWA icons)
 - [x] `RootErrorBoundary` — with the shell crashed, Reload kept serving the precached broken build: `UpdatePrompt` (inside the shell) couldn't apply the waiting fix and a plain reload doesn't activate it — Reload now calls `activateWaitingServiceWorker()` first (code review)
@@ -379,16 +384,16 @@ Code review of 0.4.24–0.4.29:
 - [x] Service worker — `/tv_series.csv` opened in a tab got the app shell ("Page not found") via the navigation fallback (`navigateFallbackDenylist` for file extensions); a slow-but-online CSV fetch (> 3s) silently fell back to the cached copy (timeout 8s) (code review)
 - [x] `OfflineNotice` — "showing saved data" with nothing loaded (offline first visit) — "You're offline" then (code review)
 
-## Fixed in 0.4.21 (2026-11-25)
+### Fixed in 0.4.21 (2026-11-25)
 
 - [x] Second dashboard tab kept the old theme until reloaded after a theme change in another tab — now synced live via the `storage` event (`subscribeSettings`); corrupt values ignored (OpenSpec `sync-settings-across-tabs`)
 
-## Fixed in 0.4.20 (2026-11-25)
+### Fixed in 0.4.20 (2026-11-25)
 
 - [x] Rating badges (`ShowCard`, Show Detail) — white text on tier fills: 2.27:1 on green `#52c41a`, 1.9:1 on amber `#faad14` — now the theme's `tiers.*.onFill` (≥ 4.5:1 vs the fill, contract test + e2e) (OpenSpec `add-semantic-theme-colors`)
 - [x] Default Light — rating / completion tier colors on `#f5f5f7` were green 2.08:1, amber 1.75:1 — now `#237804` (5.13:1) / `#a05e00` (4.71:1) / `#cf1322` (5.12:1)
 
-## Fixed in 0.4.19 (2026-11-25)
+### Fixed in 0.4.19 (2026-11-25)
 
 - [x] Mixed-case URL (`/Stats`) → right page, but "Page not found" title + no nav highlight (`normalizePath` lowercases)
 - [x] `RootErrorBoundary` / `RouteErrorBoundary` — `throw undefined` / `throw null` re-rendered the crashing tree → blank page; `String(error)` could throw on a null-prototype object (`hasError` + `errorMessage()`)
@@ -400,15 +405,15 @@ Code review of 0.4.24–0.4.29:
 - [x] `findShow` — `/shows/0x1`, `/shows/1e0`, `/shows/01` resolved to show 1 (`Number()` quirks; pre-existing) — canonical ids only
 - [x] Default Light — chart colors below the 3:1 for graphics on `#f5f5f7`: lime `#65a30d` 2.84:1 → `#4d7c0f` (4.59:1), and amber `#d97706` 2.93:1 → `#b45309` (4.61:1) — the second one was missed by the ideas pass and caught by the new theme contract test (`themes.test.ts`, OpenSpec `refactor-typed-theme-provider`)
 
-## Fixed in 0.4.17 (2026-11-25)
+### Fixed in 0.4.17 (2026-11-25)
 
 - [x] Accessibility — the OS "reduce motion" setting was ignored: every chart replayed its entry animation on each tab switch, the pie legend faded in, antd components animated and the mobile bottom nav slid on every scroll-direction change. All off under reduced motion now; the pie legend no longer waits for `onAnimationEnd` (which never fires without animation) (`respect-reduced-motion`)
 
-## Fixed in 0.4.16 (2026-11-25)
+### Fixed in 0.4.16 (2026-11-25)
 
 - [x] App shell — a render error outside a page (`ThemeProvider` / `ConfigProvider` / `TvDataProvider` / router / `AppLayout`) left a blank white page with no way out, and bad saved settings survived a reload. Now `RootErrorBoundary` shows a recovery screen (Reload / Reset saved settings) and `?reset` clears settings before the app starts (`add-root-error-safety-net`)
 
-## Fixed in 0.4.15 (2026-11-25)
+### Fixed in 0.4.15 (2026-11-25)
 
 - [x] Theme — Light / Dracula users saw a dark or white flash before React mounted (`index.html` had no background); now an inline boot script generated from `themes.ts` paints the theme first (`add-system-theme-and-color-scheme`)
 - [x] Theme — scrollbars (`Content` is the scroll container), autofill and native controls stayed light in the dark themes; `<html>` now gets the theme's `color-scheme` + background
@@ -417,7 +422,7 @@ Code review of 0.4.24–0.4.29:
 - [x] `e2e/dashboard.spec.ts` — Highlights navigation test flaky (~1 in 3): `toHaveURL` passed before the lazy Show Detail page committed, so `goBack()` raced the pending render, which then stole focus from the next card. Now waits for the page title too
 - [x] `main.tsx` — missing `#root` gave React's opaque `Target container is not a DOM element` (`tidy-root-entry`)
 
-## Fixed in 0.4.13 (2026-11-24)
+### Fixed in 0.4.13 (2026-11-24)
 
 - [x] `tools/series-search.py` — `CsvStore.update` could truncate the CSV (open "w", then a bad extra-field row raised mid-write)
 - [x] `tools/series-search.py` — Excel UTF-8 BOM hid existing rows → duplicate TV IDs appended
@@ -430,7 +435,7 @@ Code review of 0.4.24–0.4.29:
 - [x] `tools/series-search.py` — a failed Next / Prev left the page counter on the new page while the table showed the old one
 - [x] `tools/series-search.py` — Next / Prev paged whatever was typed in the entry, not the search on screen
 
-## Fixed in 0.4.11 (2026-11-24)
+### Fixed in 0.4.11 (2026-11-24)
 
 - [x] `ThemeToggle.tsx` — `Select` had no `id` / accessible label (form-field convention)
 - [x] `tools/series-search.py` — Enter / Next / Prev mid-load desynced the page counter from the table (regression from 0.4.10)
@@ -440,7 +445,7 @@ Code review of 0.4.24–0.4.29:
 - [x] `parseSeriesCsv` — zero / negative `Episode Runtime` shown as "-5 min"
 - [x] `package.json` — `antd ^5.17.0` allowed versions without `Tabs` `destroyOnHidden`
 
-## Fixed in 0.4.10 (2026-11-24)
+### Fixed in 0.4.10 (2026-11-24)
 
 - [x] `tools/series-search.py` — saved seasons unchecked in the season picker (regression within this pass)
 - [x] `tools/series-search.py` — appends ignored the existing header (values under wrong columns)
@@ -452,7 +457,7 @@ Code review of 0.4.24–0.4.29:
 - [x] `tools/series-search.py` — search terms not URL-encoded
 - [x] `eslint.config.js` — `dist/` linted by `eslint .` / editors (regression within this pass)
 
-## Fixed in 0.4.9 (2026-11-24)
+### Fixed in 0.4.9 (2026-11-24)
 
 - [x] Year "0" shown for a missing first-air year (ShowCard, Dashboard, Show Detail); Year ↓ sort treated 0 as a real year
 - [x] Dashboard Not Started list showed "★ 0.0" for unrated shows
@@ -461,7 +466,7 @@ Code review of 0.4.24–0.4.29:
 - [x] `parseSeriesCsv` — duplicate / invalid Seasons Watched entries inflated the count ("1,1,2" → 3)
 - [x] `SortKey` without a `SORT_OPTIONS` entry compiled but silently vanished (and reset saved sort)
 
-## Fixed in 0.4.8 (2026-11-24)
+### Fixed in 0.4.8 (2026-11-24)
 
 - [x] `FilterBar` — status filter offered statuses absent from the data (always 0 results); unknown statuses not selectable
 - [x] `ui.ts` — status/genre lookups returned inherited `Object.prototype` members for keys like `constructor`, skipping fallbacks (also in `derive.ts` count maps)
@@ -469,7 +474,7 @@ Code review of 0.4.24–0.4.29:
 - [x] `DashboardPage` — unknown statuses drawn in Ended grey (Statistics used a theme color)
 - [x] `ui.ts` — literal status keys not type-checked (typo → `undefined` color)
 
-## Fixed in 0.4.6 (2026-11-24)
+### Fixed in 0.4.6 (2026-11-24)
 
 - [x] `parseSeriesCsv` — skipped rows were console-only; shows could silently vanish (now a warning banner; all rows skipped is fatal)
 - [x] `parseSeriesCsv` — empty CSV showed "Unable to auto-detect delimiting character" instead of the empty state
@@ -477,13 +482,13 @@ Code review of 0.4.24–0.4.29:
 - [x] `parseSeriesCsv` — skip warnings named the wrong line after a multi-line Overview
 - [x] `derive.ts` `truncate` — split emoji surrogate pairs; `max < 2` returned a longer string
 
-## Fixed in 0.4.4 (2026-11-24)
+### Fixed in 0.4.4 (2026-11-24)
 
 - [x] `parseSeriesCsv` — broken quote silently dropped every later row (regression from 0.4.3's row-skipping)
 - [x] `useTvData` — retained `refetch` called after unmount started a fetch and set state
 - [x] `useTvData.test.ts` — no coverage for stale-response handling; calls outside `act()`; stubbed `fetch` never removed
 
-## Fixed in 0.4.3 (2026-11-24)
+### Fixed in 0.4.3 (2026-11-24)
 
 - [x] `TvDataContext` — editing the provider file in dev could crash an open page (Fast Refresh recreated the context)
 - [x] `TvDataContext` — consumer outside the provider got a fake endless loading state
@@ -491,7 +496,7 @@ Code review of 0.4.24–0.4.29:
 - [x] `useTvData` — blank/invalid `TV ID` → duplicate keys, `/shows/0` or `/shows/NaN`
 - [x] `useTvData` — failed refetch left stale data next to the error
 
-## Fixed in 0.4.2 (2026-11-24)
+### Fixed in 0.4.2 (2026-11-24)
 
 - [x] `ShowCard` — no 404 poster fallback (now renders `PosterThumb`)
 - [x] `ChartsSection` — pie legends visible while pies replay after tab revisit
@@ -505,7 +510,7 @@ Code review of 0.4.24–0.4.29:
 - [x] `StatsBar` — Hours Watched could differ by 1h from Dashboard
 - [x] `StatsBar` — hover text showed unrounded value
 
-## Fixed in 0.4.1 (2026-11-23)
+### Fixed in 0.4.1 (2026-11-23)
 
 - [x] `DashboardPage` `PosterThumb` — no 404 fallback
 - [x] `DashboardPage` — Avg Rating card red when no ratings
@@ -520,3 +525,7 @@ Code review of 0.4.24–0.4.29:
 - [x] Unknown routes rendered blank (no 404 route)
 - [x] Page crash / failed lazy chunk white-screened the app (no error boundary)
 - [x] `settings.ts` threw on blocked/full storage; non-object JSON passed through
+
+## Update log
+
+_Last updated 2026-12-12 (v0.4.248: no entry added or fixed — `/simplify`, `/code-review`, `/security-review` and the targeted verification over 0.4.246–0.4.248 found no bug (one e2e step of the new test read the old page mid-transition; fixed in the test); open list empty. Before (v0.4.247): no entry added or fixed. Before (v0.4.246): no entry added or fixed. Before (v0.4.245): the antd Tooltip entry fixed, open list empty. Before (v0.4.244): the 7 entries left by the feasibility pass fixed; one found in its `/simplify` review (antd Tooltip text, same cause as the sidebar); `/code-review` + `/security-review`: none; fixed blocks grouped under `## Done`, this log moved last; before that, the feasibility pass: 6 entries removed — 4 single uncaptured e2e one-offs not seen again in the 13-spec run of 0.4.241, the Dashboard dropped-shows View all gap (a feature, kept in `IDEAS.md`) and the progressive-paint rating tiers (files ≥ 5 000 rows only; the library is ~170); the High Contrast sidebar entry widened to Dracula / Nord; v0.4.243: `personal.spec.ts` export test `test.slow()`; v0.4.242: CI bundle budget for `index` re-measured; v0.4.241: the 10 entries from the `/code-review` of 0.4.233–0.4.240 and the 4 found in the verification of 0.4.226–0.4.240 fixed; `custom-theme` load one-off seen again)._ Bugs found in ideas passes, OpenSpec proposals, reviews and test runs, not fixed yet; an item with a planned fix points to its `IDEAS.md` entry. Each release's verification (test counts, reruns, flakes seen) is in [CHANGELOG.md](../CHANGELOG.md); the fixes are listed below by version. Contrast ratios are WCAG relative-luminance values against the theme's `contentBg` unless stated.

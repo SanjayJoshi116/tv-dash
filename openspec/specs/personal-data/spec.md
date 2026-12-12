@@ -29,11 +29,15 @@ Show cards and Shows table rows SHALL mark favorite shows with a heart and dropp
 - **THEN** its card shows a heart and its link name includes "favorite"
 
 ### Requirement: Mine filter on Shows
-The Shows filters SHALL include "Mine" with the options Favorites, Rated by me and Dropped, combined with all other filters, shown as a removable chip and counted in the filter badges.
+The Shows filters SHALL include "Mine" with the options Favorites, Rated by me, Dropped and Not dropped, combined with all other filters, shown as a removable chip and counted in the filter badges. Not dropped SHALL list every show the user has not marked as dropped, including shows with no personal entry.
 
 #### Scenario: Rated by me
 - **WHEN** the user selects Mine → Rated by me
 - **THEN** only shows with a personal rating are listed and a "Rated by me" chip is shown
+
+#### Scenario: Not dropped
+- **WHEN** the library has 10 shows, 2 of them marked dropped and 5 with no personal entry, and the user selects Mine → Not dropped
+- **THEN** the 8 shows not marked dropped are listed and a "Not dropped" chip is shown
 
 ### Requirement: Dropped shows leave the to-watch lists
 Shows marked as dropped SHALL NOT appear in the Dashboard's Continue Watching and Not Started lists or as a "What should I watch?" suggestion. They SHALL still count in statistics, milestones, insights and progress filters.
@@ -52,6 +56,21 @@ The Data panel SHALL offer "Export my notes", downloading every personal entry a
 #### Scenario: Newer edit wins
 - **WHEN** a show's note was edited in this browser after the export was made, and the user imports that export
 - **THEN** the show keeps the newer note
+
+### Requirement: An imported export counts as a backup
+Importing an export file SHALL record the file's export time as the last backup only when that time is not in the future, is later than the last recorded backup, and every entry stored in this browser that was last edited before that time is in the file at least as recently edited. Otherwise the import SHALL merge as usual and leave the last backup unchanged. A file without a readable export time SHALL never count as a backup.
+
+#### Scenario: Restore in a fresh browser
+- **WHEN** the user imports an export file into a browser with no personal data and no recorded backup
+- **THEN** the Data panel shows the last backup as the file's export date and the backup reminder does not appear
+
+#### Scenario: File from another browser
+- **WHEN** this browser has a note edited yesterday that is not in an export file made today in another browser, and the user imports that file
+- **THEN** the entries are merged and the last backup is unchanged
+
+#### Scenario: Older file
+- **WHEN** the user imports an export file older than the last recorded backup
+- **THEN** the last backup is unchanged
 
 ### Requirement: Personal data is not reset with settings
 Resetting saved settings (from the recovery screen or with `?reset`) SHALL NOT remove personal entries or the record of the last backup. Unreadable personal data SHALL be ignored entry by entry without preventing the app from loading. "Delete my notes…" SHALL remove the record of the last backup together with the entries.

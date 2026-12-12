@@ -50,6 +50,7 @@ export const MINE_LABELS: Record<MineFilter, string> = {
   favorites: 'Favorites',
   rated: 'Rated by me',
   dropped: 'Dropped',
+  notDropped: 'Not dropped',
 }
 export const MINE_OPTIONS = (Object.keys(MINE_LABELS) as MineFilter[]).map((value) => ({
   label: MINE_LABELS[value],

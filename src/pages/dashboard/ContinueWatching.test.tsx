@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { ContinueWatching } from './ContinueWatching'
 import { isoDate, makeSeries } from '../../utils/series.fixture'
 import { stubMatchMedia } from '../../hooks/matchMedia.fixture'
 import { THEMES } from '../../themes'
+import { showsLink } from '../../utils/showsLink'
 
 afterEach(() => {
   cleanup()
@@ -23,7 +24,7 @@ const show = (tvId: number, name: string, lastWatched: string | null) =>
     lastWatched: lastWatched == null ? null : isoDate(lastWatched),
   })
 
-const section = (newCount: number) =>
+const section = (newCount: number, go = vi.fn()) =>
   render(
     <MemoryRouter>
       <ContinueWatching
@@ -31,7 +32,7 @@ const section = (newCount: number) =>
         order="mostWatched"
         onOrderChange={() => {}}
         theme={THEMES['Default Dark']}
-        go={vi.fn()}
+        go={go}
         newCount={newCount}
       />
     </MemoryRouter>
@@ -62,5 +63,15 @@ describe('ContinueWatching: new episodes', () => {
     stubMatchMedia(false)
     section(0)
     expect(document.getElementById('continue-new-count')).toBeNull()
+  })
+})
+
+describe('ContinueWatching: View all', () => {
+  it('opens Shows filtered to In progress + Not dropped (the same shows as the cards)', () => {
+    stubMatchMedia(false)
+    const go = vi.fn()
+    section(0, go)
+    fireEvent.click(screen.getByRole('button', { name: 'View all' }))
+    expect(go).toHaveBeenCalledWith(showsLink({ progress: 'inProgress', mine: 'notDropped' }))
   })
 })

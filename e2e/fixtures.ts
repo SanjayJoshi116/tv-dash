@@ -311,6 +311,14 @@ export const showCards = (page: Page): Locator => content(page).locator(SHOW_LIN
 export const showLinkNamed = (scope: Page | Locator, name: string): Locator =>
   scope.getByRole('link', { name: new RegExp(`^${escapeRegExp(name)}(,|$)`) })
 // The quick switcher's search field (Ctrl/⌘ K dialog)
+// A removable filter chip (Shows / Statistics filter bars) by its exact label, and its close button
+export const filterChip = (page: Page, label: string): Locator =>
+  content(page)
+    .locator('.ant-tag:has(.ant-tag-close-icon)')
+    .filter({ hasText: exactText(label) })
+export const removeFilterChip = (page: Page, label: string): Promise<void> =>
+  filterChip(page, label).locator('.ant-tag-close-icon').click()
+
 export const quickSwitcherInput = (page: Page): Locator => page.locator('#quick-switcher-input')
 // The show name part of a card's accessible name
 export const cardName = (label: string | null): string | null =>

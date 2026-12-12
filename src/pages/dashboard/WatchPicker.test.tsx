@@ -54,3 +54,18 @@ describe('WatchPicker time budget', () => {
     expect(suggestion()).not.toBe(before)
   })
 })
+
+// 0.4.241 (watch-picker "Time budget fits a phone")
+describe('WatchPicker time budget labels per width', () => {
+  const labels = () =>
+    [...(budget()?.querySelectorAll('.ant-segmented-item-label') ?? [])].map((l) => l.textContent)
+
+  it.each([
+    [360, ['Any', '30m', '1h', 'Evening']],
+    [1280, ['Any time', '30m', '1h', 'An evening']],
+  ])('at %ipx: %j', (width, expected) => {
+    stubMatchMedia(false, { width })
+    render(picker())
+    expect(labels()).toEqual(expected)
+  })
+})

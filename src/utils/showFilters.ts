@@ -14,7 +14,7 @@ import { displayedRating } from './format'
 import { getTvIndex } from './tvIndex'
 import { progressShare } from './progress'
 import { closeMatchScore, normalizeText } from './fuzzy'
-import { isMineFilter, matchesMine, personalEntry } from './personal'
+import { NO_PERSONAL, isMineFilter, matchesMine, personalEntry } from './personal'
 import type { PersonalData } from '../types/personal'
 
 // Pure Shows-list logic: saved-filter validation, search index, stale-value cleanup, filter + sort.
@@ -413,12 +413,13 @@ export function sanitizeFilters(filters: Filters, sets: FilterSets): Filters {
 // rating → years → language → network → mine. Keeps the input order (CSV = watch order, so Statistics'
 // order-sensitive helpers see a scoped subset in file order). An active range excludes unknown
 // values. Never mutates `data`. `index` is only needed for a search (built on the fly without it);
-// `personal` only for the Mine filter (none given → no show matches it).
+// `personal` only for the Mine filter (none given = nothing marked: Not dropped keeps every show,
+// the other values match none).
 export function filterShows(
   data: TvData,
   filters: Filters,
   index?: ReadonlyMap<TvSeries, string>,
-  personal?: PersonalData
+  personal: PersonalData = NO_PERSONAL
 ): TvData {
   let result = data
 
@@ -471,9 +472,7 @@ export function filterShows(
   }
 
   const { mine } = filters
-  if (mine) {
-    result = personal ? result.filter((s) => matchesMine(personal, s, mine)) : []
-  }
+  if (mine) result = result.filter((s) => matchesMine(personal, s, mine))
 
   return result
 }

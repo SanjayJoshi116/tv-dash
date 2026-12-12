@@ -14,23 +14,32 @@ import { heroTextBase } from './utils/posterColor'
 // antd actually renders.
 // - algorithm from isDark (the dark algorithm shifts colorPrimary: Default Dark's #6366f1 renders
 //   as #575ad0, so contrast must be judged on antd's derived token, not the seed)
-// - colorTextLightSolid (primary-button text, antd's fixed #fff otherwise): white when it reaches
-//   4.5:1 on the rendered primary, else black — white fails on Dracula / High Contrast / Nord /
-//   Solarized Light and on pale Custom accents
+// - text on the primary fill (onPrimary): white when it reaches 4.5:1 on the rendered primary,
+//   else black — white fails on Dracula / High Contrast / Nord / Solarized Light and on pale
+//   Custom accents. Set only on the components that draw text on the primary (primary Button,
+//   Badge counts filled with the primary, Switch labels, the dark Menu's selected item): the
+//   global colorTextLightSolid stays antd's white, which Tooltips (colorBgSpotlight), Spin,
+//   Avatar and the dark Menu's group titles also use
 // - colorLink (every <a> and type="link" Button — antd's fixed blue otherwise, ≈ 3.5:1 on dark
 //   surfaces): the rendered primary, lightness-shifted until ≥ 4.5:1 on the page (contentBg) and
 //   on the card / table surface (rendered colorBgContainer)
-// - dark Menu (the sidebar on dark themes) item text: antd derives it from colorTextLightSolid
-//   (65 % alpha idle, solid on hover), which is black where white fails on the primary — black
-//   on the dark Sider. The theme's text instead, ≥ 4.5:1 on headerBg (the Sider background)
+// - dark Menu (the sidebar on dark themes) item text: the theme's text, ≥ 4.5:1 on headerBg (the
+//   Sider background), instead of antd's white at 65 % alpha idle
 // - motion off under reduced motion (Tabs ink bar, Select dropdown, Spin…)
 export function antdThemeConfig(theme: Theme, reducedMotion: boolean): ThemeConfig {
   const algorithm = theme.isDark ? antTheme.darkAlgorithm : antTheme.defaultAlgorithm
-  const { colorTextLightSolid, colorLink } = derivedColors(theme, algorithm)
+  const { onPrimary, colorLink } = derivedColors(theme, algorithm)
   return {
     algorithm,
-    token: { ...theme.token, motion: !reducedMotion, colorTextLightSolid, colorLink },
-    ...(theme.isDark && { components: { Menu: darkMenuColors(theme) } }),
+    token: { ...theme.token, motion: !reducedMotion, colorLink },
+    components: {
+      Button: { primaryColor: onPrimary },
+      Badge: { colorTextLightSolid: onPrimary },
+      Switch: { colorTextLightSolid: onPrimary },
+      ...(theme.isDark && {
+        Menu: { ...darkMenuColors(theme), darkItemSelectedColor: onPrimary },
+      }),
+    },
   }
 }
 
@@ -80,7 +89,7 @@ export function themeStatusColor(theme: Theme, status: string, fallback: string)
 const CACHE_MAX = 32
 const cache = new Map<
   string,
-  { colorTextLightSolid: string; colorLink: string; surfaces: readonly [string, string] }
+  { onPrimary: string; colorLink: string; surfaces: readonly [string, string] }
 >()
 
 function derivedColors(theme: Theme, algorithm: NonNullable<ThemeConfig['algorithm']>) {
@@ -113,7 +122,7 @@ function derivedColors(theme: Theme, algorithm: NonNullable<ThemeConfig['algorit
     colorLink = seedFor(hi)
   }
   const result = {
-    colorTextLightSolid: readableTextOn(rendered.colorPrimary),
+    onPrimary: readableTextOn(rendered.colorPrimary),
     colorLink,
     surfaces: bgs,
   }

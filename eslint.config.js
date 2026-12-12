@@ -89,6 +89,14 @@ const LAYOUT_SYNTAX = [
       "CallExpression[callee.property.name=/^(sort|reverse)$/][callee.object.type='ArrayExpression'][callee.object.elements.length=1][callee.object.elements.0.type='SpreadElement']",
     message: 'Use toSorted / toReversed instead of copying with a spread first.',
   },
+  // v0.4.248: antd Badge hands its `style` to a custom count element, so a positioned badge falls
+  // into the flow (the ShowCard rating badge, 0.4.5x–0.4.241)
+  {
+    selector:
+      "JSXOpeningElement[name.name='Badge']:has(JSXAttribute[name.name='count'] > JSXExpressionContainer > JSXElement):has(JSXAttribute[name.name='style'])",
+    message:
+      'antd Badge passes `style` to a custom count element: wrap the count in a positioned element instead.',
+  },
 ]
 
 export default ts.config(

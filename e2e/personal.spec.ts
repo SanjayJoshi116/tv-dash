@@ -3,7 +3,9 @@ import {
   expect,
   continueSection,
   content,
+  filterChip,
   pickOption,
+  removeFilterChip,
   showCards,
   showLinkNamed,
   type Page,
@@ -49,7 +51,7 @@ test('favorite + 4 stars on Show Detail: saved, shown on cards, filterable', asy
   await expect(showCards(page)).toHaveCount(1)
 })
 
-test('dropping an in-progress show removes it from Continue Watching; the In progress filter still lists it', async ({
+test('dropping an in-progress show removes it from Continue Watching and its View all; removing the Not dropped chip lists it', async ({
   page,
 }) => {
   // ~34 s in a full parallel run (2026-12-04) against the 30 s limit
@@ -61,7 +63,16 @@ test('dropping an in-progress show removes it from Continue Watching; the In pro
   await page.goto('/')
   await expect(continueSection(page)).toBeVisible()
   await expect(continueSection(page)).not.toContainText('Alpha')
-  await page.goto('/shows?progress=inProgress')
+  // View all: the same shows as the cards (In progress + Not dropped)
+  await continueSection(page).getByRole('button', { name: 'View all' }).click()
+  await expect(page).toHaveURL(/progress=inProgress/)
+  await expect(page).toHaveURL(/mine=notDropped/)
+  // The chip exists only on Shows: the Dashboard's Fraction card is gone by then
+  await expect(filterChip(page, 'Not dropped')).toBeVisible()
+  await expect(showLinkNamed(page, 'Fraction')).toBeVisible()
+  await expect(showLinkNamed(page, 'Alpha')).toHaveCount(0)
+  await removeFilterChip(page, 'Not dropped')
+  await expect(page).not.toHaveURL(/mine=/)
   await expect(showLinkNamed(page, 'Alpha')).toHaveAttribute('aria-label', /dropped/)
   await expect(showLinkNamed(page, 'Alpha').locator('.show-card-dropped')).toBeVisible()
 })

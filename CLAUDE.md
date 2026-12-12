@@ -1,17 +1,17 @@
 # CLAUDE.md — TV Dashboard
 
-Rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md`** (read before an unfamiliar subsystem). Contracts: `openspec/specs/<capability>/spec.md`.
+Rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md`** (read before an unfamiliar area). Contracts: `openspec/specs/<capability>/spec.md`.
 
 ## Architecture
 
 - React SPA, no backend. Data: static `public/tv_series.csv`, fetched at runtime.
-- **Base path:** the app must work at the domain root or under a sub-path (`--base=/tv-dash/`). Use `BASE_PATH` / `CSV_URL` from `src/constants/paths.ts`. **Never hardcode an absolute app URL** (`'/tv_series.csv'`, `'/index.html'`).
+- **Base path:** the app must work at the root or a sub-path (`--base=/tv-dash/`). Use `BASE_PATH` / `CSV_URL` from `src/constants/paths.ts`. **Never hardcode an absolute app URL** (`'/tv_series.csv'`, `'/index.html'`).
 - **Data store:** `src/data/tvDataStore.ts` (page store: `getAppTvDataStore()`).
-- **Two selectors over one store:** `useTvData()` / `useShow(id)` are for pages; `useTvMeta()` is for the shell; a new meta field goes in `META_FIELD`. The only context is `TvDataStoreContext`. Never add a second published copy of store state.
-- **`refetch`** = full reload (skeletons, data cleared on error). **`refresh()`** = background reload: touches nothing until it succeeds; a failure keeps the data and resolves `false`.
+- **Two selectors over one store:** `useTvData()` / `useShow(id)` for pages, `useTvMeta()` for the shell; a new meta field goes in `META_FIELD`. The only context is `TvDataStoreContext`. Never add a second published copy of store state.
+- **`refetch`** = full reload (skeletons; error clears data). **`refresh()`** = background reload: touches nothing until it succeeds; a failure keeps the data and resolves `false`.
 - **Lookups:** `getTvIndex(data)` / `findShow` (WeakMap per data array). Data is `TvData` (read-only, `types/series.ts`); never cast it mutable. A `TvId` comes only from the parser or `parseTvId`.
 - **Errors:** `TvDataError` is classified by stage, never by message. All copy: `describeDataError`.
-- **Staleness in the store:** one idiom, the epoch `AbortController`. Capture `epoch.signal` at the start of every async step and check `aborted` after each await. Source choices go through `chooseSource()`. Never add a new counter or identity check (lifecycle: `running()`). Switch `OpenFileResult` on `status` exhaustively.
+- **Staleness in the store:** one idiom, the epoch `AbortController`. Capture `epoch.signal` as each async step starts; check `aborted` after each await. Source choices go through `chooseSource()`. Never add a new counter or identity check (lifecycle: `running()`). Switch `OpenFileResult` on `status` exhaustively.
 
 ## CSV parsing (`src/utils/parseSeriesCsv.ts`, pure)
 
@@ -19,12 +19,12 @@ Rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md`** (
 - `CSV_COLUMNS` is the one column table. A new column goes last and is optional (older files must load). Keep it in sync with the generator's `FIELDNAMES` (`tools/tvdash_gen/core.py`).
 - **Unknown = `null`**, normalized only here. Consumers check `!= null` (never `> 0` or truthiness), render `'–'` or hide the element, and sort with `compareAscNullsLast` / `compareDescNullsLast` (never negate one to get the other).
 - **Never reword a warning's `message`:** it is hashed for `dismissedWarnings`; values that change go in `detail` (not hashed). Warnings say `record N`, never a line number.
-- Parsing goes through `parseCsvAsync(string | Blob)` (worker at ≥ `workerThreshold()`). One driver: `parseSeriesCsv`; its header pre-scan reads only `firstRecordText`. A local file is passed as its `File`, never read into a string on the main thread first.
+- Parsing goes through `parseCsvAsync(string | Blob)` (worker at ≥ `workerThreshold()`). One driver: `parseSeriesCsv` (strips BOM + leading empty lines first); its header pre-scan reads only `firstRecordText`. A local file is passed as its `File`, never read to a string on the main thread.
 
 ## Styling
 
 - **100% React inline styles:** no CSS files, Tailwind, CSS modules or styled-components (exceptions: one `index.html` rule, the theme boot script).
-- antd styling goes through `ConfigProvider` + tokens (`src/themes.ts`, `src/antdTheme.ts`). Colors antd derives from `colorTextLightSolid` (dark `Menu`) get own tokens there.
+- antd styling goes through `ConfigProvider` + tokens (`src/themes.ts`, `src/antdTheme.ts`). Text on the primary fill: per-component tokens, never global `colorTextLightSolid`.
 - Padding: longhands (`paddingTop` / `paddingInline` / `paddingBottom`).
 
 ## Theme system
@@ -55,11 +55,11 @@ Rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md`** (
 ## Components & data flow
 
 - Pages read the contexts; components get props. Exceptions: `docs/Claude_History.md` (no more).
-- Data pages use `<DataGate state={useTvData()} fallback={<PageSkeleton/>}>{data => …}</DataGate>`. Memos that need `data` go in an inner content component. Pages needing every row pass `whole`; on partial rows: no totals, export or URL sanitizing.
+- Data pages use `<DataGate state={useTvData()} fallback={<PageSkeleton/>}>{data => …}</DataGate>`. Memos needing `data` go in an inner component. Pages needing every row pass `whole`; on partial rows: no totals, export or URL sanitizing.
 - Shared state UIs: `LoadingState`, `ErrorState`, `useCopyToClipboard` (own holder: `copyWithToast(api, …)`). Never inline Spin / Alert. Empty / not-found: antd `Empty` inline.
 - **Every element that opens a show is a `<ShowLink>`.** Clickable non-links spread `activateOnKey(fn)` (`utils/a11y.ts`: `onKeyDown` + `onKeyUp`).
 - **A new page = one `PAGES` row** (`src/routes/pages.ts`) + `parent` / `title` (+ e2e `WARM_PATHS`): read via `matchPage` / `pathOf` / `pageTitleFor`, no path literal.
-- A new Dashboard section = a row in `pages/dashboard/sections.ts` + a renderer file; a list cap is its row's `limit` (`sectionLimit`). A new chart = an id + a `CHARTS` row + rows in `chartRows.ts`.
+- A new Dashboard section = a `pages/dashboard/sections.ts` row + a renderer file; a list cap is its row's `limit` (`sectionLimit`). A new chart = an id + a `CHARTS` row + rows in `chartRows.ts`.
 - A page layout change updates its skeleton (`components/skeletons/`).
 - Breakpoints: `useBreakpoints()` / `useResponsiveColumns()` for every layout. Only `AppLayout` / `FilterBar` keep antd's `Grid.useBreakpoint()`. Show Detail hero + skeleton: `heroLayout()`.
 
@@ -67,7 +67,7 @@ Rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md`** (
 
 - Render CSV text only as React text or a poster `<img src>` (parser allow-list `isAllowedPosterUrl`: https `image.tmdb.org` only). Never use `dangerouslySetInnerHTML`.
 - Links built from data: only `showsLink({...})`, `showPath(tvId)` (`routes/paths.ts`), `pageLink` (`routes/search.ts`) and the TMDB link `https://www.themoviedb.org/tv/${tvId}`; never an `href` from a CSV field.
-- Downloads use `downloadBlob()`. Export text cells go through `safeCell`.
+- Downloads use `downloadBlob()`. Export text cells: `safeCell`.
 
 ## Routing, URLs, shortcuts
 
@@ -97,11 +97,11 @@ Rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md`** (
 - Vitest env is **node**; DOM tests need `// @vitest-environment jsdom`. Shared fakes are `src/**/*.fixture.ts(x)`: never re-declare them.
 - Type guarantees (must / must-not compile): `types/types.test.ts`.
 - Never lower a coverage floor (`vitest.config.ts`).
-- Data-layer tests drive `createTvDataStore()` (no React) and wait with `store.whenIdle()`, never a fixed sleep.
-- A `matchMedia` stub calls `resetBreakpointStores()`. Test-only helpers (`whenIdle`: `TestableTvDataStore` only) stay out of app code (lint-fenced).
-- No more full-`<App />` renders (`App.test.tsx`: run it around root refactors).
-- E2E: import `test` / `expect` from `e2e/fixtures.ts` and reuse its helpers (`newTab()`, `stable*` / `shownTexts` for DOM reads). Add cases to `TEST_CSV`, never new CSV strings.
-- Look changed: `npm run e2e:visual -- --update-snapshots` + review.
+- Data-layer tests drive `createTvDataStore()` (no React), wait with `store.whenIdle()`, never a sleep.
+- Viewport: `stubMatchMedia` (`{ width }`: a phone); other stubs call `resetBreakpointStores()`. Test-only helpers (`whenIdle`: `TestableTvDataStore` only) stay out of app code (lint-fenced).
+- No new full-`<App />` renders (run `App.test.tsx` around root refactors).
+- E2E: import `test` / `expect` from `e2e/fixtures.ts` and reuse its helpers (`newTab()`, `removeFilterChip`, `stable*` / `shownTexts` for DOM reads). Add cases to `TEST_CSV`, never new CSV strings.
+- Look changed: `npm run e2e:visual -- --update-snapshots`, review.
 
 ## Lock file / versions
 
@@ -109,9 +109,9 @@ Rules only. Details, rationale, past bugs, tests: **`docs/Claude_History.md`** (
 
 ## Project docs
 
-`docs/IDEAS.md` (open ideas only, each in one place), `docs/BUG_BACKLOG.md` (one entry per cause), `CHANGELOG.md` (the only verification log), `docs/features.txt` (each feature once), `openspec/`, `docs/Claude_History.md`.
+`docs/IDEAS.md` (open ideas, each once), `docs/BUG_BACKLOG.md` (one entry per cause), `CHANGELOG.md` (sole verification log), `docs/features.txt` (each feature once), `openspec/`, `docs/Claude_History.md`.
 
-**A change ships:** `package.json` → `npx -y npm@11 install` → `CHANGELOG.md`, `docs/features.txt` header, `docs/BUG_BACKLOG.md` + `docs/IDEAS.md` "Last updated", README if user-facing. Tick post-push tasks once checked.
+**A change ships:** `package.json` → `npx -y npm@11 install` → `CHANGELOG.md`, `docs/features.txt` header, `docs/BUG_BACKLOG.md` + `docs/IDEAS.md` "Last updated", README if user-facing. Tick post-push tasks when checked.
 
 **Two files apart:** `CLAUDE.md` = *rules* only (must / never, one-place helper or table); how / why / versions / tests → `docs/Claude_History.md`, even if asked. Under 12 KB.
 

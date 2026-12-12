@@ -59,6 +59,17 @@ describe('parseCsvAsync', () => {
     expect(bigResult.rows[0]!.actors).toEqual(['Bryan Cranston'])
   })
 
+  // v0.4.247: the leading-empty-line strip runs wherever parseSeriesCsv does
+  it('a Blob, small or big: a CRLF empty line before LF rows loads as without it', async () => {
+    const small = await parseCsvAsync(new Blob(['\r\n' + VALID_CSV]), { createWorker: vi.fn() })
+    expect(small).toEqual(parseSeriesCsv(VALID_CSV))
+    const text = big()
+    const bigResult = await parseCsvAsync(new Blob(['\r\n' + text]), {
+      createWorker: workerOf(fakeParseWorker()),
+    })
+    expect(bigResult).toEqual(parseSeriesCsv(text))
+  })
+
   it('small text rejects with the parser error', async () => {
     await expect(parseCsvAsync('ID,Title\n1,A')).rejects.toThrow('CSV missing required columns')
   })

@@ -465,6 +465,25 @@ describe('forgiving headers', () => {
     expect(parseSeriesCsv('\n' + VALID_CSV).rows.map((s) => s.tvId)).toEqual([1])
   })
 
+  // v0.4.247: Papa took CRLF from the empty line and read the LF file as one header line
+  it('empty lines before the header with other line endings than the rows: same rows as without', () => {
+    const lf = csv(VALID_ROW, withId('2'))
+    const crlf = lf.replace(/\n/g, '\r\n')
+    for (const [lead, body] of [
+      ['\r\n', lf],
+      ['\r\n\n', lf],
+      ['\r', lf],
+      ['\n', crlf],
+      ['\n\r\n', crlf],
+    ] as const) {
+      const got = parseSeriesCsv(lead + body)
+      expect(got, JSON.stringify(lead)).toEqual(parseSeriesCsv(body))
+      expect(got.rows.map((s) => s.tvId)).toEqual([1, 2])
+    }
+    // With a BOM in front too
+    expect(parseSeriesCsv('\uFEFF\r\n' + lf)).toEqual(parseSeriesCsv(lf))
+  })
+
   it('a quoted header with a line break in it still resolves (the pre-scan reads past the first line)', () => {
     const text = withHeaders((h) => ['"No\nte"', 'Cast', ...h], 'x,Somebody Else,' + VALID_ROW)
     expect(parseSeriesCsv(text).rows[0]!.actors).toEqual(['Bryan Cranston'])

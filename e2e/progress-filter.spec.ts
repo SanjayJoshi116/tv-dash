@@ -3,7 +3,9 @@ import {
   expect,
   content,
   continueSection,
+  filterChip,
   pickOption,
+  removeFilterChip,
   showCardNames,
   showCards,
 } from './fixtures'
@@ -17,10 +19,9 @@ test('progress select filters the list, adds a chip and a URL param', async ({ p
   await expect(page).toHaveURL(/\/shows\?progress=inProgress$/)
   await expect(showCards(page)).toHaveCount(3)
   expect(await showCardNames(page)).toEqual(['Alpha', 'Fraction', 'Newbie'])
-  const chip = content(page).locator('.ant-tag', { hasText: 'In progress' })
-  await expect(chip).toBeVisible()
+  await expect(filterChip(page, 'In progress')).toBeVisible()
 
-  await chip.locator('.ant-tag-close-icon').click()
+  await removeFilterChip(page, 'In progress')
   await expect(page).toHaveURL(/\/shows$/)
   await expect(showCards(page)).toHaveCount(6)
 })
@@ -51,23 +52,27 @@ test('an unknown progress value lists everything and is removed from the URL', a
   await expect(showCards(page)).toHaveCount(6)
 })
 
-test('Dashboard Not Started → View all lists exactly the not-started shows', async ({ page }) => {
+test('Dashboard Not Started → View all lists exactly the not-started shows (Not dropped)', async ({
+  page,
+}) => {
   await page.goto('/')
   const card = page.locator('.ant-card', {
     has: page.locator('.ant-card-head-title', { hasText: 'Not Started' }),
   })
   await card.getByRole('button', { name: 'View all' }).click()
-  await expect(page).toHaveURL(/\/shows\?progress=notStarted$/)
+  await expect(page).toHaveURL(/\/shows\?progress=notStarted&mine=notDropped$/)
   await expect(page.locator('#shows-progress-filter')).toBeAttached()
   await expect(showCards(page)).toHaveCount(2)
   expect(await showCardNames(page)).toEqual(['Huge', 'Unknowny'])
 })
 
-test('Dashboard Continue Watching → View all lists every in-progress show', async ({ page }) => {
+test('Dashboard Continue Watching → View all lists every in-progress show (Not dropped)', async ({
+  page,
+}) => {
   await page.goto('/')
   const section = continueSection(page)
   await section.getByRole('button', { name: 'View all' }).first().click()
-  await expect(page).toHaveURL(/\/shows\?progress=inProgress$/)
+  await expect(page).toHaveURL(/\/shows\?progress=inProgress&mine=notDropped$/)
   await expect(page.locator('#shows-progress-filter')).toBeAttached()
   await expect(showCards(page)).toHaveCount(3)
   expect(await showCardNames(page)).toEqual(['Alpha', 'Fraction', 'Newbie'])

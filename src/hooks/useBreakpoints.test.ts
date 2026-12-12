@@ -16,44 +16,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-// A fake viewport: each min-width / max-width query is answered for `width`
-function stubWidth(initial: number) {
-  let width = initial
-  const listeners = new Set<() => void>()
-  resetBreakpointStores()
-  const answer = (query: string) => {
-    const min = /min-width:\s*(\d+)px/.exec(query)
-    const max = /max-width:\s*(\d+)px/.exec(query)
-    return (!min || width >= Number(min[1])) && (!max || width <= Number(max[1]))
-  }
-  vi.stubGlobal(
-    'matchMedia',
-    vi.fn((query: string) => ({
-      media: query,
-      get matches() {
-        return answer(query)
-      },
-      addEventListener: (_: string, cb: () => void) => {
-        listeners.add(cb)
-      },
-      removeEventListener: (_: string, cb: () => void) => {
-        listeners.delete(cb)
-      },
-      addListener: (cb: () => void) => {
-        listeners.add(cb)
-      },
-      removeListener: (cb: () => void) => {
-        listeners.delete(cb)
-      },
-    }))
-  )
-  return {
-    resize(next: number) {
-      width = next
-      listeners.forEach((cb) => cb())
-    },
-  }
-}
+// A fake viewport: each min-width / max-width query is answered for `width` (resize: vp.resize)
+const stubWidth = (width: number) => stubMatchMedia(false, { width })
 
 describe('useBreakpoints', () => {
   it('is right on the first render (antd Grid.useBreakpoint starts empty)', () => {

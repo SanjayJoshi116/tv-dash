@@ -1,5 +1,5 @@
 TV Dashboard — Feature List
-Version 0.4.244
+Version 0.4.248
 
 ═══════════════════════════════════════
 DASHBOARD PAGE
@@ -51,7 +51,7 @@ DASHBOARD PAGE
   poster + name + detail, click through to Show Detail
 - Continue Watching: shows with partial completion (< 100%); "Airing"
   tag on cards whose show status is "Returning Series"; "View all" opens
-  every in-progress show on Shows; time left per row ("· 3h 20m left",
+  every in-progress show on Shows (Not dropped, like the cards); time left per row ("· 3h 20m left",
   "· 2d 4h left" from a day up; hidden when the runtime is unknown); Most watched / Least time left
   order toggle (per visit) — unknown runtime last; a "New episodes" tag
   when the last episode aired after you last watched (both dates known),
@@ -63,7 +63,7 @@ DASHBOARD PAGE
   link to Shows filtered to that genre / status (count matches); status
   bars show the status icon
 - Not Started: compact clickable list, unwatched sorted by rating;
-  "View all" opens Shows filtered to Not started;
+  "View all" opens Shows filtered to Not started + Not dropped;
   "All caught up" fallback card when every show has been started
 - Explore More CTA row: links to Shows and Statistics pages
 - Every clickable card keyboard-operable (role="button", Enter/Space —
@@ -75,7 +75,8 @@ DASHBOARD PAGE
 SHOWS PAGE
 ═══════════════════════════════════════
 - Favorite shows show a heart, dropped ones "Dropped" (grid and table);
-  More filters → Mine: Favorites / Rated by me / Dropped (in the URL)
+  More filters → Mine: Favorites / Rated by me / Dropped / Not dropped
+  (in the URL; Not dropped includes shows with no personal entry)
 - Sort by My rating (unrated last), My rating table column; "Export CSV
   with my notes" adds Favorite / My Rating / Dropped / Notes columns
   (shows "Loading notes…" until your notes are read)
@@ -362,9 +363,10 @@ THEMES
   shade of the same hue for buttons, progress bars and highlights
   (the picker still shows the exact color); on narrow phones the
   picker and base switch sit in the "Customize" popover
-- Primary-button text is white or black, whichever is readable on the
-  theme's primary color (black on High Contrast / Dracula / Nord /
-  Solarized Light)
+- Text on the theme's primary color (primary buttons, count badges, the
+  selected sidebar item) is white or black, whichever is readable (black
+  on High Contrast / Dracula / Nord / Solarized Light); tooltips keep
+  white text on their dark background in every theme
 - Theme choice (incl. System) persists across sessions via localStorage;
   an unknown saved value falls back to System
 - Theme choice syncs live across open dashboard tabs (no reload); a
@@ -382,8 +384,8 @@ THEMES
   already correct on first paint (screenshots, side-by-side compares)
 - All theme colors via Theme object — no hardcoded dark/light values
 - Every theme's chart colors and chart text meet WCAG AA contrast on its
-  background, and sidebar menu text 4.5:1 on the sidebar, idle and
-  hovered (checked by a test)
+  background, sidebar menu text 4.5:1 on the sidebar, idle and
+  hovered, and tooltip text 4.5:1 on the tooltip (checked by a test)
 - Rating / completion colors (good / medium / poor) and the rating star
   come from each theme — Dracula uses its own green / yellow / red,
   Default Light darker readable shades; rating badge text meets 4.5:1
@@ -688,7 +690,8 @@ TECHNICAL
   (a spreadsheet round trip still loads), and a few short names work too —
   "Actors" / "Cast", "Keywords" / "Tags", "Runtime Watched". The
   standard name always beats a short name, wherever it is; otherwise,
-  for two columns naming the same field, the first one is used
+  for two columns naming the same field, the first one is used; empty
+  lines before the header are ignored, whatever their line endings
 - Skipped rows show a warning banner above every page: first 3 listed,
   "Show all N" lists every one in a scroll box, Copy copies the list for
   a bug report. Dismissing it is remembered until the set of skipped rows

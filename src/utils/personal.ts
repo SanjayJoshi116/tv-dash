@@ -52,6 +52,9 @@ export function parsePersonal(raw: unknown): PersonalData {
   return out
 }
 
+// No personal data (nothing marked): every positive Mine value matches nothing, Not dropped matches all
+export const NO_PERSONAL: PersonalData = Object.freeze(parsePersonal({}))
+
 // The entry for a show (undefined when it has none)
 export function personalEntry(data: PersonalData, tvId: TvId): PersonalEntry | undefined {
   return lookup(data, String(tvId))
@@ -247,10 +250,18 @@ export function matchesMine(data: PersonalData, s: TvSeries, mine: MineFilter): 
       return hasMyRating(data, s)
     case 'dropped':
       return isDropped(data, s)
+    case 'notDropped':
+      return !isDropped(data, s)
   }
 }
 
-const MINE_FILTERS: readonly MineFilter[] = ['favorites', 'rated', 'dropped']
+// Keyed by MineFilter, so a value added to the type and left out here fails to compile
+const MINE_FILTERS = Object.keys({
+  favorites: true,
+  rated: true,
+  dropped: true,
+  notDropped: true,
+} satisfies Record<MineFilter, true>)
 export const isMineFilter = (v: unknown): v is MineFilter => MINE_FILTERS.some((m) => m === v)
 
 // ── Marks vs notes (v0.4.74) ─────────────────────────────────────────────────────────────────

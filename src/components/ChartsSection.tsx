@@ -18,7 +18,7 @@ import { chartRows } from './charts/chartRows'
 import { MyRatingTooltipContent, ScatterTooltipContent } from './charts/ScatterTooltip'
 import type { PersonalData } from '../types/personal'
 import { personalRatingRows } from '../utils/personalStats'
-import { parsePersonal } from '../utils/personal'
+import { NO_PERSONAL } from '../utils/personal'
 import { tooltipProps } from './charts/tooltipProps'
 import { useBreakpoints } from '../hooks/useBreakpoints'
 import { paletteAt } from '../utils/color'
@@ -36,8 +36,6 @@ interface Props {
   // The user's personal entries (own ratings) — "Your rating vs TMDB" / "Where you disagree most"
   personal?: PersonalData
 }
-
-const NO_PERSONAL = parsePersonal({})
 
 // Statistics charts: rows derived once per data set, rendered from the chart table (CHARTS) into
 // one ChartCard each, grouped into the four tabs

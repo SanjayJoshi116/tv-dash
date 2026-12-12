@@ -62,7 +62,7 @@ export function NotStartedList({ shows, theme, go }: Props) {
           type="link"
           size="small"
           style={{ padding: 0 }}
-          onClick={() => go(showsLink({ progress: 'notStarted' }))}
+          onClick={() => go(showsLink({ progress: 'notStarted', mine: 'notDropped' }))}
         >
           View all
         </Button>

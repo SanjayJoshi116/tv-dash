@@ -8,6 +8,7 @@ import { DashboardPage } from './DashboardPage'
 import { makeSeries } from '../utils/series.fixture'
 import { HIGHLIGHT_CANDIDATES, chooseHighlights } from './dashboard/highlightCandidates'
 import { localDayKey } from '../utils/format'
+import { stubMatchMedia } from '../hooks/matchMedia.fixture'
 
 beforeEach(stubBrowser)
 afterEach(restoreBrowser)
@@ -53,6 +54,25 @@ it('favorites → the section lists them, most recently watched first', async ()
   expect(links).toHaveLength(2)
   expect(links[0]).toMatch(/^Gamma/)
   expect(section('favorites')!.textContent).toContain('You 7')
+})
+
+// 0.4.241 (stat-tiles "Dashboard tiles fit a phone"): compact tiles carry the full value as a hover
+// title on the value block; the regular form has none
+const tileValueTitles = () =>
+  [...(section('stats')?.querySelectorAll('span') ?? [])]
+    .filter((s) => /^[^:]+: /.test(s.textContent ?? '') && s.parentElement?.tagName === 'DIV')
+    .map((s) => s.parentElement?.getAttribute('title') ?? null)
+
+it.each([
+  [390, true],
+  [1280, false],
+])('at %ipx the stat tiles are compact (full value on hover): %s', async (width, compact) => {
+  stubMatchMedia(false, { width })
+  renderWithTvData(<DashboardPage />, { rows })
+  await screen.findByText('Highlights')
+  const titles = tileValueTitles()
+  expect(titles.length).toBeGreaterThan(0)
+  for (const t of titles) expect(t != null).toBe(compact)
 })
 
 it('a dropped show leaves Continue Watching', async () => {
