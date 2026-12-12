@@ -15,7 +15,7 @@ The 0.4.241 behavior gets specs, unit tests and a lint fence (`cover-0-4-241-beh
 
 ### Docs
 
-- `docs/Claude_History.md` (0.4.241 notes point to the specs / tests; the fence; the `width` stub; a 0.4.246–0.4.248 note: `NO_PERSONAL`, the newline strip, the e2e page-change read), `docs/features.txt` header, `docs/IDEAS.md` (two follow-ups removed, "Last updated"), `docs/BUG_BACKLOG.md` "Last updated".
+- `docs/Claude_History.md` (0.4.241 notes point to the specs / tests; the fence; the `width` stub; a 0.4.246–0.4.248 note: `NO_PERSONAL`, the newline strip, the e2e page-change read), `docs/features.txt` header, `docs/IDEAS.md` (two follow-ups removed; a P3 idea (combine Mine values) and three review follow-ups added, then dropped by feasibility passes as not required; Auto-backup to a file kept, its file references corrected; "Last updated"), `docs/BUG_BACKLOG.md` "Last updated".
 - `CLAUDE.md`: tests use `stubMatchMedia` for the viewport (`{ width }` for a phone), e2e reuses `removeFilterChip`, `parseSeriesCsv` strips the BOM and leading empty lines first; a few rules reworded shorter to stay under 12 KB.
 
 ### Review (0.4.246–0.4.248)
